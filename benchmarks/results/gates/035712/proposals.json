@@ -1,0 +1,37 @@
+{
+ "run_id": "035712",
+ "branch": "bench-dev-improved-035712-agent1",
+ "proposals": [
+  {
+   "id": "035712-reader-stamp-tree-pointer",
+   "lane": "lane1-readonly-reader",
+   "title": "a publish stamp's tree must be the tree its own commit carries",
+   "why": "pytest.json's published block names final_head (the commit the round pushed) and final_tree (the tree that identifies the run under run-tree-sha/1). The arms that read the stamp read its contract, its refs, and that both ids are full object names -- none puts the two ids on the object graph together. A stamp can pair a real commit with somebody else's tree, and the tree it publishes as 'the round' is then a state that round never held. Measured: 424 stamps carry both ids, all 424 objects resolve in this clone, and every one names the tree its own commit carries.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_published_stamp_tree_is_the_tree_its_commit_carries.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "035712-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "035712-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

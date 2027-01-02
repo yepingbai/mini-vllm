@@ -1,0 +1,133 @@
+{
+ "cycle": "130801",
+ "run_id": "130801",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-130801-agent1",
+ "base_sha": "6b0ddd68d18bf5f76e1b8767f317262ca1767929",
+ "approved_proposal": "130801-lane2-cache-view-short-table-guard",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "when a block table declares fewer blocks than the request length needs, _cache_view must return None instead of slicing a full-length view over blocks the table never names; every legal table (len(ids) == ceil(length/block_size)) keeps the byte-identical view, so the b1 decode fast path keeps all of its hits",
+ "reason": "Zero-tok/s correctness round: the approved unit is a missing capacity check in the KV block-table view helper, so there is no variable to measure and no gate to run. mini_vllm/layers/attention.py _cache_view computed num_blocks = ceil(length/block_size) from the REQUEST and then sliced block_size*num_blocks rows from the flattened cache starting at the first declared block, checking only that the ids form an ascending run -- never that the table covers the request. A table shorter than ceil(length/32) therefore produced a full-length view whose tail rows came from a block the table never names: _cache_view(k, v, [3,4,5,6], 130) returned 130 rows with rows 128-129 equal to block 7 rows 0-1, while _gather_cached on the same table returned the 128 rows actually declared. That view is the b1 decode fast path, so a short table would have served an adjacent sequence's KV instead of raising. The fix is one integer comparison: return None when len(ids) < num_blocks and let the caller gather what is really declared. It cannot move perf_index: the branch is taken only on an illegal table, costs ~74 ns when evaluated (~0.003% of a 63.4455 ms b1 step), and every legal table keeps the byte-identical view with all its hits (812/812 and 1680/1680 recorded). No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/130801.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/130801/no_gate.json",
+  "benchmarks/results/gates/130801/proposals.json",
+  "benchmarks/results/gates/130801/proposals_decision.json",
+  "benchmarks/results/gates/130801/pytest.json",
+  "benchmarks/results/gates/130801/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/attention.py",
+  "tests/test_attention_kv.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/130801/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "130801-lane2-cache-view-short-table-guard",
+  "source": "mini_vllm/layers/attention.py _cache_view is the only block-table view constructor; its call site at :305 is the b1 decode read path. The claim is falsifiable by calling it with a short table and comparing against _gather_cached, which needs no model and no measurement.",
+  "defect": [
+   "_cache_view derived num_blocks from the request length (ceil(length/block_size)) and took ids = block_ids[:num_blocks], so a table with fewer entries simply produced a shorter ids list that the function never compared against num_blocks. The subsequent checks were positional only -- ids non-empty, ids[0] >= 0, ids exactly first+arange -- and the slice then read block_size*num_blocks rows from the flattened cache.",
+   "The consequence is an over-read, not a short answer: with block_ids=[3,4,5,6] and length=130 the slice covers 160 slots starting at block 3, so rows 128-129 of the returned view are block 7 rows 0-1. torch.equal confirms those rows are another block's KV, and _gather_cached on the same table returns 128 rows. A b1 decode whose table were short would therefore attend over a neighbouring sequence's keys and values with no error, no warning and a normal-looking token.",
+   "The defect was enshrined in the test suite: tests/test_attention_kv.py:35-37 called the illegal table [3,4,5,6] with length 130 and asserted a 130-row view at the block-3 data_ptr, i.e. the suite pinned the fabricated shape as the expected behaviour."
+  ],
+  "blast_radius": "any _cache_view caller whose block table declares fewer than ceil(length/block_size) ids; no shipped producer does today (prepare_block_tables always emits the full count, and a 660/660 allocator sweep was clean), so the reachable set is empty and the change is defensive.",
+  "fix": "return None when len(ids) < num_blocks, before the positional checks, so the caller takes the existing _gather_cached fallback; rewrite the view test to the legal 5-block table and add a short-table None pin."
+ },
+ "correctness_evidence": [
+  "Before/after is a model-free falsifier: _cache_view(k, v, [3,4,5,6], 130) returned a 130-row tensor whose rows 128-129 were torch.equal to block 7 rows 0-1 before the guard and returns None after it; tests/test_attention_kv.py::test_cache_view_refuses_a_table_shorter_than_the_request asserts both sides in one test.",
+  "The legal path is unchanged and now pinned on the table the gate actually produces: _cache_view(k, v, [3,4,5,6,7], 130) still returns a 130-row view whose data_ptr is k_cache.view(-1, HKV, D).data_ptr() + 3*BLOCK*HKV*D*4, i.e. 5 blocks x 32 >= 130.",
+  "The other rejection modes keep their behaviour: fragmented [0,7,3,9], padded [0,1,2,-1], descending [8,9,20,11] and the empty table still return None (tests/test_cache_view_scope.py plus test_cache_view_rejects_fragmented_and_padded), and the b1-vs-gather layout matrix test_decode_batch1_matches_gather_for_every_layout stays green, including its [[0,1,2,-1],128] case.",
+  "No regression in the two touched modules: tests/test_attention_kv.py 6 passed and tests/test_cache_view_scope.py 4 passed as the targeted pre-check before the full suite."
+ ],
+ "test_suite": {
+  "passed": 5138,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5137,
+  "raw": "5138 passed, 1 xfailed, 1 warning in 1331.56s (0:22:11)",
+  "command": "python -m pytest -q",
+  "duration_s": 1331.56,
+  "new_tests": 1,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/130801 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5137 is the 122819 reading; this round adds one test (test_cache_view_refuses_a_table_shorter_than_the_request) and rewrites one existing view test in place, so the expected total is 5138 passed plus 1 xfailed.",
+  "artifact": "benchmarks/results/gates/130801/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "130801-lane2-cache-view-short-table-guard",
+  "filed": [
+   "130801-lane1-runbook-laneD-ceiling-erratum",
+   "130801-lane2-cache-view-short-table-guard",
+   "130801-lane3-linear-middle-rows-exactness-pin",
+   "130801-lane4-doc-kv-geometry-6192",
+   "130801-lane5-sampler-tail-bound",
+   "130801-lane6-r4-speedup-literal",
+   "130801-lane7-engine-stop-token-id-bounds",
+   "130801-lane8-a320-partial-measurement-block"
+  ],
+  "viable": [
+   "130801-lane1-runbook-laneD-ceiling-erratum",
+   "130801-lane2-cache-view-short-table-guard",
+   "130801-lane3-linear-middle-rows-exactness-pin",
+   "130801-lane5-sampler-tail-bound",
+   "130801-lane6-r4-speedup-literal",
+   "130801-lane7-engine-stop-token-id-bounds",
+   "130801-lane8-a320-partial-measurement-block"
+  ],
+  "abstained": [
+   "130801-lane4-doc-kv-geometry-6192"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "docs/CYCLE_RUNBOOK.md:40772 publishes lane D's ceiling as '0.031 / 0.053 ms => 1.00012', a verbatim copy of benchmarks/results/gates/064215/proposals.json:33, while the archive it cites (gates/133419/no_gate.json:75) records schedule 0.013 + postprocess 0.031 and no 0.053 exists anywhere. Every reproducible reading of that component set gives 1.00023 / 1.00038 / 1.00040 at 0.044 ms and 1.00072 / 1.00076 at 0.084 ms, and :40861 separately publishes 1.000233, so :40772 is the outlier; any candidate is ~50x below the 1.0927 single-case bar and inside the A/A null band. Archival mirrors (ledger/064215.json:11, gates/064215/*, PERF_TREND.md:1319) must not be rewritten and CLOSED_DOORS.md:20 is correct as written.",
+   "cost": "20 min docs plus one doc-reading test case"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "tests/test_linear_layout.py:48 asserts same-M bit-exactness only for EXACT_ROWS = (1, 8) and allows 1e-3 tolerance at rows 5/6/7, so rows 2/3/4 -- a decode batch of 2-4 -- are pinned nowhere. The lane measured rows 1/2/3/4/8 as torch.equal for all four body shapes and the head at 1/2/4/8/16/32 threads, while rows 5/6/7 are thread-dependent up to 1.621e-04 and must stay tolerance rows. Extending the constant costs ~0.1-0.3 s and 0 tok/s. The lane's perf space is closed: b8 body 32.4 GB/s and b8 head 36.2 GB/s against a 32.5-34.9 GB/s wall, b1 body ~62 GB/s of a 70.3 GB/s read wall (at most ~3.4 ms even at full capture), and the head 4->8 panel widen re-measured as a b8 KILL (102.53 -> 114.32 ms).",
+   "cost": "15 min tests"
+  },
+  {
+   "lane": "memory / KV capacity",
+   "finding": "The KV geometry arithmetic is confirmed -- 7,340,032 B/block, 896.0 MiB and 4,096 slots for the 128-block pool with exactly 1 full-length 544-token sequence (3.1%), and the gate's 256 blocks = 1792.0 MiB / 8,192 slots / 25.0% -- but the paragraph at docs/CYCLE_RUNBOOK.md:6192 is a duplicate of material already carried at :42871, :42930 and :43009, and :10905 already prints the correct form. The lane abstained: a fourth correction of the same paragraph adds no fact.",
+   "cost": "closed as a duplicate family; needs a dedup decision, not another round"
+  },
+  {
+   "lane": "tokenizer / sampling / detokenizer",
+   "finding": "mini_vllm/layers/sampler.py:167 takes an unbounded argmax over the 151,936-wide row and :225-228 draws from the same row, while every inbound door is narrowed to token_id_upper_bound(vocab, tokenizer) = 151,669 (config.py:163-188, engine/llm_engine.py:102-107, server/api_server.py:87), so the emit support strictly contains the accept domain and /v1/detokenize answers 400 for an id the sampler can emit. Measured on the gate checkpoint: len(tokenizer) 151669, tokenizer.vocab_size 151643, table 151936, 267 tail rows, 0 zero rows, tail row-norm 0.33x the mean, lm_head tied to embed_tokens. The in-place 267-column -inf fill costs 5.5 us at b1 / 6.0 us at b8 (-0.0049% index), while the measurable shapes are worse: out-of-place masked_fill 49.2/221.7 us (-0.100%) and row narrowing 11.3x slower softmax at b8 because 151669 mod 8 != 0. Needs three source files plus an InferenceMode-owned fill and a synthetic-gap fixture; an actual tail emission was not observed.",
+   "cost": "30 min sampler + runner + llm_engine + tests"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "benchmarks/make_report.py:937 appends a hard-coded '8.2x' literal while :933 derives the same quantity from summary.csv:16/:17 (4241.09 / 490.13 = 8.653 -> 8.7x), so RESULTS.md:154 contradicts :12 and :166 inside the same table. Today's render is byte-identical to the committed file (168 lines, 0 diff), so A88 is green and the page self-contradictory; a one-line f-string fix yields exactly 1 insertion / 1 deletion in RESULTS.md. tests/test_make_report.py:797-806 renders R4 with the stale 3848.94/466.72 (= 8.2468) fixture and never checks the ratio, so the suite is blind, and README.md:363 / BENCHMARK.md:337 keep the older 8.2x run and need a separate prose decision.",
+   "cost": "20 min writer plus RESULTS.md plus one test"
+  },
+  {
+   "lane": "correctness / tests",
+   "finding": "mini_vllm/engine/llm_engine.py:100-107 bounds prompt token ids against the vocabulary but never bounds SamplingParams.stop_token_ids, so an unreachable stop id is admitted: Scheduler._finish_reason (scheduler.py:241) can never match it, the detokenizer's stop-id trim (utils/detokenizer.py:206, 236-238) never fires, and prepare_bans filters it out (model_runner.py:659-660), so the request decodes to max_tokens and reports finish_reason='length'. Measured at HEAD on the vocab-128 tiny checkpoint: [-1] returns the no-stop baseline [59, 23, 20, 72] / 'length' while [59] returns [59] / 'stop', and the same [-1] is already a typed 400 on both HTTP routes (api_server.py:98-140) -- the identical value is diagnosed on the wire and silently answered one call deeper. The fix is 6-8 lines in add_request, before any Sequence or KV block exists, so no rollback is needed and AsyncLLMEngine._submit turns it into a per-request error frame.",
+   "cost": "20 min engine plus one test module"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "benchmarks/ledger holds 1,247 rows: the 11-key identity core is complete in all of them and the 9-key measurement block in 1,230, while 16 are pure identity rejected no-measurement records and exactly one is partial (084149, 15 keys, perf_index 1.0 at :10 with the other 8 measurement keys absent). No existing arm sees it: A10 resolves only the citation path and A14 only relates cycle identities. A read-only A320 arm with the predicate 0 < stated < 9 measurement keys AND decision != accepted needs no name allowlist and no baseline change, but its first run necessarily prints WARNINGS 531 -> 532 with ERRORS 0 and RESULT: PASS, which must be disclosed as a delta.",
+   "cost": "35 min audit arm plus tests"
+  }
+ ]
+}

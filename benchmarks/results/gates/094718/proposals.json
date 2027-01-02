@@ -1,0 +1,47 @@
+{
+  "run_id": "094718",
+  "cycle": "094718",
+  "branch": "bench-dev-improved-094718-agent1",
+  "filed_at": "2026-12-23T09:50:03+08:00",
+  "proposals": [
+    {
+      "id": "094718-p1",
+      "lane": "correctness",
+      "title": "回执块里的 suite_size 必须是它自己几项件数之和",
+      "relation": "回执块.suite_size == passed+failed(+errors+skipped，只算写下的)",
+      "measured": {
+        "binds": 272,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:50:03+08:00"
+    },
+    {
+      "id": "094718-p2",
+      "lane": "correctness",
+      "title": "回执复述的 passed 必须是旁边 pytest.json 的 passed",
+      "relation": "no_gate.test_suite.passed == pytest.json.passed",
+      "measured": {
+        "binds": 1254,
+        "breaks": 5
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:50:03+08:00"
+    },
+    {
+      "id": "094718-p3",
+      "lane": "tooling",
+      "title": "每份回执的 artifact 指针必须落在自己那一轮的目录里",
+      "relation": "块.artifact 的父目录 == 回执所在目录",
+      "measured": {
+        "binds": 2167,
+        "breaks": 86
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:50:03+08:00"
+    }
+  ]
+}

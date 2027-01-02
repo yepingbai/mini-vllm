@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "130139-p1",
+  "title": "裁决批准的那份提案必须是聚合文件收下的那一份",
+  "landed": {
+   "commit": "9370edac",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approved_in_aggregate.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "22453d082d7ad5ab3242cff1efeac401ce767ffb",
+ "branch": "bench-dev-improved-130139-agent1",
+ "cycle": "130139",
+ "decided_at": "2026-12-24T13:02:11+08:00",
+ "filed": [
+  "130139-p1",
+  "130139-p2",
+  "130139-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "130139-p2",
+   "reason": "早期轮次 breaks 语义不同，106/112 不适用，关系立不住"
+  },
+  {
+   "id": "130139-p3",
+   "reason": "568 份里只有 58 份写了该字段，覆盖面太小"
+  }
+ ],
+ "run_id": "130139",
+ "tl_approval": "APPROVED:130139-p1",
+ "tl_signoff": "APPROVED"
+}

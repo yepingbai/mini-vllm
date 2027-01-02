@@ -1,0 +1,20 @@
+{
+ "cycle": "084632",
+ "tl_approval": "APPROVED:e6docs",
+ "approved": {
+  "id": "e6docs",
+  "title": "runbook 7.530 errata and this round's priced refusal",
+  "landed": {
+   "files": [
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "e4api",
+   "why": "filed but not approved: source change to protocol.py/api_server.py with no written no-gate channel; human ratification packet"
+  }
+ ],
+ "note": "e1pad/e2perf/e3samp/e5evid/e7gate/e8red filed no landable change: the conditional panel pad is legal but refused on expected value (see 7.530.6), the sampler and protocol patches are correct but unlandable, the pin-hint tool defects are recorded for a later test/tool supplement, and e7gate/e8red both recommended not spending the gate."
+}

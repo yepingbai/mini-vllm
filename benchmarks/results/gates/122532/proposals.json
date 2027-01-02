@@ -1,0 +1,47 @@
+{
+ "run_id": "122532",
+ "cycle": "122532",
+ "branch": "bench-dev-improved-122532-agent1",
+ "filed_at": "2026-12-23T12:28:30+08:00",
+ "proposals": [
+  {
+   "id": "122532-p1",
+   "lane": "correctness",
+   "title": "results 表的每一行必须是 raw 归档里有 summary 的一次运行，且归档里的每个配置都必须有一行",
+   "relation": "summary.csv(config keys) == raw/*.jsonl first-line summary(config keys)",
+   "measured": {
+    "binds": 40,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T12:28:30+08:00"
+  },
+  {
+   "id": "122532-p2",
+   "lane": "tooling",
+   "title": "gate_registry 的 by_status 汇总必须等于 by_decision 各决策的加总",
+   "relation": "registry.by_status[k] == sum(registry.by_decision[d][k])",
+   "measured": {
+    "binds": 6,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T12:28:30+08:00"
+  },
+  {
+   "id": "122532-p3",
+   "lane": "correctness",
+   "title": "summary 行的吞吐列必须是 n_requests*output_len/wall_s（三位小数）",
+   "relation": "row.out_tok_s == round(n_requests * output_len / wall_s, 3)",
+   "measured": {
+    "binds": 20,
+    "breaks": 4
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T12:28:30+08:00"
+  }
+ ]
+}

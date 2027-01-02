@@ -1,0 +1,31 @@
+{
+ "approved": null,
+ "approved_proposal": "",
+ "base_sha": "ddf901bb87519f273a21a50d9e8b0ca56af05f87",
+ "branch": "bench-dev-improved-075924-agent1",
+ "cycle": "075924",
+ "decided_at": "2026-12-25T08:00:35+08:00",
+ "filed": [
+  "075924-p1",
+  "075924-p2",
+  "075924-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "075924-p1",
+   "reason": "已被 check_evidence.py:30671 的 A47 台账计数臂逐条目重算覆盖"
+  },
+  {
+   "id": "075924-p2",
+   "reason": "已被 _gate_registry_tally_unbound 的逐格重扫覆盖"
+  },
+  {
+   "id": "075924-p3",
+   "reason": "notes 是自由文本，无判读口径，不成不变式"
+  }
+ ],
+ "run_id": "075924",
+ "tl_approval": "NONE (timeout: nothing buildable, no gate)",
+ "tl_signoff": "NONE (perf_index never measured)"
+}

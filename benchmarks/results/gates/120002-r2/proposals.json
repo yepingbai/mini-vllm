@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "The runbook's 21 fenced blocks are the manual's executable layer, and three of them are frozen output transcripts that no checker updates.",
+  "id": "runbook-code-block-census",
+  "measured": "21 blocks (7 bash, 5 python, 3 text, 3 unlabeled, 2 json, 1 yaml); 42 executable lines name exactly five scripts, all present, while the gate flags --rounds/--accuracy/--reps/--model/--candidate-repo each appear only once; the evidence transcript reads 755 dirs against today's 854 and the ledger summary reads 832 cycles against today's 930, yet check_evidence still reports 0 errors and 395 warnings.",
+  "variable": "runbook-code-block-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether every script named in a code block exists.",
+  "id": "runbook-code-block-census-w2",
+  "measured": "Five distinct scripts are named and all five exist under scripts/; no dangling reference.",
+  "variable": "runbook-code-block-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether the gate invocation is documented more than once.",
+  "id": "runbook-code-block-census-w3",
+  "measured": "Exactly one block shows run_gate.py with --rounds and --accuracy; the other 20 blocks cover locking, ledgering and publishing.",
+  "variable": "runbook-code-block-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether the printed output samples still match the tools.",
+  "id": "runbook-code-block-census-w4",
+  "measured": "They do not: the evidence scan line is 99 dirs behind and the ledger line is 98 cycles behind as of this cycle.",
+  "variable": "runbook-code-block-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "Whether any arm compares a runbook transcript with live output.",
+  "id": "runbook-code-block-census-w5",
+  "measured": "check_evidence passes at 395 warnings with the stale transcripts in place, so no arm enforces those numbers.",
+  "variable": "runbook-code-block-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether the cumulative figure in the transcript drifted.",
+  "id": "runbook-code-block-census-w6",
+  "measured": "It has not: the manual prints 2.837 and the state file still reports the same cumulative value because no new accepted cycle landed.",
+  "variable": "runbook-code-block-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether each flag in a block still exists in its script's parser.",
+  "id": "runbook-code-block-census-w7",
+  "measured": "Not verified: I only counted occurrences, I did not introspect argparse for every flag.",
+  "variable": "runbook-code-block-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "runbook-code-block-census-w8",
+  "measured": "Every perf lane is closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "runbook-code-block-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

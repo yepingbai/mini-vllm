@@ -1,0 +1,115 @@
+{
+ "cycle": "232209",
+ "run_id": "232209",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-232209-agent1",
+ "base_sha": "38c478cd5085d1d43a27a54c67dbb068260f9b20",
+ "approved_proposal": "232209-release-a318-arm-slug-reach",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "The slug an arm's docstring promises under its own number. A286 reads the arm ids this module cites and stops at the `A##` prefix (`_A286_ID`, `_A286_TAG`), and A266/A273/A278 compare the same prefix, so an arm whose docstring promises `A123-one-part` while its `add` calls report `A123-another-part` satisfies every one of them: both sides carry A123. A318 closes that last gap at slug granularity. One new arm `check_arm_slug_reach` plus its scan helper `_arm_slug_reach` in `scripts/check_evidence.py`: for each `check_*` docstring it takes the slugs claimed under that arm's OWN number (a mention of a sibling's slug is a cross-reference, not a claim this arm can keep, so it is exempt) and requires the arm body, docstring excluded, to emit each of them; a promise the body never keeps is one WARN `A318-arm-slug-reach` at the `def` line. One counter `fasr_counts` threaded through the five existing wiring points (run() parameter, run() call, main() list, run() keyword, summary print) and one new test module `tests/test_check_evidence_arm_slug_reach.py` (4 tests). No production module, no gate file, no golden file, no threshold, no evidence baseline.",
+ "reason": "no_gate round (audit-correctness variable): perf_index 1.0 means NOT MEASURED. All eight lanes returned; not one of them could construct a performance variable above the bar. Six lanes abstained inside their own arithmetic (scheduler: the whole host path is 0.0082-0.0280 ms/step, index ceiling 1.00037; attention/KV: the whole b8 attention+KV block is 7.56 ms of a 100.96 ms step, index 1.0264 for deleting 100% of it; linear: already at the measured stream roof, only prose defects left; memory: weights are 2.384 GB of the step, the whole KV read closed at 1.0183, the bmm reshape copy 0.735 ms is index 1.0071; sampling: 0.504 ms tail, index 1.0081; correctness: both queued premises falsified -- config zero values raise or alias documented behaviour, and `platform.py:255`'s arg-less `is_cuda()` is always FALSE, a dead branch rather than an always-true guard), one lane filed a measurement-honesty fix (bench_cpu's repetitions are not independent) that moves zero tok/s and would re-baseline every published absolute, and one lane filed this round's approved proposal. TL approved exactly one -- 232209-release-a318-arm-slug-reach -- because it is the queue's first position, a live rule rather than a patch (19 arms declare 33 slugs under their own numbers and all 33 are emitted, so it opens at 0 findings), it repairs a real reachability gap that three shipped meta-arms share, and it cannot move a tok/s number.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_arm_slug_reach.py",
+  "benchmarks/ledger/232209.json",
+  "benchmarks/results/gates/232209/proposals.json",
+  "benchmarks/results/gates/232209/proposals_decision.json",
+  "benchmarks/results/gates/232209/no_gate.json",
+  "benchmarks/results/gates/232209/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 38c478cd -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` prints nothing: no timed-path file, no gate harness, no golden file moved.",
+  "The only source file that changed is `scripts/check_evidence.py`, the read-only auditor the release step runs after the gate; it is not imported by the engine, by run_gate or by bench_gate, and it writes no artifact. Inside it the change is one new arm, one new scan helper and five wiring lines.",
+  "The other new file is `tests/test_check_evidence_arm_slug_reach.py`, which only imports the auditor.",
+  "The remaining hunks are this run's ledger row, its four artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md. No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": {
+  "proposal_id": "232209-release-a318-arm-slug-reach",
+  "source": "lane 8 (release/audit) proposal, landed as an A286 extension with a prefix-based cross-reference exemption; queued since round 214357 and re-verified by lane 8 of round 223607 (19 arms / 33 declarations / 33 emitted / 0 unreachable) after that round corrected 214357's too-coarse reading of the same arm",
+  "pre_existing": true,
+  "introduced_this_round": false,
+  "how_found": "reading the three comparison sites against each other: `check_id_citation` (A286) builds `known` from `declared | set(_A286_TAG.findall(text))`, i.e. arm ids only; `check_arm_id_emission` (A266) `claimed.match(doc.strip())` keeps `A##`; `check_arm_id_ownership` (A273) and its siblings compare the same two digits. Nothing reads the slug half, so a docstring that promises one slug and a body that reports another is invisible to all of them",
+  "faces": [
+   "A promise with no report: an arm whose docstring says `A123-one-part` while every `add` call says `A123-another-part` resolves under A286/A266/A273/A278, so the summary line, the registry page and the tests that name `A123-one-part` all point at a rule this module never raises.",
+   "A rename that reaches one side only: renaming the slug in the body and not the docstring (or the reverse) leaves the claim silently unreachable while every prefix-level arm stays green -- the same fail-open shape the six dead `-unreadable` arms in `ae613238` had, one notch finer.",
+   "Not invisible on today's tree: the rule is live. 19 arms claim 33 slugs under their own numbers and 33/33 are emitted, so the arm reports 0 findings today; run against the `ae613238` bytes the same rule names the six dead `-unreadable` slugs."
+  ],
+  "measurement": "Red first on the base bytes: `tests/test_check_evidence_arm_slug_reach.py` fails with `AttributeError: module 'check_evidence' has no attribute '_arm_slug_reach'` before the arm exists (4 failed in 0.45s, one test run to the first failure). On the patched bytes 4 passed in 0.83s."
+ },
+ "correctness_evidence": [
+  "Red-first, not green-first: the four new tests were written and run before the arm existed and failed at import of the behaviour (`AttributeError: module 'check_evidence' has no attribute '_arm_slug_reach'`, 4 failed in 0.45s). After the arm was added they are 4 passed in 0.83s.",
+  "The first draft of the scan was wrong and the end-to-end test caught it before the audit did: it compared the prefixed form `'A19-landed-files-unlisted'` against the bare declared slug `'landed-files-unlisted'`, so the intersection was empty and the arm reported all 19 arms as unreachable (19 arms / 33 declared / 0 emitted / 19 unreachable). That reading is kept here: it is why the end-to-end test asserts `counts[1] == counts[2]` on the real module and not just the three synthetic cases.",
+  "The tests assert behaviour, not the implementation: `_arm_slug_reach` is pinned on synthetic source for the fail direction (a promised slug the body never emits), the clean direction (every promise kept) and the exemption (a sibling's slug cited in the docstring is not the arm's claim), and the fourth test reads the shipped module and requires 0 findings with declared == emitted, so an equivalent rewrite of the scan satisfies all four.",
+  "Real-tree identity is measured, not assumed: on the shipped bytes the arm prints `arm-slug-reach: 19 arm(s) declaring a slug, 33 slug(s) declared, 33 emitted, 0 never emitted`, which reproduces lane 8's independent AST scan (305 `check_*` functions, 304 docstring-led, 25 arms mentioning a slug, 19 own-numbered, 43 mentions of which 33 own-numbered, 33/33 emitted). This is why this round's audit reading must stay at 517 warnings / 0 errors and 0 `A318-arm-slug-reach` rows.",
+  "No accuracy run and no gate case was run: this is a no_gate round and perf_index 1.0 is NOT MEASURED, not measured-no-change. `timed_path_untouched` is written true because only `scripts/check_evidence.py` (a read-only auditor) and one test module moved -- no `mini_vllm/` module, no `benchmarks/bench_gate.py`, no `scripts/run_gate.py`, no `benchmarks/bench_cpu.py` and no `benchmarks/golden/` file."
+ ],
+ "test_suite": {
+  "baseline": 5077,
+  "passed": 5081,
+  "xfailed": 1,
+  "result": "5081 passed, 1 xfailed, 1 warning in 1282.46s (0:21:22)",
+  "failed": 0,
+  "errors": 0,
+  "command": "python -m pytest -q",
+  "duration_s": 1282.46,
+  "artifact": "benchmarks/results/gates/232209/pytest.json",
+  "note": "full suite on branch bench-dev-improved-232209-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5081 = 5077 passed last round + 4 net new tests, all in tests/test_check_evidence_arm_slug_reach.py (4 added; collection 5078 + 4). The 1 xfailed is pre-existing. This is the run whose bytes ship. No lane, microbenchmark or gate process was alive during the run."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "232209-release-a318-arm-slug-reach",
+  "filed": [
+   "232209-sched-no-lever",
+   "232209-attn-decode-kv-ceiling",
+   "232209-linear-stream-roof",
+   "232209-mem-kv-closed",
+   "232209-sample-tail",
+   "232209-bench-independent-reps",
+   "232209-correct-both-premises-false",
+   "232209-release-a318-arm-slug-reach"
+  ],
+  "record": "benchmarks/results/gates/232209/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "benchmark",
+   "finding": "`bench_cpu`'s repetitions are not independent (prefix caching on, one engine reused, `median_row` returning the maximum for R=2, published S1-S3 rows splicing two different reps) and `RESULTS.md` must be re-baselined with it; queued next in the methodology lane."
+  },
+  {
+   "lane": "attention",
+   "finding": "The 880 MB/step paged-gather arithmetic (index 1.0683) against the recorded 7.56 ms block (index 1.0264): a probe only a measured round can settle. Closed doors already cover the legal rewrites."
+  },
+  {
+   "lane": "linear",
+   "finding": "Documentation truth: `linear.py:40-47` (panel ordering stated as shape-independent), `linear.py:96-97` (biased/non-2D weights take the pad branch, they do not fall through), `embed_head.py:70-71` (the head cannot reach the shared fast path); plus `config.py:86` and `:94-95` (0 vs -1 sentinels) and `platform.py:255` (arg-less `is_cuda()` is always FALSE, dead CUDA branch)."
+  },
+  {
+   "lane": "release",
+   "finding": "`scripts/prelease_publish.py:87`'s `RUN_DIR_RE` cannot see `<id>-rN` re-gate directories: the premise is true (191 `-rN` dirs, all ledger-backed, so widening flips 0 verdicts) but it is a latent fail-open documented as deliberate at `:85-86`, and it edits the script the publish step itself runs. Recorded, not landed."
+  },
+  {
+   "lane": "release",
+   "finding": "`aa_calibration` is never a residual refusal (no `no_gate.json` directly under it), so a widened `RUN_DIR_RE` would leave it as the only unmatched dir without evidence -- a note for whoever widens the regex, not an item."
+  },
+  {
+   "lane": "release",
+   "finding": "The coarse `A##-code` form of the same reachability rule is 27 lines, almost all sibling cross-references (10 across 8 arms: A12->A10 x3, A12->A11, A13->A10, A14->A10, A27->A13, A168->A156, A286->A123, A266->A262), which is why A318 uses the own-number form; a coarse arm would need the same prefix exemption and would open at 27 false WARNs."
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 560,
+  "passed": 8609
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope110006.txt)",
+ "cycle": "110006",
+ "failed": 0,
+ "files": 561,
+ "new_tests": 15,
+ "passed": 8624,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "45fe405d7aa79bff84182b07a1561c6c7aa9ced1",
+  "final_tree": "34305c57517dbbefb9463424e99effdefb76aa7e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-110006-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-28T11:25:29+08:00",
+ "scope": "the 560 files the previous round ran plus tests/test_check_release_state_loadavg_closes_with_provenance.py",
+ "suite_size": 8624
+}

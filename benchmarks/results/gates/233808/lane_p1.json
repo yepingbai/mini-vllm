@@ -1,0 +1,31 @@
+{
+ "id": "233808-p1",
+ "lane": "Scheduler / batching",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "A pure-CPU engine still pays host-side python per decode step (admission, sequence bookkeeping, the step()/generate() inner loop). Round 233808 re-derived that tail on base 5ce1b477 with a model-free probe and then asked the next question the batching lane had left open: if the tail cannot be deleted, can it be amortised by verifying k candidate tokens per step (speculative-style multi-token admission)?",
+ "single_variable": "Whether one decode step's host tail can be removed, or amortised over k>1 verified tokens, for the timed path -- no change to what is admitted or to any timed kernel.",
+ "files": [],
+ "expected_effect": "None reachable. Deleting 100% of the host tail is 0.504 ms of a 63.4455 ms (b1) / 101.57 ms (b8) step, i.e. an index of 1.0081 / 1.0044; the multi-token amortisation is worth 1.0003 because the draft-free verifier has nothing to verify -- 3-gram self-repeat on the twelve gate prompts is 10.1%, so k_eff <= 1.09 and the amortised tail still lands inside the same 0.5%.",
+ "risk": "n/a -- no patch proposed. The lane's value is that it closes the batching lane's last open question on this base (both the delete-all ceiling and the amortisation ceiling are now measured, not argued).",
+ "test_plan": "Model-free probe of the host-only region of one step (model call replaced by a stub), 400 steps, median and p95 of 5 reps; then k-token verification measured on the real tokenizer/prompt set: count how many of k independently drafted continuations the fp32 greedy verifier accepts, over the twelve gate prompts, which bounds the achievable amortisation without running a gate.",
+ "ceiling_estimate": "1.0081 (b1) and 1.0044 (b8) for deleting all of it; 1.0003 for the k-token amortisation; product with prefill unchanged cbrt(1.0081*1.0044*1.0)=1.0042. Against the 1.0927 single-case and 1.03 product bars nothing implementable here is within 10x of the budget.",
+ "measurements": {
+  "host_tail_ms_per_step": 0.504,
+  "host_tail_share_b1": "0.504 / 63.4455 = 0.79%",
+  "host_tail_share_b8": "0.504 / 101.57 = 0.50%",
+  "all_delete_index_b1": 1.0081,
+  "all_delete_index_b8": 1.0044,
+  "k_token_amortisation_index": 1.0003,
+  "three_gram_self_repeat": "10.1% over the twelve gate prompts",
+  "k_eff_upper_bound": 1.09,
+  "probe": "/data/home/lucasbai/dsh_output/233808/ (model-free host-region probe, repo untouched)"
+ },
+ "evidence": [
+  "benchmarks/results/gates/202905/lane_p1.json - the archived per-step trace reading this lane re-derived on the new base (0.0305 ms b1 / 0.0461 ms b8)",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL rejected p1 for exactly this measured ceiling",
+  "docs/RELEASE_STANDARD.md - the 1.03 product bar the delete-all ceiling cannot reach"
+ ],
+ "patch_sketch": "none -- a lane that proposes no patch and states why",
+ "red_first": "n/a: no code change proposed. Both probes are read-only and their numbers are the deliverable.",
+ "transcribed": false
+}

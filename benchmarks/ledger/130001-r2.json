@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "130001-r2",
+  "created_at": "2026-12-04T13:02:29+0800",
+  "branch": "bench-dev-improved-130001-r2-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "NONE:no proposal filed",
+  "tl_signoff": "",
+  "decision": "timeout",
+  "reason": "Rule 7 fired: no construction commit by T+6 min. Three candidate bindings measured were already owned by A23/A13; no unowned defect-bearing lane survived the timebox. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "timeout cycle: no construction, no version, branch kept, main untouched; lane search recorded in .orchestrator/proposals/130001-r2/agent1.json.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/130001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

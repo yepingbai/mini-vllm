@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-023409-agent1",
+ "cycle": "023409",
+ "filed_at": "2026-12-25T02:38:20+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T02:38:20+08:00",
+   "id": "023409-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 372,
+    "breaks": 0,
+    "detail": "perf_abs.svg 四条序列各 93 点，正好对上 93 条同时记录 decode_b1/B8 两侧 throughput 的台账行；按刻度解码后最大偏差 0.033 tok/s、x 0.05 px；此前没有任何臂读过这张图"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "figs/perf_abs.svg 每色点列 -> 台账行 (case, side) 的 decode_tok_s(缺省 out_tok_s) 与行号",
+   "title": "绝对吞吐图的每个点必须是它画的那一行吞吐量"
+  },
+  {
+   "filed_at": "2026-12-25T02:38:20+08:00",
+   "id": "023409-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 1328,
+    "breaks": 0,
+    "detail": "1328 条记录 perf_index 的行全部满足，但只是列值本身的符号约定，无可判读新信息，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger rows[].perf_index -> > 0",
+   "title": "perf_index 必须为正"
+  },
+  {
+   "filed_at": "2026-12-25T02:38:20+08:00",
+   "id": "023409-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1794,
+    "breaks": 0,
+    "detail": "1794 条全部满足，但属于目录命名约定，不是数据关系，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger 文件名 -> run_id",
+   "title": "ledger 文件名必须等于 run_id"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "note": "The edited files are tests/test_seq_block_size.py (one keyword in a types.SimpleNamespace literal), tests/test_fake_config_constructor_contract.py (new, test-only), README.md (two counts) and docs/CYCLE_RUNBOOK.md (one section). None is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`, and no file in that triple changed. The fixture lives under tests/ and is read by pytest only; the new test imports ast, json, pathlib, pytest and mini_vllm.engine.model_runner to parse a constructor, and executes no engine code.",
+  "measured": false,
+  "b8_tok_s": 78.7643590802359,
+  "timed_path_untouched": true,
+  "timed_path_intersection": [],
+  "changed_outside_timed_path": [
+    "tests/test_seq_block_size.py",
+    "tests/test_fake_config_constructor_contract.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "admission_cost_us": {
+    "tripwire_ast_parse": 5300000,
+    "per": "the new file's four tests take 5.38 s wall on this host including interpreter start-up and the two module imports; pytest runs it after the fact, never inside a step, so no cutoff is needed",
+    "note": "no step timing was taken and none is claimed; the timed path was not executed this round."
+  },
+  "numeric_delta": "No number moved on any timed path. The only counts that changed are test counts: collected 5358 -> 5362, tests/ files 523 -> 524, whole-suite passed 5351 -> 5360 with the six AttributeError failures gone. b8 remains v011's 78.7643590802359 tok/s (row 033005) and perf_index stays 1.0; nothing here is a measurement."
+}

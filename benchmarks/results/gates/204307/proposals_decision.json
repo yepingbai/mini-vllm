@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "204307-p1",
+  "landed": {
+   "commit": "f080de2e5",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_one_variable.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "批准块必须重复本轮的“单变量”主张"
+ },
+ "base_sha": "5fcf63867e6b8ee1407db7ff846c6330f7c476e2",
+ "branch": "bench-dev-improved-204307-agent1",
+ "cycle": "204307",
+ "decided_at": "2026-12-24T20:44:27+08:00",
+ "filed": [
+  "204307-p1",
+  "204307-p2",
+  "204307-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "204307-p2",
+   "reason": "034305 的时间互不相同，不是约定"
+  },
+  {
+   "id": "204307-p3",
+   "reason": "7 份标题措辞都不同，不是可比的把手"
+  }
+ ],
+ "run_id": "204307",
+ "tl_approval": "APPROVED:204307-p1",
+ "tl_signoff": "APPROVED"
+}

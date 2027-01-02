@@ -1,0 +1,28 @@
+{
+ "run_id": "172544",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-argv-model-172544",
+  "landed": {
+   "commit": "7798728caa4977d687dac98d83d841d874c6c111",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_argv_model.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "landed-files-equal-proposal-files-172544",
+   "why": "33 of 33 agree, but landed.files is copied from the proposal entry by the same writer step"
+  },
+  {
+   "id": "proposal-base-sha-equals-row-base-sha-172544",
+   "why": "36 of 36 agree, but both name the same git rev-parse value rather than two measurements"
+  },
+  {
+   "id": "accuracy-started-before-comparison-172544",
+   "why": "72 of 72 order that way, but that is the writer's emission order, not a fact about the measurement"
+  }
+ ]
+}

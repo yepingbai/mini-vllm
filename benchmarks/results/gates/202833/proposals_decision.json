@@ -1,0 +1,36 @@
+{
+ "run_id": "202833",
+ "cycle": "202833",
+ "branch": "bench-dev-improved-202833-agent1",
+ "base_sha": "89b19d8a6a14657bf1c6c5c9fb5e47184805c0f4",
+ "filed": [
+  "202833-p1",
+  "202833-p2",
+  "202833-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "202833-p1",
+  "title": "A file list is a set: no path twice",
+  "landed": {
+   "commit": "8a47bc8f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_file_lists_name_each_file_once.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "202833-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "202833-p3",
+   "reason": "the lane is prose metadata filed beside the approved id in proposals.json; requiring the decision to restate it is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:202833-p1",
+ "decided_at": "2026-12-22T20:30:24+08:00"
+}

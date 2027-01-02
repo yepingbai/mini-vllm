@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "run_id": "021359",
+  "created_at": "2026-12-14T02:24:04+0800",
+  "branch": "bench-dev-improved-021359-agent1",
+  "base_sha": "29ff92c94effaad2260e90534555d6caeafb9760",
+  "cycle_kind": "no_gate",
+  "gate_decision": "not run: no lane constructed a single variable above the 1.03 bar",
+  "perf_ceiling_across_lanes": 1.0292,
+  "lanes": [
+    {
+      "id": "p-021359-lane-a",
+      "agent": "a-021359",
+      "role": "scheduling/batching",
+      "hypothesis": "The scheduler/batching lane has no constructible single variable above the bar: the whole dispatch surface is ~0.02% of a step and the dispatch count is fixed by the 28-layer loop.",
+      "single_variable": "none constructed",
+      "expected_effect": "ceiling index 1.0091 (hand-written b8 decode attention at 50% of 5.17 ms SDPA); whole-lane deletion 5.62 ms => 1.0202; host-side Python ceiling 1.0044; scheduler policy 1.0001",
+      "risk": "n/a",
+      "verdict": "informative (no lever above 1.03)"
+    },
+    {
+      "id": "p-021359-lane-b",
+      "agent": "b-021359",
+      "role": "attention/KV",
+      "hypothesis": "Attention/KV is closed: the best case is the already-shipped b8 dense mirror, and b1's attention path has no recoverable time.",
+      "single_variable": "none constructed",
+      "expected_effect": "best lane case = shipped b8 mirror 1.0901 => index 1.0278 (1.0292 even with the prefill penalty removed); b1 attention+SDPA+KV <=2.6%; `_cache_view` 2100/2100 = 0 ms; prefill has block_tables=None (model_runner.py:509-511); KV store 117 MB ~= 4 ms of 876 ms TTFT",
+      "risk": "n/a",
+      "verdict": "closed (matches CLOSED_DOORS rows 1 and 8)"
+    },
+    {
+      "id": "p-021359-lane-c",
+      "agent": "c-021359",
+      "role": "linear/GEMM",
+      "hypothesis": "The b1 body stream is the only remaining large budget, but it is already at 48.8 GB/s against a 58.2 GB/s whole-array read of the same bytes.",
+      "single_variable": "none constructed",
+      "expected_effect": "b1 body 1.7616 GB at 48.8 vs 58.2 GB/s => 3.39 ms => 1.0184; b8 linear 129.6 GFLOP/s = 93% of the M=8 sgemm peak 139.2; best panel-width lever 1.0229-1.0257 (cap 1.026); prefill F.rms_norm 1.0066; the unrealisable triple gives 1.0488",
+      "risk": "n/a",
+      "verdict": "closed (best constructible 1.0257 < 1.03)"
+    },
+    {
+      "id": "p-021359-lane-d",
+      "agent": "d-021359",
+      "role": "memory/allocation",
+      "hypothesis": "The only realisable allocation-side variable is the per-layer dtype cast of the slot map, worth ~0.1 ms per case.",
+      "single_variable": "hoist `slot_mapping.to(torch.long)` (and the b8 `block_tables.to(torch.long)`) out of the 28-layer loop into one cast per step",
+      "expected_effect": "index 1.0014 (decode_b1 0.108 ms, b8 0.216 ms, prefill 0.108 ms); whole-lane optimistic ceiling 1.0020; `_to_device` verified a no-op (`b is a` True)",
+      "risk": "low but worthless: 1.0014 is far inside the 0.9694-1.0290 A/A band, so it cannot be booked as a move",
+      "verdict": "rejected as below the bar"
+    },
+    {
+      "id": "p-021359-lane-e",
+      "agent": "e-021359",
+      "role": "tokenizer/sampling",
+      "hypothesis": "The greedy path has 4 host reads in total; deleting the entire lane leaves the index inside the noise band.",
+      "single_variable": "none constructed",
+      "expected_effect": "whole lane deleted => index 1.0036 (sampler.py:51, :166, argmax :167, model_runner.py:763 .tolist())",
+      "risk": "n/a",
+      "verdict": "closed"
+    },
+    {
+      "id": "p-021359-lane-f",
+      "agent": "f-021359",
+      "role": "benchmark methodology",
+      "hypothesis": "The A/A envelope consumed by the evidence verifier is declared over 4 hand-listed draws (n=4) and asserts all_inside_frozen_bounds=true, while the archive holds many more same-sha draws and at least one of them falsifies that flag.",
+      "single_variable": "the population over which the A/A envelope and all_inside_frozen_bounds are computed: from the hand-listed draws in summary.json to every same-sha comparison.json under benchmarks/results/gates (deduped by run_id, frozen subdirs included, clean/dirty tagged)",
+      "expected_effect": "covers every same-sha draw instead of 4; re-bases A11's dispersion ceiling on the real null max 1.0316442 (from 1.0290214); replaces the unverified all_inside_frozen_bounds=true with a computed value. Not a perf variable: no gate byte, floor, --max-cv or --min-perf-index is touched",
+      "risk": "medium: the population definition (dedupe rule, protocol mixing rounds=2/3/4, clean vs dirty) is a judgment call, and a wrong n would replace one false statement in a released calibration artifact with another",
+      "tl_verification": "CONFIRMED in part. Independently re-derived: benchmarks/results/gates/111224/comparison.json has candidate.sha==baseline.sha, dirty=false, rounds=4, perf_index 1.0316442212805603 > envelope.max 1.0290213670611388, while post_freeze_same_sha.all_inside_frozen_bounds is true over n=4. But the population is NOT the 18 draws the proposal states: a recursive scan over gates/**/comparison.json finds 20 same-sha rows, 19 after deduping run_id aa-105009 (gates/105009 and gates/aa_calibration/gate_aa105009 are byte-identical), and the extra draws the proposal does not list (122003 1.0037, 113627 1.0017, 073009/aa 0.9949, 022341 0.9950, 023149 0.9891, 035008 0.9862) change n again. The one load-bearing finding stands, but landing a population number that the next scan contradicts would repeat the defect.",
+      "verdict": "deferred: real defect, but the population rule must be decided (and the n derived by the test, not asserted) before a released calibration artifact is rewritten"
+    },
+    {
+      "id": "p-021359-lane-g",
+      "agent": "g-021359",
+      "role": "correctness/tests",
+      "hypothesis": "The 证据 column of docs/CLOSED_DOORS.md is the archive's own index of which artifact holds a reading, and no arm re-derives it; rows 8/10/11 cite 110009.json for readings it cannot hold (the file is 618 bytes with no 812, no lane_summary and a null top-level b1_correction).",
+      "single_variable": "one citation-containment arm in scripts/check_evidence.py over the CLOSED_DOORS table cells",
+      "expected_effect": "3 cells redden and get repaired; the arm then re-derives every future cell instead of trusting it",
+      "risk": "low as scoped, but the arm's own resolution rule decides whether it fires at all",
+      "tl_verification": "REJECTED ON PREMISE. The document's own header (docs/CLOSED_DOORS.md:6) fixes the resolution rule: `115006` means benchmarks/results/gates/115006/no_gate.json and every other `NNNNNN` means benchmarks/ledger/NNNNNN.json. The proposal resolved 110009 to the gate dir (618 B) instead of the ledger row (6712 B), and benchmarks/ledger/110009.json DOES contain `_cache_view`, `0.0082` and `0.0177` -- i.e. the readings rows 8/10/11 cite it for. So the promised 3-finding negative control names an artifact the rows never pointed at: it would pass only by mis-resolving the path, which is the same 'pass on an absent input' defect the arm exists to catch. Row 8's cell is also already correct about 115006 (lane_summary.attention_kv.b1_correction holds the 812/812 string), so the repair set is at most one prose field-path (the bare 'b1_correction' at :66, which does resolve to null at top level). Also A118 is already the README-reference arm (scripts/check_evidence.py:28083), so the identifier was taken.",
+      "verdict": "rejected (premise falsified by the documented path resolution rule)"
+    },
+    {
+      "id": "p-021359-lane-h",
+      "agent": "h-021359",
+      "role": "release engineering",
+      "hypothesis": "A writing publish builds and rewrites GATE_REGISTRY.md/gate_registry.json and only *reports* invariant violations; it never checks that the newly derived unstable set still matches the tuple tests/test_gate_registry.py pins, so it can exit 0 on a tree whose own pin test is red.",
+      "single_variable": "a publish-time preflight: build the registry in memory, compare its derived unstable set (structural_g4 is False) against MEASURED_UNSTABLE read from tests/test_gate_registry.py, and refuse (exit 1, paste-ready tuple) before the two registry files are rewritten",
+      "expected_effect": "closes the 191509 failure mode (publish exited 0 while the pin test was red) for every future writing run; +0.28 s（实测：多一次 build_registry 0.281 s，pin 比对本身 2.35 ms；`--check` 下 0 s） on a non-TIMED path (0 s under --check); cannot move any measured number",
+      "risk": "low: it only adds a refusal on a path that is already allowed to refuse; fail-closed when the literal cannot be read; appending a no_gate row cannot trip it (structural_g4 null, not False)",
+      "tl_verification": "CONFIRMED. scripts/prelease_publish.py:1571 calls gate_registry.write_registry() then :1572 only says how many files were written; registry_blocks_publish (:387) judges the invariant, not the pin. gate_registry.write_registry (:358) rebuilds from the ledger and writes both files with no pin check. Derived vs pinned today: 31 == 31. A no_gate row lands as structural_g4=null / status=not_assessed (see 012114), so this cycle's own row cannot join the pinned set.",
+      "verdict": "APPROVED"
+    }
+  ],
+  "proposals": {
+    "filed": 8,
+    "approved": "p-021359-lane-h",
+    "record": [
+      "p-021359-lane-a",
+      "p-021359-lane-b",
+      "p-021359-lane-c",
+      "p-021359-lane-d",
+      "p-021359-lane-e",
+      "p-021359-lane-f",
+      "p-021359-lane-g",
+      "p-021359-lane-h"
+    ]
+  },
+  "tl_approval": "APPROVED:p-021359-lane-h",
+  "tl_note": "No perf variable clears 1.03 this round: the best independently reachable lever is lane C's panel width at 1.0229-1.0257 and the highest lane ceiling is lane B's already-shipped mirror at 1.0292, both below the bar, and lane D's one realisable variable is 1.0014 (inside the A/A band). The round therefore spends its single approved change on the defect with the largest blast radius and the smallest surface: a publish that rewrites the registry it has not checked against its own pin. Lane F's calibration defect is real (111224 = 1.0316 same-sha clean, outside the frozen envelope while all_inside_frozen_bounds says true) but its population rule is not settled, and lane G's premise was falsified by the document's own path-resolution rule."
+}

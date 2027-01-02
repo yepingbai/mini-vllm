@@ -1,0 +1,117 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "230802",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-230802-agent1",
+ "base_sha": "2ca4763cebb53c3ef8ced1256005d7442bfbd1b9",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是 `IncrementalDetokenizer.finalize()` 的 stop 搜索起点——已流出的匹配要越过、不许否决后面合法的更晚匹配；它没有构建任何可跑门禁的性能变量（门禁的 SamplingParams 不带 stop，该分支不执行）。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:230802-lane8-finalize-stop-shadow",
+ "tl_signoff": "SIGNED:230802",
+ "tl_approved": true,
+ "tl_proposal_id": "230802-lane8-finalize-stop-shadow",
+ "approved_proposal": {
+  "id": "230802-lane8-finalize-stop-shadow",
+  "lane": "lane8",
+  "title": "finalize(): search the stop cut at/after len(emitted) instead of vetoing the whole cut on an already-streamed leftmost match",
+  "verdict": "PATCH_READY"
+ },
+ "one_variable": "`IncrementalDetokenizer.finalize()` 的 stop 搜索起点：`_first_stop(text, floor)` → `_first_stop(text, max(floor, len(self.emitted)))`，否决条件 `if index >= 0 and index >= len(self.emitted):` 收回成 `if index >= 0:`；`_floor` / `_safe_prefix` / `_holdback` / `_commit` / `_emit` / `update()` 一律不动，`finished_by_stop` 只在切点确实落在 stop 串上时置位。",
+ "change_scope": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_finalize_stop_shadow.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/230802.json",
+  "benchmarks/results/gates/230802/no_gate.json",
+  "benchmarks/results/gates/230802/proposals.json",
+  "benchmarks/results/gates/230802/proposals_decision.json",
+  "benchmarks/results/gates/230802/pytest.json",
+  "benchmarks/results/gates/230802/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_finalize_stop_shadow.py"
+ ],
+ "proposals": {
+  "filed": [
+   "230802-lane1-attention-scale-threading",
+   "230802-lane2-no-reachable-panel-defect",
+   "230802-lane3-affinity-width-input",
+   "230802-lane4-scheduler-no-proposal",
+   "230802-lane5-no-t0-decode-defect",
+   "230802-lane6-no-cpu-kv-defect",
+   "230802-lane7-pytest-json-commit-identity-no-proposal",
+   "230802-lane8-finalize-stop-shadow"
+  ],
+  "lane_count": 8,
+  "approved": "230802-lane8-finalize-stop-shadow",
+  "record": "benchmarks/results/gates/230802/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：变量在 detokenizer 的 stop 分支，而 bench_gate.py:152/:256 与 make_golden.py:139 的 SamplingParams 都不带 stop、min_tokens 默认 0，该分支与 `finished_by_stop` 置位在所有门禁/精度路径上都不执行，token 值与逐位不变"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/230802/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/230802.json",
+  "benchmarks/results/gates/230802/no_gate.json",
+  "benchmarks/results/gates/230802/proposals.json",
+  "benchmarks/results/gates/230802/proposals_decision.json",
+  "benchmarks/results/gates/230802/pytest.json",
+  "benchmarks/results/gates/230802/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_finalize_stop_shadow.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/230802/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "183285e02faa49a58290af2744672a555e67c7cf",
+  "passed": 4638,
+  "failed": 0,
+  "duration_s": 1109.89,
+  "artifact": "benchmarks/results/gates/230802/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.329",
+ "runbook_heading": "cycle 230802 — 已经被流出去的 stop 不该「一票否决」后面合法的 stop：`finalize()` 的搜索起点要与 `update()` 同规（产品正确性轮，§7.328 的补漏）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/230802",
+ "notes": [
+  "8/8 车道提案落盘（lane2/lane4/lane5/lane6/lane7 各自明确判「没有值得做的变量」），批准恰好 1 条（lane8）。",
+  "裁决时钟 23:17:48；最后一份提案 mtime 23:16:46，8/8 全部早于裁决。",
+  "RED 3 failed 1 passed（3 条断言泄漏行为的新用例红；第 4 条反向护栏描述上一轮行为，补丁前后都绿）→ GREEN 21 passed（3 个 detokenizer 文件）；detokenizer 家族 9 个文件 64 passed；相邻 8 个读者文件 88 passed（17 个文件合计 152 passed）。",
+  "两条反例：stop=['ab','z']/min_tokens=5 由 'abcz' 变 'abc'；stop=['abcd','z']/min_tokens=10 由 'abcdxyz' 变 'abcdxy'；两条的 finished_by_stop 由 False 变 True（reason 由 length 变 stop，因为切点确实落在 stop 串上）。",
+  "全量套件 4638 passed, 1 warning in 1109.89s (0:18:29)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "本轮没有跑 run_gate.py，perf_index 记 1.0 表示「未测量」；mini_vllm/ 本轮改了一个 hunk",
+  "（detokenizer.py +7/−2），但 detokenizer 只在 generate() 里被构造，门禁计时走 step()。"
+ ],
+ "created_at": "2026-12-11T23:40:43+0800"
+}

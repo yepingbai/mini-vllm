@@ -1,0 +1,48 @@
+{
+ "cycle": "142553",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-142553-agent1",
+ "base_sha": "4fabecf",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's recorded command line must describe the config beside it",
+ "one_variable": "whether the command line a ledger row recorded in provenance.argv describes the same run as the config block beside it -- --reps vs config.reps, --rounds vs config.rounds, the presence of --accuracy vs config.accuracy, and config.rounds vs the number of stored round rows; 60 rows, 215 identities, 7 tests covering an agreeing row, a short round count, a wrong rep count, a missing accuracy flag, fewer stored rounds than promised, a row with no command line and the --flag=value form, no measurement",
+ "reason": "whether the command line a ledger row recorded in provenance.argv describes the same run as the config block beside it -- --reps vs config.reps, --rounds vs config.rounds, the presence of --accuracy vs config.accuracy, and config.rounds vs the number of stored round rows; 60 rows, 215 identities, 7 tests covering an agreeing row, a short round count, a wrong rep count, a missing accuracy flag, fewer stored rounds than promised, a row with no command line and the --flag=value form, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "142553-gate-command"
+  ],
+  "approved": "142553-gate-command",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/142553/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_command.py",
+  "benchmarks/results/gates/142553/proposals_decision.json",
+  "benchmarks/results/gates/142553/pytest.json",
+  "benchmarks/results/gates/142553/no_gate.json",
+  ".orchestrator/proposals/142553/",
+  "benchmarks/ledger/142553.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/142553/pytest.json",
+  "baseline": 1778,
+  "passed": 1785,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1785 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-142553-agent1 with the gate-command arm in place (1785 = 1778 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: the command line that produced every number in a gate had no arm comparing it with the config; 215 identities now agree, 0 drift."
+}

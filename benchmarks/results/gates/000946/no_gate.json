@@ -1,0 +1,58 @@
+{
+  "base_sha": "8053d8c994c6ff8a569b435bcc8a52f83cc0618d",
+  "branch": "bench-dev-improved-000946-agent1",
+  "changed_files": [
+    "benchmarks/ledger/000946.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/000946/no_gate.json",
+    "benchmarks/results/gates/000946/proposals.json",
+    "benchmarks/results/gates/000946/proposals_decision.json",
+    "benchmarks/results/gates/000946/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_step_fall.py"
+  ],
+  "cycle": "000946",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 638 条臂：线程放置 run 的 step 两侧水平必须真是下跌（000946，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement run's step.pre_mean against its step.post_mean -- a run that calls a split a fall while its pre side sits at or below its post side is a break -- so a run can no longer file a drop the levels on its two sides do not show",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "000946-p1",
+    "filed": [
+      "000946-p1"
+    ],
+    "record": "benchmarks/results/gates/000946/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a placement run files a step, the largest split it found, and alongside that split it files pre_mean and post_mean, the throughput it read on each side, plus largest_pct, a negative number that names the split a fall; a run whose pre-side level is at or below its post-side level files a fall that never happened, so a reader who trusts the sign of that step reads a rise at the very place the record says its worst drop sits, and every arm that leans on the sign of the step inherits the inversion. The round lands arm 638, _a_placement_run_states_its_step_as_a_fall_unbound, measured on the archive: 2 runs file both means and both state the pre side above the post side (17.286 over 17.0757 and 17.3299 over 17.2402), 0 breaks, no grandfather set. Arms 610-637 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows, the step's stated slip against the series, the step's probe number against the fall's start, the step's clock against the t_s of the probe it lands on and each side's mean against the probes of that side; this one reads the pre-side level against the post-side level, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 638 条臂：线程放置 run 的 step 两侧水平必须真是下跌（000946，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/000946/pytest.json",
+    "failed": 0,
+    "files": 673,
+    "passed": 10574
+  },
+  "timed_path_proof": "`git diff --stat` against base 8053d8c99 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

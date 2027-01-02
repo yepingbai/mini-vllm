@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "072606-p1",
+  "title": "回执批准的 id 是它自己清单里的一个"
+ },
+ "approved_proposal": "072606-p1",
+ "base_sha": "742ce360f5e79a86b9d4d29916ef26182f8c9483",
+ "branch": "bench-dev-improved-072606-agent1",
+ "cycle": "072606",
+ "decided_at": "2027-01-02T07:27:30+08:00",
+ "filed": [
+  "072606-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

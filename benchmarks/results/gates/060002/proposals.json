@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-060002-agent1",
+ "cycle": "060002",
+ "filed_at": "2026-12-30T06:00:58+08:00",
+ "proposals": [
+  {
+   "binds": 18,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 gate 记录里的 timed_path_evidence（18 份写它，检查器全文 0 处读这个字段），并量掉同族三个不成立的候选（tl_verdict 写的是 .orchestrator/tl/<id>.json 未跟踪路径；proposals_received 恒为 8 而只有 1 份提案数对得上；b8_baseline_tok_s 与 perf.decode_b8.baseline_tok_s 没有一份记录同时写），加第 603 条臂 `_a_timed_path_claim_that_carries_evidence_carries_a_word_unbound`：记录写了 timed_path_evidence 就必须是非空字符串；实测 18 份记录，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 602→603 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T06:00:58+08:00",
+   "filed_clock": "06:00:58",
+   "id": "060002-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "gate 记录里 timed_path_evidence 的写法 -> 它是不是一个非空字符串",
+   "title": "第 603 条臂：带证据的计时路径结论，证据得是一个词（060002，只读）",
+   "why": "读的人只取布尔、跳过句子，就信了一个空串；空证据占着讲理由的位置却什么也没回答。"
+  }
+ ],
+ "run_id": "060002"
+}

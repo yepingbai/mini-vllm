@@ -1,0 +1,62 @@
+{
+ "lane": "l3aliasmap",
+ "task": "complete aliasing map of the timed decode step and rank the bytes left on the table",
+ "verdict": "ADMISSIBLE",
+ "proposal": {
+  "id": "052240-l3",
+  "single_variable": "padded panel-column stride (pad 4 projections / pad 8 lm_head)",
+  "file": "mini_vllm/layers/linear.py",
+  "expected_ms_saved_b8": 9.5,
+  "expected_perf_index": 1.033,
+  "bit_exact": "050019: 16/16 in-situ tensor checks + 12/12 accuracy",
+  "regression_b1": 0.99827,
+  "confidence": "medium"
+ },
+ "measurements": {
+  "step_bytes_GiB": 2.6,
+  "weight_bytes_mib": 2273.5,
+  "weight_stream_wall_ms_at_67p5GBs": 35.32,
+  "alias_map": {
+   "qkv": {
+    "col_stride_B": 4096,
+    "cols_per_L1_set_now": 4096
+   },
+   "o": {
+    "col_stride_B": 8192,
+    "cols_per_L1_set_now": 1024
+   },
+   "gate_up": {
+    "col_stride_B": 4096,
+    "cols_per_L1_set_now": 6144
+   },
+   "down": {
+    "col_stride_B": 12288,
+    "cols_per_L1_set_now": 1024
+   },
+   "lm_head": {
+    "col_stride_B": 4096,
+    "cols_per_L1_set_now": 151936,
+    "panels": 4
+   },
+   "kv_mirror": "NOT alias-affected (read as one contiguous 528 KiB per-layer stream despite the 4096 B token stride)",
+   "paged_kv_gather": "not alias-affected",
+   "logits_and_epilogue": "contiguous, no alias"
+  },
+  "ranked_recoverable_ms": {
+   "lm_head": 4.1,
+   "gate_up": 2.5,
+   "qkv": 2.0,
+   "o": 1.2,
+   "down": 0.8,
+   "logits": 0.0,
+   "kv_mirror": 0.0
+  },
+  "occupancy_rule": "b = (pad*4) mod 64 -> columns per L1 set = 64/b; pad 1 -> 16, 2 -> 8, 4 -> 4, 8 -> 2, 12 -> 1.33, 16 -> 1",
+  "why_050019_is_monotone": "pad 4 already puts the 8-panel weights at 4 columns/set, inside the 8-way knee, so pad 8/16 buy no further de-alias and only add bytes (0.896/0.910/0.926). The head is the one stream whose knee is 2/set because its A is 32 KiB = the whole L1D, which is why pad 8 (0.761) beats pad 4 (0.805) there.",
+  "residual": "padded streams still run at ~38 GB/s against a 67.5 GB/s wall; that 22 ms residual is multi-stream DRAM efficiency, not aliasing, and no single-variable weight-layout change reaches it"
+ },
+ "why": "Every byte stream in the timed step is enumerated: 2273.5 MiB of bmm panel weights carry the alias tax, and the other 390 MiB (KV mirror, paged cache, logits, epilogue, embed) is contiguous with zero recoverable ms. The padded stride is the only alias lever left and is worth 8.6-10.5 ms derived; the L1 model reproduces both the 0.896/0.910/0.926 projection ordering and the head's 0.761/0.805/0.779.",
+ "confidence": "medium",
+ "cycle": "052240",
+ "run_id": "052240"
+}

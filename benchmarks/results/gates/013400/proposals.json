@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-013400-agent1",
+ "cycle": "013400",
+ "filed_at": "2026-12-25T01:34:40+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T01:34:40+08:00",
+   "id": "013400-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 5373,
+    "breaks": 0,
+    "detail": "5373 个带三读数与 kind 的 case（3582 tok_s + 1791 ttft）全部逐位可由自身两读数重算；live 臂只在台账行带 ratio 时才比对，行里没记 ratio 的轮没有臂重算"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "live-cycles-data.js cases[].ratio -> candidate/baseline（kind=tok_s）或 baseline/candidate（kind=ttft）",
+   "title": "看板每个 case 的 ratio 必须能从它自己的两个读数重算出来"
+  },
+  {
+   "filed_at": "2026-12-25T01:34:40+08:00",
+   "id": "013400-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 93,
+    "breaks": 0,
+    "detail": "93 块全部一致，但只是同一块三个字段的同义反复，判读价值不足，留作后续"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cycles[].accuracy.{exact,total,passed}",
+   "title": "accuracy 块里 exact==total 必须是 passed"
+  },
+  {
+   "filed_at": "2026-12-25T01:34:40+08:00",
+   "id": "013400-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1,
+    "breaks": 1,
+    "detail": "生成的时钟与台账时间戳混口径，只有 1 个样本，无法构成关系，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger-index.json generated_at -> 最后一行 created_at",
+   "title": "ledger-index 的 generated_at 必须晚于最后一轮"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "code_commit": "56c98ed3b0123f197fff2f3fa1059e4aa4c49c9d",
+ "claim": "The round's only code change is an audit arm in scripts/check_evidence.py plus its test module and the README counters that follow it. scripts/check_evidence.py is not a GATE_TIMED_ROOTS member: scripts/run_gate.py imports it only after decide() (scripts/run_gate.py:228), the runtime (mini_vllm/) never imports it, and benchmarks/bench_gate.py never imports it. The intersection of the round's changed files with the four timed roots is empty, so no gate was spent and no measurement is claimed.",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_certificate_identity.py"
+ ],
+ "diffstat": {
+  "cmd": "git diff --stat 3e48b87fb78a91ca053e9c2f58becb83a9d3a49a..HEAD",
+  "exit": 0,
+  "out": "README.md                                          |   4 +-\n scripts/check_evidence.py                          |  93 ++++++++++++-\n ...check_evidence_accuracy_certificate_identity.py | 147 +++++++++++++++++++++\n 3 files changed, 240 insertions(+), 4 deletions(-)"
+ },
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": {
+  "cmd": "git diff --name-only 3e48b87fb78a91ca053e9c2f58becb83a9d3a49a..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden",
+  "exit": 0,
+  "out": ""
+ },
+ "runtime_imports_scanner": {
+  "cmd": "git grep -rn check_evidence -- mini_vllm/",
+  "exit": 1,
+  "out": ""
+ },
+ "bench_gate_imports_scanner": {
+  "cmd": "git grep -n check_evidence -- benchmarks/bench_gate.py",
+  "exit": 1,
+  "out": ""
+ },
+ "run_gate_imports_scanner": {
+  "cmd": "git grep -n check_evidence -- scripts/run_gate.py",
+  "exit": 0,
+  "out": "scripts/run_gate.py:49:#: A15: the sentinel ``scripts/check_evidence.py`` honours while a gate dir holds\nscripts/run_gate.py:220:    ``scripts/check_evidence.py`` already decides what a leftover marker means\nscripts/run_gate.py:228:    import check_evidence\nscripts/run_gate.py:230:    return check_evidence"
+ },
+ "worktree_status_at_proof": {
+  "cmd": "git status --porcelain",
+  "exit": 0,
+  "out": "?? benchmarks/results/gates/123951/"
+ },
+ "record_artifacts_pending": [
+  "benchmarks/results/gates/123951/lane_p1.json",
+  "benchmarks/results/gates/123951/lane_p2.json",
+  "benchmarks/results/gates/123951/lane_p3.json",
+  "benchmarks/results/gates/123951/lane_p4.json",
+  "benchmarks/results/gates/123951/lane_p5.json",
+  "benchmarks/results/gates/123951/lane_p6.json",
+  "benchmarks/results/gates/123951/lane_p7.json",
+  "benchmarks/results/gates/123951/lane_p8.json",
+  "benchmarks/results/gates/123951/no_gate.json",
+  "benchmarks/results/gates/123951/proposals.json",
+  "benchmarks/results/gates/123951/proposals_decision.json",
+  "benchmarks/results/gates/123951/pytest.json",
+  "benchmarks/results/gates/123951/red_first_A329_certificate_identity.json",
+  "benchmarks/results/gates/123951/timed_path_proof.json"
+ ],
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_certificate_identity.py"
+ ],
+ "note": "Measured at the arm commit with this round's record artifacts still uncommitted (the git status snapshot above shows them as untracked). The proof is that the four timed roots are untouched -- not that the round is fast: the round's honest index is the parity value 1.0, because nothing on the measured path moved."
+}

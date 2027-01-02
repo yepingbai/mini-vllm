@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "230304-p1",
+  "title": "台账行写的 baseline.ref 必须是它自己那份 comparison 量的那条线",
+  "landed": {
+   "commit": "0107dc5cc",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_baseline_ref.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "cc851cf4ba9b4c9b5a1d51099bbf4ee2ccb6ecad",
+ "branch": "bench-dev-improved-230304-agent1",
+ "cycle": "230304",
+ "decided_at": "2026-12-24T23:05:30+08:00",
+ "filed": [
+  "230304-p1",
+  "230304-p2",
+  "230304-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "230304-p2",
+   "reason": "2 行有意钉住 sha/前一轮，常量关系被档案否证"
+  },
+  {
+   "id": "230304-p3",
+   "reason": "只是存在性检查，与既有 changed_files 存在性臂同形"
+  }
+ ],
+ "run_id": "230304",
+ "tl_approval": "APPROVED:230304-p1",
+ "tl_signoff": "APPROVED"
+}

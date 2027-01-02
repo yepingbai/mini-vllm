@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "042106",
+  "created_at": "2026-12-03T04:22:33+0800",
+  "branch": "bench-dev-improved-042106-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "APPROVED_ONE",
+  "tl_signoff": "APPROVED_ONE",
+  "decision": "rejected",
+  "reason": "No lane above the archive null; round charged to profiling decode_b1. The probe's instrumentation is invalid (leaf sum 155 ms vs 52 ms step) but the step-time gap survives: warm in-process b1 = 51.7 ms / 19.35 tok/s vs the gate's 15.4-15.9 tok/s, a 26% unexplained residual on the highest-leverage case.",
+  "notes": "Two instrumentation attempts recorded with their defects in benchmarks/results/gates/042106/decode_b1_profile.json; scripts kept alongside. Next build pre-registered in .orchestrator/prereg/042106.json: default-off per-phase counters inside ModelRunner.run, then the gate's exact b1 case. No code change, no version, branch kept, main untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/042106/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

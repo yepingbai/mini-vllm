@@ -1,0 +1,29 @@
+{
+  "run_id": "055202",
+  "kind": "no_gate",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-055202-agent1",
+  "base_sha": "99fe7f14",
+  "gate_run": false,
+  "reason": "tooling round: one reader arm in scripts/check_release_state.py plus its test module; no timed path read or written, so no perf claim is made and no gate is run",
+  "timed_path_untouched": {
+    "roots": [
+      "mini_vllm",
+      "benchmarks/bench_gate.py",
+      "scripts/run_gate.py",
+      "benchmarks/golden"
+    ],
+    "changed": []
+  },
+  "one_variable": "a twenty-third reader arm: a cycle the board plots must be the ledger row it names. No timed file is read or written.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

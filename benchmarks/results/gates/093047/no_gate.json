@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "093047",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-093047-agent1",
+  "base_sha": "97df37f92b50b52d1b79a7859040e1e72ea73fc4",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "no_gate: the approved variable is what the publisher declares, so nothing on the timed path moved and perf_index stays 1.0 by assumption rather than measurement. The rule landed last round -- a record's `changed_files` must declare what the round ships (RELEASE_STANDARD.md 10.1), and A317 exempts publish-rendered projections only when the record names them itself (check_evidence.py:19963) -- but the exemption was unreachable in practice: 085005 listed 16 paths and was told 9 were missing, all nine projections the publisher had just rendered from the ledger, and 091920 avoided that only by hand-listing 28 paths. `prelease_publish.py` now stamps `regenerated_artifacts_by_publish` into the round's own record from `git status` after steps 1-4 finish rendering, restricted to the three projection roots and the three registry/trend files. This round's own record states the 18 paths it authored while the publisher stamped the 9 projections it rewrote, so the two halves of the rule are now both machine-written. This cycle's scan cannot judge 093047 -- its ledger row is still untracked, so A317 counts it as the one unclassifiable record -- but it does show the other direction: 091920, which hand-listed 28 paths, is absent from the list, and the 10 pre-contract rows are still there. Next cycle's scan is the falsifiable half: 093047 must be covered with the 9 projection paths absent from its list. Seven new cases, red first -- the first six fail at the base commit with AttributeError because neither helper existed -- and 73 related prelease cases pass in the shipped tree. Collected count 5281 -> 5288, so README.md follows in the same refresh (A119 is an exact-equality ratchet). Seven lanes are filed and deferred: y2/y3 price the A183 laundering channel and its page-scoping exit, y4 records the unreachable landed sha, y5 the A119 ratchet, y6/y7 refuse to silence A57's 123 and A56's 69 historical findings, and y8 stays blocked on the counter-example convention. Crossing 1.03 still needs a structural change, and the fast lane (quantisation, bf16) is pinned shut by RELEASE_STANDARD.md:108.",
+  "failure_reasons": [],
+  "tl_approval": "APPROVED:093047-y1",
+  "tl_signoff": "REJECTED",
+  "tl_approved": true,
+  "tl_proposal_id": "093047-y1",
+  "approved_proposal": "093047-y1",
+  "one_variable": "Who declares the artifacts publication itself regenerates: whether a round has to hand-list the projections `prelease_publish.py` renders from the ledger, or the tool that rendered them states them in the record.",
+  "proposals": {
+    "filed": [
+      "093047-y1",
+      "093047-y2",
+      "093047-y3",
+      "093047-y4",
+      "093047-y5",
+      "093047-y6",
+      "093047-y7",
+      "093047-y8"
+    ],
+    "approved": "093047-y1",
+    "record": "benchmarks/results/gates/093047/proposals_decision.json"
+  },
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption: the edit is the publisher and its tests, so no throughput claim is made either way.",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/093047/timed_path_proof.json",
+  "changed_files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_stamp_regenerated_artifacts.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/093047.json",
+    "benchmarks/results/gates/093047/no_gate.json",
+    "benchmarks/results/gates/093047/proposals.json",
+    "benchmarks/results/gates/093047/proposals_decision.json",
+    "benchmarks/results/gates/093047/pytest.json",
+    "benchmarks/results/gates/093047/timed_path_proof.json",
+    "benchmarks/results/gates/093047/lane_p1.json",
+    "benchmarks/results/gates/093047/lane_p2.json",
+    "benchmarks/results/gates/093047/lane_p3.json",
+    "benchmarks/results/gates/093047/lane_p4.json",
+    "benchmarks/results/gates/093047/lane_p5.json",
+    "benchmarks/results/gates/093047/lane_p6.json",
+    "benchmarks/results/gates/093047/lane_p7.json",
+    "benchmarks/results/gates/093047/lane_p8.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/093047/pytest.json",
+    "passed": 73,
+    "failed": 0,
+    "suite": [
+      "tests/test_prelease_stamp_regenerated_artifacts.py",
+      "tests/test_prelease_publish_run_tree.py",
+      "tests/test_prelease_check.py",
+      "tests/test_prelease_stamp_atomic_write.py"
+    ]
+  },
+  "probe_dir": null,
+  "note": "Publisher round: no gate, no accuracy run, B8 reused from v011. The ten projections publish rewrites are deliberately not listed here -- `regenerated_artifacts_by_publish` is what declares them, stamped by the tool that wrote them.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

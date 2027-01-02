@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-064322-agent1",
+ "cycle": "064322",
+ "filed_at": "2026-12-29T07:05:36+08:00",
+ "proposals": [
+  {
+   "binds": 147,
+   "breaks": 0,
+   "detail": "本轮实测 147 份 no_gate/gate 回执的 test_suite.artifact 能解析到树里的 pytest.json、两侧都把 files 写成计数，逐份比对相等（0 破）；旁边的臂比 passed/failed/errors/skipped/baseline 五项，独独把 files 漏在名单外",
+   "filed_at": "2026-12-29T07:05:36+08:00",
+   "filed_clock": "07:05:36",
+   "id": "064322-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "147 份两侧都有 files 计数、全部相等、不要任何在案表，而“回执自报的文件数就是被引套件的文件数”这层没有臂读着",
+   "rel": "no_gate.json/gate.json 的 test_suite.files -> 被引 pytest.json 的 files",
+   "title": "回执自报的套件文件数就是它引用的那份套件记录里的文件数",
+   "why": "回执自报的文件数就是下一轮读作“我之前的切片”的那个数：少报一份，下一轮看起来就比实际长得更多，而 descriptions 里每一项都对得上。"
+  },
+  {
+   "binds": 7,
+   "breaks": 0,
+   "detail": "本轮实测 7 份回执同时把 test_suite.new_tests 写成计数、被引套件也写了，7 份相等（0 破），但只有 7 份、样本太小，立不住一条不变式",
+   "filed_at": "2026-12-29T07:05:36+08:00",
+   "filed_clock": "07:05:36",
+   "id": "064322-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只有 7 份两侧都有 new_tests 计数（0 破），样本太小",
+   "rel": "no_gate.json 的 test_suite.new_tests -> 被引 pytest.json 的 new_tests",
+   "title": "回执自报的新增用例数就是套件记录里的那个",
+   "why": "新增用例数是本轮唯一“套件长了多少”的凭据。"
+  },
+  {
+   "binds": 775,
+   "breaks": 1,
+   "detail": "本轮实测 775 条提案自报的 files 都是仓库内相对路径，1 条约外（绝对路径或含 ..），成不了不变式",
+   "filed_at": "2026-12-29T07:05:36+08:00",
+   "filed_clock": "07:05:36",
+   "id": "064322-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "775 条里 1 条是绝对路径/带 ..，要一张 1 行的在案表",
+   "rel": "proposals[].files[] -> 仓库内相对路径",
+   "title": "提案里的文件都是仓库内相对路径",
+   "why": "绝对路径把某一台机器的家目录写进证据。"
+  },
+  {
+   "binds": 1356,
+   "breaks": 2,
+   "detail": "本轮实测 1356 份 pytest.json 的 command 里含 pytest 这个词，2 份不含（早期是别的写法），成不了不变式",
+   "filed_at": "2026-12-29T07:05:36+08:00",
+   "filed_clock": "07:05:36",
+   "id": "064322-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1356 份里 2 份 command 不含 pytest（早期写法不同），要一张 2 行的在案表",
+   "rel": "pytest.json 的 command -> 一条 pytest 调用",
+   "title": "套件记录的命令是一条 pytest 调用",
+   "why": "command 是重跑这套用例的唯一入口。"
+  },
+  {
+   "binds": 1847,
+   "breaks": 0,
+   "detail": "本轮实测 1847 份 no_gate.json 的 kind 都是 no_gate（0 破），但这条已由 31779 的 _artifact_kind_unbound 读着",
+   "filed_at": "2026-12-29T07:05:36+08:00",
+   "filed_clock": "07:05:36",
+   "id": "064322-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1847 份 0 破，但 kind 对文件名的对应已由 31779 的臂读着",
+   "rel": "no_gate.json 的 kind -> 它自己的文件名",
+   "title": "回执的 kind 就是它自己的文件名",
+   "why": "按 kind 分派的读者会读错文件。"
+  }
+ ],
+ "run_id": "064322"
+}

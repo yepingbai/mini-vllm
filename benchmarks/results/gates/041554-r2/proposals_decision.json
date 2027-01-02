@@ -1,0 +1,38 @@
+{
+ "run_id": "041554-r2",
+ "cycle": "041554-r2",
+ "branch": "bench-dev-improved-041554-r2-agent1",
+ "base_sha": "1980132afa1e59fe64b1e06cae2204da06ddad4b",
+ "filed": [
+  "041554-r2-p1",
+  "041554-r2-p2",
+  "041554-r2-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "041554-r2-p1",
+  "title": "循环 Prompt 的步骤号必须 1..N 不留空号，正文才能按号引用",
+  "landed": {
+   "commit": "c7305213",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_prompt_step_numbering.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "041554-r2-p2",
+   "reason": "读法被自己的测量否掉：档案 1052 条提案里 lane 有 152 种取值（`lane1`…`lane8`、`w1`…`w8`、整句中文描述），lane 是自由文本而不是 TEAM_PROTOCOL 的角色名，一一对应关系在档案里不成立，不占名额"
+  },
+  {
+   "id": "041554-r2-p3",
+   "reason": "读法被自己的测量否掉：runbook 里 94 处「第 N 步」最大到 123，指的是别的页面的步骤（门禁流程、复盘步骤、施工步骤），不是 Prompt 的 11 步；把「第 N 步」当 Prompt 步号读会 36 处越界，关系不成立，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:041554-r2-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T04:18:35+08:00"
+}

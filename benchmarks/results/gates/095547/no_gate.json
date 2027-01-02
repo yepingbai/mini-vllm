@@ -1,0 +1,57 @@
+{
+  "cycle": "095547",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "reason": "NO GATE SPENT AND NO PERF VARIABLE ATTEMPTED - the round is the tool supplement TEAM_PROTOCOL.md:143 allows. scripts/record_ledger.py printed its pin hint as two citations, and only one of them was read from disk: the instruction line cites the MEASURED_UNSTABLE tuple's closer via pin_close_line (because the tuple grows, a constant 'would rot into a hint that points at the wrong place', its own docstring), while the provenance line spelled a frozen ':265' for `assert unstable == list(MEASURED_UNSTABLE)` -- the line below the tuple, which moves down by one for every appended member. The new pin_assert_line reads it (:265 today, :266 after one append), and the found/not-found split is pinned: an unreadable assertion cites the file with no line number rather than a stale one. The test asserts TWO different numbers (assertion line 9, closer line 4 in a fake pin), so the old literal cannot satisfy it: putting ':265' back leaves 1 failed / 13 passed, restoring the read leaves 14 passed.",
+  "cycle_note": "DECLINED ON PURPOSE, AND IT WAS THE CYCLE'S PREMISE: the pin-hint --out-dir suppression (third filing) was executed instead of reasoned about this time, in a scratch mirror, and the guard plus main() passing out.parent gives 3 failed / 11 passed -- :123 (hint == '' where the literal is asserted), :194 (the contradiction warning vanishes because the guard sits above the metrics branch) and :207 (--dry-run silent). Guard added but main() unwired: 13/13 pass, so all the breakage is the wiring. Guard moved below the metrics branch: 2 failed / 12 passed. The reason is structural, not incidental: every CLI test writes to --out-dir tmp_path/ledger ON PURPOSE, because that is how the hint is observed without touching the archive, so suppressing outside benchmarks/ledger deletes the only end-to-end coverage of the main() -> print path. The honest fix is a copied-mini-repo test (l6e2e specified one that seeds its own pin and ledger under tmp_path) plus the guard -- more than six minutes. ALSO REFUTED: the claim that prelease_publish.py:1647 was the pattern to mirror. It scopes a *refusal* (skip the early stale-pin check for a fabricated ledger) and defers to the unscoped write-time check at :1807; it does not scope advisory output. FILED NOT LANDED: benchmarks/make_trend.py:219 indexes entry.get('created_at','')[:19], so a present-but-null created_at raises TypeError and leaves a half-rendered out-dir with no PERF_TREND.md (prelease_publish --check then crashes instead of refusing); one-line fix, matching :34 and :182 which already do it correctly.",
+  "perf_index": 1.0,
+  "timed_path_untouched": true,
+  "changed_files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_pin_hint.py",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/095547.json",
+    "benchmarks/results/gates/095547/no_gate.json",
+    "benchmarks/results/gates/095547/proposals.json",
+    "benchmarks/results/gates/095547/proposals_decision.json",
+    "benchmarks/results/gates/095547/pytest.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/DASHBOARD.md"
+  ],
+  "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_record_ledger_pin_hint.py tests/test_record_ledger_atomic.py tests/test_record_ledger_provenance_marker.py tests/test_ledger_g2_gate.py tests/test_gate_registry.py -> 76 passed in 4.69s",
+  "accuracy": {
+    "gate_invoked": false,
+    "why": "no engine code changed; no model path touched, so accuracy is not a property of this round"
+  },
+  "proposals": {
+    "dispatched": 8,
+    "submitted": 8,
+    "filed": [
+      "l1spec",
+      "l2tests",
+      "l3risk",
+      "l5mirror",
+      "l6e2e",
+      "l8alt",
+      "lead-assertline"
+    ],
+    "approved": "lead-assertline"
+  },
+  "approved_proposal": "lead-assertline",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

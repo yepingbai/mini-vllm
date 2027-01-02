@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "run_id": "110009",
+  "created_at": "2026-11-30T11:03:13+0800",
+  "branch": "bench-dev-improved-110009-agent1",
+  "proposal_id": "none-8of8-abstain",
+  "agent": "agent1",
+  "tl_approval": "REJECTED:none (no proposal reached the bar)",
+  "tl_signoff": "REJECTED:110009",
+  "decision": "rejected",
+  "reason": "no approved proposal: all 8 lanes abstained with measured ceilings below the 1.03 bar, so no construction was authorized and no gate was burned. Cycle deliverable instead: the gate's own noise calibration was wrong in the docs - the A/A value 1.007 is the low draw of four identical-code runs spanning 0.9695-1.0290, so the 1.03 acceptance line sits at the MEDIAN of the null distribution.",
+  "notes": "Lane ceilings this round, all against measured walls, none of them hopeful: (1) gemm-linear - b8 linear is 72.1 ms of the 110.88 ms step (65%) at 33.0 GB/s effective vs the 62.7 GB/s read wall, a 1.90x gap, and the cause is named in code: torch.bmm has no transpose flag, so the [C,K,N/C] B-operand is repacked on every call (linear.py:79 view). The efficiency is identical at P=8 body (53.29 ms/33.0 GB/s, 1.76 GB) and P=4 head (18.82 ms/33.1 GB/s, 0.62 GB), which rules out panel count and panel re-read. But the two available edits are already spent: P8->P32 at rows==8 gives 5.65 ms = 5.1% of the step (b8 1.054, index 1.018) and IS 084008 (rejected at 1.019); contiguous packed panels give 8.4% of the step (index ~1.025) but cost +2.38 GB resident (halves the KV budget) and were TL-rejected in 061009; skipping panels at M=8 is a 2x regression. (2) attn-kv - b8 gather is 4.17 ms at 63.3 GB/s vs a 62.7 GB/s wall, b8 SDPA 4.19 vs a 4.21 ms wall, and the no-gather ceiling 1.006 bounds every gather edit; the only byte defect left (block-granularity over-read, 160 gathered vs 143 needed at gate block_size=32) is worth 0.45% of the step and is rejected proposal 053005; b1 has no gather and its SDPA is 3.45% of the step but 33 MB/62.7 GB/s = 0.53 ms floor caps any conceivable win at 2.6%, under the bar. (3) runtime - decode is not bandwidth-shaped at all: 2.384 GB/110.88 ms = 21.5 GB/s (34% of wall) at b8 vs 38.8 GB/s (62%) at b1, with cpu_util a flat 8.00/32 in both, i.e. the marginal 7 sequences cost +49 ms and carry zero extra weight bytes. NUMA is single-node (node0, cpus 0-31) so 0%; 8T sgemm 476-540 GFLOPS is 54-61% of the 882.9 GFLOPS 16T figure, above the ~30% ceiling of four SMT-packed cores, so the 8 threads already land on 8 distinct physical cores and pinning can only reproduce that, 0%; per-step allocations total ~450 B = 0.03%; THP 1.0253 and torch.compile 1.006-1.009 already measured. The residual (small-op/parallel-region wake overhead) is an environment variable, not a repo single variable, and belongs to the attention lane. (4) prefill-sched - measured host path is 0.0082-0.0117 ms schedule + 0.0177-0.0280 ms postprocess per step (0.015% of a b8 step); deleting 100% of schedule+postprocess+all decode input prep yields index 1.0034; chunked prefill cannot fire (max_num_batched_tokens=16384 vs 512 tokens), continuous batching cannot bind (max_num_seqs=512 vs 8), prefix cache is forced off by the gate, and preemption is 0 in every archived run. (5) decode-sampling - the whole lane (head de-interleave copy 0.16 ms, logits.float <=0.12 ms, greedy argmax <=0.3 ms, prepare_* 0.06-0.15 ms) is <=1.0 ms = 0.9% at b8 and ~0.15 ms at b1; the 622 MB head read that dominates fixed per-step cost is inside the panel bmm and unavoidable because greedy argmax must scan all 151,936 rows. (6) memory-capacity - a monotone free list WOULD make the lone b1 sequence allocate ascending blocks again and deterministically re-enable _cache_view, but the copy it removes is 33-37 MB/step = 0.585-0.760 ms against a 67-78 ms ITL = 0.9-1.2%, i.e. index ~1.002, inside the +-2.5% 4-round b1 CI; and v007's 1.0681 b1 cannot be credited to the view at all - commit 622c4159 bundles _cache_view WITH the _store_kvcache_torch index_copy_ mask-elision, which runs every layer of every step independently of allocation, so v007 was a two-variable stack. Correctness tidy-up, not a gate cycle. (7) api-server - provably unreachable: bench_gate.py:143-192 times LLMEngine.step() in-process and decode_tok_s is max-min over engine-emitted token timestamps, so HTTP/SSE/asyncio/serialization cancel by construction; mini_vllm/server is never imported by the gate (run_gate launches benchmarks/bench_gate.py --serve, not server/cli.py). (8) verification - THIS IS THE CYCLE'S REAL RESULT. The 'A/A perf_index=1.007' in docs/SCHEDULED_CYCLE_PROMPT.md and docs/RELEASE_STANDARD.md traces to /tmp/gate_aa4/comparison.json, an uncommitted A/A on dc5e8a2 (01:30, decode_b1 measured first, b1 throughput ~1/2.7 of today's). Gather the four surviving identical-code runs and the null is NOT 1.007: gate_aa 0.9695 (b2533b0, 3 rounds, b8 0.9013!), gate_aa3 1.0189 (75c9800, 2 rounds), gate_aa4 1.0074 (dc5e8a2, 4 rounds), 105009 1.0290 (04e20bd, 4 rounds). All four now archived with raw data under benchmarks/results/gates/aa_calibration/ plus summary.json. The 1.03 acceptance bar therefore sits at the MEDIAN of the null distribution, not 2.3 pp above it: a 1.02 reading is noise, and any <=3% single-variable change is un-adjudicable until the estimator is fixed. I corrected the two docs in this commit - the 1.03 threshold, the sentinel policy and the CV rule are UNCHANGED, only the calibration constant and its citation changed, and the wording is flagged here for TL/human review. Standing recommendation for a human-signed harness round (run_gate.py, protected): per round measure BOTH orders per case (8 processes, halves flipped) so each side holds the same role multiset; aggregate as the geomean of per-round ratios instead of the pooled 8-process median at run_gate.py:313-319; publish the order contrast a and fail when a>1.05; and write round/slot/side/t_start into raw.json. Cost measured from 105009: 122 s of process wall inside 244 s, so both-order rounds=4 is ~366 s, still inside a 10-min cycle. No code change to mini_vllm/, no merge, no version snapshot; branch retained at 7b75e36; main untouched (882232a).",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no approved proposal: 8/8 abstain (ceilings 1.000-1.018)"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

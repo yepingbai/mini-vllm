@@ -1,0 +1,32 @@
+{
+  "run_id": "095412",
+  "agent": "agent1",
+  "base_sha": "782193b22e2186897c20fd1402a9344e8ee24331",
+  "proposals": [
+    {
+      "id": "095412-reader-bundle-bar",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle must state the bar its own trend page draws",
+      "why": "manifest.json records the gate bar and trend.json plots against one, and no arm compares them, so a page could be drawn against a threshold its release never held and the chain could drift between bars",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_states_the_bar_its_trend_page_plots.py"
+      ]
+    },
+    {
+      "id": "095412-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "095412-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

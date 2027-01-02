@@ -1,0 +1,27 @@
+{
+ "run_id": "140640",
+ "scope_file": "/tmp/scope140640.txt",
+ "files": 203,
+ "command": "python -m pytest $(cat /tmp/scope140640.txt) -q",
+ "baseline": {
+  "passed": 3054
+ },
+ "predicted": {
+  "passed": 3075
+ },
+ "passed": 3075,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (202 files, 3054) plus the new module (+21).",
+ "published": {
+  "final_head": "a2b25f8415698a1c8b6998e200cabe10f59b5839",
+  "final_tree": "45c4636416fb933559b70a60a99b75f76d9bf5f0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-140640-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

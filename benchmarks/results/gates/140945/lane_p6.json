@@ -1,0 +1,28 @@
+{
+ "id": "140945-r6",
+ "lane": "required-vs-available",
+ "kind": "no_admissible",
+ "variable": null,
+ "measurements": {
+  "one_case_needed": 1.0927,
+  "two_case_needed": 1.0453,
+  "three_case_needed": 1.03,
+  "mde90_rounds4": 1.0507,
+  "power_at_bar_rounds4": 0.5,
+  "power_at_1.0453_rounds4": 0.81,
+  "drift_floor": 1.0321,
+  "power_at_1.0303_infinite_rounds": 0.61
+ },
+ "bound": "Because perf_index is the cbrt of three case ratios (docs/RELEASE_STANDARD.md:248-251, scripts/run_gate.py:418) against a fixed 1.03 bar (:255, run_gate.py:117/421), a lone case must deliver 1.0927 (=1.03^3, a -8.49% time cut) or two cases 1.0453; and with the archived A/A null (sd 1.75pp on the 4-round estimator, MDE90 1.0507, power at the bar 0.500, per-round geomean sd 1.26pp, drift-floor MDE90 1.0321 at n=infinity) a bar-sized 1.0303 is certified only ~0.50 of the time at rounds=4 and can never reach 80% at any finite rounds, since a true 1.0453 reaches 0.81 at rounds=4 (0.776 at 3, 0.809 at 4) but 1.0303 caps at ~0.61 even with infinite rounds.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Corrects the framing used by earlier rounds: 0.500 is the power at the BAR (1.0303), not the power at the smallest certifiable effect. A true 1.0453 is certified 81% of the time at rounds=4, so the practical target is 1.0453+, and even that leaves a 19% false-negative rate.",
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:248-251",
+  "docs/RELEASE_STANDARD.md:255",
+  "scripts/run_gate.py:117",
+  "scripts/run_gate.py:418",
+  "scripts/run_gate.py:421",
+  "docs/CYCLE_RUNBOOK.md:48367",
+  "docs/CYCLE_RUNBOOK.md:48428-48433"
+ ]
+}

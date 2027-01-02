@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "203040",
+    "id": "stop-id-trim-gated-on-reason",
+    "note": "文档记录：停止 token id 的裁剪被 reason 门控（length 时不裁、标记文本照发），停止字符串的裁剪没有门（还会把 reason 翻成 stop）；同一批 7 个 token 上，id+max_tokens=7 返回 41 字符含 ' press' 且 reason=length，id+max_tokens=11 返回 35 字符且 reason=stop，字符串+max_tokens=7 返回 35 字符且 reason=stop；eos 在 skip_special_tokens=False 下会把 <|im_end|> 发给客户端；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

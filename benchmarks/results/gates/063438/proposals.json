@@ -1,0 +1,122 @@
+{
+ "schema_version": 1,
+ "cycle": "063438",
+ "filed_lanes": "[{\"lane\": \"laneA\", \"id\": \"laneA-063438-sched-decode-fastpath\", \"title\": \"解码稳态（waiting 为空）时 Scheduler._schedule 的全部可删工作只有 0.0123–0.0194 ms/step（同进程实测，gate 口径 8 线程 + 前缀缓存关），占 decode step 的 0.018–0.022%；因此『waiting 为空时直接跳 _schedule_decode，跳过 _requeue_unaccounted 扫描、streak 守卫与 prefill 准入循环』这一单变量的收益上界（= schedule_ms 100% 删除且 postprocess 一分不减）只有 r_b1 ≤ 1.000223、r_b8 ≤ 1.000182、perf_index ≤ 1.000135，不可能接近 1.03。本提案 gate_required:false，用途是给 scheduler/batching lane 一条可复算的关闭线：连非 forward 全删（schedule+postprocess，实测总占比 0.050–0.055%）也只有 perf_index ≤ 1.00035。\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneA/proposal.json\", \"filed_clock\": \"06:42:24\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneB\", \"id\": \"laneB-063438-mirror-head-major\", \"title\": \"The b>=2 decode read is already zero-copy through the bounded dense mirror, but the mirror stores [rows, stride, H_kv, D], so _naive_decode hands SDPA a k/v operand whose L stride is H_kv*D (attention.py:348-349). SDPA pays for that stride every layer. Storing the mirror head-major ([rows, H_kv, stride, D]) makes the same zero-copy slice born-contiguous for SDPA, and the re-layout is paid on the 1 token each sequence writes per layer (store side), not on all L tokens (read side) -- a factor L/1 = 136 cheaper than the variable §7.365.E measured and rejected.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneB/proposal.json\", \"filed_clock\": \"06:40:45\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneC\", \"id\": \"laneC-063438-rows-aware-head-panels\", \"title\": \"The decode panel count for the 622 MB LM head is chosen from weight size alone (_BMM_PANELS_LARGE=4 for numel>=64M, linear.py:46-63) and the plan cache is keyed on (data_ptr, bias is None) with no rows term (linear.py:109-113), so M=1 pays the M>=2 panel layout. Same-process paired probe (8 threads, fp32, identical bytes 622.33 MB, interleaved order, min of 6): M=1 4 panels 11.57 ms (53.8 GB/s) vs 8 panels 9.31 ms (66.8 GB/s) = -2.26 ms; a second run 13.78 -> 11.08 = -2.70 ms, and 8 panels sits 0.24 ms off the same-bytes pure-read floor (9.07 ms, 68.6 GB/s). 8 panels wins at M=1-2 but loses 1.5x at M=8 (4p 19.34 ms / 32.2 GB/s vs 8p 29.67 ms / 21.0 GB/s), so the existing comment '8 panels of 78 MB reach only ~34 GB/s' (linear.py:40-46) is a rows>=2 measurement generalised to all rows. Making the panel count a function of rows as well as weight size recovers the M=1 gap without touching the M=8 layout.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneC/proposal.json\", \"filed_clock\": \"06:40:46\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneD\", \"id\": \"laneD-063438-prefill-alloc-ceiling\", \"title\": \"The only allocation-side work left in prefill is metadata/allocation bookkeeping that is smaller than round-off. Counted (not guessed) on a 1-layer M=512 trace of the real Qwen3-0.6B geometry at 16 threads: 94 tensor allocations and 179.3 MB of churn per decoder layer, i.e. 2632 allocations and 5.0 GB per prefill step (torch.profiler profile_memory, laneD/alloc_count.py). Every one of those allocations costs ~2.7 us regardless of size (2.68 us for [512], 2.71 us for [512,6144], 2.75 us for [16,512,512]), so the whole 94-allocation layer mix is 267.0 us of pure allocator time, times 28 layers = 7.5 ms of the measured 874.4 ms prefill = 0.85%. Two consequences: (a) the largest buildable single variable in this lane, deleting the three per-layer metadata round-trips in _naive_prefill (2.04 us/layer -> 57 us/step), is 0.0065% of prefill; (b) even the physically impossible variable 'every allocation in prefill is free' is 0.85% of prefill. Both are far under the 3% bar, so this lane defers with arithmetic instead of filing a variable.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneD/proposal.json\", \"filed_clock\": \"06:41:43\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneE\", \"id\": \"laneE-063438-unparseable-threads-refusal\", \"title\": \"§7.365.G#2 is real, but it lives one function away from where the queue text points. The write-side positive-integer guard landed in 015712 (`c3d0c2ec`) at scripts/version_snapshot.py:661-669 and already refuses threads 0 / -1 (and bool) on the FINAL contract value; that half is done. The residue is upstream in `_contract`: line 358 does `threads = _num(config.get(\\\"threads\\\"))` and 359-360 copy only `if threads is not None`, so a row whose `config.threads` is present but unparseable falls through to the literal 8 at :351 -- and the :661 guard then sees 8, which is a legal positive int, and passes. Probed in memory (read-only): {'threads': 'eight'} -> 8, '' -> 8, null -> 8, [8] -> 8, while {'config': {}} and a config with no threads key also -> 8 (the path v001-v007 depend on). So the bundle silently freezes \\\"8 threads\\\" for a run that stated something else, and a version directory is never rewritten. `_contract` must keep 'absent -> 8' and stop applying it to 'present but unparseable'.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneE/proposal.json\", \"filed_clock\": \"06:39:17\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"laneF\", \"id\": \"laneF-063438-a316-config-threads-positive-int\", \"title\": \"A ledger row whose config.threads is present-but-not-a-positive-integer is a machine-claim that cannot be a thread count: bool True/False (bool is an int subclass, so a naive isinstance(t, int) accepts it), 0 and -1, a string \\\"8\\\", or a float 8.0 all survive today's checker untouched because A20 only compares contract.threads against config.threads (both garbage -> equal), A13 only coerces _a13_float when present, and nothing asserts the type/positivity of the field itself. So a row that says 8 threads is indistinguishable from one that says true threads, and a grep of the archive today returns 0 such rows (1195 rows read, 70 config objects, 70 threads keys, all int, positive) -- the debt can only be incurred by a future writer, so it is WARN (A315 precedent), not ERROR.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneF/proposal.json\", \"filed_clock\": \"06:39:19\", \"gate_required\": false, \"verdict\": \"APPROVED\"}, {\"lane\": \"laneG\", \"id\": \"laneG-063438-a198-message-names-span-owner\", \"title\": \"The A198 flag branch judges a flag against the parser its own inline span names (scripts/check_evidence.py:17608-17613) but then prints the line's FIRST cited script (the `name` bound at :17593), so on a cross-parser line the WARN says `for scripts/run_gate.py` about a flag that was actually rejected by scripts/check_evidence.py. Naming the owner in the message makes the text true without touching the predicate, the counters, or the arm's coverage; the three --no-prefix-cache residual rows (:23367, :33744, :33837) each cite only scripts/run_gate.py, so their text is unchanged and the archive delta is zero.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneG/proposal.json\", \"filed_clock\": \"06:39:10\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"laneH\", \"id\": \"laneH-063438-audit-051401-publish-evidence\", \"title\": \"cycle 051401 已发布的证据（M2 账本行 1195、no_gate.json、pytest.json published 块、§7.365 与 §7.365.L 正文）在只读复核下逐条自洽：账本行与门禁收据的 decision/kind/perf_index/failure_reasons/one_variable 同值，published 块盖的是套件实跑的 6a822050 那棵树（8c0ffb39）而不是发布提交 a3d97a02（feb88ca7），16 文件 +762/−35、ahead 2292、普查 1195/70/66/66/4、WARNINGS 491、2292-vs-2293 的推送顺序全部可复现，因此没有任何需要改动的代码或文档。\", \"filed_at\": \"/data/home/lucasbai/dsh_output/063438/laneH/proposal.json\", \"filed_clock\": \"06:40:55\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}]",
+ "filed": "[\"laneA\", \"laneB\", \"laneC\", \"laneD\", \"laneE\", \"laneF\", \"laneG\", \"laneH\"]",
+ "lane_count": 8,
+ "not_filed": "[]",
+ "late_filed": "[]",
+ "filed_after_decision": "[]",
+ "approved": "laneF-063438-a316-config-threads-positive-int",
+ "approved_lane": "laneF",
+ "record": "每份提案的完整 JSON 在 /data/home/lucasbai/dsh_output/063438/<lane>/proposal.json；本文件只留 id、单变量与裁决。",
+ "note": "8 个只读 worker 各写 1 份，全部早于裁决（最晚 06:42:24，裁决 06:54:04）；TL 只批 1 个。",
+ "proposals": {
+  "laneA": {
+   "lane": "laneA",
+   "id": "laneA-063438-sched-decode-fastpath",
+   "title": "解码稳态（waiting 为空）时 Scheduler._schedule 的全部可删工作只有 0.0123–0.0194 ms/step（同进程实测，gate 口径 8 线程 + 前缀缓存关），占 decode step 的 0.018–0.022%；因此『waiting 为空时直接跳 _schedule_decode，跳过 _requeue_unaccounted 扫描、streak 守卫与 prefill 准入循环』这一单变量的收益上界（= schedule_ms 100% 删除且 postprocess 一分不减）只有 r_b1 ≤ 1.000223、r_b8 ≤ 1.000182、perf_index ≤ 1.000135，不可能接近 1.03。本提案 gate_required:false，用途是给 scheduler/batching lane 一条可复算的关闭线：连非 forward 全删（schedule+postprocess，实测总占比 0.050–0.055%）也只有 perf_index ≤ 1.00035。",
+   "single_variable": "解码稳态快速路径：当 self.waiting 为空时 Scheduler._schedule 直接返回 _schedule_decode()，跳过 _requeue_unaccounted()、prefill-only streak 守卫与 prefill 准入 while 循环（mini_vllm/engine/scheduler.py:76-131）",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneA/proposal.json",
+   "filed_clock": "06:42:24",
+   "not_approved_why": "它用引擎自己的 trace 钩子按 gate 口径（8 线程、前缀缓存关、max_num_seqs=16 / 2048 tokens / block 32 / 256 blocks / eager）实测了调度层：decode_b1 step 中位 56.8–57.6 ms 里 schedule_ms 只有 0.0123–0.0127 ms（2.2e-4），decode_b8 106.5 ms 里 0.0193–0.0194 ms（1.8e-4）。即使把 schedule_ms **100% 删掉**，r_b1 ≤1.000223、r_b8 ≤1.000182、perf_index ≤1.000135；连 postprocess 一起归零也只有 1.00035。这比门禁 MDE 1.0382 小两个数量级 ⇒ lane 关死。它还准确指出该 fast path 的安全代价：`_requeue_unaccounted` 是 stranded-sequence 的唯一修复路径（scheduler.py:184-212，tests/test_scheduler_unaccounted_step.py 钉住），要跳过就必须加 dirty flag，而扫描恰恰是唯一能省的东西 ⇒ 上界在实现上取不到。"
+  },
+  "laneB": {
+   "lane": "laneB",
+   "id": "laneB-063438-mirror-head-major",
+   "title": "The b>=2 decode read is already zero-copy through the bounded dense mirror, but the mirror stores [rows, stride, H_kv, D], so _naive_decode hands SDPA a k/v operand whose L stride is H_kv*D (attention.py:348-349). SDPA pays for that stride every layer. Storing the mirror head-major ([rows, H_kv, stride, D]) makes the same zero-copy slice born-contiguous for SDPA, and the re-layout is paid on the 1 token each sequence writes per layer (store side), not on all L tokens (read side) -- a factor L/1 = 136 cheaper than the variable §7.365.E measured and rejected.",
+   "single_variable": "The dense decode mirror's element order: [2, layers, rows, stride, H_kv, D] -> [2, layers, rows, H_kv, stride, D] (K/V values, indices and read set unchanged; only the flat slot math in _store_kvcache_mirror / _rebuild_mirror_row and the slice in _naive_decode change).",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneB/proposal.json",
+   "filed_clock": "06:40:45",
+   "not_approved_why": "把 dense decode mirror 的元素序从 `[rows, stride, H_kv, D]` 改成 `[rows, H_kv, stride, D]`（只改 `_store_kvcache_mirror` 的扁平槽位算术，读写集合不变），假设是 head-major 让 gather 更连续。同进程 1 线程 ABBA 配对实测相反：contiguous 605.6 µs/层 vs strided 759.3 µs/层 ⇒ 改法**慢 +153.7 µs/层（+25.4%）**，b8 上限只有 1.0442 且方向是负的 ⇒ perf_index ≤1.0145，且这是「改对了也就这样」的上限。refute 了 §7.365.G#3 的重开条件（不是 b1 段占比不够，是这条路本身是负的），转 kernel 清单。"
+  },
+  "laneC": {
+   "lane": "laneC",
+   "id": "laneC-063438-rows-aware-head-panels",
+   "title": "The decode panel count for the 622 MB LM head is chosen from weight size alone (_BMM_PANELS_LARGE=4 for numel>=64M, linear.py:46-63) and the plan cache is keyed on (data_ptr, bias is None) with no rows term (linear.py:109-113), so M=1 pays the M>=2 panel layout. Same-process paired probe (8 threads, fp32, identical bytes 622.33 MB, interleaved order, min of 6): M=1 4 panels 11.57 ms (53.8 GB/s) vs 8 panels 9.31 ms (66.8 GB/s) = -2.26 ms; a second run 13.78 -> 11.08 = -2.70 ms, and 8 panels sits 0.24 ms off the same-bytes pure-read floor (9.07 ms, 68.6 GB/s). 8 panels wins at M=1-2 but loses 1.5x at M=8 (4p 19.34 ms / 32.2 GB/s vs 8p 29.67 ms / 21.0 GB/s), so the existing comment '8 panels of 78 MB reach only ~34 GB/s' (linear.py:40-46) is a rows>=2 measurement generalised to all rows. Making the panel count a function of rows as well as weight size recovers the M=1 gap without touching the M=8 layout.",
+   "single_variable": "_panel_plan() gains a rows argument: large weights (numel >= _LARGE_WEIGHT_ELEMS) use _BMM_PANELS (8) when rows <= 2 and _BMM_PANELS_LARGE (4) when rows >= 3; small weights keep 8 for every row. The per-module plan cache key becomes (data_ptr, bias is None, rows) so the two plans coexist. Nothing else changes: same views, same bmm, same column order, same per-logit K-ordered dot product.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneC/proposal.json",
+   "filed_clock": "06:40:46",
+   "not_approved_why": "它找到本轮唯一可施工的性能旋钮：622 MB LM head 的 panel 数只按权重字节选（`linear.py:46-65`，`_LARGE_WEIGHT_ELEMS=64M → 4 panels`），且 plan cache 键是 `(data_ptr, bias is None)`、没有 rows 项（`:107-113`），于是 M=1 被迫用 M≥2 的布局。实测（8 线程、同 622.33 MB、交替、min-of-6、loadavg 2.9）：rows=1 时 8 panels 9.31 ms / 66.8 GB/s vs 4 panels 11.57 ms / 53.8 GB/s（−2.26 ms，第二次 −2.70 ms），离同字节纯读地板 9.07 ms 只差 0.24 ms；rows=8 时反之（4p 19.34 ms vs 8p 29.67 ms）。算术：r_b1 ≤1.0444（保守 1.0369）、r_b8 = 1.0000、r_pre = 1.0000 ⇒ index ≤1.0146；head-only 绝对天花板（save ≤4.7 ms）也只 1.0260。两者都在 AA 噪声带 0.97–1.03 内、低于 MDE 1.0382 ⇒ 不能开门禁。它还改正了两个数：§7.365.E 的「4.90 ms → r_b1=1.0272」标签错（1.0837 是 r_b1，1.0272 是它的立方根即 perf_index），以及 laneA 的 4.23 ms 其实就是 LM-head 传输（28 层 1.756 GB 已经在纯读速率上）。"
+  },
+  "laneD": {
+   "lane": "laneD",
+   "id": "laneD-063438-prefill-alloc-ceiling",
+   "title": "The only allocation-side work left in prefill is metadata/allocation bookkeeping that is smaller than round-off. Counted (not guessed) on a 1-layer M=512 trace of the real Qwen3-0.6B geometry at 16 threads: 94 tensor allocations and 179.3 MB of churn per decoder layer, i.e. 2632 allocations and 5.0 GB per prefill step (torch.profiler profile_memory, laneD/alloc_count.py). Every one of those allocations costs ~2.7 us regardless of size (2.68 us for [512], 2.71 us for [512,6144], 2.75 us for [16,512,512]), so the whole 94-allocation layer mix is 267.0 us of pure allocator time, times 28 layers = 7.5 ms of the measured 874.4 ms prefill = 0.85%. Two consequences: (a) the largest buildable single variable in this lane, deleting the three per-layer metadata round-trips in _naive_prefill (2.04 us/layer -> 57 us/step), is 0.0065% of prefill; (b) even the physically impossible variable 'every allocation in prefill is free' is 0.85% of prefill. Both are far under the 3% bar, so this lane defers with arithmetic instead of filing a variable.",
+   "single_variable": "deferred: nothing buildable clears the bar. Named candidate (measured, kept on the queue only as a kernel-cleanup): hoist the three per-layer .tolist() metadata round-trips in mini_vllm/layers/attention.py:220-222 (_naive_prefill: cu_seqlens_q, cu_seqlens_k, block_tables) into the step-scoped memo that decode already uses (attention.py:262-266, 296), i.e. one extra key in Context.decode_memo. Computed ceiling 2.036 us/layer x 28 = 57 us/step = 0.0065% of 874.4 ms.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneD/proposal.json",
+   "filed_clock": "06:41:43",
+   "not_approved_why": "它把分配这条 lane 用**数过的数**关死：真实 Qwen3-0.6B 几何、M=512、16 线程的 1 层 trace（`torch.profiler(profile_memory=True)`）是 94 次分配 / 179.3 MB ⇒ 每 prefill step 2632 次分配 / 5.0 GB；而 alloc+free 与尺寸无关、恒约 2.7 µs（[512] 2.68 … [16,512,512] 2.75），94 次混起来 267.0 µs/层 ⇒ ×28 = 7.48 ms = prefill 的 0.855%；用本轮自己的 prefill 权重 w≈0.34（由 §7.365.E 的 2.55%→1.0087 与 9.05%→1.0320 两对反解）换算，连「一次分配都不花」这种物理上不可能的变量也只有 index 1.0029，而唯一可施工的 prefill metadata hoist（`attention.py:220-222` 的三次 `.tolist()`，decode 侧已有 memo 在 `:258-266`）是 57 µs/step = 0.0065% ⇒ index ≤1.00002。它还独立否掉了 buffer 复用那一半：M=512 下 `torch.mm(out=)` 比朴素 `F.linear` **慢** 4.52 ms/层（−126.5 ms/prefill），所以 5 GB 的 churn 早被 allocator 池化、变不成时间。"
+  },
+  "laneE": {
+   "lane": "laneE",
+   "id": "laneE-063438-unparseable-threads-refusal",
+   "title": "§7.365.G#2 is real, but it lives one function away from where the queue text points. The write-side positive-integer guard landed in 015712 (`c3d0c2ec`) at scripts/version_snapshot.py:661-669 and already refuses threads 0 / -1 (and bool) on the FINAL contract value; that half is done. The residue is upstream in `_contract`: line 358 does `threads = _num(config.get(\"threads\"))` and 359-360 copy only `if threads is not None`, so a row whose `config.threads` is present but unparseable falls through to the literal 8 at :351 -- and the :661 guard then sees 8, which is a legal positive int, and passes. Probed in memory (read-only): {'threads': 'eight'} -> 8, '' -> 8, null -> 8, [8] -> 8, while {'config': {}} and a config with no threads key also -> 8 (the path v001-v007 depend on). So the bundle silently freezes \"8 threads\" for a run that stated something else, and a version directory is never rewritten. `_contract` must keep 'absent -> 8' and stop applying it to 'present but unparseable'.",
+   "single_variable": "One new refusal clause in `_freeze_preconditions`, inserted next to the existing threads guard (:661): the cycle's `config` is a dict AND `\"threads\" in config` AND `_num(config[\"threads\"]) is None` -> raise BundleError. `_contract` itself and its never-raises return contract stay untouched, so no reader or caller changes; `model` is deliberately out of scope. Everything that is absent (no config at all, config without a threads key) keeps the literal 8, which is what v001-v007 freeze. No ARM ID is claimed: this is a writer precondition, not a checker arm, and it adds no code to scripts/check_evidence.py, so it cannot change any counter. A316/A317 are both live-free in code today (highest landed arm is A315, grep of scripts/check_evidence.py: 0 hits for A316/A317), but §7.365.G#1 pre-registers A316 for laneF's new reader arm, so this proposal deliberately does not take it and does not reuse any id.",
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneE/proposal.json",
+   "filed_clock": "06:39:17",
+   "not_approved_why": "提案成立且方向正确（在 `version_snapshot.py:661` 的既有守卫旁边加一条：`config` 是 dict 且**有** `threads` 键且 `_num(...) is None` 时抛错，保留「缺席→8」给 v001–v007），但它是一条**写入端拒绝**，今天 70 行全 int 8、0 命中，没有可量的 perf 效应，也不是本轮该占的变量位。它与 A316 是同一块地的两侧（A316 管读出的行、laneE 管写出的 bundle），本轮选读侧是因为 0 命中不改门禁颜色、且刚好补 A20 的盲区；写入端这条排下一轮第一顺位（§7.365.G#2 的剩余部分）。"
+  },
+  "laneF": {
+   "lane": "laneF",
+   "id": "laneF-063438-a316-config-threads-positive-int",
+   "title": "A ledger row whose config.threads is present-but-not-a-positive-integer is a machine-claim that cannot be a thread count: bool True/False (bool is an int subclass, so a naive isinstance(t, int) accepts it), 0 and -1, a string \"8\", or a float 8.0 all survive today's checker untouched because A20 only compares contract.threads against config.threads (both garbage -> equal), A13 only coerces _a13_float when present, and nothing asserts the type/positivity of the field itself. So a row that says 8 threads is indistinguishable from one that says true threads, and a grep of the archive today returns 0 such rows (1195 rows read, 70 config objects, 70 threads keys, all int, positive) -- the debt can only be incurred by a future writer, so it is WARN (A315 precedent), not ERROR.",
+   "single_variable": "One new read-only arm A316 in scripts/check_evidence.py (check_ledger_config_threads) plus its dispatch/counter plumbing and one test file; no predicate, severity or message of any existing arm changes, and no ledger row, version bundle or timed code is touched.",
+   "gate_required": false,
+   "verdict": "APPROVED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneF/proposal.json",
+   "filed_clock": "06:39:19",
+   "not_approved_why": null
+  },
+  "laneG": {
+   "lane": "laneG",
+   "id": "laneG-063438-a198-message-names-span-owner",
+   "title": "The A198 flag branch judges a flag against the parser its own inline span names (scripts/check_evidence.py:17608-17613) but then prints the line's FIRST cited script (the `name` bound at :17593), so on a cross-parser line the WARN says `for scripts/run_gate.py` about a flag that was actually rejected by scripts/check_evidence.py. Naming the owner in the message makes the text true without touching the predicate, the counters, or the arm's coverage; the three --no-prefix-cache residual rows (:23367, :33744, :33837) each cite only scripts/run_gate.py, so their text is unchanged and the archive delta is zero.",
+   "single_variable": "One message-construction change inside check_doc_cli_flags' flag branch (scripts/check_evidence.py:17612-17620): the owner that the flag was judged against is computed as `span_owner` when present and else the single cited owner, and that name (or, for a multi-owner line with no span owner, the cited-owner list) replaces `name` in the WARN text. Predicate `any(flag in accepted[owner] for owner in candidates)`, `docflag_counts`, severity, check id and the missing-script branch are untouched.",
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneG/proposal.json",
+   "filed_clock": "06:39:10",
+   "not_approved_why": "它是对 §7.365.G#5 的一条干净修正：A198 的 WARN 消息目前插入的是「这一行第一个 `scripts/<name>.py`」（`check_evidence.py:17612`），按它自己的新谓词应该插入**span owner**。真实档案下只有 `tests/test_check_evidence_doc_cli_flags.py:169-179` 那条测试钉住粗文本，改动面很小（19 条测试 = 18 + 1 新）。但它是消息保真度而非覆盖/正确性，且一轮一变量、本轮已批 laneF ⇒ 排队。"
+  },
+  "laneH": {
+   "lane": "laneH",
+   "id": "laneH-063438-audit-051401-publish-evidence",
+   "title": "cycle 051401 已发布的证据（M2 账本行 1195、no_gate.json、pytest.json published 块、§7.365 与 §7.365.L 正文）在只读复核下逐条自洽：账本行与门禁收据的 decision/kind/perf_index/failure_reasons/one_variable 同值，published 块盖的是套件实跑的 6a822050 那棵树（8c0ffb39）而不是发布提交 a3d97a02（feb88ca7），16 文件 +762/−35、ahead 2292、普查 1195/70/66/66/4、WARNINGS 491、2292-vs-2293 的推送顺序全部可复现，因此没有任何需要改动的代码或文档。",
+   "single_variable": "无代码/文档改动：全部 19 条可机器复核断言逐条复现（另有 2 条缺日志/需重跑，已如实列出），未发现需要更正的字节（若必须落成一条动作，它也只是下轮 §7.365.G#1 的 laneF threads arm 排队，不属于本轮证据勘误）。",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/063438/laneH/proposal.json",
+   "filed_clock": "06:40:55",
+   "not_approved_why": "独立复核 051401 的 19 条可机器复核断言：全部复现（published 块 `6a822050`/`8c0ffb39`、M2 16 文件 +762/−35、施工 4 文件 +145/−26、rev-list 2290/2291/2292/2293、普查 `1195/70/66/66/4` vs 上轮 `1194/69/65/65/4`、WARNINGS 491、行 26 键），另 2 条不可复核（`doc-cli-flags 574/717/12` 的中间日志不存在；WARNINGS 503 基线日志不存在）已如实列出。**没有发现需要更正的字节** ⇒ 本轮不占证据更正位，也不占变量位。"
+  }
+ },
+ "verdicts": {
+  "laneA-063438-sched-decode-fastpath": "REJECTED_CLOSED",
+  "laneB-063438-mirror-head-major": "REJECTED_CLOSED",
+  "laneC-063438-rows-aware-head-panels": "REJECTED_CLOSED",
+  "laneD-063438-prefill-alloc-ceiling": "REJECTED_CLOSED",
+  "laneE-063438-unparseable-threads-refusal": "REJECTED_QUEUED",
+  "laneF-063438-a316-config-threads-positive-int": "APPROVED",
+  "laneG-063438-a198-message-names-span-owner": "REJECTED_QUEUED",
+  "laneH-063438-audit-051401-publish-evidence": "REJECTED_CLOSED"
+ },
+ "verdict_vocabulary": {
+  "APPROVED": "本轮唯一施工的变量",
+  "REJECTED_NEEDS_INFO": "提案自身的事实基础有错或与已批准变量争同一个值的判定，须收窄/重测后再提",
+  "REJECTED_QUEUED": "提案成立且可施工，但本轮已批了别的变量（一轮一变量），排进下一轮队列",
+  "REJECTED_MEASUREMENT_ONLY": "本轮只交付度量与`删除上界`算术，不构成可提交的性能变量",
+  "REJECTED_CLOSED": "本轮用算术把自己的假设关死，这条线从候选池划掉"
+ },
+ "verdicts_note": "裁决原文逐条在 proposals_decision.json 的 `verdicts` / `not_approved_ids` / `notes`；本字段只做词表解释，不新增判断。"
+}

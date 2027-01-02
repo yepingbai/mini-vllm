@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-133734-agent1",
+  "cycle": "133734",
+  "filed_at": "2026-12-26T13:40:27+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T13:40:27+08:00",
+      "filed_clock": "13:40:27",
+      "id": "133734-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 1419,
+        "breaks": 5,
+        "detail": "本轮实测 1419 份 no_gate 配着 pytest.json：5 份的 test_suite.passed 与 pytest.json 的 passed 不等，收据里的数与复跑记录不成一致"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "no_gate.json 的 test_suite.passed -> pytest.json 的 passed",
+      "title": "no_gate 记的用例数与复跑记录相同",
+      "why": "收据里说这一轮过了多少用例，复跑记录里也该是同一个数。"
+    },
+    {
+      "filed_at": "2026-12-26T13:40:27+08:00",
+      "filed_clock": "13:40:27",
+      "id": "133734-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 1763,
+        "breaks": 5,
+        "detail": "本轮实测 1763 行台账的 gate_artifact：5 行的父目录不是 run_id（三份指向 /tmp/gate*，一份指向别轮的 gates 目录），路径归属不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/ledger/<run>.json 的 gate_artifact -> gates/<run>/ 目录",
+      "title": "台账的 gate_artifact 落在自己那一轮的目录里",
+      "why": "行里指的产物，本该就在它自己那一轮的产物目录底下。"
+    },
+    {
+      "filed_at": "2026-12-26T13:40:27+08:00",
+      "filed_clock": "13:40:27",
+      "id": "133734-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 98,
+        "breaks": 0,
+        "detail": "本轮实测 98 份决策的 approved.id 与 approved_proposal：0 破，但 no_gate 一侧写的是散文句子而非编号，关系只对一半档案成立"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> approved_proposal",
+      "title": "批准的编号与 approved_proposal 相同",
+      "why": "决策单把批准的那条写了两遍，两处必须指同一条提案。"
+    },
+    {
+      "filed_at": "2026-12-26T13:40:27+08:00",
+      "filed_clock": "13:40:27",
+      "id": "133734-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 544,
+        "breaks": 0,
+        "detail": "本轮实测 544 份决策的 lane_count 与 filed 条数：0 破，但已有 _decision_lane_count_counts_its_filed_ids_unbound 覆盖，不重复立臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 lane_count -> filed 的条数",
+      "title": "lane_count 数的是自己登记的条数",
+      "why": "单子说几条通道交了提案，就得有多少条编号躺在 filed 里。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，同一轮不能把一条提案否两次，复制粘贴出来的否决行会在提交前被拦下来。",
+      "filed_at": "2026-12-26T13:40:27+08:00",
+      "filed_clock": "13:40:27",
+      "id": "133734-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 531,
+        "breaks": 0,
+        "detail": "531 份归档决策单至少列了一条否决，逐份比对里没有一个编号出现两次，0 破、不需要例外；没有 rejected 的不判、不是字典的条目不判、编号不是非空字符串的不判、每条旁边的理由本臂不读"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/results/gates/<run>/proposals_decision.json 的 rejected[].id -> 彼此互不相同",
+      "title": "同一份决策，不会把一条提案否两次",
+      "why": "决策单的 rejected 就是这一轮否掉的东西：每条写一个编号，说清为什么没取。一条提案只存在一次、只被裁定一次，所以顶多被否一次——名单里同一个编号出现两回，要么丢了一条否，要么把一条否记成了两条；不管哪种，靠数否决条数来核这一轮算术的读者，数的是一份不描述这一轮的名单。旁边的臂问的是否掉的是不是本轮登记的、批准的编号有没有混进否决里，没有一条把这张单子当集合读过。"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+ "schema_version": 1,
+ "run_id": "091006",
+ "created_at": "2026-11-30T09:22:39+0800",
+ "branch": "bench-dev-improved-091006-agent1-r2",
+ "proposal_id": "",
+ "agent": "agent1",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED:no_approved_proposal",
+ "decision": "rejected",
+ "reason": "no_approved_proposal: 8/8 lanes returned measured abstains. Remaining single-variable surfaces are all <=2.3% of a step (scheduler/postprocess 0.010-0.017%, sampler 0.086%, block manager 0.043%, F.rms_norm -0.9ms/step, flat KV gather 1.019 pooled over 6 paired rounds) while G3 needs 1.03 on the 3-case geometric mean (1.03^3=1.0927). The only >=3% residual (B>1 dense KV gather, ~11% of a B8 step) needs block_manager.py + attention.py = 2 files / ~40 min and was already gated at 1.011 (061009), which violates the one-variable rule. decode_b1 linear is at 49.4 GB/s of the 62.7 GB/s DRAM read wall; decode_b8 non-head GEMM is at the sgemm register-blocking limit.",
+ "notes": "8 proposals at .orchestrator/proposals/091006 (8/8 abstain, each with measured evidence); TL record .orchestrator/tl/091006.json. Branch retained at base ffeee39, no commit, no merge, no gate burned (a projected 1.006 gate would only add noise: A/A baseline perf_index=1.007, B8 single-sample CV ~9-10%). TL recommendation for a future cycle: an explicitly authorized stack cycle (_BMM_PANELS 16 for rows>=2 + M>8 prefill panels + F.rms_norm) projected ~1.03-1.04, or the 2-file contiguous-run KV allocator + B>1 zero-copy view (~40min), or the RELEASE_STANDARD 3.3 numeric track against the 2.38 GB/step fp32 weight stream. main untouched.",
+ "perf_index": null,
+ "candidate": {
+  "repo": "/data/home/lucasbai/code/mini-vllm",
+  "sha": "ffeee395d95e68dc6a6ed439db30bb160e87290a",
+  "branch": "bench-dev-improved-091006-agent1-r2",
+  "dirty": false,
+  "commit_created": false
+ },
+ "baseline": {
+  "ref": "prerelease",
+  "sha": "ffeee395d95e68dc6a6ed439db30bb160e87290a"
+ },
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null
+ },
+ "failure_reasons": [
+  "no_gate_burned: no approved single-variable proposal could reach perf_index>=1.03 within the 6-minute construction budget"
+ ],
+ "gates": {
+  "G0_scope": false,
+  "G1_tests": null,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": true,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

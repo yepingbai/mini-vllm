@@ -1,0 +1,28 @@
+{
+ "run_id": "012409",
+ "agent": "agent1",
+ "base_sha": "7d0e19e3a981e6ba4f7018c14bbdfada0ccb0c91",
+ "proposals": [
+  {
+   "id": "012409-reader-trend-series-echo",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "each dashboard trend point must match the ledger row it names",
+   "why": "the published curve carries run ids, timestamps and verdicts; nothing compared a point to its row",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_cycles_echo_the_ledger.py"
+   ]
+  },
+  {
+   "id": "012409-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "attention mask precompute",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

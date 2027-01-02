@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "072013-provenance-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "e963dcf",
+ "branch": "bench-dev-improved-072013-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/072013/proposals_decision.json",
+  "benchmarks/results/gates/072013/pytest.json",
+  "benchmarks/results/gates/072013/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_provenance_identity.py",
+  "README.md",
+  ".orchestrator/proposals/072013/",
+  "benchmarks/ledger/072013.json"
+ ],
+ "cycle": "072013",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A168 binds the two copies of the run's witness. All 69 gate directories that have both files state the same provenance, leaf for leaf (384 values compared including argv and the env_start/env_end load averages, 0 drifted; the 9 legacy comparisons record none and are skipped). With A162-A168 every block a gate copies into its ledger row -- candidate, baseline, metrics, config, rounds, provenance -- is now paired.",
+ "one_variable": "one variable: the provenance block a comparison records must equal the one its ledger row files. A168 flattens provenance to leaf paths and compares argv, cpu_count, env_start/env_end witnesses and tool versions against the row's copy -- the two records of the machine and command line behind the numbers, which no arm had compared. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "072013-provenance-identity",
+  "filed": [
+   "072013-provenance-identity"
+  ],
+  "record": "benchmarks/results/gates/072013/proposals_decision.json"
+ },
+ "reason": "one variable: the provenance block a comparison records must equal the one its ledger row files. A168 flattens provenance to leaf paths and compares argv, cpu_count, env_start/env_end witnesses and tool versions against the row's copy -- the two records of the machine and command line behind the numbers, which no arm had compared. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/072013/pytest.json",
+  "baseline": 2579,
+  "delta": 10,
+  "failed": 0,
+  "note": "10 new tests for A168 (a comparison's provenance block must match its ledger row); the rest of the archive is unchanged.",
+  "passed": 2589,
+  "raw": "PENDING"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_provenance_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

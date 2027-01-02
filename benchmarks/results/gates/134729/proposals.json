@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "cycle": "134729",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "134729-c1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/134729/lane_p1.json"
+  },
+  {
+   "id": "134729-c2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/134729/lane_p2.json"
+  },
+  {
+   "id": "134729-c3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/134729/lane_p3.json"
+  },
+  {
+   "id": "134729-c4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/134729/lane_p4.json"
+  },
+  {
+   "id": "134729-c5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/134729/lane_p5.json"
+  },
+  {
+   "id": "134729-c6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/134729/lane_p6.json"
+  },
+  {
+   "id": "134729-c7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/134729/lane_p7.json"
+  },
+  {
+   "id": "134729-c8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/134729/lane_p8.json"
+  }
+ ],
+ "note": "Eight read-only lanes, filed in one dispatch, base 292bfe5f. Three proposed: c6 the A/A row of the RELEASE_STANDARD.md 4.2 power table (page 0.003/0.000 vs archive gates/065005 0.0186/0.003; 12 of 14 cells already agree at 3dp, so the row is re-derivable by one rule), c7 A109 counts roster rows but never role names (group 2 of A109_ROLE is bound to `_`, so 8 rows naming 7 distinct roles is clean today: 0 findings), c8 the approval-id reader (a string-key approved_proposal is dropped by object-key-only readers in three scripts; 234 archived rows cite an approval nothing binds). Five closed themselves with a number: c1 scheduler 51.3 us/step = 0.051% of the 100.96 ms b8 step and the block-ID layout channel is 0.076% of the weight stream (index <=1.00025; 448/448 mirrored stores, 0 _gather_cached, 0 _cache_view, 0 preemptions), c2 attention GQA folding slower and not bit-identical (floor 1.02617, byte wall 5.70 of 13.39 ms), c3 both mechanisms under the 1.0239 linear ceiling refuted (4x torch.mm = 0.44-0.48x of bmm, bit-equal; forced-THP 622 MB moved torch.sum 11.28->11.27 ms = 1.0005), c4 the int32->int64 index cast is 0.196 ms/step = index <=1.00179 and no device copy exists at bench_gate.py:221, c5 the 11.77 ms sampler figure is a unit error (16 sampler calls, not one step; measured 0.6605 ms/call, host tail <=1.0585 ms/step, sampler budget 1.0021 stands)."
+}

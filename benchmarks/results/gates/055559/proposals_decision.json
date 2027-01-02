@@ -1,0 +1,11 @@
+{
+  "approved": {
+    "cycle": "055559",
+    "id": "dashboard-headline-lockstep-20261211-055559",
+    "note": "release-safety 修复：dashboard 头条取行补 accepted 过滤，并锁步改 A24/A27/A34 三条断言 + 重生成 tracked 产物 + 7 条新测试"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 2,
+  "deferred": 4
+}

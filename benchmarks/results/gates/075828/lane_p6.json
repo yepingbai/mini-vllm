@@ -1,0 +1,27 @@
+{
+ "id": "075828-y6",
+ "lane": "y6-readme-suite-count",
+ "verdict": "PROPOSABLE (deferred, rider)",
+ "hypothesis": "README.md:252 advertises 5253 collected tests while the tree collects 5265, and A119's fixture pins the deltas 1664 and 7831 but not the 1-test arm, so the page understates the harness and no arm notices.",
+ "single_variable": "Two integers in README.md plus one A119 fixture arm asserting a 1-test delta.",
+ "files": [
+  "README.md",
+  "tests/test_check_evidence_readme_counts.py"
+ ],
+ "expected_effect": "README count matches the tree; the A119 arm covers the smallest legal delta.",
+ "risk": "Low; the `个用例` suffix is the one trap (it changes A119's claim count if written as `个测试`).",
+ "test_plan": "Recount `python3 -m pytest --collect-only -q | tail -1`, bump, then re-run the A119 suite and the archive scan.",
+ "ceiling_estimate": "perf_index_max 1.000 (docs + test fixture).",
+ "measurements": {
+  "readme": 5253,
+  "tree": 5265,
+  "pinned_deltas": "1664, 7831"
+ },
+ "evidence": [
+  "README.md:252",
+  "A119 fixture"
+ ],
+ "patch_sketch": "5253 -> 5265 and add a delta-1 case.",
+ "red_first": "Not red: the mismatch is a stale count, and A119 stays green because it pins other deltas.",
+ "transcribed": false
+}

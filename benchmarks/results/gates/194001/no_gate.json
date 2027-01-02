@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "A bundle's typed contract is re-read against the environment its row recorded",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "e2c49ad",
+ "branch": "bench-dev-improved-194001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_contract.py",
+  "benchmarks/results/gates/194001/proposals_decision.json",
+  "benchmarks/results/gates/194001/pytest.json",
+  "benchmarks/results/gates/194001/no_gate.json",
+  ".orchestrator/proposals/194001/",
+  "benchmarks/ledger/194001.json"
+ ],
+ "cycle": "194001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether a frozen bundle's typed contract matches the environment its accepted row recorded. contract {model, dtype, device, threads} was four writer constants in version_snapshot, and the carried note called dtype/device 'recorded nowhere'. That was only half right: the row keeps model.path, config.threads and provenance.torch_version (a +cpu wheel tag), so three fields had a witness nothing read -- a bundle could claim 16 threads over a row that ran with 8. A20 compares model against the basename of model.path, threads against config.threads, and device against the wheel's device tag. contract.dtype stays unbound and both the docstring and the printed line say so, because no field anywhere records a dtype: the arm does not pretend to a witness it does not have. Measured: 11 bundles, 4 bindable (v008-v011), 4 matched, 7 legacy skipped (v001-v007 predate config/provenance), 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether a bundle's contract is re-read against the row's recorded environment, or stays four writer constants -- eight tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "194001-contract",
+  "approved_round": "release-safety",
+  "filed": [
+   "194001-contract"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/194001/proposals_decision.json"
+ },
+ "reason": "A bundle's contract is the claim a reader trusts about what the release ran on, and three of its four fields were checked by nothing while the ledger row held the answer: model.path, config.threads and provenance.torch_version now bind model, threads and device. dtype has no witness anywhere in the archive, so it is left unbound and named as the remaining writer constant instead of being quietly certified. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/194001/pytest.json",
+  "baseline": 1460,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-194001-agent1 with the contract arm in place (1468 = 1460 baseline + 8 new tests).",
+  "passed": 1468,
+  "raw": "1468 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and tests/test_check_evidence_contract.py, committed at 277573a; git status --porcelain otherwise shows only benchmarks/results/gates/194001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

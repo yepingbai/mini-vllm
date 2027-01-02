@@ -1,0 +1,13 @@
+{
+ "passed": 2120,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2111,
+ "raw": "2120 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_ballot_evidence.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-211003-agent1: 2120 = 2111 baseline (A77-A111 included) + 9 new tests for the ballot-evidence arm."
+}

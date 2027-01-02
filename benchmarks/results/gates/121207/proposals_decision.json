@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "121207-p1",
+  "landed": {
+   "commit": "e650d60afc299b12d7fb1a142d4fd0947e07e9e8",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_baseline_per_file.py"
+   ]
+  },
+  "title": "基线自己也得每个文件至少过一个用例"
+ },
+ "approved_proposal": "121207-p1",
+ "base_sha": "0fec24475771123b945524d3c2b707e39624171a",
+ "branch": "bench-dev-improved-121207-agent1",
+ "cycle": "121207",
+ "decided_at": "2026-12-29T12:27:01+08:00",
+ "filed": [
+  "121207-p1",
+  "121207-p2",
+  "121207-p3",
+  "121207-p4",
+  "121207-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "121207-p2",
+   "reason": "349 份里 1 份（000755）切片比基线还小，要 1 行在案表；与 p1 同源，本轮只取 p1"
+  },
+  {
+   "id": "121207-p3",
+   "reason": "306 份同戳、37 份晚几秒，要一张 37 行的在案表，而这个先后已由别的臂读着"
+  },
+  {
+   "id": "121207-p4",
+   "reason": "356 份里 1 份（052240）不等，且“每条只列一次”已有臂读着，收益不如 p1"
+  },
+  {
+   "id": "121207-p5",
+   "reason": "1414 份里 314 份（000002-r2、000230 等）两处计数不同，要一张 314 行的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "124020",
+  "created_at": "2026-12-05T12:42:09+0800",
+  "branch": "bench-dev-improved-124020-agent1",
+  "proposal_id": "124020-doc-cli-flags",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:124020-doc-cli-flags",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a documented command line must quote flags its parser accepts. A198 reads README.md and each docs/*.md line that cites scripts/<name>.py, requires the script to exist and every --flag on that line to be one of its add_argument options. A page that cites no script is not a claim. No threshold, no golden byte and no measurement path changed.",
+  "notes": "44 page lines read, 79 claims resolved, 0 unknown.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/124020/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "132337-p1",
+  "landed": {
+   "commit": "41fa721814846b2b1af8ac6699dca95bcc6765b4",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_record_stamp_clock.py"
+   ]
+  },
+  "title": "账本行的落款，不早于它自己的 run id 时钟"
+ },
+ "approved_proposal": "132337-p1",
+ "base_sha": "c2532d9b5d338f2a9877d972921d35935690fe9a",
+ "branch": "bench-dev-improved-132337-agent1",
+ "cycle": "132337",
+ "decided_at": "2026-12-29T13:40:32+08:00",
+ "filed": [
+  "132337-p1",
+  "132337-p2",
+  "132337-p3",
+  "132337-p4",
+  "132337-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "132337-p2",
+   "reason": "785 份里 688 份只落一个引用、97 份记了多个，要一张 97 行的在案表，而引用是否存在已有臂读着"
+  },
+  {
+   "id": "132337-p3",
+   "reason": "1971 份里 211 份写了、1760 份没写，notes 是自由文本，成不了不变式"
+  },
+  {
+   "id": "132337-p4",
+   "reason": "条目数与账本行数相等，但条目没有能与账本行逐条对上的键，只测到条数、测不到身份"
+  },
+  {
+   "id": "132337-p5",
+   "reason": "442 份里 364 份逐字相同、78 份是缩写，要一张 78 行的在案表，且驳回的是哪条已有臂读着"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

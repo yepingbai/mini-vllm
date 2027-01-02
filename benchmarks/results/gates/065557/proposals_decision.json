@@ -1,0 +1,33 @@
+{
+  "cycle": "065557",
+  "base_sha": "2b6f5c7ddfacb7d7f8e18b2b8b9b1510f08607d3",
+  "branch": "bench-dev-improved-065557-agent1",
+  "recorded_at": "2026-12-19T07:04:00+08:00",
+  "approved": null,
+  "approved_proposal": "",
+  "lane_count": 0,
+  "filed": [],
+  "rejected": [
+    "065557-q1",
+    "065557-q2",
+    "065557-q3",
+    "065557-q4",
+    "065557-q5",
+    "065557-q6",
+    "065557-q7",
+    "065557-q8"
+  ],
+  "tl_approval": "NONE (TL self-judged; nothing payable, so no approval line was issued)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "tl_judgement": {
+    "q1clock": "NOT FILED. Measurement, and it strengthens rather than opens the closure: the in-situ b8 census (99.46 ms median, CV 2.1%) corrects 7.522.2's map -- the GEMM window is 70.26 ms of wall / 67.58 ms of bmm self, not 61.05 ms (+15%), which at 141.1 GFLOP/s is at/above the filed 139.2 GFLOP/s M=8 ceiling; the elementwise tail is 12.30 ms not 15.8 and is dispatch-bound at its floor; the 6.2 ms unaccounted is as_strided/view/slice/reshape/empty glue, not a hidden kernel. It adds one block missing from the inventory (the 4.77 ms KV scatter) whose legal remainder is ~1.3 ms and whose fused form is worth at most index ~1.011.",
+    "q2b1sum": "NOT FILED. The b1 census's 4.58-4.72 ms addressable pool is 0.95 ms once the already-landed 2.95 ms gather is removed and the unsourced host-hoist and sampler items are re-priced against their only measurements; that is 1.6% of the step against a 5.02 ms bar, 5.3x short. It files one genuinely missed mechanism (q_norm+k_norm fusion, ~1.0 ms, index 1.0057) which does not reopen the cycle.",
+    "q3pre": "NOT FILED. Prefill is at the GEMM roof (672 ms of 960 at 666-681 GFLOP/s = 97-99% of practical peak); the non-GEMM tail is 2-5% and has no standalone lever. The lane's only fileable product is an erratum: 7.522.3 over-counted attention as 60.13 GFLOP when the kernel runs is_causal=True, so the FLOP budget is 481.3 not 511 and the rate is 0.73 of peak not 0.78. The conclusion survives.",
+    "q4three": "NOT FILED. Arithmetic closure: the best single admissible mechanism is index 1.0226 and no single mechanism reaches 1.03; the sum of doors reaches 1.03466 but is inadmissible under the one-variable rule (7.522.6).",
+    "q5arch": "NOT FILED. Of 25 archived artifacts carrying a >=1.05 case ratio, exactly one is a real, bit-exact, single-variable mechanism -- 050019's padded panel stride at r_b8 1.09892 -- and it is unpayable for arithmetic (index 1.02917, a 0.0008 miss on a one-shot gate), with every successor config closed. Its landing requirement is a protocol amendment, which is human-reserved, not a build.",
+    "q6gov": "NOT FILED. No non-perf code channel is open today: the only self-service action is the P7 bookkeeping commit this round already makes. docs/PROPOSAL_NON_PERF_LANDING.md is still DRAFT and amends RELEASE_STANDARD, so ratifying it is human-reserved.",
+    "q7fresh": "NOT FILED. No genuinely new lever. Its top finding (enable the dormant CPU fusion path, 15.8 ms, index ~1.029) is a closed door -- torch.compile is in the closed-door table and platform.py:116-128 makes every @maybe_compile region inert on CPU. The residue it identified has since been closed by measurement in q1clock.",
+    "q8guard": "NOT FILED. Rails verified; empty-filed is legal for A18; and the decisive budget fact is that a 4-round gate plus a real full-suite G1 cannot both fit a 30-minute lock (G1 ceiling 1250 s vs a suite that does not finish in 420 s)."
+  },
+  "run_id": "065557"
+}

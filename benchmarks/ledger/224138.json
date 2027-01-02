@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "run_id": "224138",
+  "created_at": "2026-12-19T22:45:23+0800",
+  "branch": "bench-dev-improved-224138-agent1",
+  "proposal_id": "row-kind-names-artifact-kind",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:row-kind-names-artifact-kind",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling, zero tok/s. The ledger row is what the dashboard and the report read and the artifact is what the gate reader reads; a row filing a gated round as no_gate misstates the round in every row-based view while the artifact still reads as a gate.",
+  "notes": "no gate: no perf claim. Suite 954 = 939 + 15 new cases; timed roots untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/224138/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "224138",
+  "base_sha": "9ff10a59",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_kind_agreement.py",
+    "benchmarks/ledger/224138.json",
+    "benchmarks/results/gates/224138/proposals.json",
+    "benchmarks/results/gates/224138/proposals_decision.json",
+    "benchmarks/results/gates/224138/no_gate.json",
+    "benchmarks/results/gates/224138/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/224138/pytest.json",
+    "command": "python -m pytest -q <70 files>",
+    "passed": 954,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 939
+  },
+  "one_variable": "a row's kind must equal its artifact's role: 1272 rounds state one of the two roles, all agree"
+}

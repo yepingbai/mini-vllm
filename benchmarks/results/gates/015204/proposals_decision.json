@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "015204-p1",
+  "title": "一条新臂：门禁没打的回执不许说自己打过门禁（015204，只读）"
+ },
+ "approved_proposal": "015204-p1",
+ "base_sha": "2893121c8c6a00295c4c4f5286471fa0cdf4d9b9",
+ "branch": "bench-dev-improved-015204-agent1",
+ "cycle": "015204",
+ "decided_at": "2026-12-30T02:06:54+08:00",
+ "filed": [
+  "015204-p1"
+ ],
+ "landed": {
+  "commit": "972d243a5",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_gate_less_claims_no_gate.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

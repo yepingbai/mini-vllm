@@ -1,0 +1,32 @@
+{
+ "run_id": "133319",
+ "agent": "agent1",
+ "base_sha": "1f31bb7d7ea9c700ead727da9e2c4efb53eeda5e",
+ "proposals": [
+  {
+   "id": "133319-reader-gate-baseline",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's baseline must be a commit its own candidate builds on",
+   "why": "version bundles are checked for reachability, but the gate artifacts themselves are only read as text, so a round could divide a candidate by a baseline from a branch the candidate never contained",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_baseline_is_a_commit_its_candidate_builds_on.py"
+   ]
+  },
+  {
+   "id": "133319-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "prefill attention chunk reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "133319-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate repetition accounting",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

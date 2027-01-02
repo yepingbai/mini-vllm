@@ -1,0 +1,107 @@
+{
+ "schema_version": 1,
+ "run_id": "023039",
+ "claim": "The OLD certificate is blind to a wrong dense KV mirror at batch 8; the NEW certificate is red on the same mutants.",
+ "mutants": [
+  {
+   "id": "m1-row-roll",
+   "file": "mini_vllm/layers/attention.py",
+   "site": "_naive_decode mirror read (:338-341)",
+   "patch": "read k_mirror/v_mirror through index_select(0, (arange(batch)+1) % rows) instead of the identity slice",
+   "diff_sha256": "ca5ed270348c3ef6c3ff294b67f93bedff332116a0adea5bc1f0466b6d770a98",
+   "diff_lines": 16
+  },
+  {
+   "id": "m2-slot-shift",
+   "file": "mini_vllm/engine/model_runner.py",
+   "site": "prepare_decode mirror_index append (:653)",
+   "patch": "write row -> (row+1) % mirror_seqs so lane i fills lane i+1's slot",
+   "diff_sha256": "15b7a6984ec3a04f5455e3abc016e1a1519d85b12884a8e60d487b63e6a1d858",
+   "diff_lines": 13
+  }
+ ],
+ "arms": {
+  "m1-row-roll": {
+   "old": {
+    "exit": 0,
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "log": "/data/home/lucasbai/dsh_output/cycle-023039/redfirst/m1-old.log",
+    "payload_sha256": "7670888477015951174a84079587d297cf18369e5530b7ad1e8ffe3c02570d0f"
+   },
+   "new": {
+    "exit": 1,
+    "passed": false,
+    "exact": 12,
+    "total": 12,
+    "mirror": "FAIL (b8-01 lane 0 at 1, planned_steps=16 expected>=16)",
+    "lanes_failing": 8,
+    "log": "/data/home/lucasbai/dsh_output/cycle-023039/redfirst/m1-new.log",
+    "payload_sha256": "355eb3527d3eb29efa0bf02c4cd1a4faa8b9535bc69346feb46f065cea67f296"
+   }
+  },
+  "m2-slot-shift": {
+   "old": {
+    "exit": 0,
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "log": "/data/home/lucasbai/dsh_output/cycle-023039/redfirst/m2-old.log",
+    "payload_sha256": "a8d6c013663baed1384c145fcf55515933cffd80b78cfe32517184e7589c2cef"
+   },
+   "new": {
+    "exit": 1,
+    "passed": false,
+    "exact": 12,
+    "total": 12,
+    "mirror": "FAIL (b8-01 lane 0 at 1, planned_steps=16 expected>=16)",
+    "lanes_failing": 8,
+    "log": "/data/home/lucasbai/dsh_output/cycle-023039/redfirst/m2-new.log",
+    "payload_sha256": "75f861d5c0f8d29e20a357a34a5e0fa8f932395911bf07fd1c01e202b4cfd747"
+   }
+  }
+ },
+ "negative_control": {
+  "setting": "MINI_VLLM_KV_MIRROR_MB=0",
+  "exit": 1,
+  "passed": false,
+  "exact": 12,
+  "total": 12,
+  "mirror": "FAIL (mirror_rows_too_few, planned_steps=0 expected>=16)",
+  "lanes_failing": 0,
+  "log": "/data/home/lucasbai/dsh_output/cycle-023039/redfirst/negctl-mirror0.log",
+  "payload_sha256": "49a3609f90ca75db051550807604e13c47ce058512720c3a8f87882be3975380"
+ },
+ "green_control": {
+  "note": "both certificates are green on unmodified HEAD, so the red is attributable to the injected fault only",
+  "runs": [
+   {
+    "payload": "/data/home/lucasbai/dsh_output/cycle-023039/cert-run1.json",
+    "exit": 0,
+    "exact": 12,
+    "total": 12,
+    "duration_s": 18.44637703895569
+   },
+   {
+    "payload": "/data/home/lucasbai/dsh_output/cycle-023039/cert-committed.json",
+    "exit": 0,
+    "exact": 12,
+    "total": 12,
+    "duration_s": 20.616239050403237,
+    "git_commit": "cc990639b6da0bff8954d5de6653d7cff481268c",
+    "git_dirty": false
+   }
+  ],
+  "token_ids_identical": true,
+  "mirror": "live rows=8 stride=160 planned_steps=16",
+  "unchecked_tail_tokens": 0
+ },
+ "method": {
+  "worktree": "each arm ran in a detached git worktree at the branch commit with one mutant applied (--repo pointed at that worktree); git worktree remove --force + prune afterwards, and an empty git status --porcelain recorded as proof the cycle tree was never mutated",
+  "old_certificate": "the pre-round check_accuracy.py from base_sha 052bd580 (one generate() per prompt, batch-1 certificate)",
+  "new_certificate": "the round's benchmarks/check_accuracy.py + benchmarks/accuracy_lanes.py",
+  "why_a_differential": "both certificates pass on unmodified HEAD; only the old-green/new-red pair on the same mutant shows the new limb has teeth and that the archived batch-12-only remedy would still be blind"
+ },
+ "conclusion": "The old certificate passes both mutants at 12/12 because it never runs a batch>1 decode. The new certificate keeps the frozen 12/12 exact and the three batch-1 anchors exact, and fails on the mirror limb with a named case and lane, so the accuracy limb now binds the geometry the b8 timing case actually uses."
+}

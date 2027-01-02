@@ -1,0 +1,14 @@
+{
+ "passed": 1061,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1060,
+ "summary": "1061 passed, 1 warning in 39.51s",
+ "raw": "1061 passed, 1 warning in 39.51s",
+ "command": "python3 -m pytest -q",
+ "new_tests": [
+  "tests/test_platform_cgroup.py::test_one_mib_drift_between_the_two_reads_is_not_a_failure"
+ ],
+ "note": "Full suite on the patched prerelease tree: 1061 passed, 0 failed, 0 errors -- the base commit's 1060 plus the one new drift case. Red-first: with the file restored to the base commit and the new case written as the old point-equality shape, the file gives '1 failed, 17 passed in 0.15s'; after the bracket helper it is '18 passed in 0.39s'. The single warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

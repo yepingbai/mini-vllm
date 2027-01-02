@@ -1,0 +1,84 @@
+{
+ "run_id": "002955",
+ "cycle": "002955",
+ "branch": "bench-dev-improved-002955-agent1",
+ "base_sha": "ffb7aa4f513c9cc93c210da944dcd3b0ec27b269",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals. Six lanes closed on their own arithmetic (host path index 1.00039, attention/KV residual 1.0199 with the gather already shipped, linear <= 1.019 per lever with prefill structurally immune, memory <= 1.0128 for deleting every copy, sampling 1.0020), one proved a real false accept that was already decided at 225740, one filed the cycle's best defect (`bench_cpu` repetitions are not independent, with a phase-level proof) that is zero tok/s and needs a re-baseline run, and one filed the approved proposal: A83 now derives `estimator_comparison` from the file's own per-round ratios instead of trusting it. TL approved exactly one.",
+ "lanes": [
+  {
+   "id": "002955-l1-sched-hostpath-floor",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The gate geometry switches off every O(context) or O(vocab) term this lane owns: `--no-prefix-cache` makes `block_manager.can_allocate` and `hash_blocks` short-circuit, `_needs_new_block` is one integer comparison, and `prepare_block_tables` builds an 8x5 int32 tensor.",
+   "arithmetic": "Gate-geometry step clock: b1 0.0465 ms of 94.88 ms and b8 0.0733 ms of 134.14 ms (schedule 0.011/0.0176, postprocess 0.0124/0.026, block_tables 0.0231/0.0297) -> r_b1 1.00059, r_b8 1.000573, index ceiling 1.00039. The single-case bar needs 10.86 ms off b8, 148x the lane's entire cost; the same instrument prices deleting ALL Python at 1.0020/1.0022.",
+   "recommendation": "abstain; reopening needs a paired A/B that beats CLOSED_DOORS #11's 0.0082-0.0280 ms/step reading."
+  },
+  {
+   "id": "002955-l2-kv-residual-at-wall",
+   "role": "attention/KV (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The 18.17 ms block that gates/133419 priced is no longer there: the dense mirror shipped as v011 (172002, b8 71.2455 -> 79.2357 tok/s), `attention.py:318-339` reads K/V zero-copy from it, and the paged gather at `:341-346` does not execute at the gate's b8 geometry (rows == min(512, 300 MiB/(160*229376)) = 8, stride 160 >= 144, identity rows so `index_select` never runs).",
+   "arithmetic": "b8 step is 100.96 ms; residual is SDPA 5.11 + store 0.657 = 5.4-5.8 ms (5.3-5.7%), 88% of it one fused `_scaled_dot_product_flash_attention_for_cpu` call whose measured alternatives are slower (contiguous operands 8.30 ms worse). Deleting 100% of the residual is index 1.0199; the one bit-exact hoist left is 0.105 ms = index 1.0008. Re-reading 128.2 ms as today's step double-counts a saving that shipped.",
+   "recommendation": "abstain; and the prefill-SDPA arm this lane carried (gates/230536 lane a, converted against the stale 1336 ms TTFT) still needs re-measuring against the real ~876.6 ms TTFT before anyone quotes it."
+  },
+  {
+   "id": "002955-l3-linear-panel-sum-under-noise",
+   "role": "linear/GEMM (read-only)",
+   "verdict": "docs-only",
+   "viable": false,
+   "finding": "Prefill is structurally immune to anything in `linear.py` (`:99` gates the panel branch to rows <= 8, `:127` sends rows=512 to plain `F.linear`), so a linear candidate must satisfy r_b1*r_b8 >= 1.0927. The two best closed measurements multiplied give r = 1.045*1.053 = 1.1004 -> index ~1.030, a +0.7% margin that is inside the harness's own 1.75pp A/A sd; every single lever is <= 1.019 (head 4->8 1.0086-1.0148, body 8->32 1.0174-1.0194, b8 peak 1.0127, micro <= 1.005).",
+   "arithmetic": "index ceilings 1.0086-1.0194 for the single levers, 1.0261-1.0345 for the illegal sum of two closed doors (CLOSED_DOORS #3 and #5).",
+   "recommendation": "abstain; what is left is prose -- `linear.py:38-43` states the 4-vs-8 panel ordering as shape-independent while rows==1 measured the reverse (8 panels 9.58-9.63 ms = 64.6-65.0 GB/s against 4 panels 11.63-11.93 ms = 52.4-53.5 GB/s, interleaved B/A 1.1963), `:101-105` justifies the `data_ptr` cache with a tied-head rebind that never touches the cache (`embed_head.py:72` passes no cache), and `:82-83`'s figures are stale against the in-situ 16.47/13.05 ms."
+  },
+  {
+   "id": "002955-l4-copy-alloc-floor",
+   "role": "memory/allocation (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The decode path writes/copies 9.0 MB per b1 step and 72.1 MB per b8 step, almost all of it unavoidable op output (bmm results, KV scatter, elementwise temporaries). The only genuinely removable duplicate is b8's panel transpose+reshape (16 MB/step); for rows==1 the same reshape is a view.",
+   "arithmetic": "Deleting ALL of it: 0.18-0.60 ms on 78.8 ms (index 1.0008-1.0026) and 1.44-4.81 ms on 128.0 ms even at a pessimistic 15 GB/s (index <= 1.0128); the removable subset alone is index <= 1.006. The one copy-shaped block >= 3% is the b8 paged KV scatter (5.33 ms = 4.16%), closed door #1, and it cannot be suppressed while `model_runner.py:395-415` rebuilds mirror rows from that cache.",
+   "recommendation": "abstain; byte throughput is the wrong model for this surface anyway -- b8's 12.13 ms elementwise class moves ~35 MB (~2.9 GB/s), i.e. the ~5 us/op tax, and op-count cuts measured negative (#14/#15)."
+  },
+  {
+   "id": "002955-l5-sampling-tail-bound",
+   "role": "sampling/tokenizer (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The timed path is `run()`'s tail only: `bench_gate.py:143-171` drives `engine.step()` directly, so the detokenizer and `server/` are not in the window at all. The tail is 0.504 ms/step (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 including the irreducible 0.217 argmax + schedule 0.024).",
+   "arithmetic": "0.64% of a 78.8 ms b1 step; deleting all of it except argmax is index 1.0020, even the impossible delete-everything ceiling is 1.0037, and the lane-wide 1.0 ms ceiling on the fastest archived steps is 1.0090. A 3%-of-step proposal needs 2.36 ms, 4.7x the whole tail.",
+   "recommendation": "abstain; the one residue is dead work -- `top_ks`/`top_ps` are materialized every step (`model_runner.py:598-599`) and never read on the greedy short-circuit (`sampler.py:165-167`), < 0.05 ms."
+  },
+  {
+   "id": "002955-l6-bench-prefixcache-reps",
+   "role": "benchmark methodology (read-only)",
+   "verdict": "measurement-only",
+   "viable": true,
+   "finding": "`bench_cpu`'s R=2 repeats are not independent: `build_prompts()` runs once outside the rep loop and the same prompts are re-driven into the same long-lived engine while `Ctx.enable_prefix_caching` defaults to True, so rep 1 measures a warm prefix cache. The lane's proof is phase-resolved on archived traces: S3/B1/L2048 has identical step counts in both reps but prefill forward_ms 3999.54 -> 289.08 ms (13.8x) with decode identical (7647.5 vs 7624.5 ms), and S2/B16 2513.17 -> 1004.50 ms. `BENCHMARK.md:130`'s '每场景 R 次独立运行' is false at the source; the only guard checks intra-list duplicates, never inter-rep reuse.",
+   "arithmetic": "Zero tok/s and zero perf_index by construction. The one-line default flip predicts today's rep 0 as the new published value: headline S2/B16 42.28 -> 37.32 tok/s (-11.7%), S1/B8/T8 32.54 -> 26.40 (-18.9%), S3/L2048 4.04 -> 2.75 (-31.9%), and 13 of 14 two-rep rows move; TTFT/ITL/e2e do not move because RESULTS already took the cold rep. Cost: +48 s measured (+13.5% of the measured window), i.e. a 7-13 minute quiet-host run.",
+   "recommendation": "deferred, not refused: it is the best defect filed this cycle, but it cannot ride a perf round, its landing unit includes a full RESULTS.md/README re-baseline, and this round did not run the re-baseline -- publishing predicted absolutes is worse than publishing known-stale ones. Next in the queue."
+  },
+  {
+   "id": "002955-l7-bool-prompt-token-id",
+   "role": "correctness/tests (read-only)",
+   "verdict": "decided-elsewhere",
+   "viable": false,
+   "finding": "A real false accept: `mini_vllm/engine/sequence.py:41-46` validates prompt tokens with `isinstance(token, numbers.Integral)`, which accepts bool, and pydantic 2.13.5 lax-coerces JSON `true` to 1, so `{\"prompt\":[true,5,false,6]}` returns 200 and embeds `[1,5,0,6]` while `{\"stop_token_ids\":[true]}` in the same body is a 400. Orphan `.pyc` scaffolds for exactly this test are in the tree (source absent, tree clean).",
+   "arithmetic": "No perf effect: one more refusal at admission.",
+   "recommendation": "abstain; the variable is already decided -- `benchmarks/ledger/225740.json` records this proposal APPROVED and refused by the 1.03 bar at perf_index 0.9952, and the neighbouring guards landed at 172746 and 165002. The open issue is process (a correctness-only fix cannot pass a perf bar), not code."
+  },
+  {
+   "id": "002955-release-estimator-replay",
+   "role": "release engineering (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "`estimator_comparison` is the block that sets the 27%-of-the-noise-floor argument, and no arm reads it: A11 reads `envelope.max`, A83 replays the envelope/index/rho/display identities, A84 replays the post-freeze append. The block also never says which estimator the gate ships, so a reader can believe the gate already uses the per-round estimator the note recommends.",
+   "arithmetic": "Index exactly 1.000 and 0 new audit rows: the replay opens at 0.0 drift on all 8 scalars and all 4 per-run geomeans, so the reading (517 warnings / 0 errors) must not move; 12 new identities per run.",
+   "recommendation": "APPROVED: the only proposal this round that turns an asserted number into a replayed one, opens at 0 findings, and cannot move a measured number."
+  }
+ ]
+}

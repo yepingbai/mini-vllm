@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-100117-agent1",
+ "cycle": "100117",
+ "filed_at": "2026-12-28T10:29:21+08:00",
+ "proposals": [
+  {
+   "binds": 74,
+   "breaks": 69,
+   "detail": "本轮实测 74 份 comparison 的 loadavg 是否按 1/5/15 分钟递增，69 份不递增（001005 记的是 14.79 / 9.22 / 7.21，跑的时候负载在往下掉）",
+   "filed_at": "2026-12-28T10:29:21+08:00",
+   "filed_clock": "10:29:21",
+   "id": "100117-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "74 份里 69 份的三个负载值不递增：这三个数是那一刻读到的三个窗口，跑的过程中负载会掉，按\"必须递增\"判会判破 69 份",
+   "rel": "comparison 的 loadavg -> 三个值按 1/5/15 分钟递增",
+   "title": "loadavg 该单调递增",
+   "why": "三个窗口是独立读数，跑的时候负载会变。"
+  },
+  {
+   "binds": 74,
+   "breaks": 74,
+   "detail": "本轮实测 74 份 comparison 的 start_order 是否四轮交替，74 份都不交替（前两轮 baseline-first、后两轮 candidate-first）",
+   "filed_at": "2026-12-28T10:29:21+08:00",
+   "filed_clock": "10:29:21",
+   "id": "100117-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "74 份全是\"前两轮 baseline-first、后两轮 candidate-first\"：ABBA 的 2x2 设计不是逐轮交替，是两轮一段换先手，按\"四轮交替\"判会判破全部 74 份",
+   "rel": "comparison 的 rounds[*].start_order -> 四轮严格交替",
+   "title": "start_order 该逐轮交替",
+   "why": "设计是两轮一段换先手，不是逐轮交替。"
+  },
+  {
+   "binds": 74,
+   "breaks": 2,
+   "detail": "本轮实测 74 份 comparison 是否都带 accuracy block，2 份没有（aa9_113627 与 aa10_122003 是当年的早期对照轮）",
+   "filed_at": "2026-12-28T10:29:21+08:00",
+   "filed_clock": "10:29:21",
+   "id": "100117-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "74 份里 2 份不带 accuracy：`aa9_113627` 与 `aa10_122003` 是早期只跑性能的对照轮，按\"每份 comparison 都必须带精度块\"判会判破 2 份",
+   "rel": "comparison -> 带 accuracy block",
+   "title": "每份 comparison 都该带精度块",
+   "why": "早期对照轮只跑了性能。"
+  },
+  {
+   "binds": 14,
+   "breaks": 0,
+   "detail": "本轮实测 14 份在嵌套 block 里写了 licence_is_not_a_speed_claim 的 proof，14 份的顶层 measured 都不是 true，0 破",
+   "filed_at": "2026-12-28T10:29:21+08:00",
+   "filed_clock": "10:29:21",
+   "id": "100117-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "14 份写了\"这次的改动不是速度声明\"的 proof，没有一份同时报 measured=true：一句说没主张速度、一句说这轮做了测量，看板引的是后者，读的人只能挑一句信",
+   "rel": "嵌套 timed_path_check.licence_is_not_a_speed_claim 非空 -> 顶层 measured 不为 true",
+   "title": "14 份 proof 说自己的改动不是速度声明，没有一份同时报测量（100117，超时收尾）",
+   "why": "`licence_is_not_a_speed_claim` 这一句在本文件里没有任何臂读过（前一轮的臂只读了同一个嵌套块里的 `what_changed_on_the_timed_path`），所以\"不是速度声明\"与\"这轮测过\"可以同时立在一条 proof 里。"
+  }
+ ]
+}

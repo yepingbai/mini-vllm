@@ -1,0 +1,24 @@
+{
+  "run_id": "113419",
+  "tl": "agent1",
+  "approved": {
+    "id": "113419-reader-board-bundle",
+    "landed": {
+      "commit": "a25fe968",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_dashboard_summary_reads_the_bundle_it_names.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "113419-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "113419-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+{
+ "run_id": "143901",
+ "cycle": "143901",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-143901-agent1",
+ "base_sha": "1c51b8954b3aac21474656aa38804cef2b7542a2",
+ "decided_at": "2026-12-12T14:54:16+0800",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json mtimes 是 14:43:09–14:48:21，B1 在 14:57——全部早于 B1，所以如实写 false。",
+ "decision_precedes_b1_note": "裁决文件写在 2026-12-12T14:54:16+0800（14:54:16），B1 在 14:57，早约 3 分钟。裁决里引用的行号（`:1312`、`:1393-1396`、`:1474-1481`、`:140-160`）都是**当时**的树；B1 只搬动一个求值块、收窄一个尾条件，并新增一条测试，不移动这些锚点的语义。",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "yes for the defect: 裁决前 TL 在干净 base `1c51b895` 上读过 `prelease_publish.py:1295-1312` 的 0g、`:1393-1396` 的求值、`:1474-1481` 的拒绝，并自己跑过整族 152 passed 的基线；裁决描述的是既有代码的位置，不是待写的规格。B1 之后才有的只有那条见证用例本身（它本来就属于变动的另一半）。",
+ "approved": {
+  "id": "143901-lane8-ledger-refusal-before-first-write",
+  "lane": "lane8",
+  "one_variable": "`scripts/prelease_publish.py` 的 `main()` 里 `ledger_history_violations()` 的**求值点**：从 step 5（`:1393-1396` 求值、`:1474-1481` 拒绝，两者都在 0g 的七处写盘之后）搬到新的 0h（archive 溯源报告与 `0g` 之间）。判据、文案、退出码、每个写手的实现、写盘顺序全部不变——只变「什么时候问这个问题」。",
+  "reason": "This is the queue item that could not be deferred again. Cycle 135744 deferred it because that cycle had to publish through the same script; but every cycle publishes through it, so 'wait for a cycle that does not use the publisher' is 'never'. The decisive change in the argument is the failure direction, which TL verified on the live tree: the refusal predicate is a pure `git diff --diff-filter=MDR -- benchmarks/ledger` read (scripts/prelease_publish.py:140-160) and none of the seven writers touches benchmarks/ledger (0g stamp_run_tree -> gates/<run>/pytest.json at :1312; version_snapshot --latest -> versions/ at :1336; gate_registry.write_registry -> 2 files at :1360; make_trend -> benchmarks/results/trend at :1372; make_dashboard + make_live_dashboard + make_live_cycles -> dashboard/ at :1387-1390). So moving the call earlier cannot change its answer, and every possible bug in the moved block now manifests as 'rc!=0 with zero artifact writes', which is strictly safer than today's 'rc!=0 after 7 write sites and after a published{} block was stamped into the gate record at :932-933'. The success path executes this cycle for real, so the half that can be witnessed end-to-end is witnessed; the refusal half can never be witnessed by a real gate without mutating an append-only ledger row, which is itself forbidden -- the only possible witness is a unit test, and the module already has the right harness (tests/test_prelease_refusal_before_commit.py:45-99). TL measured the containment surface itself: the whole prelease family (16 modules matched by tests/test_prelease_*.py) is 152 passed in 29.35s on the clean B1 base 1c51b895, and the two directly-affected modules are 21 passed in 1.98s.",
+  "approval_conditions": [
+   "exactly two files may appear in the B1 diff: scripts/prelease_publish.py and tests/test_prelease_refusal_before_commit.py. benchmarks/bench_gate.py, mini_vllm/**, scripts/run_gate.py, scripts/check_evidence.py and everything else MUST be byte-identical, so timed_path_untouched is provably true by `git diff --name-only` (perf_index 1.0 declared placeholder)",
+   "the refusal strings stay byte-for-byte identical: '! ledger 行被改写（应为只追加）：{path}', the blank line, and 'ledger history: {n} tracked row(s) modified/deleted -- the ledger is append-only, refusing to publish'. Moving them earlier is allowed to change the order in which they print relative to the stale/blocked summary when both hold; that ordering change must be disclosed in the ledger notes, not silently absorbed",
+   "the tail becomes `if stale or blocked: return 1` -- no other condition, no change to RC, no change to the --check semantics. Do not 'improve' anything else in this 1510-line file this round: one variable",
+   "RED must be produced in-repo by construction order, not by mutation: edit ONLY tests/test_prelease_refusal_before_commit.py first, run it (the new pin must FAIL because on unpatched source ledger_history_violations() sits at :1394, after stamp_run_tree( at :1312), then edit scripts/prelease_publish.py and re-run to green. Log both runs; a green-only story is not acceptable",
+   "the new pin must be a source-order assertion in the existing test (the proposal's own lesson: do NOT create a new test_prelease_publish_order.py -- tests/__pycache__ shows such a file once existed and was deleted). Pin `source.index('ledger_history = ledger_history_violations()')` strictly before both `source.index('stamp_run_tree(')` and `source.index('# 0g)')`, and keep the existing refusal<commit pin. An executing main() test is allowed only if EVERY writer is monkeypatched (stamp_run_tree, py/version_snapshot, gate_registry.write_registry, make_trend, make_dashboard, make_live_*), because the worker proved that an unpatched write-mode main() really rewrites benchmarks/results/gate_registry.json and GATE_REGISTRY.md in the live repo",
+   "pre-B2 verification on the committed B1 tree: env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q tests/test_prelease_*.py must be >= 152 passed (TL baseline 152/29.35s) and the new test green; then `python scripts/prelease_publish.py --check --run-id 143901` must exit 0 and report changed: 无. If --check is nonzero, STOP: do not run the writing publish, write the ledger, keep the branch, release the lock",
+   "if the writing publish (M2) fails for any reason traceable to the moved block: no force, no reset, no stash. Fix forward with a new commit on bench-dev-improved-143901-agent1 if trivial; otherwise record the failure path in the ledger, keep the branch, release the lock",
+   "no perf or gate claim of any kind; no new check_evidence arm; the only doc edit is the standard §L ledger entry in a separate M3 commit, and after it the 6 doc-reading tests must be re-run in ONE invocation (baseline 51 passed)",
+   "the worker's probe side effect must be disclosed in the ledger notes and §L: its /tmp write-mode probe reached step 2 and gate_registry.write_registry() rewrote benchmarks/results/gate_registry.json and GATE_REGISTRY.md in place with byte-identical content (git status --porcelain empty, git diff --stat empty, only mtimes changed). No git checkout/stash/restore was performed and none is needed"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "14:44:33",
+  "lane2": "14:43:14",
+  "lane3": "14:45:20",
+  "lane4": "14:43:09",
+  "lane5": "14:43:49",
+  "lane6": "14:48:21",
+  "lane7": "14:47:48",
+  "lane8": "14:45:53"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "14:57",
+ "verdicts": [
+  {
+   "id": "143901-lane1-bounded-prefill-streak-needs-rebase-two-mode-gate",
+   "lane": "lane1",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "Real starvation bug (Scheduler._schedule returns (seqs, True) without a token yield at scheduler.py:105-106), but the deferred patch .orchestrator/deferred/110939/pfs-110939-bounded-prefill-streak.patch no longer applies (git apply --check fails at scheduler.py:65; baseline blob 36ec2de vs today f8c1d1c, +39 lines), it needs two gate passes because the scheduler has two prefix-cache modes while scripts/run_gate.py:475 hardcodes --no-prefix-cache, and the guard can make scheduler.py:123-136 raise RuntimeError in a state that is presently unreachable. Deferred: not unmeasured in a no_gate cycle."
+  },
+  {
+   "id": "143901-lane2-block-table-clamp-write-through",
+   "lane": "lane2",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "attention.py:343 clamp_() writes through to a caller-owned int64 block table (measured), but both producers (model_runner.py:470, :780) emit int32, so it is latent today. A one-line `.to(dtype=torch.long, copy=True)` is cheap, yet it buys nothing observable this round and loses to a defect that is reachable right now. Carry."
+  },
+  {
+   "id": "143901-lane3-rotary-fp32-table-needs-dtype-round",
+   "lane": "lane3",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "Confirmed: the fp32 cos/sin table changes 40959/40960 rows bitwise versus fp64, but at the gate's positions (<=527) the difference is 3.435e-05 against a margin/2 of 2.19e-3, i.e. 64x below the threshold, so it cannot be validated without a dedicated dtype round and a gate. Also flags a stale doc anchor (docs/SCHEDULED_CYCLE_PROMPT.md:137 still cites linear.py:58; the real rows are 1-8 at linear.py:99) to fix in a doc-only slot."
+  },
+  {
+   "id": "143901-lane4-kvcache-0-sentinel-doc",
+   "lane": "lane4",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "Correct catch: mini_vllm/config.py:94-95 claims '0 = 按 max_model_len 精确分配' while model_runner.py:233 (`if config.num_kvcache_blocks <= 0`) makes 0 and -1 aliases, and tests/test_engine_e2e.py:405-406 repeats the falsehood. It is a zero-risk doc-only fix and a legitimate fallback, but it is documentation of a sentinel and loses to a defect with a failure mode. Carry as the next doc-only slot, together with the real budget cap at config.py:102 / model_runner.py:261-268."
+  },
+  {
+   "id": "143901-lane5-sampler-vocab-hole-default-path",
+   "lane": "lane5",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "Measured and serious: Sampler is full-width 151936 with no __init__ (layers/sampler.py:107-108), greedy returned a hole id (151800), and the documented defaults (temperature=1.0, top_k=-1, top_p=1.0) drew hole ids 200/200 and 258/2000 times; top_k=1 + top_p=0.9 still leaks; zero tests cover the hole [151669,151936). But the fix is 3 files (sampler.py, model_runner.py:119, llm_engine.py:56) -- second variable and an API change, cannot ride this round."
+  },
+  {
+   "id": "143901-lane6-bench-gate-sha-provenance",
+   "lane": "lane6",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "Census corrections accepted (provenance literal is 8 keys at run_gate.py:725-737; 60/69 comparisons carry it as 48x6-key + 12x8-key; 37/159 proofs carry bench_gate_sha256 with one distinct value; and the previous cycle's 'both historical blobs equal HEAD' is false -- 662ccd3e vs 396f0d1d, 106+/46-). Deferred on the author's own honesty: no .py writes or reads the key, so adding it yields 0 discriminating bits, 0 new evidence (no gate this round), and the existing test (tests/test_gate_provenance.py:72-77) is a presence-only subset assertion that cannot pin it."
+  },
+  {
+   "id": "143901-lane7-dead-empty-report-placeholder-assert",
+   "lane": "lane7",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "verdict_as_written": "defer",
+   "reason": "Genuinely dead: tests/test_make_report.py:373 `assert \"暂无\" in report or \"未采集\" in report or report` is a tautology because benchmarks/make_report.py:578 always adds a heading (1990 chars non-empty), and dropping ` or report` gives an armed predicate (True on an empty report, False on a populated 3323-char one) with a 0.27s/86-test baseline. But 135744 already spent a cycle on exactly this shape of defect (a dead assertion in tests/test_live_dashboard.py); a second consecutive dead-assertion round would trade a release-safety defect for a third tests-only cycle. Queue it immediately after lane8, together with the second candidate tests/test_sampling_params_finite.py:199 `len(...) >= 0`."
+  },
+  {
+   "id": "143901-lane8-ledger-refusal-before-first-write",
+   "lane": "lane8",
+   "verdict": "approved",
+   "verdict_uppercase": "APPROVED",
+   "verdict_as_written": "approve",
+   "reason": "Top of the carried queue and the only item whose non-landing was structural rather than evidentiary. TL re-verified independently: ledger_history_violations() at :1394 is evaluated after all seven write sites (0g :1312, version_snapshot :1336, registry :1360, trend :1372, dashboard :1387, live :1390) and the refusal at :1474-1481 leaves a published{} block already stamped into the gate record (:932-933) with no rollback; the predicate is a scoped git diff on benchmarks/ledger that no writer touches; the refusal text and RC are preserved by the proposed move. Failure direction is strictly safer (rc!=0 with zero writes), the success path is executed for real by this cycle's own publish, and the refusal path's only possible witness is the unit test that already exists. Containment measured by TL: 152 passed in 29.35s for tests/test_prelease_*.py, 21 passed in 1.98s for the two directly-affected modules, on base 1c51b895."
+  }
+ ],
+ "verdict_field_note": "计数取 TL 的裁决（APPROVED/DEFER/REJECT，小写进 `verdict`、原文进 `verdict_uppercase`）。本轮 `decisions[]` 列了全部 8 条车道，**批准的 lane8 也在里面**（不是只列被拒的），所以 1+7+0=8 与 `filed` 对得上。",
+ "queue_carried": [
+  "lane7: tests/test_make_report.py:373 drop ` or report` (armed predicate verified) + tests/test_sampling_params_finite.py:199 `len(...) >= 0` -- next tests-only slot",
+  "lane4: mini_vllm/config.py:94-95 false '0 = 按 max_model_len 精确分配' comment + tests/test_engine_e2e.py:405-406 + real weights+KV budget cap at config.py:102 / model_runner.py:261-268 (geometric ceiling stays refuted)",
+  "lane3: rotary_embedding.py fp32->fp64 cos/sin table (needs dedicated dtype cycle + gate) + fix stale doc anchor docs/SCHEDULED_CYCLE_PROMPT.md:137 (linear.py:58 -> rows 1-8 at linear.py:99)",
+  "lane1: Scheduler bounded prefill-only streak (rebase the .orchestrator/deferred/110939 patch; needs two prefix-cache modes, so run_gate.py:475 --no-prefix-cache must be parameterised first)",
+  "lane5: Sampler vocab-hole default-on bound (3 files: sampler.py, model_runner.py:119, llm_engine.py:56; do NOT re-propose vocab_limit=None)",
+  "lane6: bench_gate_sha256 in comparison provenance (run_gate.py:725-737) only together with retargeting A73 -- second variable + new test required",
+  "lane2: attention.py:343 `.to(dtype=torch.long, copy=True)` latent int64 write-through hardening",
+  "check_evidence.py A103 WARN->ERROR; A64 silent-skip blindness (:6416-6421); A73 remains WARN-only (bench_gate.py has two distinct historical blobs, so a digest check there would now discriminate)",
+  "main stays untouched at 882232ae; never push main"
+ ],
+ "note_process": "All 8 proposals were filed by read-only workers before this decision and before any B1 construction; per-proposal mtimes and sha256 are in tl/proposal_mtimes.json (range 14:43:09-14:48:21, all strictly before decided_at 14:54:16). TL verified the approved lane on the live tree itself: read scripts/prelease_publish.py:130-175 (predicate is a scoped `git diff --name-only --diff-filter=MDR -- benchmarks/ledger` over both the worktree and the index, with no dependency on any earlier writer), :1290-1400 (0g stamp at :1312, unfrozen bundles :1336, registry :1360, trend :1372, dashboards :1386-1391, ledger_history evaluated at :1394), :1460-1490 (the `if stale or blocked or ledger_history: return 1` refusal), and tests/test_prelease_refusal_before_commit.py:90-125 (the existing source-order pin `refusal < commit` does not cover the write sites, which is exactly why the defect survived). TL also ran the containment baselines: 21 passed in 1.98s for tests/test_prelease_refusal_before_commit.py + tests/test_prelease_publish_run_tree.py and 152 passed in 29.35s for all 16 tests/test_prelease_*.py, on the clean tree at 1c51b895 (git status --porcelain empty before and after). One variable only: where the append-only ledger check is evaluated. Nothing on the timed path, benchmarks/ or mini_vllm/ may change.",
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "dropped": 0,
+  "honest_empty": 0,
+  "source_lines_changed": {
+   "added": 56,
+   "removed": 14
+  },
+  "files_changed": 2,
+  "tests_added": 1,
+  "test_nodes_before": 5,
+  "test_nodes_after": 6,
+  "tests_passing_after_fix": 6,
+  "red_failed_before_fix": 2,
+  "red_passed_before_fix": 4,
+  "adjacent_regression_tests_passing": 153,
+  "adjacent_regression_seconds": 27.53,
+  "prelease_family_baseline_tests_passing": 152,
+  "mutants": 0,
+  "mutants_escaping_the_shipped_assertion": 0,
+  "mutants_caught_by_the_replacement": 0,
+  "timed_path_files_touched": 0,
+  "gate_measured_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false,
+  "severity_raised_to_error": false,
+  "production_files_changed": 1
+ }
+}

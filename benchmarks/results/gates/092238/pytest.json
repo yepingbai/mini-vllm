@@ -1,0 +1,18 @@
+{
+ "cycle": "092238",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_record_ledger_pin_hint.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_prelease_unstable_pin_preflight.py tests/test_prelease_pin_preflight_precedes_freeze.py tests/test_prelease_manifest_preflight.py tests/test_version_snapshot_preflight.py tests/test_gate_registry.py tests/test_ledger_g2_gate.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_docs_commands.py tests/test_check_evidence_changed_files_coverage.py",
+ "passed": 187,
+ "failed": 0,
+ "raw": "187 passed in 7.40s",
+ "note": "scoped to the tool's blast radius: every test file that touches record_ledger/pin/preflight/gate_registry, plus the four doc-consistency files that police the runbook append. The change is scripts/record_ledger.py::pin_hint plus two tests; no engine code changed, so nothing outside this scope is touched by it.",
+ "published": {
+  "final_head": "7072018df9b18a1de707e90e3f242ff486324fad",
+  "final_tree": "23c2b9141fc7d2d0903f56a5d7eb52482f0ab62e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-092238-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

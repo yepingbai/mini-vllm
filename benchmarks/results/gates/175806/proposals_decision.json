@@ -1,0 +1,34 @@
+{
+  "run_id": "175806",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:suite-citation-binding",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_citation.py"
+  ],
+  "approved": {
+    "id": "suite-citation-binding",
+    "landed": {
+      "commit": "f4a6c9ec"
+    }
+  },
+  "rejected": [
+    {
+      "id": "require-citation",
+      "reason": "14 published artifacts state the suite as prose or empty; demanding a citation edits evidence to fit a parser"
+    },
+    {
+      "id": "absolute-only",
+      "reason": "all 1082 citations are relative; the rule would red the whole population"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "an artifact's test_suite.artifact is resolved inside its own run directory: 1082 citations, all relative, all resolving inside their own run, zero exceptions; 10 prose test_suite blocks and 4 empty citations stay unjudged as absences",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (14 cases); no engine file, no gate file, no golden case. Construction f4a6c9ec at 17:58:52 inside the box (start 17:58:06, T+6 18:04:06). No perf claim, so no gate run."
+}

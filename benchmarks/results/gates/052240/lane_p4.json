@@ -1,0 +1,19 @@
+{
+ "lane": "l4copycost",
+ "task": "is the one-time padded-copy build inside the timed window, and how many steps are actually timed",
+ "verdict": "NO_ADMISSIBLE",
+ "proposal": null,
+ "measurements": {
+  "timed_window": "benchmarks/bench_gate.py:145-168 opens before add_request and closes after the last step; the scored sub-window is min->max token timestamp (:185-192), 15 decode steps, prefill excluded",
+  "burn_in": "warm() at bench_gate.py:250-258 runs for all three shapes BEFORE the ready handshake (:278 vs :279) and run_gate blocks on ready (run_gate.py:481); --burn-in defaults to 1 and runs a full pass of all cases on both servers before the first measured round (run_gate.py:692-695)",
+  "copy_inside_window": false,
+  "hoist_gain_ms": 0.0,
+  "counterfactual": "had the 58 ms build been inside a 15-step span it would read as ratio 0.943 (b1) / 0.963 (b8) -- an obvious hit, not a subtle one",
+  "structure": "separate long-lived server per tag, 4 rounds split 2+2 into opposite-start-order passes, ABBA/BAAB, 8 samples/side, reps 1; accuracy runs later in its own subprocess so it cannot warm the timing",
+  "hygiene": "prefix caching forced off (run_gate.py:475 -> bench_gate.py:229); 8 threads decode with in-process widening to 24 for prefill and restore (model_runner.py:824-832 via platform.py:104-113)"
+ },
+ "why": "The plan cache is per-module and process-lifetime (linear.py:141, :106-113), so a lazily built padded buffer is already materialised during warm, which runs before run_gate can send a single command, and again during burn-in. The one-time 690 MB copy is therefore fully outside the timed window: hoisting it to model load would change the gate score by exactly 0.0 ms. Door closed with code citations.",
+ "confidence": "high",
+ "cycle": "052240",
+ "run_id": "052240"
+}

@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 602,
+  "passed": 9310
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope151036.txt)",
+ "cycle": "151036",
+ "failed": 0,
+ "files": 603,
+ "new_tests": 18,
+ "passed": 9328,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "32cbf6a6db23955e2017bd83235d675ab365bb1b",
+  "final_tree": "02141af5d3d60e191162d60e02667a5fe4790327",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-151036-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T15:24:12+08:00",
+ "scope": "the 602 files round 143420 ran plus tests/test_check_release_state_decision_day_matches_filing.py, which round 151036 added; this round changed no source or test file",
+ "suite_size": 9328
+}

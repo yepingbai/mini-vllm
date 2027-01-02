@@ -1,0 +1,21 @@
+{
+ "passed": 5034,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5027,
+ "raw": "5034 passed, 1 xfailed, 1 warning in 1270.48s (0:21:10)",
+ "command": "python3 -m pytest -q",
+ "duration_s": 1270.48,
+ "new_tests": 7,
+ "note": "full suite on branch bench-dev-improved-173826-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5034 = 5027 baseline + 7 net new tests, all in the existing tests/test_check_evidence_index_table.py (6 -> 13: the page-without-the-table case that used to pin the fail-open now expects the A29-index-table-unreadable finding, and seven cases were added -- a table without a tbody, a body with no rows, a page that cannot be opened, a page that is not UTF-8, an absent page staying silent and uncounted, an unreadable table not being a drift, and a ledger directory that cannot be listed being counted but never reported). The 1 xfailed is pre-existing. Red-first reading on the same tests against base ab0bd0ef's scripts/check_evidence.py: '5 failed, 7 passed in 1.46s'. The six-site mutation matrix is recorded in no_gate.json. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "2825d93da28e093733c59715fc73ef2bb7007b20",
+  "final_tree": "a3a6831284afbb001e0f26e7639f973efff2031c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-173826-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

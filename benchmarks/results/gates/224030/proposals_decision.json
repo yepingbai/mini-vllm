@@ -1,0 +1,20 @@
+{
+ "run_id": "224030",
+ "tl": "agent1",
+ "approved": {
+  "id": "224030-reader-version-index-echo",
+  "landed": {
+   "commit": "94f973acc15d38ecf306ccb1fe79066e817e1e91",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_echoes_manifest_run.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "224030-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; an unmeasured cache change cannot share the cycle"
+  }
+ ]
+}

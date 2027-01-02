@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "run_id": "104629",
+  "cycle": "104629",
+  "created_at": "2026-12-22T10:47:42+08:00",
+  "branch": "bench-dev-improved-104629-agent1",
+  "proposal_id": "104629-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:104629-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "read-only reader arm only; no performance claim is made this round",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/104629/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "5807b06c155adec5a906c8f65fba7e3cbe4633d6",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_row_cites_a_receipt_from_its_own_round.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "test_suite": {
+    "files": 273,
+    "passed": 4307,
+    "failed": 0
+  },
+  "passed": false,
+  "proposals": {
+    "approved": "104629-p1",
+    "filed": [
+      "104629-p1",
+      "104629-p2",
+      "104629-p3"
+    ],
+    "record": "benchmarks/results/gates/104629/proposals_decision.json"
+  }
+}

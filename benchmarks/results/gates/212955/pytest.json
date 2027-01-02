@@ -1,0 +1,7 @@
+{
+ "passed": 994,
+ "failed": 0,
+ "raw": "994 passed, 1 warning in 33.57s",
+ "baseline": 989,
+ "note": "full suite on branch bench-dev-improved-212955-agent1 with scripts/check_evidence.py carrying the E5 accuracy arms; 5 new tests appended to tests/test_check_evidence.py (55 -> 60), no existing assertion changed. Baseline 989 = same tree with only the script reverted. On the unpatched script the five new tests are 4 failed / 56 passed. The 994-run was taken on the pre-artifact tree (code commit 185c27f, no benchmarks/ledger/212955.json); reproducing it as a full-suite green here additionally needs this file and benchmarks/results/gates/212955/no_gate.json on disk, because check_evidence's A0 arms fail any gates/<id>/ directory that holds neither a gate nor a no_gate record and A7 fails any record claiming test_suite with no pytest.json, so the two archive-scanning test modules (9 tests) fail on the transient between 'record written' and 'pytest.json written'. That transient is an artifact-sequencing property of the archive, not a regression: after this file lands the same 9 tests pass and the suite is green at 994."
+}

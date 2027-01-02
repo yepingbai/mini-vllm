@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "215620",
+ "created_at": "2026-12-11T22:24:05+0800",
+ "branch": "bench-dev-improved-215620-agent1",
+ "proposal_id": "215620-lane7-approved-field-shape-guard",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:215620-lane7-approved-field-shape-guard",
+ "tl_signoff": "SIGNED:215620",
+ "decision": "rejected",
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一源码变量在发布工具的读者端——决定文件的 approved 字段若不是对象就地拒绝而不是崩，mini_vllm/ 零改动",
+ "notes": "8/8 车道落盘（lane1 21:59:32 / lane2 22:01:09 / lane3 21:59:39 / lane4 22:03:39 / lane5 22:00:14 / lane6 22:00:28 / lane7 22:00:35 / lane8 22:01:34，全部早于裁决 22:04:43 与 B1 提交 22:04:51；无迟到登记）；全量套件 4626 passed, 1 warning in 1105.75s (0:18:25)（B1 96352664，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：prelease_publish 读决定文件的 approved 时先判 isinstance(dict)，真值非对象返回既有「is not a decision record」拒绝串（拒绝集合等于今天的崩溃集合，771 份决定文件 0 份变行为；archive 扫描仍只报告不拒绝）。RED 3 failed 8 passed → GREEN 11 passed（相邻 4 个文件合计 46 passed）；§7.327 追加后读文档的 6 个测试文件重跑见 gates/215620/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/215620/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

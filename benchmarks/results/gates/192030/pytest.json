@@ -1,0 +1,24 @@
+{
+  "run_id": "192030",
+  "cycle": "192030",
+  "passed": 1211,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1203,
+  "summary": "1211 passed, 1 warning in 44.67s",
+  "tree": "9e43683",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_top_k_ties_exact_k.py::test_top_k_one_keeps_exactly_one_token_on_a_tie",
+    "tests/test_top_k_ties_exact_k.py::test_ties_at_the_cut_off_do_not_leak_extra_support",
+    "tests/test_top_k_ties_exact_k.py::test_the_kept_set_is_the_ranked_prefix_without_ties[1]",
+    "tests/test_top_k_ties_exact_k.py::test_the_kept_set_is_the_ranked_prefix_without_ties[2]",
+    "tests/test_top_k_ties_exact_k.py::test_the_kept_set_is_the_ranked_prefix_without_ties[3]",
+    "tests/test_top_k_ties_exact_k.py::test_the_kept_set_is_the_ranked_prefix_without_ties[4]",
+    "tests/test_top_k_ties_exact_k.py::test_the_kept_set_is_the_ranked_prefix_without_ties[5]",
+    "tests/test_top_k_ties_exact_k.py::test_a_disabled_row_keeps_its_whole_tied_support"
+  ],
+  "red_first": "with mini_vllm/layers/sampler.py at the base revision (a78d970) and only the new test file added: `python3 -m pytest tests/test_top_k_ties_exact_k.py -q` -> 3 failed, 5 passed in 0.11s. The failures are the three tie cases (top_k=1 kept 2 tokens on a two-way tied maximum; the 3-way tie at the cut-off kept 4; the mixed disabled/enabled row kept 3 instead of 1). The five parametrized no-tie cases pass on both trees by design -- the ranked cut with no ties is what the old value threshold already produced.",
+  "green_after": "`python3 -m pytest tests/test_top_k_ties_exact_k.py tests/test_top_k_mixed_row_noop.py tests/test_sampling.py -q` -> 35 passed in 0.93s, so the previously landed mixed-batch no-op contract still holds.",
+  "note": "full suite run on the prerelease tree after the cherry-pick (9e43683): 1211 passed, 0 failed -- the base 1203 plus the eight new cases."
+}

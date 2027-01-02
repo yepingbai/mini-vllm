@@ -1,0 +1,96 @@
+{
+  "cycle": "064215",
+  "run_id": "064215",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-064215-agent1",
+  "base_sha": "bd8ae6833606e51710190cc26f65d1704fe3f150",
+  "approved_proposal": "p-064215-lane-g",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+  "one_variable": "WHERE an unreadable A23 subject goes, not what counts as unreadable. `check_trend_report` (scripts/check_evidence.py:29239) declares two codes -- `A23-trend-report-unreadable` at the docstring :29248 and `A23-trend-report-drift` -- but the parse loop broke at the first line that did not start with `|` (:29312), so a ledger row whose `reason` cell carries real newlines (PERF_TREND.md row 1189, run_id 232842) wrapped the table into ~30 continuation lines, the report yielded 1189 numbered rows against 1219 ledger entries, and the only branch that can raise the unreadable code did `trend_counts[3] += 1` then `return` with no `add()`: the counter moved, no finding was emitted, and because RESULT is derived from `rep` alone the run still printed PASS while comparing zero cells for the whole archive. The one variable this round is that skip becoming a report, plus the parse that made the skip inevitable: a numbered line starts a row, a heading ends the table, and any other non-blank line is appended to the row it wrapped out of; the count-mismatch branch and the short-cell branch both `add(...)` `A23-trend-report-unreadable` naming the counts. No threshold, tolerance, denominator or population changes, and no number moves: the corrected parse binds the archive 1:1 to the ledger (1219 rows before this cycle's own row was appended, 1220 after) with 0 drift across number/run_id/created_at/decision/perf_index/accuracy/B1/B8/prefill, so the arm emits nothing on the healthy archive and `check_evidence.py` still exits PASS (1 report, 10977 values compared before this cycle's own row landed and 10986 after, all matched, 0 unreadable). mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched, so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "reason": "No perf lane constructed a single variable above the 1.03 bar this round; all eight lanes returned (8/8). Four lanes closed arithmetically and their measurements are in proposals_decision.json: lane A's legal attention/KV share caps index at 1.00512 (1.02329 even if correctness is deleted), lane C's whole per-step host tail is 0.504 ms (index <= 1.00435) and its b1 read-wall best case is 1.0289 -- still inside the A/A null band 0.9694-1.0290, lane D's scheduler+postprocess caps at 1.00012, lane E's sampler+detokenize at 1.00103. Lanes B and F filed real, buildable work (LM-head panel-plan cache worth 6.79 us/step = index 1.000060; refusing -1 block-table holes in the paged read) but both touch the TIMED set (embed_head.py / linear.py / attention.py), so neither can land as a no_gate change and both are far inside the null band. Lanes F and G converged on the same file; G was approved as a correctness change because it proved a live defect with a measured red-first: A23 compared zero cells across the entire archive and still printed PASS. Lane H's publisher write-ordering defect is real and red-first-designed but narrower and was deferred. The approved change touches no timed path (git diff --stat against mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py prints nothing), so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "changed_files": [
+    "benchmarks/ledger/064215.json",
+    "benchmarks/results/gates/064215/no_gate.json",
+    "benchmarks/results/gates/064215/proposals.json",
+    "benchmarks/results/gates/064215/proposals_decision.json",
+    "benchmarks/results/gates/064215/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_trend_report.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat bd8ae683 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The authored change is scripts/check_evidence.py (A23's row parse becomes a line state machine and its two unreadable branches now emit A23-trend-report-unreadable), tests/test_check_evidence_trend_report.py (one test flipped, one added), docs/CYCLE_RUNBOOK.md §7.390 and this run's own artifacts -- all outside the TIMED set.",
+    "scripts/check_evidence.py is a post-gate auditor: scripts/run_gate.py does not import it and no benchmark process reads it, so its cost cannot appear in any case's step time.",
+    "No gate was run this round, so no microbenchmark or subagent overlapped a gate."
+  ],
+  "defect_provenance": [
+    "The arm's docstring declared `A23-trend-report-unreadable` at scripts/check_evidence.py:29248; the only branch that could raise it (:29328 count mismatch, :29348 short cell) incremented trend_counts[3] and returned/continued without add(), so the slug never existed in any report.",
+    "The root cause was in the parse, not the guard: the loop broke at the first line that did not start with `|` (:29312), and benchmarks/results/PERF_TREND.md row 1189 (run_id 232842) has a `reason` cell copied verbatim from its ledger row that contains real newlines, so the table wraps into ~30 continuation lines and the report yielded 1189 numbered rows against 1219 ledger entries on every single run.",
+    "The consequence is total blindness rather than one missed row: the arm's own summary line printed `trend-report: 0 report(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable` -- 10977 cell comparisons silently became zero -- and RESULT derives from `rep` alone (:31876-31883), so the run still ended in PASS. The line that confesses the defect was printed on every run.",
+    "The fail-open was codified: tests/test_check_evidence_trend_report.py:test_a_report_with_an_extra_row_is_unreadable asserted `counts[3] == 1` and `rep == []`, i.e. a test that passed precisely because the finding was not emitted.",
+    "Same family as the previous round's A21 (§7.389): a declared `-unreadable` code whose only reachable branch moves a counter. An arm that cannot read its subject has verified nothing and must say so; six more arms in this family are still declaration-only and stay deferred one per cycle.",
+    "Neighbouring claims checked and corrected this round: A84 check_post_freeze_append is NOT live (it recomputes n/mean/min/max/sample_sd from `draws`; live output `post-freeze-append: 1 calibration file(s) read, 14 identit(ies) replayed, 0 drift`), so §7.389's carried A84 item was removed rather than re-proposed."
+  ],
+  "correctness_evidence": {
+    "bite": "A PERF_TREND.md that cannot be bound to the ledger it projects now produces an ERROR row and moves the exit code, instead of a green PASS over zero comparisons. A wrapped reason cell no longer hides every row below it. On today's archive the arm is inert-but-live: it binds the archive 1:1 and compares 10977 cells (10986 once this cycle's row exists) with 0 drift.",
+    "before_after": "Before: parse breaks at the first non-`|` line -> rows=1189 vs 1219 entries -> `trend_counts[3] += 1; return`, `rep` unchanged, `RESULT` from `rep` alone -> PASS with 0 matched. After: numbered line starts a row, `| ---` skipped, `#` ends the table, any other non-blank line appended to the row above -> 1219 rows bind 1:1 -> the mismatch branch (if it ever fires) calls `add(rep, 'trend', 'ERROR', 'A23-trend-report-unreadable', <report yields N numbered row(s) against M ledger entr(ies)>)`, and the short-cell branch does the same naming the row index, run_id and both widths.",
+    "positive_control": "On the real archive check_trend_report returns findings=0 with counts [1, 10977, 10977, 0] before this cycle's own row exists (10986 after), and `python3 scripts/check_evidence.py` reports `ERRORS: 0 (0 baselined, 0 new)` / `WARNINGS: 514` / `RESULT: PASS` -- the new arm is not always-on and the corrected parse introduces no false drift.",
+    "red_first": "Measured, not assumed: base bd8ae683 extracted with `git archive` to /tmp/base064215 with only tests/test_check_evidence_trend_report.py copied in gives `2 failed, 8 passed in 0.84s`; the patched tree gives `10 passed in 0.76s`.",
+    "red_control": "Mutation on the shipped shape, each restored from /tmp/ce_good.py afterwards: (1) parse replaced by `line.startswith('|')` -> `10 passed` (not a behavioural regression: today's archive has no `|`-leading spill line); (2) restore `break` at the first spill line -> `1 failed, 9 passed` (test_a_wrapped_reason_cell_does_not_blind_the_arm); (3) delete the add() in the count-mismatch branch -> `1 failed, 9 passed` (test_a_report_with_an_extra_row_is_unreadable). The two mutations together show each new test pins its own hunk.",
+    "inertness_probe": "Before implementing, the corrected parse was replicated in a scratch script against the live archive: 1219 rows bind 1:1 to 1219 ledger entries with 0 drift across number/run_id/created_at/decision/perf_index/accuracy/B1/B8/prefill, so the fix cannot make a healthy archive red."
+  },
+  "test_suite": {
+    "result": "4978 passed, 1 xfailed, 1 warning",
+    "failed": 0,
+    "errors": 0,
+    "command": "python3 -m pytest -q",
+    "duration_s": 1228.35,
+    "artifact": "benchmarks/results/gates/064215/pytest.json",
+    "note": "Base 4977 passed (051007-r2's count) + 1 net new test = 4978. The suite ran single-track on the final tree; no gate and no microbenchmark was alive, and the gate directory was created only after the suite finished so no half-written artifact could be seen by it. No re-run was needed: the first pass was green.",
+    "doc_tests_rerun": "89 passed in 175.10s (0:02:55) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after prelease_publish.py regenerated the nine projections. A first attempt before the ledger row existed failed exactly two tests (test_repo_gate_dirs_pass, test_repo_gate_dirs_exit_zero) with `RESULT: FAIL (2 new error(s))` -- the gate directory was on disk and its ledger row was not, which is the documented A6 ordering, not a code defect; the row was written and the same four files then passed 89/89. check_evidence.py on that tree reported ERRORS: 0 (0 baselined, 0 new) / WARNINGS: 514 with `trend-report: 1 report(s) considered, 10986 value(s) re-derived from the ledger, 10986 matched, 0 unreadable` and `post-freeze-append: 1 calibration file(s) read, 14 identit(ies) replayed, 0 drift`, RESULT: PASS."
+  },
+  "proposals": {
+    "approved": "p-064215-lane-g",
+    "filed": [
+      "p-064215-lane-a",
+      "p-064215-lane-b",
+      "p-064215-lane-c",
+      "p-064215-lane-d",
+      "p-064215-lane-e",
+      "p-064215-lane-f",
+      "p-064215-lane-g",
+      "p-064215-lane-h"
+    ],
+    "record": "benchmarks/results/gates/064215/proposals_decision.json"
+  },
+  "deferred_findings": [
+    {
+      "lane": "H",
+      "finding": "`--commit` 的 commit-sweep 拒绝在 prelease_publish.py:1826-1835，发生在 0g 的 published 戳 (:1651)、vNNN 冻结 (:1676)、registry (:1709)、trend (:1721)、dashboard (:1736) 之后。修法是纯搬移到 0h (:1643) 之后、0g 之前，保留 if args.commit: 与 exit 3；DERIVED_ROOTS/DERIVED_FILES (:1385-1386) 保证两侧等价；提案 PROP-064215-api-server-sweep-refusal-preflight，4 条测试计划，红先 T1/T2 已设计。"
+    },
+    {
+      "lane": "F",
+      "finding": "paged-read 的 -1 空洞：_gather_cached（attention.py:184-193）与 _naive_decode（:343 的 clamp_(min=0)）对非法 block id 静默读第 0 块而不是拒绝。需要门禁窗口或显式决策。"
+    },
+    {
+      "lane": "B",
+      "finding": "embed_head.py:72 的 _panel_plan 缓存（7.111 us -> 0.316 us/次调用，6.79 us/步 = 1.000060）与 linear.py:109-113 缓存键不含 shape/stride（strict xfail 钉住，属正确性）。前者是计时路径上的免费收益、深在零假设带内，后者是正确性修复。"
+    },
+    {
+      "lane": "D",
+      "finding": "mini_vllm/engine/scheduler.py:179 的 `scheduler has nothing to run` 可达但无测试；覆盖率缺口，非性能项。"
+    },
+    {
+      "lane": "G-carry",
+      "finding": "A273 check_ledger_accuracy 声明 A16 却报 A17；scripts/check_evidence.py 里 -unreadable 家族仍有约 16 条臂在 docstring 声明、臂内不 emit（本轮修掉 A23 一条，一次一轮）。"
+    }
+  ],
+  "main_touched": false,
+  "failure_reasons": []
+}

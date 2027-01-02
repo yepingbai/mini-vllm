@@ -1,0 +1,16 @@
+{
+ "passed": 993,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "993 passed, 1 warning in 36.63s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_api_tokenizer_offloaded_from_loop.py::test_chat_completion_measures_prompt_off_the_event_loop",
+  "tests/test_api_tokenizer_offloaded_from_loop.py::test_completion_prompt_length_measured_off_the_event_loop",
+  "tests/test_api_tokenizer_offloaded_from_loop.py::test_tokenize_batch_runs_off_the_event_loop_and_keeps_its_shape",
+  "tests/test_api_tokenizer_offloaded_from_loop.py::test_one_element_tokenize_batch_stays_a_batch"
+ ],
+ "note": "989 on base 6154c33 + 4 new = 993. With mini_vllm/server/api_server.py stashed back to 6154c33 the three responsiveness tests fail (event loop stalled 502 / 252 / 1002 ms) and the contract-only batch-shape test passes; no existing assertion changed."
+}

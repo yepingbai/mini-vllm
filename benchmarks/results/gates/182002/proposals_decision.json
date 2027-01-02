@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "182002-branch-inventory-citations",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5f972571",
+ "branch": "bench-dev-improved-182002-agent1",
+ "changed_files": [
+  "docs/BRANCH_INVENTORY.md",
+  "benchmarks/ledger/182002.json",
+  "benchmarks/results/gates/182002/no_gate.json",
+  "benchmarks/results/gates/182002/proposals_decision.json",
+  "benchmarks/results/gates/182002/pytest.json",
+  ".orchestrator/proposals/182002/"
+ ],
+ "cycle": "182002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: section citations in BRANCH_INVENTORY.md must resolve in the doc they name). Swept all 104 §-references across docs/*.md and README.md: 81 resolve in their own file, 20 resolve in the doc named beside them, 3 do not (all three in BRANCH_INVENTORY.md -> PROPOSAL_GATE_CALIBRATION.md: §2.11, §2.10C, and one already-correct §2.10); PROPOSAL_GATE_CALIBRATION.md has headings 1,2,2.5-2.10,3,4,5 and nothing numbered 2.11 or 2.10C, which the citations now say explicitly. Deferred to a later round (measured, not repaired): the same file states 355 cycle branches, 83 with code, '其余 239 个' -- branch_inventory.json has n_cycle_branches=355 and branches_with_code=83, so the remainder is 272, not 239; that arithmetic is a second variable. Suite collects 4489, check_evidence 0 errors / 386 warnings, 50 doc/prelease tests green.",
+ "one_variable": "branch-inventory-citations",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/182002/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. BRANCH_INVENTORY.md cited PROPOSAL_GATE_CALIBRATION.md twice for sections that document does not have: §2.11 (its numbering stops at §2.10) and §2.10C (no C sub-section exists at all). Both citations now name §2.10, the section that actually carries the measurements being quoted (CV 触顶率对轮数免疫, and the A/A 空跑 pricing 1.17%→0.19%), with the old numbers left visible so a reader sees what was corrected. No inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/182002/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; 50 doc/prelease tests re-run green, suite still collects 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 5f972571..HEAD lists docs/BRANCH_INVENTORY.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

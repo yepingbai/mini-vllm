@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "091810",
+ "created_at": "2026-12-12T09:52:09+0800",
+ "branch": "bench-dev-improved-091810-agent1",
+ "proposal_id": "091810-lane8-preflight-validate-before-write",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:091810-lane8-preflight-validate-before-write",
+ "tl_signoff": "SIGNED:091810",
+ "decision": "rejected",
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是冻结前置条件在哪一刻评估——三个拒绝点原来只写在 build_bundle 里，而 snapshot 的刷新循环与 bundle 发布排在它们之前，于是 `refusing to write; nothing was changed` 这句退出语在不可变证据已被改写之后才打印（真实归档副本：8/11 块看板被改写；--backfill 发布 v012 而 index 仍停在 count=11/latest=v011，A87 只算 WARN）；现在抽成 _freeze_preconditions 并在任何写盘前对全部 pending 预检（fail-closed，与 prelease_publish 先跑 0c–0f 同一套学说），成功路径字节不变；不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 09:25:36 / lane2 09:26:23 / lane3 09:25:46 / lane4 09:24:03 / lane5 09:25:36 / lane6 09:24:07 / lane7 09:24:14 / lane8 09:25:12），8 条都早于 B1 提交 09:29:21；裁决文件写在 2026-12-12T09:29:37+0800，比 B1 晚 16 秒，本轮如实记录这个顺序（`decided_at` 只表示写盘时刻，没有检查器校验它），不声称「签核在前」；全量套件 4738 passed, 1 xfailed, 1 warning in 1142.84s (0:19:02)（B1 ede0f1d4，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.342 追加后重跑：51 passed in 2.62s（DOC_EXIT=0，doc_tests.log））。本轮唯一变量：**pending cycle 的冻结前置条件（缺账本行 / 缺 case sha / 缺 `proposal_id`）在哪一刻评估**。三条判断原来只写在 `build_bundle()`（`scripts/version_snapshot.py:504`/`:519`/`:532`），而 `snapshot()` 的两个写盘动作排在它们之前：`--refresh-dashboards` 原地重写每一块已冻结的 `vNNN/dashboard.html`（`:694`），`--backfill` 先把可冻结的 `vNNN` 发布出去（`:705`），随后才轮到 `update_index`（`:711`）。于是**一个已发布的命令，在不可变的发布证据上，拒绝之前就已经改过数据**，而 `main()` 仍然打印 `refusing to write; nothing was changed` 并以 1 退出（`:753`）。真实归档副本实测（`cp -a` 到 `/tmp`，修前/修后各跑一遍）：刷新 + 追加一行缺 `proposal_id` 的 accepted 行 → 修前 **8/11 块冻结看板被改写**（`v001`–`v008`，正是模板漂移的那 8 块）才抛错，修后 **0 块**；`--backfill` 一条可冻结（`999002`）+ 一条不可冻结（`999001`）→ 修前 **`v012` 已发布**（manifest `run_id=999002`）而 `index.json` 仍是 `count=11 / latest=v011`、`lists v012: False`，磁盘上 12 个版本目录；修后 `v012` 目录不存在、11 个目录、索引不变。两轮拒绝消息里的版本号一致（修前修后都是 `v012`/`v013`），因为预检与主循环用同一个 `_next_version` 分配顺序。而 `check_evidence` 的 A87 只把「目录不被目录表命名」算 **WARN**，所以修前那种树照样通过——这正是这条要单独修的理由。修法是把三条判断抽成 `_freeze_preconditions()`（`:490`），`build_bundle` 第一行复用（`:552`），`snapshot()` 在任何写盘之前对全部 pending 预检（`:715-720`，fail-closed，与 `prelease_publish.py` 先跑 0c–0f 再进第 1 步同一套学说；`dry_run` 不受影响）。规则只剩一份副本，拒绝消息（含 `refusing to freeze vNNN`）逐字未变。改动 186 增 / 7 删（3 个判断搬进 1 个函数 + 1 个预检循环 + 注释），1 个源文件 + 一个新测试文件（3 个函数、3 条用例全绿）。RED→GREEN 都是真实链路：RED（未修的代码 + 想让它通过的测试）`2 failed, 1 passed in 0.17s`、`RED_EXIT=1`，失败体是缺陷本身（`test_backfill_refusal_publishes_nothing` 报 `a refused --backfill published ['v001'] while the catalogue names none of them`；`test_refusal_does_not_rewrite_frozen_boards` 同时红）；GREEN `3 passed in 0.12s`、`GREEN_EXIT=0`。第二条用例刻意让可冻结的行（`900012`）先排序，否则未修树上「什么都没发布」也会绿——这个假绿已作为断言写进生成脚本。RED 日志只留了尾部（第一条用例的 traceback 头被截掉），所以「拒绝会改写看板」我不拿它当证据，而是在真实归档副本上修前/修后各跑一遍重新取证（`archive_repro.log`）。相邻回归 295 passed in 34.61s（`tests/test_version_snapshot_*.py` + `tests/test_prelease_*.py` + `tests/test_release_state*.py` + `tests/test_check_release_state_*.py`，`ADJ_EXIT=0`）。批准恰好 1 条（lane8），6 条 DEFER / 0 条 REJECT / 1 条 DROP / 1 条诚实空。DROP 的是 lane3：它自己 `honest_empty=true` 并证伪了队列项（`-O` 下 assert 确实消失、`divide(1024,3)=341`，但 CPU 上 `get_tp_size()` 恒 1，`n % 1 == 0` 是恒真式），所以这是「退役一条队列项」而不是「驳回一个提案」，REJECT 数为 0。其余 6 条 DEFER 的理由都不是「不重要」：lane1 驻留重复只有直接调公开方法并违反未写明的先决条件才可达（公开契约决定，下一轮首选）；lane2 KV 短表越读在 `mini_vllm/layers/attention.py`（计时路径，且实测 0 次短表，需门禁档期）；lane4 `0`/`-1` 是精确别名且属注释轮；lane5 采样器空洞证据最硬（23040 抽 / T=5 命中 25 个空洞 id）但修法在计时路径；lane6 `run_gate.py:446` 的 `CONSISTENCY_THRESHOLD` 死常量是潜伏项（69 份归档裁决复算 0 处不一致，一个 token 改完今天字节不变）；lane7 是干净的二选一策略决定 + 要翻 pinned test（`rows=1171 bindable=473 strict_ok=472 legacy_only=1`，唯一分歧仍是 151003）。`scripts/version_snapshot.py`、`tests/` 与 `docs/` 都不在 `timed_path_files`，`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py` 零改动（sha256 仍是 662ccd3e…），所以 timed_path_untouched 写 True；不起门禁的许可来自「本轮没有构建任何性能变量」，不是「这段代码不可能变快」。仓库里 0 个归档 bundle 被改写：修的是代码，11 块已冻结看板本轮一个字节都没动（真实测量全在 /tmp 的 `cp -a` 副本上做，这一点由生成脚本断言 `base..B1` 未触碰 `benchmarks/results/versions`）。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间：一次预检循环的代价、刷新 11 块看板的耗时一条都没测，台账与本行都不含加速/变慢主张。`refreshed=11`、`8/11`、`count=11` 都是当前归档的绝对计数，下轮 accepted 后会变，不是稳定量。§7.342 追加后读文档的 6 个测试文件重跑见 gates/091810/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/091810/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

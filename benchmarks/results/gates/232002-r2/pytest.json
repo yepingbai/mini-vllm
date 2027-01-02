@@ -1,0 +1,13 @@
+{
+ "baseline": 2208,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_sibling_decision.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-232002-r2-agent1: 2216 = 2208 baseline (A77-A123 included) + 8 new tests for the sibling-decision arm.",
+ "passed": 2216,
+ "raw": "2216 passed, 1 warning",
+ "skipped": 0
+}

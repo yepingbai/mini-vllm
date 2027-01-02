@@ -1,0 +1,19 @@
+{
+ "id": "001801-p2",
+ "role": "attention/kv",
+ "hypothesis": "b8 解码每步把同一份新 K/V 写两次：一次 scatter 进分页 cache（attention.py:141 -> _store_kvcache_torch 的 index_copy_，:76-77），一次 append 进稠密 mirror（:143 -> _store_kvcache_mirror，:100-101）。而 b8 的唯一读取路径是 mirror（:323-341 零拷贝视图），分页那份本步无人读，只为前缀缓存/换出服务。把 mirror 设为每步唯一写目标、分页块改为释放/交接时一次性批量物化（write-once KV layout），可整段删掉每步的分页 scatter。",
+ "single_variable": "decode 步内 KV 主写目标：双写（paged scatter + dense mirror append）-> 仅 mirror 写 + 惰性批量物化 paged 块",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "docs/CLOSED_DOORS.md"
+ ],
+ "expected_effect": "删掉每步 paged scatter（b8 每步 8 token x 28 层 = 224 次 index_copy_，dispatch 主导）。按 133419/131730 三段分解该段实测 5.33 ms/step（paged gather 12.83 + KV store 5.33 + SDPA 5.11 = 23.07 ms，占 128.2 ms step 的 18.0%）；全删后 b8 101.569 -> 96.239 ms，单 case 1.0554，index <=1.0181。",
+ "ceiling": {
+  "perf_index_max": 1.0181,
+  "below_bar": true,
+  "basis": "需省 8.619 ms。本变量最多删 5.33 ms（= 所需 61.8%），且惰性物化在释放时仍要付一次批量拷贝，属上限非可实现值：b8 比值 101.569/96.239 = 1.0554，index = 1.0554^(1/3) = 1.0181 < 1.03。要到 1.0927 还得再删 SDPA 5.11 ms（必做算子，不可删）。与已量测的 #1 稠密镜像（残留 mirror append 2.643 ms -> ceiling 1.0162，045851）同源，印证本 lane 残余杠杆只有几 ms。"
+ },
+ "risk": "惰性物化时机：前缀缓存按块内容哈希/复用前必须已写入；抢占/换出、mirror 行回收都要物化。若把批量物化放到 teardown，5.33 ms 只是移出计时窗口而非消失（会变成口径问题），必须显式标注。",
+ "test_plan": "(1) b8（prefix-cache 开/关两种口径）统计每步 _store_kvcache_torch 次数与耗时，确认 5.33 ms/224 次；(2) 同进程逐步交错 A/B，n>=28 对、4 轮、空闲机，b8 >=1.0927 才算够格（预期 ~1.05）；(3) 逐位正确性 maxdiff=0，prefix-cache 命中后逐 token 相同；(4) free / prefix-cache handoff / mirror 行回收三处释放路径单测。"
+}

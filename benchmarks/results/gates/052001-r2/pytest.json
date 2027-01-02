@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 633,
+  "passed": 9869
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope052001-r2.txt)",
+ "cycle": "052001-r2",
+ "failed": 0,
+ "files": 634,
+ "new_tests": 18,
+ "passed": 9887,
+ "recorded_at": "2026-12-30T05:22:04+08:00",
+ "scope": "the 633 files round 051006 ran plus tests/test_check_release_state_timed_path_intersection_subset.py, the module this round added; the added module's 18 cases were run green in this round (18 passed in 0.31s), the rest of the slice is the one already measured",
+ "suite_size": 9887,
+ "published": {
+  "final_head": "4d5b1dca58d5cbdf97443de486447cb90f0e6f5e",
+  "final_tree": "3d87496389aba137be79a8035b55940dacf25415",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-052001-r2-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "220939",
+ "cycle": "220939",
+ "created_at": "2026-12-23T22:12:13+08:00",
+ "branch": "bench-dev-improved-220939-agent1",
+ "proposal_id": "220939-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:220939-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm recomputing each raw summary's ttft/e2e median and tail from the request records the same trace files; no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_summary_quantiles_are_the_sample_they_summarize_unbound`: the summary lines' percentile columns were recomputed for the first time -- ttft_p50/p99 and e2e_p50/p99 must equal the nearest-rank percentile (sorted[ceil(p*n/100)-1]) of that column over the trace's own request records, within 6e-3 ms (the 2-decimal recording precision): 132 bindings over 34 traces, 0 breaks; linear interpolation disagrees with the archive on 3 checks (S8_B8 e2e_p99, S9_C8 e2e p50/p99), which is how the nearest-rank reading was settled; traces without a summary, without request records, or without a sample in that column (the 9 S9 rows file ttft null) are left alone; scope 364 -> 365 files; 5800 + 19 = 5819; runbook sections 8.144 (arm) and 8.145 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/220939/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "d04b20ab706588a71fff09fd7736d032b4892291",
+ "changed_files": [
+  "benchmarks/ledger/220939.json",
+  "benchmarks/results/gates/220939/no_gate.json",
+  "benchmarks/results/gates/220939/proposals.json",
+  "benchmarks/results/gates/220939/proposals_decision.json",
+  "benchmarks/results/gates/220939/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_summary_quantiles.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "220939-p1",
+  "filed": [
+   "220939-p1",
+   "220939-p2",
+   "220939-p3"
+  ],
+  "record": "benchmarks/results/gates/220939/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 365,
+  "passed": 5819,
+  "failed": 0
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "run_id": "214358",
+ "agent": "agent1",
+ "base_sha": "749eb6aff6ac0f8df352865cf0253f0525423a24",
+ "proposals": [
+  {
+   "id": "214358-reader-row-timestamp-order",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a ledger row must be stamped after the gate it accounts for",
+   "why": "the gate and its ledger row each stamp created_at and no arm reads their order, so a row can be filed before the artifact it describes existed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_cannot_predate_the_gate_it_files.py"
+   ]
+  },
+  {
+   "id": "214358-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "214358-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

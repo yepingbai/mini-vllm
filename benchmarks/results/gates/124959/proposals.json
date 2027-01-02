@@ -1,0 +1,26 @@
+{
+  "filed": [
+    "laneA-124959-prefill-streak-predicate-newcomer",
+    "laneB-124959-kv-read-coverage-guard",
+    "laneC-124959-head-4panel-mod8-guard",
+    "laneD-124959-float64-string-spelling",
+    "laneE-124959-topp-one-mixed-batch",
+    "laneF-124959-a161-unparseable-stamp-absent-vs-junk",
+    "laneG-124959-kvcache-zero-blocks-autosize",
+    "laneH-124959-final-head-ancestry"
+  ],
+  "required": 8,
+  "approved": "laneF-124959-a161-unparseable-stamp-absent-vs-junk",
+  "lane_verdicts": {
+    "laneA-124959-prefill-streak-predicate-newcomer": "REJECTED_QUEUED",
+    "laneB-124959-kv-read-coverage-guard": "REJECTED_QUEUED",
+    "laneC-124959-head-4panel-mod8-guard": "REJECTED_QUEUED",
+    "laneD-124959-float64-string-spelling": "REJECTED_QUEUED",
+    "laneE-124959-topp-one-mixed-batch": "REJECTED_QUEUED",
+    "laneF-124959-a161-unparseable-stamp-absent-vs-junk": "APPROVED",
+    "laneG-124959-kvcache-zero-blocks-autosize": "REJECTED_QUEUED",
+    "laneH-124959-final-head-ancestry": "REJECTED_QUEUED"
+  },
+  "proposal_dir": "/data/home/lucasbai/dsh_output/124959",
+  "note": "八份提案原文各自保留在 `dsh_output/124959/lane{A..H}/proposal.json`，filed 列的是 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（见 `proposals_decision.json` 的 `rejected_reasons` 与各 lane 的 proposal.json）。"
+}

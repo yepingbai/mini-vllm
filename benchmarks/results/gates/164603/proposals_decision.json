@@ -1,0 +1,56 @@
+{
+ "approved": {
+  "id": "164603-p5",
+  "landed": {
+   "commit": "730577884d0fc80861131d5840f38986e4fbd9fb",
+   "files": [
+    "benchmarks/ledger/164603.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/164603/no_gate.json",
+    "benchmarks/results/gates/164603/proposals.json",
+    "benchmarks/results/gates/164603/proposals_decision.json",
+    "benchmarks/results/gates/164603/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_workers_fit_the_box.py"
+   ]
+  },
+  "title": "要几个工人就得有几核：65 门 0 破"
+ },
+ "approved_proposal": "164603-p5",
+ "base_sha": "96b67c27ba16faf79bdcfdcc9d420479d949648c",
+ "branch": "bench-dev-improved-164603-agent1",
+ "cycle": "164603",
+ "decided_at": "2026-12-26T16:49:35+08:00",
+ "filed": [
+  "164603-p1",
+  "164603-p2",
+  "164603-p3",
+  "164603-p4",
+  "164603-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "164603-p1",
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "164603-p2",
+   "reason": "813 行里 738 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "164603-p3",
+   "reason": "246 轮里 167 轮不等，lane_count 数的是提交编号"
+  },
+  {
+   "id": "164603-p4",
+   "reason": "65 份里 63 份写到 /tmp 临时路径，档案是 publish 搬进来的"
+  }
+ ],
+ "run_id": "164603",
+ "tl_approval": "APPROVED:164603-p5",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "143002-trend-table-cells",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3a622fd4",
+ "branch": "bench-dev-improved-143002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_table_cells.py",
+  "README.md",
+  "benchmarks/results/gates/143002/no_gate.json",
+  "benchmarks/results/gates/143002/proposals_decision.json",
+  "benchmarks/results/gates/143002/pytest.json",
+  ".orchestrator/proposals/143002/",
+  "benchmarks/ledger/143002.json"
+ ],
+ "cycle": "143002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "PERF_TREND prints one row per ledger entry; nothing re-read the cells, so a row that kept an older index, decision or measurement pair still added up as a row. 616 rows read, 616 resolved to a ledger row, 4312 cells recomputed, 0 the table and the row disagree on.",
+ "one_variable": "one variable: every number a trend table row prints must be its ledger row's. PERF_TREND.md renders one row per ledger entry -- decision, perf_index, creation time, accuracy count and the three base->cand case pairs -- and A192 re-derives only the page's headline and requires the row count to equal the ledger's, so a row that keeps an older index, decision or measurement pair still adds up as a row. A208 resolves each row's run_id to a ledger row and recomputes all seven cells from it in the page's own precision (two decimals for tok/s, whole milliseconds for prefill, em-dash when the row has no metrics). Measured on 616 rows / 4312 cells with 0 drift. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "143002-trend-table-cells",
+  "filed": [
+   "143002-trend-table-cells"
+  ],
+  "record": "benchmarks/results/gates/143002/proposals_decision.json"
+ },
+ "reason": "one variable: every number a trend table row prints must be its ledger row's. PERF_TREND.md renders one row per ledger entry -- decision, perf_index, creation time, accuracy count and the three base->cand case pairs -- and A192 re-derives only the page's headline and requires the row count to equal the ledger's, so a row that keeps an older index, decision or measurement pair still adds up as a row. A208 resolves each row's run_id to a ledger row and recomputes all seven cells from it in the page's own precision (two decimals for tok/s, whole milliseconds for prefill, em-dash when the row has no metrics). Measured on 616 rows / 4312 cells with 0 drift. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/143002/pytest.json",
+  "baseline": 3045,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A208 (a trend table row's cells must be its ledger row's); the rest of the archive is unchanged.",
+  "passed": 3057,
+  "raw": "3057 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trend_table_cells.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

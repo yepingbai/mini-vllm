@@ -1,0 +1,20 @@
+{
+  "note": "The edited files are docs/RELEASE_STANDARD.md (two cells in one table row), scripts/check_evidence.py (one new audit arm plus its six wiring points -- the script is never imported by the engine), tests/test_check_evidence_a325_power_table.py (new, test-only), README.md (two test counts) and docs/CYCLE_RUNBOOK.md (one section). None is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`, and no file in that triple changed. The new test imports ast, json, pathlib, pytest and scripts.check_evidence, parses a markdown table and a frozen JSON artifact, and executes no engine code.",
+  "measured": false,
+  "b8_tok_s": 78.7643590802359,
+  "timed_path_untouched": true,
+  "timed_path_intersection": [],
+  "changed_outside_timed_path": [
+    "docs/RELEASE_STANDARD.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_a325_power_table.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "admission_cost_us": {
+    "a325_arm": 670,
+    "per": "time.process_time of the arm alone against a real gate dir is 0.67 ms (1 page / 14 cells / 0 drift), so it adds no measurable time to an audit that already takes minutes; the new test file takes 0.70 s wall including interpreter start-up and three imports",
+    "note": "no step timing was taken and none is claimed; the timed path was not executed this round."
+  },
+  "numeric_delta": "No number moved on any timed path. b8 remains v011's 78.7643590802359 tok/s (row 033005) and perf_index stays 1.0. The only quantities that changed are documentation and test counts: the page's A/A row goes 0.003/0.000 -> 0.019/0.003 (it now equals the archived 0.0186/0.003 at 3 dp), collected 5362 -> 5367, tests/ files 524 -> 525, and the audit's own counters gained one line (`power-table: 1 page(s) read, 14 cell(s) compared with gates/065005/gate_resolution.json, 0 drift`). None of these is a measurement of the engine."
+}

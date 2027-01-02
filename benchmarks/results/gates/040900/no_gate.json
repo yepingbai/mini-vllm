@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "040900",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-040900-agent1",
+  "base_sha": "113cb1e7d6ae6fb20ef5dc156f3db829dd28d84e",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:kv-pool-capacity-boundary",
+  "tl_signoff": "SIGNED:040900",
+  "tl_approved": true,
+  "tl_proposal_id": "kv-pool-capacity-boundary",
+  "approved_proposal": "kv-pool-capacity-boundary",
+  "one_variable": "文档记录：KV 池下界是构造期硬校验；0/-1 两个哨兵语义不同；合法范围内的容量不足退化为等待/抢占而非失败；运行时防御分支只有绕过校验才可达；scheduler-only 探针必须显式发布 Sequence.block_size",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/040900/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/040900/no_gate.json",
+    "benchmarks/results/gates/040900/proposals.json",
+    "benchmarks/results/gates/040900/proposals_decision.json",
+    "benchmarks/results/gates/040900/timed_path_proof.json",
+    "benchmarks/results/gates/040900/pytest.json",
+    "benchmarks/ledger/040900.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/040900/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1026.06s (0:17:06)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.250",
+  "runbook_heading": "KV 池的容量边界是\"启动即拒\"，不是\"运行时失败\"：下界由 Config 用 ceil(max_model_len/block_size) 挡住，0/-1 是两种不同的自动定容，调度器里那条 RuntimeError(\"KV cache is too small…\") 只有绕过校验才够得着；顺带量到 scheduler-only 探针的 Sequence.block_size 陷阱",
+  "probe_dir": "/data/home/lucasbai/dsh_output/040900/kv_capacity",
+  "note": "release-safety record: no perf lane is open; runbook §7.250 added（KV 池容量边界）。（1）part A 只构造 Config（max_model_len=16、kvcache_block_size=4、下界 4 块）：num_kvcache_blocks=2 与 3 均 ValueError（'cannot hold a single sequence … needs at least 4 blocks'）；max_model_len=0 → 'must be positive'；max_num_seqs=0 → 'must be positive'；blocks=-2 → 'must be -1 or >= 0'；0 通过且保持 0（哨兵晚解析）。（2）part B 调度器（4 块池）：16 token 满长先排 [0] prefill、free 0/4 usage 1.0、num_blocks=4 blocks=4；再排只返回 decode；新到 10 token 留 waiting、blocks=0、num_blocks=3；twin_8_over_8 共享 1 块 cached 4 再排 4 共 2 块 free 2；prefix_9_over_8 共享 2 块 cached 8 再排 1 共 3 块 free 1；defensive_error_bypass（校验后把池改成 2）抛 RuntimeError('KV cache is too small to run a single sequence: 2 total blocks x 4 tokens, sequence 6 needs 3 blocks …')，抛前 free 2/2 usage 0.0；abort_still_waiting（池满时 abort 未分块等待者）free 0 → 0。（3）part C 引擎：num_kvcache_blocks=0 在 max_num_seqs=2 下解析成 8 块；exact_fill（10 token + max_tokens=6 = 16）返回 6 ids、reason=length、状态 0/0/8、preemptions 0；batch_of_two 同批两条满长恰 4+4，两条文本逐字相同、不抢占；tight_pool（5 块池）两条仍逐字相同但 preemptions=1，之后 'w102 w100 w96' 正常。（4）sequence-block-size 陷阱：Sequence.block_size 类默认 256，只有 LLMEngine.__init__(llm_engine.py:38) 与 ModelRunner.__init__(model_runner.py:74) 发布；不建引擎的探针忘调 Sequence.set_block_size 时 10 token 序列 num_blocks=1（应为 3），调度器按 1 块配额分配，postprocess 的 hash_blocks 在 block_manager.py:217 抛 IndexError（本轮几何臂复现）。（5）正确几何下重跑回归臂：recheck_requeue 先 [8,9] free 2、二次 schedule 倒序 [9,8] free 2 preemptions 0；recheck_abort 归还块 free 2→3→4、残留 num_scheduled_tokens=3/is_prefill=True、重复 abort no-op——与 §7.248/§7.249 一致。探针落 /data/home/lucasbai/dsh_output/040900/kv_capacity/{capacity_probe.py,capacity_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1026.06s (0:17:06), EXIT=0。"
+}

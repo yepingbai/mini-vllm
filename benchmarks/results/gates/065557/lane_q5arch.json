@@ -1,0 +1,118 @@
+{
+  "lane": "q5arch",
+  "admissible": false,
+  "question": "Audit every archived paired measurement with a case ratio >= 1.05 and decide whether any represents a still-available, bit-exact, single-variable lever.",
+  "any_still_available": false,
+  "best_candidate": {
+    "id": "050019-l2",
+    "ratio": 1.09892,
+    "mechanism": "4 KiB panel-column aliasing removed by padding the panel row stride (_PANEL_STRIDE_PAD=4 bodies / 8 lm_head); weights copied once at load into a [out, in+pad] buffer viewed through the padded stride; bit-exact by construction, 8.6-8.7 ms off the 96.97 ms decode_b8 step, 12/12 accuracy exact",
+    "would_need": "A TL/human amendment to the admission rule ('one case >= +9.3% with parity elsewhere'), not an engineering step -- measured perf_index 1.02917 vs the 1.03 bar, a 0.0008 miss, and every successor config is closed (pad12 null at 1.0071, b1 side dead at 0.99827, head-only capped at 4.22 ms / index 1.0150). If ever rebuilt: re-apply from 0b299163 onto HEAD 2b6f5c7d, carrying the 055236 cache-correctness fixes 92a340d2 (strong weight ref + version) and a05a2d30 (loader wrapping via __init_subclass__), and it still must not be stacked with anything.",
+    "expected_perf_index": 1.02917
+  },
+  "hits": [
+    {
+      "cycle": "050019",
+      "admissible": false,
+      "case_ratio": {
+        "decode_b8": 1.09892,
+        "decode_b1": 0.99827,
+        "prefill_512": 0.99363,
+        "perf_index": 1.02917,
+        "per_round_index": [
+          1.04121,
+          1.01508,
+          1.01395,
+          1.04072
+        ],
+        "per_round_b8": [
+          1.1151,
+          1.101,
+          1.0571,
+          1.0803
+        ]
+      },
+      "mechanism": "K=1024 panel-column address aliasing: the [8, n/8, 1024].transpose(1,2) view makes adjacent output columns start exactly 4096 B apart, so all 8 panel columns fall into one L1 set / one 4 KiB page-alias pattern. Fix = one-time copy into [out, in+pad] with the pad columns never read; 4/4 matrices and rows 1/2/8/9 max|diff| 0.0.",
+      "in_tree": false,
+      "still_available": false,
+      "killed_by": "Three standing facts: (1) the bar arithmetic -- 1.029171 is 0.0008 short of 1.03 and P4 judges a gate once, no re-run; (2) the pad family's successor pad12 was measured null end-to-end (055236 median step ratio 1.0071 against its own 1.0938 A/A), so the width is not the lever; (3) the b1 side of the pad mechanism is a dead end -- rows==1 takes the panel bmm path with no reuse to protect, 0.99827 is the mechanism ceiling, not noise (7.520.3). Code at 0b299163 is NOT an ancestor of HEAD."
+    },
+    {
+      "cycle": "052240 (l6)",
+      "admissible": false,
+      "case_ratio": {
+        "decode_b1_gather_run1": 1.0448,
+        "run2": 1.046,
+        "implied_by_filed_index": 1.0472,
+        "b1_bundle": 1.0924
+      },
+      "mechanism": "b1 KV gather: 28 layers x 2 _gather_cached calls/step (56 of 84 aten::index, 4.55 ms) because prefix-cache block_tables are fragmented so plan_kv_mirror bails; index_select(0, flat_per_token_positions) gives 60.6 -> 27.8 us/call, 2.88-2.95 ms/step, row selection bit-identical.",
+      "in_tree": true,
+      "still_available": false,
+      "killed_by": "622c4159 already landed the zero-copy _cache_view (ancestor of HEAD; attention.py:196, call site :305), so instrumented counters at this HEAD read {gather: 0, view: 140}; forcing the gather back on with index_select gives 61.080 -> 61.084 ms/step (1.0001 against a 0.9996 A/A) and the forced-path gather total is ~1.7 ms/step. The 2.88-2.95 predates 622c4159 and is already spent."
+    },
+    {
+      "cycle": "055236 (l1 pad12 / A-A null)",
+      "admissible": false,
+      "case_ratio": {
+        "decode_b8_pad12_median": 1.0071,
+        "decode_b8_A_over_A_unpadded_fresh_copy": 1.0938,
+        "layer_level_gate_proj": 1.488,
+        "decode_b1_pad12_best_estimator": 0.996
+      },
+      "in_tree": false,
+      "still_available": false,
+      "killed_by": "The 1.0938 is a null control, not a change: it is the same code measured against a fresh contiguous copy of the same weights, i.e. the harness's own noise floor for re-materialising 2.27 GiB. The actual pad12 change is 1.0071 at b8 and 0.954-0.996 at b1 (against the 0.98 floor), plus two real cache-snapshot defects. No gate was ever started and G1 was never earned."
+    },
+    {
+      "cycle": "062005 (a2 lm_head panel plan, kernel-level)",
+      "admissible": false,
+      "case_ratio": {
+        "lm_head_rows1_kernel": 1.2788,
+        "reachable_alone_index": 1.0202
+      },
+      "in_tree": false,
+      "still_available": false,
+      "killed_by": "Closed end-to-end by 064226: in-situ paired step ratio B 0.9618 (speed 1.0397) = 2.25 ms of a 58.4 ms step where the bar needs 5.02 ms. Also self-limited: 8 panels at rows==8 is 1.394x slower, so it cannot be a uniform change."
+    },
+    {
+      "cycle": "064226 (p1 in-situ rows-aware panel plan)",
+      "admissible": false,
+      "case_ratio": {
+        "decode_b1_head8panels": 1.0397,
+        "body16panels": 0.9983,
+        "bundle_D": 1.04,
+        "implied_index": 1.013
+      },
+      "in_tree": false,
+      "still_available": false,
+      "killed_by": "A negative result: no case ratio reaches 1.05 in either direction of better estimation; the best speed ratio is 1.0400 against a 5.02 ms admission price and a 1.0423 MDE. This artifact is the closure proof for the last open perf lever."
+    },
+    {
+      "cycle": "sweep: 25 other archived >=1.05 case ratios",
+      "admissible": false,
+      "case_ratio": {
+        "max_seen": 1.52328,
+        "min_seen": 1.05187,
+        "count_with_case_ratio_ge_1_05": 25
+      },
+      "in_tree": "mixed: 033005, 091641, 082254, 172002 are accepted and in prerelease history; the rest are not",
+      "killers": "111224's 1.0879 b1 gain was refused solely on decode_b1.baseline.ttft_cv 0.090 > 0.08 in a same-sha A/A round; 210135 cleared 1.03 (1.03113) but prefill_512 primary_tok_s CV 8.42%/8.17% > 8%; 200739/105009/104009/060435 all landed 1.016-1.029 on the three-case index. The two same-sha A/A controls (104009 1.05257, 105009 1.05410) are the important negative evidence: a single-case ratio of ~1.05 at this HEAD is inside the instrument's own null.",
+      "still_available": false
+    }
+  ],
+  "traps_carried_forward": [
+    "055236's 1.0938 is an A/A null (fresh unpadded copy of all weights) and is 9x the size of the effect it is supposed to calibrate -- never re-file it as a 9.4% win.",
+    "104009/105009 same-sha A/A gates archive 1.0526-1.0541 on a single case, so a single-case ratio of ~1.05 at this HEAD is the instrument's own null, not a lever."
+  ],
+  "confidence": "high for 050019 / 052240-l6 / 055236 / 062005-a2 / 064226-p1 (primary artifacts + ledger rows + git ancestry checks, cross-checked against runbook 7.519-7.523); medium for the 25-artifact sweep (index/CV blocker classified from ledger reason text, the 13 early prefill_512 hits not re-adjudicated)",
+  "notes": "Exactly one archived single-variable measurement clears 1.05 on a real, bit-exact, in-situ-reproduced mechanism -- 050019's r_b8 = 1.09892 -- and it is unpayable for arithmetic, not for physics: (r_b8*r_b1*r_pre)^(1/3) = 1.02917 against a 1.03 bar, with b8 already past its own 1.0927 threshold and prefill donating 0.9936. The only landing channel it has is a protocol amendment (7.519.6 / 7.522.6), or the draft non-perf channel. No repo writes, no git writes, no benchmarks; only reads and git ancestry queries.",
+  "repo_state": {
+    "head": "2b6f5c7d",
+    "clean": true,
+    "pad_constants_in_tree": false,
+    "050019_sha_ancestor_of_head": false,
+    "622c4159_ancestor_of_head": true
+  },
+  "run_id": "065557"
+}

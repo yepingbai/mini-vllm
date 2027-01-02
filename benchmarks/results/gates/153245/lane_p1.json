@@ -1,0 +1,151 @@
+{
+  "id": "153245-c1",
+  "lane": 1,
+  "verdict": "PROPOSED",
+  "hypothesis": "The 113 decode-time GEMMs per step are dispatched from one place, the panel branch of mini_vllm/layers/linear.py (_linear, l.99-127), and every one of them is handed a B operand that is a transposed (column-major) strided view built at l.65: weight.view(C, out/C, K).transpose(1, 2), strides (panels*K, 1, K). torch.bmm with that operand cannot stream the fp32 weight matrix linearly: the same values pre-packed as a contiguous [C, K, out/C] tensor measure 65-77 GB/s, the view measures ~50 GB/s, i.e. a 1.15-1.51x per-shape penalty with zero arithmetic difference (torch.equal is True on all five decode shapes, rows 1 and 8). That is a pure layout tax, not work the model needs. Because decode at batch 8 streams ~2.38 GB of fp32 weights per step and bmm is 74.09 ms of the 101.16 ms step, the tax is one of the few single items in the step large enough to matter: the bar (r_b8 >= 1.0927 on 101.57 ms) needs only 8.62 ms, i.e. 11.6% of bmm time, and the measured per-shape penalties are 15-51%. Nothing in the already-closed list (scheduler, launches, sync, CUDA mirror, block table, admission, sampling, threads, KV allocator) touches the layout of the GEMM operands.",
+  "single_variable": "The memory layout of the weight_panels B operand passed to torch.bmm at mini_vllm/layers/linear.py:116: whether _panel_plan() (l.50-65) returns the lazy .transpose(1, 2) view (current) or a cached .contiguous() copy of the identical values. Panel count (8 / 4), the split axis, dtype, matmul shape and all arithmetic are held fixed; the A operand, KV path, scheduler and sampler are untouched. One file changes: mini_vllm/layers/linear.py.",
+  "files": [
+    {
+      "path": "mini_vllm/layers/linear.py",
+      "lines": "50-65, 68-127, 38-47",
+      "role": "CHANGED. _panel_plan() l.65 returns the transposed view; _linear() l.99 gates the panel branch on 0 < M <= _BMM_PANELS; l.116 is the bmm; l.107-113 is the (data_ptr, bias is None) plan cache; l.38/46/47 are _BMM_PANELS=8, _LARGE_WEIGHT_ELEMS=64M, _BMM_PANELS_LARGE=4."
+    },
+    {
+      "path": "mini_vllm/layers/embed_head.py",
+      "lines": "72",
+      "role": "READ-ONLY, but decisive for the patch: ParallelLMHead calls _linear(x, self.weight) with cache=None, so a naive contiguous() change repacks 622 MB every step. Patch must supply a module-level default cache inside linear.py to stay single-file."
+    },
+    {
+      "path": "mini_vllm/layers/attention.py",
+      "lines": "75-77, 87+, 424-443",
+      "role": "READ-ONLY context: mirror fast path + _naive_decode; explains why index_copy_ is small and why SDPA (the 2nd largest item) is not addressable here."
+    },
+    {
+      "path": "mini_vllm/engine/model_runner.py",
+      "lines": "62-63",
+      "role": "READ-ONLY: MIRROR_MAX_LEN_DEFAULT=160 — the gate's decode_b8 (128-token prompts, 15 decode steps) stays inside the mirror window, so the 15 gate steps contain no paged gather."
+    },
+    {
+      "path": "mini_vllm/models/qwen3.py",
+      "lines": "69-84, 175-176",
+      "role": "READ-ONLY: per layer 4 panel-branch GEMMs (qkv, gate_up, down, o_proj) plus lm_head — the 5 shapes measured below."
+    },
+    {
+      "path": "benchmarks/bench_gate.py",
+      "lines": "239-241",
+      "role": "READ-ONLY: prefill_512 baseline 919.9 ms with max_tokens=1 (so prefill has no decode step and is unaffected by this change; its ratio stays 1.0)."
+    }
+  ],
+  "expected_effect": "decode_b8 step time falls by 10.3-12.2 ms out of 101.57 ms, i.e. case ratio r_b8 = 1.113-1.137 against the 1.0927 bar. Measured three independent ways: (a) op-level ABBA min-of-24 A/B of the five decode shapes: per layer 1.251 -> 0.899 ms, one step (28 layers + head) 52.9 -> 40.7 ms = 12.24 ms saved, r_b8 1.1370, perf_index contribution 1.0437; (b) engine-level ABBA min-of-90 at gate shape: 100.20 -> 88.77 ms = 11.43 ms saved, r_b8 1.1268, index 1.0406; (c) worst credible reading (bmm share only 66% of the step as in the brief, keeping the engine's pessimistic 0.846 bmm ratio): 10.26 ms, r_b8 1.1124, index 1.0361. All three clear 1.0927 with margin. decode_b1 takes the same M <= 8 panel branch, so it gains too (r_b1 > 1), which increases the index further than the single-case minimum computed here; prefill_512 is unaffected (M > 8 falls through, and max_tokens=1 means no decode step), so r_pre = 1.0. Output is bit-identical: torch.equal against the current path on all five shapes and 960 consecutive greedy tokens identical (128 steps x 8 sequences). Memory cost +2.38 GB RSS (one fp32 copy of the decode weights), host has 37.7 GB available of 65.3 GB.",
+  "risk": "(1) CONTENTION-GATED, and this is the honest caveat: the win is DRAM-bandwidth headroom. On this host at loadavg ~14-16 it measures 11.4-12.2 ms; at loadavg 35.87 (32 cores, neighbour pressure) the same A/B collapses to save_min -0.76 ms / median +0.63 ms, because both layouts degrade to ~122 ms median and the difference falls inside the noise floor. If the scored gate run happens on a saturated host, this proposal buys ~nothing; it does not regress. (2) +2.38 GB RSS for the duplicated decode weights (TOTAL 65.3 GB, MemAvailable 37.7 GB at last sample) — safe here, but it must be a decode-only, lazily-built cache, not something paid at load. (3) The contiguous copy is a SNAPSHOT, so the existing (data_ptr, bias is None) cache key is no longer sufficient if a decode weight is mutated in place by copy_ after the plan exists; no shipping code path does that (only tests/test_linear_panel_plan_cache.py:129-134 exercises copy_-after-plan), but the patch must not add a new aliasing hazard — the pack must happen after weight load and be invalidated on a data_ptr change. Keeping the 2-tuple key unchanged is deliberate so that test stays green. (4) The head is the worst value per byte: 622 MB of copy for 2.38 ms (ratio 1.15) versus the layer weights' 1.76 GB for 9.86 ms; if RSS is tight, pack only the four layer matrices and leave lm_head as a view, which still yields r_b8 ~1.105 (index ~1.0339) and clears the bar.",
+  "test_plan": "1) Bit-exactness at op level: tests/test_linear_layout.py compares the panel branch to F.linear with torch.equal at rows 1 and 8 for qkv/gate_up/o_proj/down/head — must stay green unmodified; my own cross-check is `python3 /data/home/lucasbai/dsh_output/l1-153245/ab_bmm_layout.py` which asserts torch.equal(bmm(view), bmm(contiguous)) on all five shapes before timing (it printed True for every shape). 2) Plan-identity/regression: `python3 -m pytest tests/test_linear_layout.py tests/test_linear_panel_dispatch_pin.py tests/test_linear_panel_plan_cache.py -q` from /data/home/lucasbai/code/mini-vllm (dispatch pin asserts the literals 8/4/64M as literals, plan cache asserts the (data_ptr, bias is None) key and that the cached object is not rebuilt; neither asserts panel strides or contiguity, so a contiguous plan keeps them green — verified by reading the three files, no test pins strides). 3) Token identity end to end: `python3 /data/home/lucasbai/dsh_output/l1-153245/ab_engine_panels.py` runs the real engine at gate shape with the two layouts and compares the full 128-token greedy output of all 8 sequences (it printed identical). 4) Effect: same script reports min-of-90 ABBA step time per layout. Acceptance = save_min >= 8.62 ms and r_b8 >= 1.0927, reported together with the loadavg at measurement time (the number is meaningless without it). 5) I did NOT run scripts/run_gate.py (forbidden while a gate may be running); the owner should re-run the real gate to confirm, and should record loadavg because of risk (1).",
+  "ceiling_estimate": "Reference: r_b8 = T / (T - s) with T = 101.57 ms = 8 tokens / 78.7643590802359 tok/s (the brief's 100.96 ms is 0.6% lower and shifts every r by +0.001, immaterial). Bar r_b8 >= 1.0927 therefore needs s >= 8.617 ms. Perf index on top: cbrt(1.0927) = 1.0300, so the index-side requirement is index >= 1.0300 when the other two cases stay at 1.0 — I report both r_b8 and cbrt(r_b8) below so the two scales cannot be confused. CEILINGS, delete 100% of a category (physically impossible, hence an upper bound): bmm 74.09 ms -> r_b8 3.6961, index 1.5461 [the only item above the bar]; _scaled_dot_product_flash_attention_for_cpu 7.23 ms -> r_b8 1.0766, index 1.0249 [FAILS 1.0927]; index_copy_ 3.09 ms -> r_b8 1.0314, index 1.0104 [FAILS]; mul 2.29 -> 1.0231 / 1.0076 [FAILS]; copy_ 2.05 -> 1.0206 / 1.0068 [FAILS]; silu 1.15 -> 1.0115 / 1.0038; add 0.92 -> 1.0091 / 1.0030; pow 0.885 -> 1.0088 / 1.0029; as_strided 0.83 -> 1.0082 / 1.0027; div_ 0.62 -> 1.0061 / 1.0020; sum 0.59 -> 1.0058 / 1.0019 [all FAIL]. Deleting EVERY non-bmm op in the step (27.07 ms: all norms, silu, elementwise, copies, SDPA) would give r_b8 1.3634 / index 1.1088, but that is not a realisable change and the largest piece of it is SDPA, which cannot shrink without altering numerics. So bmm is the only arithmetically sufficient lever, and it does not need deleting: 8.617 / 74.09 = 11.6% is enough, while measured layout penalties are 15-51% per shape (qkv 1.39x, gate_up 1.32x, down 1.51x, o_proj 1.49x, head 1.15x). Realisable saving therefore lands at 10.26-12.24 ms -> r_b8 1.1124-1.1370, index 1.0361-1.0437, all clearing 1.0927 / 1.0300.",
+  "measurements": [
+    {
+      "name": "frozen baseline",
+      "command": "read from the ledger row 033005 (v011), not re-derived",
+      "result": "decode_b8 = 78.7643590802359 tok/s => 8/78.764359 = 101.569 ms per decode step."
+    },
+    {
+      "name": "per-op profile at gate shape (view layout, 15 decode steps, 2 unprofiled warmup steps)",
+      "command": "python3 /data/home/lucasbai/dsh_output/l1-153245/prof_gate_shape.py  (torch.profiler CPU-only, key_averages self CPU)",
+      "result": "step total 101.16 ms self CPU. bmm 113 calls/step 74.09 ms (73.2%); _scaled_dot_product_flash_attention_for_cpu 28/step 7.23 ms (7.1%); index_copy_ 112/step 3.09 (3.1%); mul 478/step 2.29; copy_ 396/step 2.05; silu 28/step 1.15; add 225/step 0.92; pow 113/step 0.885; as_strided 1246/step 0.83; div_ 113/step 0.62; sum 113/step 0.59; _to_copy 0.54; slice 0.52; transpose 0.51; index 28/step 0.445 (SDPA-internal only => no paged gather in the gate case); reshape 0.39; mean 0.37; cat 0.32; nan_to_num 2/step 0.27; max 1/step 0.26. The 113 = 28 layers x 4 GEMMs + lm_head."
+    },
+    {
+      "name": "op-level A/B of the layout (ABBA, min-of-24 per cell, 3 rounds, loadavg ~14)",
+      "command": "python3 /data/home/lucasbai/dsh_output/l1-153245/ab_bmm_layout.py",
+      "result": "ms per call, view -> contiguous (GB/s in brackets): qkv 0.330 -> 0.237 (50.9 -> 70.8, 1.39x); gate_up 0.507 -> 0.385 (49.7 -> 65.3, 1.32x); down 0.247 -> 0.164 (50.9 -> 76.9, 1.51x); o_proj 0.168 -> 0.113 (50.0 -> 74.1, 1.49x); lm_head 17.858 -> 15.478 (34.8 -> 40.2, 1.15x). Per layer 1.251 -> 0.899 ms; one step (28 layers + head) 52.9 -> 40.7 ms => 12.24 ms saved => r_b8 1.1370, index 1.0437."
+    },
+    {
+      "name": "bit-exactness of the layout swap",
+      "command": "same script, asserted before timing",
+      "result": "torch.equal(bmm(view), bmm(contiguous)) == True for all five shapes at rows 1 and 8 (max abs diff 0.0). The contiguous copy is produced by .contiguous() on the same tensor, so values are identical by construction; the check guards against a different kernel/accumulation order."
+    },
+    {
+      "name": "engine A/B at gate shape (ABBA, min-of-90 decode steps, both layouts memoised, loadavg 15.92)",
+      "command": "python3 /data/home/lucasbai/dsh_output/l1-153245/ab_engine_panels.py",
+      "result": "view min 100.20 ms/step, contiguous min 88.77 ms/step, save_min 11.43 ms, ratio 1.129; r_b8 1.1268, index 1.0406; median save 5.49 ms (load drift inside the median, the min is the load-immune statistic). view-mode 100.20 ms reproduces the frozen 101.57 ms to 1.3%, which validates the harness."
+    },
+    {
+      "name": "RED-FIRST null result (recorded deliberately)",
+      "command": "python3 /data/home/lucasbai/dsh_output/l1-153245/ab_tight.py  (alternating in-rep toggle, both layouts memoised, loadavg 35.87)",
+      "result": "save_min -0.76 ms, p10 +2.02 ms, median +0.63 ms => r_b8 ~1.002, index ~1.0007. Under neighbour bandwidth pressure the effect disappears. Reported as risk (1); the claim is conditional on a host quiet enough for ~2.4 GB/step of DRAM traffic to be visible."
+    },
+    {
+      "name": "profiled engine A/B, steady state (diagnostic, superseded by the min-of-90 run)",
+      "command": "python3 /data/home/lucasbai/dsh_output/l1-153245/prof_decode_b8.py",
+      "result": "bmm 108.74 -> 92.01 ms/step (ratio 0.846) inside a window where load drift inflated every op by ~20%; kept because 0.846 is the pessimistic ratio used in the worst-case arithmetic."
+    },
+    {
+      "name": "trap found and fixed during the campaign",
+      "command": "first version of ab_bmm_layout.py, head packed per step",
+      "result": "44.2 ms/step of aten::copy_ because ParallelLMHead (embed_head.py:72) passes cache=None, so the plan is rebuilt and the 622 MB contiguous copy was redone every step. Fixed by memoising both layouts; the patch must therefore add a module-level default cache, not just .contiguous()."
+    },
+    {
+      "name": "host state",
+      "command": "cat /proc/loadavg; cat /proc/meminfo",
+      "result": "loadavg 9-36 across the session (32 cores) — hence op/byte counters and ABBA min-of-N rather than bare wall medians; MemTotal 65,312,408 kB, MemAvailable 37,754,144 kB at last sample."
+    }
+  ],
+  "evidence": [
+    {
+      "claim": "The panel B operand is a transposed strided view, not contiguous.",
+      "cite": "mini_vllm/layers/linear.py:65"
+    },
+    {
+      "claim": "Every decode GEMM at M <= 8 goes through that one bmm call.",
+      "cite": "mini_vllm/layers/linear.py:99, mini_vllm/layers/linear.py:116"
+    },
+    {
+      "claim": "The plan is cached on (weight.data_ptr(), bias is None) for modules that pass a cache.",
+      "cite": "mini_vllm/layers/linear.py:107-113"
+    },
+    {
+      "claim": "The panel counts / size threshold that define the decode shapes.",
+      "cite": "mini_vllm/layers/linear.py:38, :46, :47"
+    },
+    {
+      "claim": "lm_head calls _linear with no cache, so a contiguous pack would be rebuilt each step.",
+      "cite": "mini_vllm/layers/embed_head.py:72"
+    },
+    {
+      "claim": "Each layer issues 4 of the 113 bmms; lm_head is the 113th.",
+      "cite": "mini_vllm/models/qwen3.py:69-84, mini_vllm/models/qwen3.py:175-176"
+    },
+    {
+      "claim": "Python-side per-step launch/dispatch cost is not the same thing as bmm self time: no torch op other than bmm is above 7.3% of the step.",
+      "cite": "/data/home/lucasbai/dsh_output/l1-153245/prof_gate_shape.json (generated from mini_vllm/layers/linear.py:116)"
+    },
+    {
+      "claim": "The panel path is pinned as bit-equal to F.linear at rows 1 and 8 by an existing test.",
+      "cite": "tests/test_linear_layout.py"
+    },
+    {
+      "claim": "Existing tests do not pin panel strides/contiguity; they pin the literals and the cache key/identity, so a contiguous plan is compatible.",
+      "cite": "tests/test_linear_panel_dispatch_pin.py, tests/test_linear_panel_plan_cache.py"
+    },
+    {
+      "claim": "copy_-after-plan is exercised by a test, which is why the snapshot must be built after weight load.",
+      "cite": "tests/test_linear_panel_plan_cache.py:129-134"
+    },
+    {
+      "claim": "prefill_512 baseline is 919.9 ms with max_tokens=1, i.e. it contains no decode step and is unaffected.",
+      "cite": "benchmarks/bench_gate.py:239-241"
+    },
+    {
+      "claim": "decode_b8 is 8 sequences x 128 prompt tokens with max_tokens=16, so 15 decode steps.",
+      "cite": "benchmarks/golden/golden.json, benchmarks/bench_gate.py case_specs()"
+    },
+    {
+      "claim": "The mirror window (160 tokens) covers the whole gate decode, so those 15 steps contain no paged gather.",
+      "cite": "mini_vllm/engine/model_runner.py:62-63"
+    },
+    {
+      "claim": "Host bandwidth ceiling that makes the layout tax visible: read 68.1 GB/s, memcpy 52.2 GB/s.",
+      "cite": "benchmarks/results/hw.json"
+    }
+  ],
+  "patch_sketch": "Single file, three edits in mini_vllm/layers/linear.py.\n--- a/mini_vllm/layers/linear.py\n+++ b/mini_vllm/layers/linear.py\n@@ module scope @@\n+# Plan cache used when a caller passes cache=None (ParallelLMHead, embed_head.py:72).\n+# Keyed identically to the per-module cache so behaviour is unchanged.\n+_DEFAULT_LINEAR_CACHE: dict = {}\n@@ _panel_plan (l.65) @@\n-    return n_panels, weight.view(n_panels, panels, weight.size(1)).transpose(1, 2), weight.size(0)\n+    # Pack once into the layout the bmm kernel wants: B = [C, K, out/C] contiguous.\n+    # The old transposed view made all 113 decode bmms read a column-major operand\n+    # (~50 GB/s vs 65-77 GB/s measured for the identical values).\n+    packed = weight.view(n_panels, panels, weight.size(1)).transpose(1, 2).contiguous()\n+    return n_panels, packed, weight.size(0)\n@@ _linear (l.107) @@\n-    if cache is not None:\n+    if cache is None:\n+        cache = _DEFAULT_LINEAR_CACHE   # without this the 622 MB head pack is redone every\n+                                       # step (measured 44.2 ms/step of aten::copy_)\n+    if cache is not None:\n         key = (weight.data_ptr(), bias is None)\nNotes: +2.38 GB RSS, built on the first decode step (lazily, so prefill and load are unaffected). No arithmetic changes; the values in `packed` are a byte-for-byte copy of the weight. If RSS is a concern, gate the pack on n_panels == _BMM_PANELS (the 1.76 GB of layer matrices, which carry 9.86 of the 12.24 ms) and let lm_head keep the view; that still yields r_b8 ~1.105 / index ~1.0339. Optional guard for the snapshot hazard: pack only when weight._version is stable, or rebuild the plan if weight.data_ptr() changes, but keep the cache key a 2-tuple so tests/test_linear_panel_plan_cache.py stays green.",
+  "red_first": "Run and reported in full: at loadavg 35.87 the alternating in-process A/B measured save_min -0.76 ms, p10 +2.02, median +0.63, i.e. the hypothesis is FALSE under bandwidth saturation, and that is the headline counter-evidence against my own proposal. Consequences taken seriously in the design: (a) the verdict is claimed only under the host conditions in which the baseline was frozen (my view-mode engine run reproduced 100.20 vs 101.57 ms at loadavg 15.92, so those conditions are reproducible), (b) every number is accompanied by its loadavg and the load-immune statistic (min-of-N, ABBA) rather than a median, (c) the byte-accounting argument (the view forces ~2x the traffic) is what makes the causal story right, and the collapse is explained by both layouts hitting the same contention floor. Second red-first: my first A/B said the contiguous plan was SLOWER (bmm 118 vs 74 ms) and carried 44 ms/step of aten::copy_ — that was the head repacking 622 MB per step, not a property of the layout; the patch section handles it explicitly because it would otherwise be a regression that looks like a win. Third: the category table itself refutes the other candidate levers — SDPA, index_copy_ and every elementwise op are too small to clear 8.617 ms even if deleted entirely, so if the layout were not realisable I would have returned NO-PROPOSAL rather than chase them.",
+  "transcribed": false
+}

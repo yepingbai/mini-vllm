@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "030001-r2",
+  "id": "main-touched-is-a-constant",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/030001-r2/proposals_decision.json",
+ "base_sha": "f6710856",
+ "branch": "bench-dev-improved-030001-r2-agent1",
+ "cycle": "030001-r2",
+ "decision": "rejected",
+ "filed": [
+  "main-touched-is-a-constant",
+  "main-touched-is-a-constant-w2",
+  "main-touched-is-a-constant-w3",
+  "main-touched-is-a-constant-w4",
+  "main-touched-is-a-constant-w5",
+  "main-touched-is-a-constant-w6",
+  "main-touched-is-a-constant-w7",
+  "main-touched-is-a-constant-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/030001-r2/proposals.json",
+ "run_id": "030001-r2"
+}

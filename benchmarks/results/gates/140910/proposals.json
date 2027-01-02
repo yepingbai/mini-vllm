@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-140910-agent1",
+ "cycle": "140910",
+ "filed_at": "2026-12-29T14:24:50+08:00",
+ "proposals": [
+  {
+   "binds": 357,
+   "breaks": 8,
+   "detail": "本轮实测 357 份决定的 approved.title 与 proposals.json 里被引用那一条的 title 对读，349 份逐字相同，8 份不同（121123、121851、154705、163707、171344、181235、191000、203845，早期轮次先把决定记下、标题后补，补法不一），需要一张 8 行的在案表",
+   "filed_at": "2026-12-29T14:24:50+08:00",
+   "filed_clock": "14:24:50",
+   "id": "140910-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "357 份里 349 份逐字相同、8 份不同，8 行在案表落进新的一条臂里；“批准引用的标题是不是提案自己写的那一个”这层没有臂读着",
+   "rel": "proposals_decision.json 的 approved.title -> proposals.json 里该行的 title",
+   "title": "批准引用的是提案自己写下的标题",
+   "why": "决定把同一件事记了两遍：一次用 id，一次用标题。两遍说法不同时，读者无从知道批的是哪一条。"
+  },
+  {
+   "binds": 1972,
+   "breaks": 931,
+   "detail": "本轮实测 1973 份账本行按 run id 排序后，1972 对相邻行里 931 对的 created_at 早于前一行（000002 记 12-03、000001 记 12-05；000053 记 12-04、000007 记 12-08），早期轮次的 id 是补记时取的，成不了不变式",
+   "filed_at": "2026-12-29T14:24:50+08:00",
+   "filed_clock": "14:24:50",
+   "id": "140910-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1972 对相邻行里 931 对逆序，要一张 931 行的在案表，且时间戳读的是哪一轮已有臂读着",
+   "rel": "账本行按 run id 排序后的 created_at -> 前一行的时间",
+   "title": "账本行按轮次号排好，时间也跟着走",
+   "why": "按 id 翻账本时，时间戳该跟着往前走；往回跳就说明 id 不是按时间取的。"
+  },
+  {
+   "binds": 1886,
+   "breaks": 878,
+   "detail": "本轮实测 1886 个 gates/*/pytest.json 里有 878 个旁边没有 proposals.json（000001、000002-r2、000002、000007、000053 等早期轮次只留了套件记录），成不了“套件记录必有提案记录”的不变式",
+   "filed_at": "2026-12-29T14:24:50+08:00",
+   "filed_clock": "14:24:50",
+   "id": "140910-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1886 个里 878 个没有提案记录，要一张 878 行的在案表，而“一轮的文件齐不齐”已有臂读着",
+   "rel": "gates/*/pytest.json -> 同轮的 proposals.json",
+   "title": "有套件记录的一轮也有提案记录",
+   "why": "一轮的套件记录是它的收据，提案记录是它的来由，缺一半就读不出这一轮做过什么。"
+  },
+  {
+   "binds": 371,
+   "breaks": 0,
+   "detail": "本轮实测 371 份同时有 no_gate.json 与 pytest.json 的轮次里，no_gate.test_suite.files 与 pytest.files 全部相等、0 份反向，但这两个数都是 publish 从同一条记录抄下来的，已经在 `_a_row_suite_is_the_verdict_beside_its_receipt` 一族里读着",
+   "filed_at": "2026-12-29T14:24:50+08:00",
+   "filed_clock": "14:24:50",
+   "id": "140910-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "371 份全部相等、0 份反向，但两边是 publish 从同一条记录抄的，已有臂读着套件文件数与用例数",
+   "rel": "no_gate.json 的 test_suite.files -> 同轮 pytest.json 的 files",
+   "title": "判定里记的套件文件数与收据上的相等",
+   "why": "同一份套件在两处记，读者不该看到两个数。"
+  },
+  {
+   "binds": 480,
+   "breaks": 0,
+   "detail": "本轮实测 480 份提案的 detail 全部带至少一个数字、0 份不带，但 detail 是自由文本，“带一个数字”测不到说的是哪件事，也测不到那个数是不是本轮实测的",
+   "filed_at": "2026-12-29T14:24:50+08:00",
+   "filed_clock": "14:24:50",
+   "id": "140910-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "480 份全部带数字、0 份不带，但 detail 是自由文本，带一个数字测不到说的是哪件事",
+   "rel": "proposals.json 的 detail -> 是否含数字",
+   "title": "提案的细节里带着实测的数字",
+   "why": "细节里的数字是这一轮实测的凭据，空泛的说法读不出做了什么。"
+  }
+ ],
+ "run_id": "140910"
+}

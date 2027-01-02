@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "022241",
+  "created_at": "2026-12-01T03:06:41+0800",
+  "branch": "bench-dev-improved-022241-agent1",
+  "proposal_id": "gemm-linear-022241",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:gemm-linear-022241",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate governance cycle: gate consistency enforceability. run_gate.py --rounds 1 silently skipped the consistency rule while config.consistency.enabled recorded it as enforced, so decide() could return perf_index 1.10 with an empty reason list and a PASS. Now fails closed (one removed line, explicit SystemExit before worktree/engine, machine-readable reason in decide(), config.consistency.enforced recorded next to enabled); --no-consistency remains the documented opt-out. Threshold-free: all 24 threshold lines byte-identical and the defaults are pinned by test. Suite 675 -> 683, 5/5 bites killed, negative control 4 failed / 4 passed. perf_index 1.0 because no timing was measured.",
+  "notes": "Timed path untouched: git diff --stat c2a3f06 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty. B8 carried at the accepted v008 level 79.23574815981877 tok/s; ver=v008. Seven other lanes banked with measured bite matrices (verification nan-refusal 675->686, release era-widening 675->682, attn-kv -1-slot guard 675->680+1 xfail with a NEW full-suite hole, memory-capacity M8 675->683, correctness PERF_TREND 675->679, prefill-sched requeue 675->677, decode-sampling greedy band 675->682). No mini_vllm/ edit: sampler.py:152 mixed-batch greedy RuntimeError, _cache_view short-table non-refusal, BlockManager(0,32) ZeroDivisionError and the repetition_penalty epsilon widening stay banked for a human G0/G5 ruling.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/022241/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "只读清点 65 份 raw.json 的形状与数组长度",
+  "id": "raw-sample-layer-vs-metrics",
+  "measured": "65 份 × 2 侧 × 3 案 × 8 样本 = 3120 份，全部 12 键签名，没有一份不是 8 个样本",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.175",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "A146 的字段表与 prefill 空字段在历史产物上是否成立",
+  "id": "raw-sample-layer-vs-metrics-w2",
+  "measured": "12 字段 3120/3120；null 共 4160 次，全在 prefill_512 的 4 个字段各 1040",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.175",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "metrics 能否由 raw 的样本逐位还原",
+  "id": "raw-sample-layer-vs-metrics-w3",
+  "measured": "390 个（案, 侧）块的 out/primary/cv/samples 全部逐位相等，0 个差末位",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.175",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "12 个字段里有多少进入判据侧",
+  "id": "raw-sample-layer-vs-metrics-w4",
+  "measured": "只有 out_tok_s/decode_tok_s/ttft_p50_ms 三个；另 8 个在 69 份 comparison 里各 0 次",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.175",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "ttft 的 p99 是否携带尾部信息",
+  "id": "raw-sample-layer-vs-metrics-w5",
+  "measured": "prefill 批内首 token 同步落地，3120/3120 份样本 p99 == p50",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.175",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "真正的尾部在 itl 里且从不归档",
+  "id": "raw-sample-layer-vs-metrics-w6",
+  "measured": "2080 份解码样本 itl_p99/itl_p50 中位 1.026、198 份 >1.1、最大 1.421",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.175",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "cpu_util 与 peak_rss 的值域",
+  "id": "raw-sample-layer-vs-metrics-w7",
+  "measured": "cpu_util 中位恒 0.25（8/32 核）、prefill 峰值 0.751；peak_rss 4279.6–7191.0 MB",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.175",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "§7.108 留的 raw 数组长度问题是否已闭合",
+  "id": "raw-sample-layer-vs-metrics-w8",
+  "measured": "是：65 份全为 8，samples:6 的两行不在这层里（010008 只有 comparison_attempt*）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.108/§7.175",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "010446-p1",
+  "title": "趋势页的行号就是它的位置"
+ },
+ "approved_proposal": "010446-p1",
+ "base_sha": "02d0eaf1160da5b9f6ea182a11f7a48769241c7c",
+ "branch": "bench-dev-improved-010446-agent1",
+ "cycle": "010446",
+ "decided_at": "2027-01-02T01:05:20+08:00",
+ "filed": [
+  "010446-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

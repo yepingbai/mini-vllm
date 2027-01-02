@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "前缀缓存只共享填满的块，末块永不命中，命中数上界是块数减一",
+  "id": "prefix-cache-block-alignment",
+  "measured": "块长 4 时 4/5/8/9/12 token 的重复请求第二次 num_cached_tokens 为 0/4/4/8/8",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "7 token 的重复请求第二次只预填 3 个（命中 1 个整块 4 token）",
+  "id": "prefix-cache-block-alignment-w2",
+  "measured": "引擎 trace 第一次预填 7、第二次预填 3",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker3",
+  "claim": "请求长度是块长整数倍时最亏：8 token 第二次仍只命中 4 个",
+  "id": "prefix-cache-block-alignment-w3",
+  "measured": "引擎 trace 8 token 第二次预填 4，不是 0",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker4",
+  "claim": "块长 1 时上界退化为少一个 token：8 个 token 省 7 个",
+  "id": "prefix-cache-block-alignment-w4",
+  "measured": "引擎 trace 块长 1 第二次预填 1",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker5",
+  "claim": "关掉前缀缓存后命中恒为 0，且登记侧一起停",
+  "id": "prefix-cache-block-alignment-w5",
+  "measured": "缓存关时 7/8 token 第二次预填仍是 7/8，直接调分配器为 0 块",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker6",
+  "claim": "命中沿前缀链滚哈希，断在第一个不匹配的块",
+  "id": "prefix-cache-block-alignment-w6",
+  "measured": "先登记 8 个 token，再请求前 4 同后 4 不同得 1 块 4 token",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker7",
+  "claim": "更长的公共前缀命中更多整块，但末块仍不共享",
+  "id": "prefix-cache-block-alignment-w7",
+  "measured": "9 token 超集第二次命中 2 块 8 token",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker8",
+  "claim": "hash_to_block_id 跨请求累积，命中数取决于此前跑过哪些请求",
+  "id": "prefix-cache-block-alignment-w8",
+  "measured": "同一块池上第三行请求复用第二行登记的块得 2 块 8 token",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.166（只读盘点前缀缓存的整块命中）",
+  "verdict": "approved"
+ }
+]

@@ -1,0 +1,23 @@
+{
+  "id": "085005-y7",
+  "lane": "y7-a57-new-test-file-missing",
+  "verdict": "REJECTED (historical, immutable)",
+  "hypothesis": "A57's 123 findings name test files that a row credits but that no longer exist; every one is a frozen row, so the arm is reporting history, not drift.",
+  "single_variable": "What A57 does about paths that were deleted after the row landed.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "Fewer warnings, no new signal.",
+  "risk": "High: silence is the one thing this archive refuses to buy; a baselined warning is cheaper than a blind arm.",
+  "test_plan": "Not proposed: this would only retire immutable history.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "findings": 123
+  },
+  "evidence": [
+    "scan of 084039 tree: 123 A57 findings, all on frozen rows"
+  ],
+  "patch_sketch": "n/a.",
+  "red_first": "n/a.",
+  "transcribed": false
+}

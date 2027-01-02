@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-084509-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T09:03:10+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/084509/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：08:45:09 取锁，08:46:23 就把施工提交 `9b1544000` 落下（盒 08:51:09 内），然后才跑套件。臂继续读门禁比较产物，看每一轮是否带齐 `config.cases` 点名的各 case：实测 74 份都点名 3 个、每轮都带齐、0 条破。同族 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）已读着，`metrics` 各 case 与 `config.cases` 的一致留作后续。这是第 654 条臂 `_a_comparison_rounds_carry_the_cases_it_configured_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（653→654 行），并加 18 个用例的测试模块（18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 689 文件 10847 用例（上一轮 688/10829 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "084509-p1",
+ "proposals_record": "benchmarks/results/gates/084509/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a comparison records the cases it ran under config.cases and files, per round, one entry per case. The round entries are the cases by construction, so a round that carries only some of them was measured under a config the file does not name: a reader who sums a round's entries as the configured cases, or compares round k's case to the config's, misses a case the run did configure, while the config and the rounds each read fine alone. The round lands arm 654, _a_comparison_rounds_carry_the_cases_it_configured_unbound, measured on the archive: 74 comparisons name 3 cases and every round carries those 3, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and reads coverage where 652 reads the declared count and 653 the labels' order: 652 says the file holds as many rounds as it claims, 653 says the rounds it holds are labelled in the order it files them, and this one says each of those rounds holds every case the config named. Arms 610-653 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count against the rounds it files, and its round labels against their positions; this one reads each round's case coverage against the config's case list, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "084509",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 8a5862a0d lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:084509-p1",
+ "tl_signoff": "REJECTED"
+}

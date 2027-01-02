@@ -1,0 +1,50 @@
+{
+  "cycle": "203001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-203001-agent1",
+  "base_sha": "139ce540415645418d51708398f8a720498d1cc2",
+  "approved_proposal": "corr-201005",
+  "supplement_proposal": null,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 71.2455,
+  "b8_basis": "unchanged; last measured b8 (run 192001). No model, engine or benchmark-code path touched.",
+  "one_variable": "the version-row click handler in the live dashboard: clicking a row must repaint every panel that claims to follow it",
+  "changed_files": [
+    "benchmarks/make_live_dashboard.py",
+    "benchmarks/results/dashboard/live.html",
+    "tests/test_live_dashboard.py",
+    "tests/js/dom_shim.js"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the diff is confined to benchmarks/make_live_dashboard.py, the HTML it emits, and tests; nothing under mini_vllm/ changes"
+  ],
+  "reason": "clicking a version row in live.html set S.selected and then repainted only the versions table and the two compare panels, so the 产物清单 panel kept showing the previously selected version's manifest -- while the comment three lines above the handler promises '下面的对比面板与产物清单会跟着变'. A reader asking 'what files does v003 ship' got v008's answer, silently. The handler now sets the compare pair explicitly (对比 = the clicked version, 基准 = its predecessor, oldest row compares against the next one) and calls render(), so every panel that is a pure function of the selection is repainted by construction rather than by a hand-picked list -- the panel the author forgets is exactly the bug. Gate-inert: no file under mini_vllm/ changes, so perf_index is the 1.0 sentinel and no gate time was spent.",
+  "defect_provenance": "found by the corr lane in run 201005 and shipped green then: the dashboard suite asserted the generated page exists and matches a fresh render, but no test ever dispatched a click, so a handler that repaints three panels out of four passed CI. This cycle adds the missing teeth.",
+  "correctness_evidence": {
+    "bite_proof": "on a copy of this tree with only make_live_dashboard.py reverted (live.html regenerated unfixed), the new tests fail: 5 failed / 15 passed -- test_row_click_retargets_the_compare_pair, test_compare_pair_survives_a_rerender, and test_row_click_repaints_the_artifact_panel[v003-v002] and [v001-v002]. With the fix: 20 passed.",
+    "test_mechanism": "tests/js/dom_shim.js is a 103-line node-vm DOM shim; the test executes the page's real script, dispatches a click on a version row, and asserts the artifact panel's rendered text belongs to the clicked version and that 基准/对比 ended up as predecessor/clicked. This runs the page's own JS rather than string-matching the source, so it fails for behavioural reasons.",
+    "edge_case": "the oldest row has no predecessor; it compares against the next version instead, which the parametrised case [v001-v002] pins.",
+    "regeneration": "live.html was regenerated with benchmarks/make_live_dashboard.py and the publish step rewrote it again with its build stamps; prelease_publish --check is clean afterwards, and file:// rendering still works because the embedded seed path is untouched."
+  },
+  "test_suite": {
+    "passed": 547,
+    "baseline": 536,
+    "added": 11,
+    "result": "547 passed, 1 warning in 16.65s",
+    "baseline_note": "536 at 139ce54, which is 518 from run 201005 plus 18 dashboard tests added by the concurrent per-cycle board work"
+  },
+  "proposals": {
+    "submitted": "4 dispatched this cycle (corr, gov, docs, mem) plus 4 carried from run 201005 whose conclusions are properties of an unchanged tree or of the ledger (perf, mth, seed, tool); the approved item is corr's 201005 patch, re-verified against this base",
+    "approved": 1,
+    "carried_note": "perf's result (no open lever reaches b1*b8 >= 1.0926) and mth's (2.112x is a chain of gate ratios, not an end-to-end gain) do not change with a dashboard commit, so they were not re-run; saying so is cheaper than pretending eight fresh lanes ran."
+  },
+  "follow_ups": [
+    "perf: lever set empty; the only >1.03 bounds are fictions that delete required work.",
+    "mth: one base<->tip endpoint A/B (4 rounds, ~235 s) would bound the real 3.44% stack at 2.57 sigma; still the highest-value measurement available.",
+    "gov: reopen rule 2's same-run normalizer wording is drafted and verified verdict-preserving; not yet applied.",
+    "the :537 note says '下面' while 产物清单 sits above the versions table -- a one-line wording fix, deliberately not folded into this behavioural change."
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "base_sha": "e9d37a2cdb5e8ef898c570abdf606da4961f5f0c",
+  "branch": "bench-dev-improved-053001-r3-agent1",
+  "changed_files": [
+    "benchmarks/ledger/053001-r3.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/053001-r3/no_gate.json",
+    "benchmarks/results/gates/053001-r3/proposals.json",
+    "benchmarks/results/gates/053001-r3/proposals_decision.json",
+    "benchmarks/results/gates/053001-r3/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_tl_decision.py"
+  ],
+  "cycle": "053001-r3",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 600 条臂：TL 批了这条 lane，就得是这一轮批的那个提案（053001-r3，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a lane's tl_decision against the approved_proposal its own run filed -- a lane approved on an id the run did not take is a break -- so a lane can no longer quote one round's verdict beside another round's proposal",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "053001-r3-p1",
+    "filed": [
+      "053001-r3-p1"
+    ],
+    "record": "benchmarks/results/gates/053001-r3/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the tl_decision field of the 572 lane_p<N>.json files, which no line of the checker reads. A lane states proposal_id, the proposal it argues for, and tl_decision, what the TL did with it; proposals_decision.json beside it names approved_proposal, the one the run took. Read together they are one sentence, and a lane that says approved on an id the run did not approve -- or rejected on the id it did approve -- tells the opposite of what the run decided while either file reads fine alone. The archive also annotates the word: REJECTED (no admissible proposal) and ACCEPTED AS METHOD - not a variable both open with their verdict, so the arm reads the opening word, case-folded. What holds: where both sides are stated the lane is approved exactly when its id is the approved proposal. The round lands arm 600, _a_lane_approved_by_the_tl_is_the_proposal_the_run_approved_unbound, measured on the archive: 32 lanes state both sides, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 600 条臂：TL 批了这条 lane，就得是这一轮批的那个提案（053001-r3，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/053001-r3/pytest.json",
+    "failed": 0,
+    "files": 635,
+    "passed": 9905
+  },
+  "timed_path_proof": "`git diff --stat` against base e9d37a2cd lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,58 @@
+{
+  "base_sha": "71a94dfa84d094d16a1489c6bbc38b2c63edfe8f",
+  "branch": "bench-dev-improved-112811-agent1",
+  "changed_files": [
+    "benchmarks/ledger/112811.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/112811/no_gate.json",
+    "benchmarks/results/gates/112811/proposals.json",
+    "benchmarks/results/gates/112811/proposals_decision.json",
+    "benchmarks/results/gates/112811/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_thread_count.py"
+  ],
+  "cycle": "112811",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 617 条臂：线程放置 run 的每条探针都读同一个线程数（112811，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement run's threads_seen across its probes -- a run that reads two different thread counts is a break -- so a run can no longer state that it gained or lost threads between readings",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "112811-p1",
+    "filed": [
+      "112811-p1"
+    ],
+    "record": "benchmarks/results/gates/112811/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files threads_seen, the threads it read at that moment, and a run is one arrangement of threads probed over time; a run whose probes read different thread counts states a run that gained or lost threads between readings, while every single probe's count looks fine alone. The round lands arm 617, _a_placement_run_keeps_one_thread_count_unbound, measured on the archive: 2 runs file 32 probes in all and each run reads one thread count throughout (22 threads in both), 0 breaks, no grandfather set. Arms 610-616 read the same records' distinct_cpus, threads_seen count against placement, movement, movement against the count, pin state, t_s order and probe numbering; this one reads the count across the probes of a run, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 617 条臂：线程放置 run 的每条探针都读同一个线程数（112811，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/112811/pytest.json",
+    "failed": 0,
+    "files": 652,
+    "passed": 10217
+  },
+  "timed_path_proof": "`git diff --stat` against base 71a94dfa8 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

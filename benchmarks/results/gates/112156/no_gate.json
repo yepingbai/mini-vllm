@@ -1,0 +1,69 @@
+{
+ "cycle": "112156",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-112156-agent1",
+ "base_sha": "c7ba1ec",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.09,
+ "b8_basis": "unchanged; not re-measured——8 份提案全 none，本轮未施工、未启动 run_gate；79.09 是 111224 同 sha A/A 里 baseline 侧的 decode_b8 primary_tok_s。",
+ "one_variable": "none built。本轮不跑门禁，改为把档案里全部 10 次同码 A/A（candidate.sha == baseline.sha）归档重算空假设带：perf_index 的实测 SD、达标线 1.03 在零效应下的越线概率、以及正确的 MDE。",
+ "null_recalibration": {
+  "path": "benchmarks/results/gates/112156/null_recalibration.json",
+  "script": "benchmarks/results/gates/112156/null_recalibration.py",
+  "doc": "docs/ANALYSIS_NULL_RECALIBRATION.md",
+  "pools": {
+   "P_all": {"n": 10, "mean": 1.0097, "sd": 0.0195, "min": 0.9695, "max": 1.0316, "at_or_above_bar": 1, "tail_prob": 0.0619, "mde_90": 0.0571},
+   "P_clean": {"n": 8, "mean": 1.0065, "sd": 0.0206, "min": 0.9695, "max": 1.0316, "at_or_above_bar": 1, "tail_prob": 0.0724, "mde_90": 0.0602},
+   "P_r4": {"n": 8, "mean": 1.0136, "sd": 0.0151, "min": 0.9902, "max": 1.0316, "at_or_above_bar": 1, "tail_prob": 0.0234, "mde_90": 0.0442},
+   "P_r4_clean": {"n": 6, "mean": 1.0106, "sd": 0.0163, "min": 0.9902, "max": 1.0316, "at_or_above_bar": 1, "tail_prob": 0.0332, "mde_90": 0.0478}
+  },
+  "pooled_within_draw_round_sd": 0.0174,
+  "per_case_clean_sd": {"decode_b1": 0.0332, "decode_b8": 0.0441, "prefill_512": 0.0075},
+  "reconciliation": "ANALYSIS_GATE_POWER.md 把单轮 SD 0.0216 除以 √4 得 SE=1.08%/MDE90=3.16%/零效应越线 0.27%。ABBA 配对使同 draw 的 4 轮正相关，取中位数不把方差除以 4，所以正确的 SE 就是一次 draw 的 perf_index SD——实测 1.51%（4 轮池）到 2.06%（干净树池）。MDE90 因此是 4.42%–6.02%，达标线的零效应越线概率 2.3%–7.2%。"
+ },
+ "decisive_counterexample": {
+  "run_id": "111224",
+  "perf_index": 1.0316442212805603,
+  "rounds": [1.0452, 1.0280, 1.0128, 1.0124],
+  "median": 1.0205,
+  "accuracy": "12/12",
+  "failure_reasons": ["decode_b1.baseline.ttft_cv=0.090>0.08"],
+  "reading": "同代码零改动拿到 1.0316，四轮中位数一致性也过，唯一拦下它的是单个 CV 单元。这同时否掉两件事：(1) 104001『CV 降级为只读是零成本、2.5× 产出』——真降级就会把这份零改动合进 prerelease；(2) 『等安静主机买分辨率』——122003 是档案唯一低载 draw（起始 loadavg 1.29），draw 内 CV 反而在或高于高载中位数，4 轮极差 6.5pp。"
+ },
+ "corrections": [
+  "ANALYSIS_GATE_POWER 的 1.08% SE / 3.16% MDE / 0.27% 越线率全部偏乐观，实测带宽是它的 1.4–1.9 倍。",
+  "PROPOSAL_GATE_CALIBRATION（bar→1.02）的算术基础被削弱：1.02 距噪声中心不足 1 个 SD。",
+  "ANALYSIS_BAR_CLEARERS 的『真实效应 SD 0.0386』是从观测方差里扣除 1.08% 噪声得到的，扣得太少；按 1.63% 重算会明显更小。"
+ ],
+ "changed_files": [
+  "docs/ANALYSIS_NULL_RECALIBRATION.md",
+  "benchmarks/results/gates/112156/null_recalibration.py",
+  "benchmarks/results/gates/112156/null_recalibration.json",
+  "benchmarks/results/gates/112156/pytest.json",
+  "benchmarks/results/gates/112156/pytest.txt",
+  "benchmarks/results/gates/112156/no_gate.json",
+  ".orchestrator/proposals/112156/",
+  "benchmarks/ledger/112156.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/112156/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat c7ba1ec -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/112156/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema/CYCLE_RUNBOOK 未改；null_recalibration.py 只读归档 comparison.json 并做算术",
+  "未改 benchmarks/golden/、未新增提案变量、未合并任何分支、未新建版本"
+ ],
+ "reason": "8 份提案全 none（105002/110003/111224 的只读结论继续成立，CLOSED_DOORS 未变），所以不施工。TL 把这一轮用在测量侧一个必须钉死的量上：ANALYSIS_GATE_POWER 的 MDE 推导隐含『4 轮独立』，而门禁实际是 ABBA 配对 + 中位数，轮间正相关，所以正确的 SE 是一次 draw 的 perf_index SD。档案里已有 10 次同码 A/A 可直接测它：全部 10 次 mean 1.0097 / SD 0.0195（1 次 ≥1.03）；干净树 8 次 mean 1.0065 / SD 0.0206（1 次）；4 轮配置 8 次 SD 0.0151；4 轮+干净树 6 次 SD 0.0163。均值不显著偏离 1.0（t=0.89），说明带宽是对称随机散布而非固定偏置。于是 MDE90 = 2.927×SD 是 4.42%–6.02%（文档写 3.16%），达标线 1.03 在零效应下的越线概率是 2.3%–7.2%（文档写 0.27%），1.03 距噪声中心只有 1.0–1.2 个 SD——这条线在经验上落在空假设带内部。111224 是直接实证：同代码零改动拿到 1.0316、四轮中位数一致性通过，只被一条 CV 单元拦下。三处修正随之成立：(1) PROPOSAL_GATE_CALIBRATION 降 bar 到 1.02 的算术基础被削弱（1.02 距噪声中心不足 1 SD）；(2) 104001 的『CV 只读化零成本』被 111224 直接否掉；(3) ANALYSIS_BAR_CLEARERS 的 0.0386 真实效应 SD 扣噪不足，会明显偏大。全部只钉数：不改阈值、不改 CV、不改地板、不改口径、不改 golden，不合并、无新版本（v011 不变）。",
+ "correctness_evidence": {
+  "bite": "我此前引用 3.16% MDE 与 0.27% 假通过率来论证『门禁功效不足但足够安全』，那组数把 ABBA 的 4 轮当成独立样本除以了 √4——低估带宽约 1.5–1.9 倍，等于一边承认功效不足、一边低估假通过。",
+  "before_after": "before: 'SE=1.08%，MDE=3.16%，纯噪声越 1.03 只有 0.27%，所以降 bar 到 1.02 仍安全。' after: '实测 SE=1.51%–2.06%，MDE=4.42%–6.02%，纯噪声越 1.03 有 2.3%–7.2%；111224 已经真的越了一次，靠一条 CV 才没合进去。'"
+ },
+ "next_variable": "不再做判据侧分析。下轮若拿到时间，只做一件不需要人类投票的簿记修复：按 w8 方向把运行时信封（affinity/torch 线程/OMP-MKL）落进 comparison.json.provenance.sides——只记账、不改判定，也不提升 perf_index。任何阈值/CV/地板动作继续等人类投票。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；null_recalibration.py 可复跑（约 0.06 s，纯算术）。"
+}

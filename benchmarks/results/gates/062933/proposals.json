@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-062933-agent1",
+ "cycle": "062933",
+ "filed_at": "2026-12-27T06:45:31+08:00",
+ "proposals": [
+  {
+   "binds": 74,
+   "breaks": 16,
+   "detail": "本轮实测 74 份比较档案两侧的 sha，16 份相同，相等关系立不住",
+   "filed_at": "2026-12-27T06:45:31+08:00",
+   "filed_clock": "06:45:31",
+   "id": "062933-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "74 份里 16 份两侧是同一个 sha，取相等立不住",
+   "rel": "comparison.json 的 baseline.sha -> candidate.sha",
+   "title": "两侧测的是同一份 commit",
+   "why": "并排比的两边就是同一棵树。"
+  },
+  {
+   "binds": 261,
+   "breaks": 37,
+   "detail": "本轮实测 261 对 filed_at 与 decided_at，37 对相差几秒，同一刻立不住",
+   "filed_at": "2026-12-27T06:45:31+08:00",
+   "filed_clock": "06:45:31",
+   "id": "062933-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "261 对里 37 对差几秒，提案与裁定不是同一刻落的",
+   "rel": "proposals.json 的 filed_at -> proposals_decision.json 的 decided_at",
+   "title": "登记与裁定同一刻",
+   "why": "同一份交接只盖一次钟。"
+  },
+  {
+   "binds": 192,
+   "breaks": 0,
+   "detail": "本轮实测 192 份 pytest 记录的 new_tests 与 passed 减 baseline.passed，全对，但已有两条臂读这个增长",
+   "filed_at": "2026-12-27T06:45:31+08:00",
+   "filed_clock": "06:45:31",
+   "id": "062933-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "192 份全对，但 new_tests 的增长已有臂（17522、21693 行）读，立不住",
+   "rel": "pytest.json 的 new_tests -> passed 减 baseline.passed",
+   "title": "新增用例数就是通过数的增长",
+   "why": "新增就是把基线之上的差额数出来。"
+  },
+  {
+   "binds": 573,
+   "breaks": 0,
+   "detail": "本轮实测 573 份决策的 lane_count 与 filed 条数，全对，但已有臂读 lane_count",
+   "filed_at": "2026-12-27T06:45:31+08:00",
+   "filed_clock": "06:45:31",
+   "id": "062933-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "573 份全对，但 lane_count 已有臂（17909 行）读，立不住",
+   "rel": "proposals_decision.json 的 lane_count -> filed 的条数",
+   "title": "通道数就是登记的提案条数",
+   "why": "一条通道交一份。"
+  },
+  {
+   "binds": 115,
+   "breaks": 0,
+   "detail": "本轮实测 115 份同时带 binds 与 breaks 的提案，破数都不超过绑定数，0 破",
+   "filed_at": "2026-12-27T06:45:31+08:00",
+   "filed_clock": "06:45:31",
+   "id": "062933-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "115 份提案破数都不超过绑定数，0 破",
+   "rel": "proposals.json 的 proposals[].breaks -> 同一项的 binds",
+   "title": "115 份提案的破数不超过各自的绑定数：0 破",
+   "why": "报出来的破只能出自读过的那些记录。"
+  }
+ ]
+}

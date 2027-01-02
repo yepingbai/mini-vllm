@@ -1,0 +1,17 @@
+[gate] pass 1 (baseline-first): rounds 1-2
+[gate] pass 1 burn-in done
+[gate] round 1/4: {"round": 1, "order": "ABBA", "start_order": "baseline-first", "decode_b1": 1.020954700503644, "decode_b8": 0.9970309029918227, "prefill_512": 0.994678081002808, "perf_index": 1.0041514354499037}
+[gate] round 2/4: {"round": 2, "order": "BAAB", "start_order": "baseline-first", "decode_b1": 1.0240849809359776, "decode_b8": 1.0495126643141457, "prefill_512": 1.029653403052462, "perf_index": 1.0343596722428312}
+[gate] pass 2 (candidate-first): rounds 3-4
+[gate] pass 2 burn-in done
+[gate] round 3/4: {"round": 3, "order": "ABBA", "start_order": "candidate-first", "decode_b1": 1.013193194071795, "decode_b8": 0.967111243318691, "prefill_512": 0.9821527505564788, "perf_index": 0.9873002442508354}
+[gate] round 4/4: {"round": 4, "order": "BAAB", "start_order": "candidate-first", "decode_b1": 1.0325801759866486, "decode_b8": 0.9620778323866959, "prefill_512": 0.9983582813676931, "perf_index": 0.997256338289837}
+{
+  "perf_index": 1.0074437353449233,
+  "passed": false,
+  "failure_reasons": [
+    "decode_b8.baseline.primary_tok_s_cv=0.086>0.08",
+    "decode_b8.candidate.primary_tok_s_cv=0.090>0.08",
+    "perf_index=1.007<1.03"
+  ]
+}

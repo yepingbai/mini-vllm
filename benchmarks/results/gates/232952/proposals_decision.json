@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "232952-p1",
+  "title": "第 682 条臂：门禁比较的精度块必须跑在计时那个仓库里（232952，只读）"
+ },
+ "approved_proposal": "232952-p1",
+ "base_sha": "868550a791ca40cdb07db1957bf6f4eafaa9ae51",
+ "branch": "bench-dev-improved-232952-agent1",
+ "cycle": "232952",
+ "decided_at": "2026-12-31T23:48:44+08:00",
+ "filed": [
+  "232952-p1"
+ ],
+ "landed": {
+  "commit": "168872f79",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_accuracy_repo.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,45 @@
+{
+ "cycle": "120302",
+ "tl_approval": "APPROVED:p1spec",
+ "approved": {
+  "id": "p1spec",
+  "what": "the recorder reads a non-mapping accuracy as no verdict: the writer-side sibling of the 114242 reader rule, one site, the house isinstance idiom",
+  "files": [
+   "scripts/record_ledger.py",
+   "tests/test_record_ledger_comparison_guard.py"
+  ]
+ },
+ "approval": "APPROVED:p1spec -- one proposal, one variable: a field whose shape is not a mapping carries nothing, applied to the last writer-side site of the rule",
+ "approved_scope": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_comparison_guard.py"
+ ],
+ "approval_reason": "p1spec reduced it to two lines of the idiom accuracy_gate (:337) and accuracy_identity_mismatches (:224) already use in the same file, and it cannot fabricate a verdict: accuracy_gate returns False for the same payload, so a wrong shape yields exactly what a null already yields. p3risk then bounded the damage honestly, and it is smaller than 114242's: the crash leaves *nothing* behind (it precedes out.exists() and every write), so the cost is a publish that cannot run, not a corrupted record -- which is why this is worth landing but is not an emergency. p2test supplied the red matrix that makes the guard testable at all: [] {} 0 False None '' are absorbed by `or {}`, so only truthy non-mappings reproduce, and a fixture built the obvious way would be a no-op.",
+ "rejected": [
+  {
+   "id": "p2test-file-split",
+   "why": "a new tests/test_record_ledger_accuracy_shape.py would be the eighth per-concern file; the subject here is the shape of comparison.json, which is exactly what tests/test_record_ledger_comparison_guard.py already pins, so the six cases went into that file and the red 4/18 was re-measured there"
+  },
+  {
+   "id": "p4alt-marker-instead-of-guard",
+   "why": "a failure_reasons marker names the malformed field but still lets the writer die on it; the two are not alternatives -- the guard stops the crash, the marker is a report. The marker idea survives in deferred_findings if the failure_reasons round wants it"
+  },
+  {
+   "id": "failure_reasons-shape-guard-this-round",
+   "why": "a different variable on a different field, and it fails open (p3risk measured the string form flipping G2 and G4 false->true), so it is a gate-opening bug that deserves its own argument rather than a rider on a crash fix"
+  }
+ ],
+ "dissent_recorded": {
+  "lane": "p4alt",
+  "position": "against the item",
+  "why_kept": "p4alt's three charges are on the record unedited in proposals.json and in no_gate.json's deferred_findings, including its ranking for the next round. The approving view is that a crash on the publish path is worth two lines even when the census is clean, and that p4alt's own first choice (a load_comparison field-shape contract) would be a strictly larger change to what a cycle may record."
+ },
+ "one_variable": "the recorder reads a non-mapping accuracy as no verdict: one site, one isinstance test, the same idiom accuracy_gate (:337) and accuracy_identity_mismatches (:224) already use in the same file; no threshold, no golden file, no thread count, no benchmark load",
+ "gate": null,
+ "gate_reason": "no perf claim: no engine file, no gate file, no golden case, no benchmark load; both shipped files are outside GATE_TIMED_ROOTS. Running the gate here would measure noise and spend a judgement the round cannot use.",
+ "self_test": {
+  "red": "4 failed / 14 passed on 158a6679 with the committed test file (str, list, int, bool -- each AttributeError at :977)",
+  "green": "18 passed after 7891cf6d",
+  "byte_neutral": "three real archived comparisons produce byte-identical rows; PERF_TREND.md / GATE_REGISTRY.md / gate_registry.json / dashboard.json / index.html rebuild identically"
+ }
+}

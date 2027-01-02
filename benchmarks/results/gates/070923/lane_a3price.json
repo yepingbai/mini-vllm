@@ -1,0 +1,57 @@
+{
+  "lane": "a3price",
+  "cycle": "070923",
+  "kind": "arithmetic",
+  "admissible": true,
+  "question": "Price each remaining residual in milliseconds-per-case, then decide whether any single one can pay for the 1.03 bar.",
+  "per_case_bar_price_ms": {
+    "b1_only": 4.956,
+    "b8_only": 8.229,
+    "prefill_only": 81.5,
+    "three_case_cheap_route": {
+      "decode_b1": 1.701,
+      "decode_b8": 2.824,
+      "prefill_512": 27.96
+    }
+  },
+  "residuals": [
+    {
+      "id": "i",
+      "mechanism": "KV write index / scatter fusion",
+      "implied_index": "1.0045-1.0122",
+      "p_pass": "0.038-0.109",
+      "verdict": "1-2 orders of magnitude short of its case price"
+    },
+    {
+      "id": "ii",
+      "mechanism": "q_norm + k_norm fusion",
+      "implied_index": "1.0029-1.0058",
+      "p_pass": "0.029-0.046",
+      "verdict": "2-3 orders short"
+    },
+    {
+      "id": "iii",
+      "mechanism": "sampler nan_to_num copy removal",
+      "implied_index": "1.0001-1.0014",
+      "verdict": "three orders short"
+    }
+  ],
+  "stacking": {
+    "optimistic_sum_illegal": 1.026292,
+    "p_pass_at_sum": 0.399,
+    "note": "even the inadmissible optimistic sum of (i)(ii)(iii) does not reach 1.03; stacking is forbidden by runbook 7.522.6 and TEAM_PROTOCOL.md:49,143,149"
+  },
+  "archive_anchors": {
+    "best_single_admissible_mechanism": 1.0226,
+    "p_pass_there": 0.305,
+    "nearest_miss": {
+      "run": "050019",
+      "index": 1.02917,
+      "p_pass": 0.477
+    }
+  },
+  "filed": false,
+  "recommendation": "Do not spend. Close the round as a no-build no_gate and put the remaining effort into a bar/admission amendment packet, which is human-reserved.",
+  "confidence": "high",
+  "notes": "Read-only arithmetic over the archive and the two measuring lanes; no repo edits, no benchmark run."
+}

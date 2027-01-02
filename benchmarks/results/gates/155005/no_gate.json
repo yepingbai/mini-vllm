@@ -1,0 +1,55 @@
+{
+  "approved_proposal": "155005-snap",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "4aead8d",
+  "branch": "bench-dev-improved-155005-agent1",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "tests/test_dashboard.py",
+    "benchmarks/results/gates/155005/proposals_decision.json",
+    "benchmarks/results/gates/155005/pytest.json",
+    "benchmarks/results/gates/155005/no_gate.json",
+    ".orchestrator/proposals/155005/",
+    "benchmarks/ledger/155005.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "155005",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the third-ranked silent-failure site from 152040-meth. benchmarks/results/versions/vNNN/manifest.json is the ground truth for a shipped release, and load_versions() answered a corrupt one with `continue` -- so the version disappeared from dashboard/index.html, from the seed embedded in live.html and from the release surface a human reads, while the build reported success. It now raises ValueError naming the path, which propagates through prelease_publish's step 4 and aborts the publish before its commit. Deliberately scoped to the manifest half: versions/index.json keeps the tolerance tests/test_dashboard.py:243 pins (the index is auxiliary, every version's record is its own manifest), and a new test holds that half in place so the two cannot be conflated later. A missing manifest stays legitimate -- the glob decides existence, so a fresh clone and a temp fixture still load cleanly; only present-but-unreadable raises. Known limit recorded in the proposal: prelease_publish writes bundles/registry/trend before it reaches the dashboard, so a raise leaves a half-published tree (no commit, and the next run rewrites it); moving the board ahead of the writers is its own variable. Deviation stated on purpose: one lane, not eight. The seven performance lanes were re-closed against the corrected decode model in 152040 (linear at the M=8 fp32 sgemm ridge, attention zero-cost bound 1.0267, memory 1.0169/1.0042, sampler tail 0.50%, scheduling's last survivor 1.0278) and every ceiling is below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether load_versions() raises on a present-but-unreadable version manifest instead of skipping it -- decided by two tests and by the caller map, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "155005-snap",
+    "approved_round": "release-surface",
+    "filed": [
+      "155005-snap"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/155005/proposals_decision.json"
+  },
+  "reason": "dashboard/index.html is how this project states which releases exist, and it was built by a loader that would answer 'this manifest does not parse' with silence. A board listing 10 of 11 releases is worse than a board that refuses to build, because nothing downstream can notice the gap: gate_registry iterates the ledger, the trend reads the ledger, and the live bundle seeds itself from the same loader, so a corrupt vNNN would simply stop existing everywhere at once with a green build. The fix is one predicate: the glob decides existence (missing stays legitimate for a fresh clone or a temp fixture), and anything found but unreadable or non-object raises ValueError naming the path. The lane's caller map made the blast radius knowable before the patch: one in-repo call site (make_dashboard.py:1040) reached by prelease_publish.py:707 through run(check=True), and only tests/test_dashboard.py's index-tolerance test in the same family -- which is why the index half was left alone rather than argued with. Two new tests: one proves the corrupt manifest raises and names the file, the other proves the auxiliary index keeps its old tolerance, so the two halves stay distinguishable. Known limit: the raise happens at step 4, after the bundle, registry and trend are written, so the tree is half-published -- no commit is created and the next run rewrites it. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/155005/pytest.json",
+    "baseline": 1307,
+    "delta": 2,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-155005-agent1 with the manifest refusal and its two tests in place (1309 = 1307 baseline + 2 new).",
+    "passed": 1309,
+    "raw": "1309 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only benchmarks/make_dashboard.py and tests/test_dashboard.py, committed at f278e68; git status --porcelain otherwise shows only .orchestrator/proposals/155005/, benchmarks/results/gates/155005/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

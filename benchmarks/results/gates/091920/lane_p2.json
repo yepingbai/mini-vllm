@@ -1,0 +1,24 @@
+{
+  "id": "091920-y2",
+  "lane": "y2-a183-witness-laundering",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "A183 accepts a decimal inside any JSON string as a witness, so quoting a warning's own numbers into an artifact retires it without the doc changing.",
+  "single_variable": "Which witnesses A183 accepts.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "The arm would test what it says it tests.",
+  "risk": "High: floats only leave 119 unbacked decimals (116 in frozen runbook history); string length cutoffs 40/80/120/200/400 leave 113/100/90/69/50.",
+  "test_plan": "Not proposed this round: y3 is the prerequisite.",
+  "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+  "measurements": {
+    "unbacked_without_strings": 119,
+    "frozen_history": 116
+  },
+  "evidence": [
+    "A183 walk measured on the 085005 tree"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

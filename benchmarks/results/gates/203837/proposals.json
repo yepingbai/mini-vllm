@@ -1,0 +1,18 @@
+{
+ "run_id": "203837",
+ "filed": [
+  "p-203837-lane-a-scheduler-block-panel",
+  "p-203837-lane-b-b8-exact-flat-gather",
+  "p-203837-lane-c-linear-plan-peak",
+  "p-203837-lane-d-allocator-reuse",
+  "p-203837-lane-e-sampler-cost",
+  "p-203837-lane-f-archived-rounds-band",
+  "p-203837-lane-g-eos-none-normalise",
+  "p-203837-lane-h-bind-g0-approval"
+ ],
+ "required": 8,
+ "approved": "p-203837-lane-h-bind-g0-approval",
+ "approved_build": "p-203837-lane-h-bind-g0-approval",
+ "proposal_dir": "/data/home/lucasbai/dsh_output/203837",
+ "note": "All eight proposals are archived verbatim under dsh_output/203837/lane{A..H}/proposal.json; the ids above are the top-level filed ids. The per-lane mtimes are transcription clocks (~21:00), not arrival clocks -- see the note in .orchestrator/tl/203837.json (decided_at_kind: upper_bound_first_edit)."
+}

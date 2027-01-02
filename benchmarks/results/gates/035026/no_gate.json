@@ -1,0 +1,121 @@
+{
+ "cycle": "035026",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-035026-agent1",
+ "base_sha": "6154c33",
+ "approved_proposal": "api-035026",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the change is confined to mini_vllm/server/api_server.py (plus one new test), and benchmarks/bench_gate.py drives LLMEngine/AsyncLLMEngine directly and never constructs the FastAPI app, so the gate cannot see this code path at all. Total served work is also unchanged: the prompt is tokenized once for validation and again by the engine in both trees, on the same single worker.",
+ "one_variable": "The executor on which request-path prompt tokenization runs. Three call sites move from the uvicorn event loop to ONE dedicated single-worker ThreadPoolExecutor: (1) /v1/chat/completions' _apply_chat_template + tokenizer.encode, (2) /v1/tokenize's batch encode comprehension, (3) /v1/completions' per-prompt length measurement, hoisted before the validation loop so the status codes, messages and check order are exactly what they were. Same private server-side tokenizer (cli._serve builds it separately from the engine's copy), same serialization of access (max_workers=1), engine and timed path untouched.",
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_tokenizer_offloaded_from_loop.py",
+  "benchmarks/results/gates/035026/no_gate.json",
+  "benchmarks/results/gates/035026/accuracy.json",
+  "benchmarks/results/gates/035026/pytest.json",
+  "benchmarks/ledger/035026.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "grep -rn 'create_app\\|api_server' benchmarks/*.py  # no match: the gate drives LLMEngine/AsyncLLMEngine directly and never builds the app",
+  "git diff --stat 6154c33..HEAD  # mini_vllm/server/api_server.py +52/-6 and the new tests/test_api_tokenizer_offloaded_from_loop.py only",
+  "git diff 6154c33..HEAD -- mini_vllm/server/api_server.py  # one module-level single-worker executor + _run_tokenizer helper, then three call sites moved onto it; no model, scheduler, sampler or attention code is touched",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/035026/accuracy.json  # PASS: exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "Every request-path prompt tokenization on the API server ran inline in an async handler, i.e. on the single uvicorn event loop, over an unbounded request body. Measured first-hand on the real Qwen3-0.6B tokenizer with a real uvicorn server and a /health sampler in a SEPARATE process (so a stall in the client's own loop cannot be mistaken for the server's): one 2 MB chat body froze the loop for 1691 ms (p50 /health 0.8 ms), a 2 MB /v1/completions prompt 1499 ms, a 2 MB /v1/tokenize batch 1532 ms, and even a 0.25 MB chat body 118 ms -- and the chat and completions stalls happen BEFORE the max_model_len guard, so a body the server is about to refuse with a 400 still blacks out the control plane. While the loop is blocked /health and /metrics cannot answer (a liveness probe restarts a healthy pod) and every in-flight SSE delta stops (deltas are delivered with loop.call_soon_threadsafe), so a client can time out on a request that was making progress. After moving all three sites onto one tokenizer thread the same requests return the same bodies with the worst loop gap at 43 ms (chat), 137 ms (completions) and 3 ms (0.25 MB), and /v1/tokenize drops from 1532 ms to 560 ms.",
+ "defect_provenance": [
+  "mini_vllm/server/api_server.py:333 (base) -- /v1/tokenize encodes the whole batch inline: `encoded = [tokenizer.encode(p, ...) for p in prompts]`",
+  "mini_vllm/server/api_server.py:372 (base) -- /v1/completions computes `len(tokenizer.encode(prompt))` inline, before the max_model_len comparison, so a refused prompt is fully tokenized on the loop first",
+  "mini_vllm/server/api_server.py:524-527 (base) -- /v1/chat/completions renders the chat template and encodes it inline, before the empty-prompt and length guards",
+  "mini_vllm/server/api_server.py (base) -- the request body is parsed with no size bound, so the encoder input is client-controlled and cost is linear in it (measured 768 ms of pure encode per MB after a 24 ms template render)",
+  "tests/ (base) -- nothing asserted that the event loop stays responsive while a prompt is measured; the existing API tests are all synchronous TestClient calls that cannot observe loop occupancy"
+ ],
+ "correctness_evidence": {
+  "bite": "Real Qwen3-0.6B tokenizer, real uvicorn, real HTTP, /health sampled every 5 ms from a separate process; the number is the worst observed /health RTT, i.e. how long the server could not answer anything. base -> patched: chat 2 MB 1691.2 -> 43.4 ms (status still 400 'prompt has 466042 tokens, max_model_len is 2048'), completions 2 MB 1498.8 -> 136.6 ms (400, 466034 tokens), tokenize 2 MB / 32 prompts 1532.2 -> 560.3 ms (200, count 466048, over 20000 samples per case), chat 0.25 MB 118.4 -> 3.1 ms. p50 /health is 0.8 ms in every case both before and after: the server is idle, it is simply not scheduling.",
+  "before_after": "before: one client's 2 MB prompt makes the whole server unanswerable for 1.5-1.7 s, and the cost is linear in body size, so a 20 MB body is a ~17 s blackout of /health, /metrics and every open stream. after: the same encode runs on one worker thread, the same bodies are returned, and the worst gap is what the response path costs (43 ms when the body is a 400, 560 ms for /v1/tokenize because its 466k-int JSON response is still serialized on the loop).",
+  "positive_control": "Behaviour is unchanged where it matters: the 400s carry the same messages ('prompt has N tokens, max_model_len is 2048'), token-id prompts still go through _first_invalid_token_id with len(prompt), zero-token prompts are still refused before any engine call, /v1/tokenize still answers in the request's shape (a one-element batch stays a batch) with the same count, and generation is unaffected because the engine tokenizes the prompt itself on its own thread. The 44 neighbouring server tests pass unchanged and the full suite is 993 passed.",
+  "red_first": "tests/test_api_tokenizer_offloaded_from_loop.py with mini_vllm/server/api_server.py stashed back to 6154c33: 3 failed, 1 passed in 2.75 s -- 'event loop stalled 502 ms while a chat prompt was measured', 'event loop stalled 252 ms while a completion prompt was measured', 'event loop stalled 1002 ms while a tokenize batch ran' (a 250 ms sleeping stub tokenizer, one call per site, four calls for the batch). With the patch: 4 passed. The real-tokenizer probe above was run independently by the cycle lead on both trees and reproduces the same direction and magnitude (1691 / 1499 / 1532 ms -> 43 / 137 / 560 ms).",
+  "regression_matrix": [
+   "an oversized string prompt is still refused with 400 and the same max_model_len message, from both /v1/completions and /v1/chat/completions",
+   "a token-id prompt is still validated by _first_invalid_token_id with the same status and text (length is still len(prompt))",
+   "an empty prompt and a whitespace-only prompt are still refused before any engine call",
+   "a normal short prompt still goes through the same _build_sampling_params/jobs path, and the streaming transports are untouched",
+   "the engine's own tokenization on its own thread is untouched, so total served work and generation are unchanged",
+   "the single worker preserves the old serialization of API-side tokenizer calls, so the private server tokenizer still cannot race itself"
+  ]
+ },
+ "test_suite": {
+  "passed": 993,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 989,
+  "raw": "993 passed, 1 warning in 36.63s",
+  "artifact": "benchmarks/results/gates/035026/pytest.json",
+  "note": "989 on base 6154c33 + 4 new tests = 993. Three of the new tests fail on base (502 / 252 / 1002 ms loop stalls); the fourth pins the one-element batch shape and passes both ways by design. No existing assertion changed."
+ },
+ "proposals": [
+  {
+   "id": "api-035026",
+   "lane": "server-contract",
+   "verdict": "approved",
+   "gist": "Every request-path prompt tokenization ran on the uvicorn event loop over an unbounded body: measured on real uvicorn with a separate-process /health sampler, a 2 MB chat body froze the loop 1899 ms (lead's independent run: 1691 ms), a 2 MB /v1/tokenize batch 1560 ms (lead: 1532 ms), a 0.25 MB chat body 142 ms -- and the chat/completions stalls happen before the length guard, so a 400-to-be freezes the server. One single-worker ThreadPoolExecutor + _run_tokenizer moves the three sites off the loop: worst gap 80 ms (lead: 43 ms) chat, 39-83 ms tokenize, 5 ms at 0.25 MB, with every status code, message and check order byte-identical. Direct in-line cost of the encode alone: 163.6 ms at 0.25 MB, 768.8 ms at 1 MB, 1589.1 ms at 2 MB."
+  },
+  {
+   "id": "ver-035026",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "A15 re-validated on 196 rows / 8 accepted: nothing read gates/172002/accuracy.json, so flipping it to 11/12 left check_evidence.py PASS (exit 0), gate_registry --check 'up to date' and check_release_state's problem list byte-identical. The new arm binds integer accuracy claims to the surviving witness (exact/total/token_agreement/passed); red-first c1/c2/c3/c6 (witness edited, deleted, unreadable, tampered) 0 -> 1 finding each; archive unchanged (196 rows, 8 accepted, cumulative 2.1118050198979734, 8 bundles, 17 findings). Only 1 of 8 accepted rows has a surviving gate dir, so the binding covers 172002 today; coherence, not provenance (nothing is hashed)."
+  },
+  {
+   "id": "rel-035026",
+   "lane": "release",
+   "verdict": "approved",
+   "gist": "196-row base: PERF_TREND, figures, summary and dashboard publish 146 perf_index rows as measured when only 39 have a real sample (108 literal 1.000 cells, 146 SVG circles, 'measured 146'). One predicate -- has_measurement(entry) = entry['metrics'] is a non-empty dict -- cuts all four to 39 with the 39 measured rows, 8 accepted rows and cumulative 2.1118050198979734 byte-identical, summary 'measured 146' -> 'measured 39'; 3 new tests, prelease_publish.py --check green. Extra, measured and left out: dashboard.json still exports 146 non-null perf_index with no measured flag."
+  },
+  {
+   "id": "smp-035026",
+   "lane": "sampling",
+   "verdict": "no_lever",
+   "gist": "22,252 enumerated stop / stop_token_ids cases on base 6154c33 are green (0 wrong text, 0 stream-vs-final divergence, 0 wrong finish flag) except 6/16,800 intended trailing-U+FFFD holdbacks; IncrementalDetokenizer.update() costs 2.82 us with 4 stops, so even 512 concurrent streams would spend 1.4 ms per token. The two remaining API gaps (logprobs hard-coded null, echo ignored) are accepted-and-ignored feature gaps, not one-variable defects."
+  },
+  {
+   "id": "mem-035026",
+   "lane": "memory",
+   "verdict": "deferred",
+   "gist": "A pre-flight headroom guard is not separable from the load itself: with fp32 weights the OOM edge is 2550 MiB while the first loadable start-up is 2600 MiB (24 MiB of slack over a 2576 MiB declared need, 0.9%), and in the CLI-default bf16 lane no limit down to 1700 MiB OOM-kills at all (every shortage is a clean RuntimeError, oom_kill 0). VmHWM overstates the need by 1060 MiB, so a VmHWM-derived threshold would falsely refuse a start-up that actually runs."
+  },
+  {
+   "id": "gem-035026",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "At b8 the body linears already run at 54.0 GB/s = 93-100% of their 216 GFLOP/s memory roofline (3.007 GB of weights in 55.7 ms), so the lane is streaming-bound, not compute-bound; the one remaining bit-exact layout lever (_BMM_PANELS 8 -> 16, bitwise-identical output) is a 1.032x cold body speedup = ~1.016 perf_index, short of the 1.03 bar."
+  },
+  {
+   "id": "akv-035026",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "In-situ SDPA is already at torch's shape ceiling for prefill_512 (8.798 ms vs 8.181 ms isolated = 1.075x; torch at 262 GFLOP/s full-flop, 131 causal-effective) and only 1.2% of wall on decode (105 us vs 45.6 us isolated, 4.1% of the step), so closing the entire in-situ-vs-isolated gap is perf_index 1.007. A hand-written matmul is 1.67x (prefill) / 4.1x (decode) slower and not bit-exact."
+  },
+  {
+   "id": "sched-035026",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "Saturated geometry, measured for the first time: with the KV pool enlarged to 600 blocks so all 16 requests are truly resident at 1024 ctx, schedule+postprocess is 108.9 us of a 1204.4 ms decode step (0.00904%) -- an order of magnitude below the already-closed 0.042-0.068%. New fact: the gate's 256x32 = 8192 KV tokens cannot host 16 x near-max_model_len requests at all (16 x 2047 = 32752 tokens, 4.0x overcommit; measured peak residency 7, and the whole run preempts once, not 82.7 times per step). Achieving 3% would need ~36 ms/step of scheduler cost, ~330x the measured 109 us."
+  }
+ ],
+ "deferred_findings": [
+  "This round's patch is a superset of the deferred api-034015 patch (which only moved /v1/completions' length measurement onto asyncio.to_thread): the /v1/completions site is fixed here too, and its test (tests/test_api_server_prompt_tokenize_offloop.py, branch bench-dev-improved-034015-agent1) is superseded by tests/test_api_tokenizer_offloaded_from_loop.py. That branch's code never reached prerelease, so nothing is double-applied.",
+  "api-035026 residual, measured and NOT fixed: /v1/tokenize still blocks the loop 560 ms on a 2 MB batch even with the tokenizer off it. The encode is off-loop now, and the chat case that does the same 466k-token encode shows only 43 ms, so the residual is the 466k-int JSON response being serialized on the loop. Same class, different site; priced, not patched.",
+  "api-035026 extras (priced, not patched): an unknown `model` name is served -- POST /v1/completions {\"model\":\"definitely-not-served\"} returns 200 and echoes it while GET /v1/models/definitely-not-served is 404 on the same server; and `logprobs` (any value) and `echo` are accepted and silently dropped (logprobs hard-coded null in both transports). /v1/detokenize also decodes inline on the loop -- same class, reverse direction, small text so a small cost.",
+  "ver-035026 A15: accuracy.json is now read by check_evidence.py, but nothing is hashed -- this is coherence, not provenance; only 1 of the 8 accepted rows has a surviving gate dir, and c15e (delete the gate dir and its citation) is still caught by A13, not A15.",
+  "rel-035026: after the predicate, 107 sentinel rows are still published as measured 1.000 in the trend (summary now agrees with gate_registry: 39), and dashboard.json still exports 146 non-null perf_index rows with no `measured` flag -- a second variable, deferred.",
+  "mem-035026: the zero-block bail-out message is still inert in prerelease (it recommends knobs that cannot help), and below the weight footprint the process is still OOM-killed inside load_model with no traceback; both remain deferred with their earlier measurements.",
+  "smp-035026: 032309's straddling-stop defect and the 010139 min_tokens floor remain live and separate; smp's 22,252-case sweep found no new one-variable landing.",
+  "sched-035026 / gem-035026 / akv-035026 reopen bars unchanged and now harder: real run_model work with an in-window A/A inside 1.01; a loadavg <=2 body-weight profile whose CI lower bound still clears 1.03; a bit-exact SDPA kernel >=1.60x net of copy at all three geometries."
+ ],
+ "main_touched": false
+}

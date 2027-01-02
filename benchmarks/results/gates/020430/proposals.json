@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-020430-agent1",
+ "cycle": "020430",
+ "filed_at": "2026-12-28T02:27:13+08:00",
+ "proposals": [
+  {
+   "binds": 18,
+   "breaks": 12,
+   "detail": "本轮实测 18 份 admissible 为 false 的 lane 记录，12 份没写任何理由，立不住",
+   "filed_at": "2026-12-28T02:27:13+08:00",
+   "filed_clock": "02:27:13",
+   "id": "020430-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "18 份里 12 份只把 admissible 打 false，没给 filed_reason/why：不可受理不一定留理由",
+   "rel": "lane 文件的 admissible=false -> 必有理由",
+   "title": "判了不可受理就该写理由",
+   "why": "老轮的 lane 只报数，裁的理由在 TL 那边。"
+  },
+  {
+   "binds": 275,
+   "breaks": 8,
+   "detail": "本轮实测 275 份写 red_first 的 lane 记录，8 份不是文字（5 份 null、2 份布尔、1 份字典），立不住",
+   "filed_at": "2026-12-28T02:27:13+08:00",
+   "filed_clock": "02:27:13",
+   "id": "020430-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "275 份里 8 份的 red_first 是 null 或真假值：没跑红的轮就把这一栏留空，不写段落",
+   "rel": "lane 文件的 red_first -> 是一段文字",
+   "title": "red_first 该写成一段红过的记录",
+   "why": "lane 常把没跑红的轮也照样写一栏，留空比编一段更诚实。"
+  },
+  {
+   "binds": 80,
+   "breaks": 53,
+   "detail": "本轮实测 80 份写 why 的 lane 记录，53 份带换行或长过 400 字，立不住",
+   "filed_at": "2026-12-28T02:27:13+08:00",
+   "filed_clock": "02:27:13",
+   "id": "020430-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "80 份里 53 份的 why 是好几段：这一栏本来就允许把整段推理贴进来，不是一句话标签",
+   "rel": "lane 文件的 why -> 是一行短话",
+   "title": "why 该是一行短话",
+   "why": "lane 顺手把整段推理和取舍都贴在 why 里，这是档里的惯例。"
+  },
+  {
+   "binds": 40,
+   "breaks": 0,
+   "detail": "本轮实测 40 份绑了 proposal_id 的 lane 记录，全都指向本轮 proposals.json/proposals_decision.json 里报过的 id，0 破",
+   "filed_at": "2026-12-28T02:27:13+08:00",
+   "filed_clock": "02:27:13",
+   "id": "020430-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "40 份绑了 proposal_id 的 lane 全都落在本轮真报过的 id 上，0 破：一份 lane 从上轮拷过来而没改这一栏，就会指着一份本轮从没报过的提案，裁的人按 id 去查会取空",
+   "rel": "lane 文件的 proposal_id -> 本轮 proposals 文件里报过的 id",
+   "title": "40 份 lane 绑的提案全都是本轮自己报的：0 破",
+   "why": "`_record_run_name_unbound` 只认那几个固定文件名，不读 lane 的字段；`_proposal_ids_unique_unbound` 只查一份 proposals.json 内部 id 是否互不相同，docstring 里明说不判跨记录的 id；lane 自己写的 proposal_id 没有臂跟本轮的提案对过。"
+  }
+ ]
+}

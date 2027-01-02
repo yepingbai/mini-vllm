@@ -1,0 +1,9 @@
+{
+ "approved": {
+  "cycle": "095002",
+  "id": "dashboard-payload-split",
+  "note": "TL 复核：只做归档核对，不动引擎"
+ },
+ "record": ".orchestrator/proposals/095002/proposals.json",
+ "reviewed": 8
+}

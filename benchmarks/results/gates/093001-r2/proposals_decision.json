@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "093001-r2",
+  "id": "thread-source-census",
+  "note": "thread sources: 8 set_num_threads sites in 5 files, four entry points with env-var sets of size 4/2/0/2, 81 comparison files ask for 8 while the only archived env.json and hw.json say 16, bench_gate's omp/mkl record is dead under --serve, and accuracy.json has no thread key"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "945a8ea2c3685a52eeb011aada796cc765a8e6eb",
+ "branch": "bench-dev-improved-093001-r2-agent1",
+ "cycle": "093001-r2",
+ "decision": "rejected",
+ "filed": [
+  "thread-source-census",
+  "thread-source-census-w2",
+  "thread-source-census-w3",
+  "thread-source-census-w4",
+  "thread-source-census-w5",
+  "thread-source-census-w6",
+  "thread-source-census-w7",
+  "thread-source-census-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/093001-r2/proposals.json",
+ "run_id": "093001-r2"
+}

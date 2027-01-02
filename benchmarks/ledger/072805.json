@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "072805",
+  "created_at": "2026-12-11T08:02:16+0800",
+  "branch": "bench-dev-improved-072805-agent1",
+  "proposal_id": "cli-port-range-validation-20261211-072805",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:cli-port-range-validation-20261211-072805",
+  "tl_signoff": "SIGNED:072805",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "--port 由裸 type=int 改为 argparse 范围校验（0..65535，0=临时端口保留）：70000 记 70000 绑 4464、65536 绑临时端口、-1 等引擎建完才报 Errno -8，三者都由「日志与实绑不一致却一直服务」变为启动即 exit 2；+16/-1 行，新增 20 条测试；计时路径零改动，无门禁、无性能主张",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/072805/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的入口参数校验修复（`--port` 的 argparse 范围），未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

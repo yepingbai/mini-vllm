@@ -1,0 +1,29 @@
+{
+ "passed": 40,
+ "summary": "40 passed in 0.43s",
+ "suite": [
+  "tests/test_check_evidence_version_metrics_case_identity.py",
+  "tests/test_check_evidence_arm_id_ownership.py",
+  "tests/test_check_evidence_arm_id_emission.py",
+  "tests/test_check_evidence_row_decision_gate.py"
+ ],
+ "red_first": {
+  "base": "edcbd286",
+  "run": "2 failed, 2 passed in 0.48s (patch stashed: test_a_case_name_typo_is_reported_not_skipped and test_a_missing_note_column_is_reported fail on the skip branch)",
+  "after": "4 passed in 0.70s",
+  "note": "the two red cases are exactly the two branches the patch fixes (unknown case name, missing label/unit/note column); the two green-on-base cases are the controls (clean bundle stays clean; label/unit drift, which the arm already reported at :30469-30473, must keep reporting)."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-025057/pytest.log",
+ "red_first_log": "/data/home/lucasbai/dsh_output/cycle-025057/red_first.log",
+ "scope_note": "scripts/check_evidence.py is the release auditor; the three other suites picked with it read the same module's arm-id registry, its emission sites and its row/decision gate, so a change to one arm's emission is exercised against the neighbours that share its ids and counters.",
+ "published": {
+  "final_head": "edcbd286296f78ac0ba291754c47abfecf3ee24d",
+  "final_tree": "2ef1958eeda95d74d5f1339cbf198fbc5d6c6733",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-025057-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

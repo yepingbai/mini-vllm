@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "194313-branch-universe",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "b11e60bb",
+ "branch": "bench-dev-improved-194313-agent1",
+ "changed_files": [
+  "docs/BRANCH_INVENTORY.md",
+  "benchmarks/ledger/194313.json",
+  "benchmarks/results/gates/194313/no_gate.json",
+  "benchmarks/results/gates/194313/proposals_decision.json",
+  "benchmarks/results/gates/194313/pytest.json",
+  ".orchestrator/proposals/194313/"
+ ],
+ "cycle": "194313",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a count labelled 周期分支 must count 周期分支). Walked all 355 records in gates/090007/branch_inventory.json: 353 names start with bench-dev-improved-, and two do not -- attn-kv-015004-backup (has_code, 1 unlanded commit) and dash-live-cycles (no code, 0 unlanded commits). So the table's 355 was local branches minus main/prerelease, not cycle branches; the 83/33/239 partition over those 355 is arithmetically exact (83+33+239=355), but 83 contains the backup branch and 239 contains dash-live-cycles, so the pure cycle-branch split is 82+33+238=353. The table now says so and the note names both branches; it also explains why BRANCH_TRIAGE.md reports 82 (093001 counts only cycle branches, and 093001 has no branch that 090007 lacks -- the entire difference is attn-kv-015004-backup). Refuted in the same pass (not edited): 192231's snapshot paragraph, the publisher-name fix, the 盘点时间 vs base fc7a552, and the 83 arithmetic itself. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "branch-universe",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/194313/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. docs/BRANCH_INVENTORY.md §1 presented 355 as the number of 周期分支 (bench-dev-improved-*), but gates/090007/branch_inventory.json's 355 records include two branches that are not cycle branches (attn-kv-015004-backup and dash-live-cycles), so the real cycle-branch count is 353. The three 其中 rows were a correct partition of the 355 but read as a partition of cycle branches: the 83 includes the backup branch (82 on a pure cycle-branch universe) and the 239 includes dash-live-cycles (238). That is also the whole story behind BRANCH_TRIAGE.md's 82 versus the 83 quoted next to it. The table now labels the universe, keeps the exact 83+33+239=355 partition, and the note names both non-cycle branches and the 82+33+238=353 reduction. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/194313/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat b11e60bb..HEAD lists docs/BRANCH_INVENTORY.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

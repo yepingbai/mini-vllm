@@ -44,6 +44,21 @@ def _engine_kwargs(args) -> dict:
     }
 
 
+def _port(value: str) -> int:
+    """argparse ``type=`` for --port: 0 is legal (ephemeral), 1..65535 is a real TCP port."""
+    try:
+        port = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"invalid port {value!r}: expected an integer in 0..65535"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be in 0..65535 (0 = ephemeral), got {port}"
+        )
+    return port
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mini-vllm", description="A minimal vLLM-style engine")
     parser.add_argument("--version", action="version", version=f"mini-vllm {__version__}")
@@ -52,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve = subparsers.add_parser("serve", help="start the OpenAI-compatible API server")
     serve.add_argument("--model", required=True, help="local path to a HF checkpoint directory")
     serve.add_argument("--host", default="0.0.0.0")
-    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--port", type=_port, default=8000)
     serve.add_argument("--served-model-name", default=None)
     serve.add_argument("--api-key", default=None, help="if set, require 'Authorization: Bearer <key>'")
     serve.add_argument(

@@ -1,0 +1,161 @@
+{
+ "run_id": "161031",
+ "cycle": "161031",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-161031-agent1",
+ "base_sha": "bd0c8599aac3e6be0cce2c073174150e67a64174",
+ "decided_at": "2026-12-12T16:36:07",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json 的 mtime 是 16:14:51–16:35:25，B1 `a0096a02` 在 16:39:06 提交——8 份提案全部早于裁决、也全部早于施工，所以写 false。",
+ "decision_precedes_b1_note": "裁决文件落盘在 2026-12-12T16:36:07，B1 在 16:39:06 提交：这一轮两个时钟的顺序是真的，裁决文件在施工之前写好（8 份提案已全部落盘、TL 已跑完 RED/GREEN 与两个修法对照），不需要倒填任何时间戳。裁决只引用 base `bd0c8599` 上既有的代码行与提案原文。",
+ "decision_conditions_quote_implementation": false,
+ "code_existed_at_decision_time": "被改的 `Scheduler._schedule` 与 `BlockManager.can_append` 在 base `bd0c8599` 上就有，裁决引用的是既有的 `:105-106` early-return、`:128-136` 的 RuntimeError 文案与 `:158-164` 的 requeue 循环；B1 之后新增的只有守卫、计数器、`blocks_needed` 与三条用例本身。",
+ "approved": {
+  "id": "161031-lane1-prefill-streak-guard",
+  "lane": "lane1",
+  "why": "队列第 1 项（`docs/CYCLE_RUNBOOK.md` §7.350 K.1「下一轮第一顺位」），也是 152935 轮因 tests-only 槽位而推迟的那一条；推迟理由本轮不成立——本轮没有别的测试变量，且 lane1 已经把上一轮配方里的两处错误实测掉了。三个硬理由：(1) **缺陷是活的、可复现的**：900 token 的 head 排在 1 个常驻 decoder 前面、`max_num_batched_tokens=32` 时，今天 `scheduler.py:105-106` 的「只要收进了东西就从 prefill 段返回」让调度器连续 29 步停在 prefill（streak 峰值 28），常驻者 token 数零增长，第 30 步才动。(2) **它落在计时 tuple 之外**：`mini_vllm/engine/scheduler.py` 与 `mini_vllm/engine/block_manager.py` 都不在 `timed_path_files`（只有 `benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`），所以这是**代码正确性变量**而不是性能变量：门禁在结构上就看不见它（gate 最大 prompt 512 < 预算 2048，永不分块，守卫不可达），按协议不跑门禁、记 `timed_path_untouched: true` / `perf_index 1.0` 占位。(3) **风险被实测收窄**：不做 KV headroom 前置条件的朴素守卫在 2184 个可行形状里会把 40/21/3 个（上界 1/2/4）变成硬 RuntimeError『KV cache is too small to run a single sequence』，整个 batch 由完成变成中止；加上 `num_free_blocks >= sum(blocks_needed(seq) for seq in running)` 之后同一批 0 个破。这与上一轮配方（上界 1、无条件计数）是两处必须改的偏差，都由测量给出，不是风格。"
+ },
+ "filed_clocks": {
+  "lane1": "16:24:49",
+  "lane2": "16:15:16",
+  "lane3": "16:14:51",
+  "lane4": "16:16:24",
+  "lane5": "16:35:25",
+  "lane6": "16:15:43",
+  "lane7": "16:22:53",
+  "lane8": "16:23:22"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "16:39:06",
+ "verdicts": {
+  "lane1": {
+   "lane": "lane1",
+   "proposal_id": "161031-lane1-prefill-streak-guard",
+   "worker_verdict": "BUILD",
+   "verdict": "approved",
+   "reason": "队列第 1 项；在未打补丁的树上可复现 29 步 prefill-only 饥饿；改动在计时 tuple 之外，门禁结构上不可见；朴素守卫的回归已被 KV headroom 前置条件实测消除。"
+  },
+  "lane2": {
+   "lane": "lane2",
+   "proposal_id": "161031-lane2-attn-blocktable-clamp-writethrough",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD，但是**计时 tuple 内**的变量（`mini_vllm/layers/attention.py:343`）：`ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)` 在调用方已是 int64 时 `.to` 返回自身，`clamp_` 把调用方的 `-1` 填充原地改成 `0`（实测 2 个格子被翻转、`data_ptr()` 相同；int32 因为 `.to` 复制而免疫）。改法是 `.to(torch.long, copy=True)` 一个关键字，值相等（output diff 0.0），但它必须走门禁轮：本轮已有一个不带门禁的代码变量，不能再叠一个 tuple 内的。登记为下一轮第一顺位。"
+  },
+  "lane3": {
+   "lane": "lane3",
+   "proposal_id": "161031-lane3-doc-linear-anchor-repoint",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD 但推迟：`linear.py:58` 的锚点漂移是真的（今天 `:58` 是 `_panel_plan` 的前置条件 `return None`，真正的 rows 1–8 panel 门在 `:99`），且不止两处——一共 **6 处 / 4 个文件**（`docs/SCHEDULED_CYCLE_PROMPT.md:137`、`tests/test_lm_head_last_token.py:19`、`docs/ANALYSIS_STEP_PROFILE_2026.md:28`、`tests/test_linear_layout.py:13`、`tests/test_linear_panel_plan_cache.py:3` 与 `:113`），根因是 ed46880d→710c06d1→05bb829f 两次只插不删的提交把门从 58 推到 81 再推到 99。它是纯散文/断言消息补丁，零门禁；但 `tests/` 一处是 assert 消息字符串，且 rope fp64 被正确地拆成另一个 dtype 轮。doc-only 槽位排在代码变量之后。"
+  },
+  "lane4": {
+   "lane": "lane4",
+   "proposal_id": "161031-lane4-kvcache-zero-alias-comment",
+   "worker_verdict": "DEFER",
+   "verdict": "deferred",
+   "reason": "DEFER（worker 自评也是 DEFER）：`num_kvcache_blocks=0` 与 `-1` 是逐位同义（`model_runner.py:233` 的 `<= 0` 是唯一分派），实测 bare runner 0→1024、-1→1024（精确值应为 64），真实 LLM 0/-1 都是 32 块（精确 16）。但它是**纯注释/文档**改动（`config.py:86`、`:94-95`、`tests/test_engine_e2e.py:405-406`），按构造 `perf_index = 1.0`，而当前没有生效的 gate-inert 通道（`PROPOSAL_NON_PERF_LANDING.md` 仍是 DRAFT），同一 hunk 已排在 lane4 自己的显式上界代码轮里。"
+  },
+  "lane5": {
+   "lane": "lane5",
+   "proposal_id": "161031-lane5-sampler-dead-tail-mask",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD 但推迟，且**修法被它自己证伪了队列里的清单**：词表洞 `[151669,151936)` 267 个 id 确实能被采到（真实 Sampler + 真实 tokenizer 实测：greedy / T=0.7 / T=1.0 / top_k=1 / top_k=5 / top_p=0.9 全部能吐洞内 id，`convert_ids_to_tokens` 返回 None、`decode` 返回空串），真实 Qwen3-0.6B 上 80 行真实 logits 里 0 行洞内 argmax（最佳洞内 logit 1.9616，与赢家差 13.82 nats）。但最小修法不是改 `sampler.py`（队列里写的三个文件里 `llm_engine.py:56` 是陈旧引用），而是 `config.py` 加 `token_id_limit` 字段 + `llm_engine.py:44` 用 `token_id_upper_bound` 填 + `model_runner.py:751-752` 把尾巴 `index_fill` 成 `-inf`。其中 `mini_vllm/engine/llm_engine.py` **在计时 tuple 内**，且它改变的是采样语义（会翻转洞内 id 的见证），所以必须走门禁轮并先定「默认开还是作用域豁免」。"
+  },
+  "lane6": {
+   "lane": "lane6",
+   "proposal_id": "161031-lane6-bench-gate-digest-paired-with-a73-reader",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD 但推迟：`scripts/run_gate.py:725-737` 的 provenance 字面量只有 8 个键、只哈希 `run_gate.py`（ABBA 外壳），真正跑计时的 `benchmarks/bench_gate.py` 的摘要 60 条带 provenance 的账本行里一条都没有。修法是同一个变量两半（写入 + A73 改成字段→路径的加法表，`benchmarks/bench_gate.py` 一字节不动），实测在真档上补后与补前返回值完全一致（`[60,60,0]`/0 findings），夹具上判别力从 0 findings 变 1 findings。它比本轮变量大（+38/−26），且要同时改打印计数契约，不适合与调度语义改动同车。"
+  },
+  "lane7": {
+   "lane": "lane7",
+   "proposal_id": "161031-lane7-kv-mirror-headroom-literal",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD 但推迟：`tests/test_kv_mirror_budget.py:301` 的 `assert SHIPPED_BUDGET_MB - B8_THRESHOLD_MB == 20 < 35` 第二段 `20 < 35` 是 AST 两个常量、0 个自由变量的恒真比较；把生产常量 `MIRROR_MAX_LEN_DEFAULT 160→88` 变异后 5 个邻居用例全部变红、`:301` 从不失败，所以它是**清理**而不是新增覆盖（邻居已经抓得住每个变异）。修法 3 行、只动 `tests/`，但它不增加判别力，在队列里低于会改变行为的条目。"
+  },
+  "lane8": {
+   "lane": "lane8",
+   "proposal_id": "161031-lane8-a103-warn-to-error",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD 但推迟：A103 三处发射点从 `WARN` 升 `ERROR`，实测真树 `counts [5,5,0]`、0 findings、baseline 为空、A103 不开账本行 ⇒ 升级不会烧到 1180 行历史；注入漂移（gate `T_b8` 0.97 vs 文档 0.98）今天只得到 `exit 0, ERRORS 0, WARNINGS 434`，升级后 `exit 1, ERRORS 1, RESULT: FAIL`。已实测 11 条 A103 测试对 `level`/`WARN`/`ERROR` 零断言，所以升级需要一条新见证断言。它比本轮变量小，但本轮只有一个变量槽位，且它是 governance 而不是调度；登记为下一轮第二顺位。"
+  }
+ },
+ "verdict_field_note": "verdict 只有 approved / deferred 两种取值；worker 自评的 DEFER 也记 deferred，原始自评保留在 worker_verdict。",
+ "queue_carried": [
+  {
+   "rank": 1,
+   "source": "lane2",
+   "proposal_id": "161031-lane2-attn-blocktable-clamp-writethrough",
+   "title": "`attention.py:343` int64 block table 的 `clamp_` 写穿 → `.to(torch.long, copy=True)`",
+   "why_now": "计时 tuple 内的现有缺陷（`mini_vllm/layers/`），一处关键字，值相等（output diff 0.0，实测）；必须配门禁轮，因为 `timed_path_untouched` 会是 false。见证用例已在仓库外写好并验证过 RED。"
+  },
+  {
+   "rank": 2,
+   "source": "lane8",
+   "proposal_id": "161031-lane8-a103-warn-to-error",
+   "title": "A103 `WARN` → `ERROR`（三处发射点，governance 槽位）",
+   "why_now": "实测真树 0 findings、baseline 为空、1180 行账本无一被烧；现有 11 条 A103 用例对 level 零断言，所以需要一条新见证断言（worker 已在仓库外跑出 RED→GREEN）。"
+  },
+  {
+   "rank": 3,
+   "source": "lane6",
+   "proposal_id": "161031-lane6-bench-gate-digest-paired-with-a73-reader",
+   "title": "`run_gate.py` 增记 `bench_gate_sha256` + A73 改成「字段→路径」加法表（同一变量）",
+   "why_now": "archive 把每个门禁数字都归给 ABBA 外壳 `run_gate.py`，真正跑计时的 `benchmarks/bench_gate.py` 在 60 条带 provenance 的行里 0 次出现；补后真档返回值不变，夹具判别力 0→1。"
+  },
+  {
+   "rank": 4,
+   "source": "lane5",
+   "proposal_id": "161031-lane5-sampler-dead-tail-mask",
+   "title": "采样器尾段（词表洞）遮罩：`config.token_id_limit` + `llm_engine` 填 + `model_runner` `-inf`",
+   "why_now": "洞内 id 可被采到已用真实 Sampler + 真实 tokenizer 双重见证；真实模型上 greedy 逐字节不变。但 `mini_vllm/engine/llm_engine.py` 在计时 tuple 内，且改的是采样语义，必须先定默认开/豁免再配门禁轮。"
+  },
+  {
+   "rank": 5,
+   "source": "lane4",
+   "proposal_id": "161031-lane4-kvcache-zero-alias-comment",
+   "title": "`0 ≡ -1` 的假注释（`config.py:86`/`:94-95` + `tests/test_engine_e2e.py:405-406`）",
+   "why_now": "注释与测试注释都在说反话，实测 bare runner 0→1024、-1→1024；但纯注释 ⇒ `perf_index 1.0` 按构造，等一个生效的 gate-inert 通道或并入显式上界的代码轮。"
+  },
+  {
+   "rank": 6,
+   "source": "lane3",
+   "proposal_id": "161031-lane3-doc-linear-anchor-repoint",
+   "title": "6 处 `linear.py:NN` 陈旧锚点（4 个文件）→ 今天的 `:99`/`:109`/`:112`/`:126-127`",
+   "why_now": "纯散文 + 一处 assert 消息字符串；根因是两次只插不删的提交；rope fp64 表另开 dtype 轮。"
+  },
+  {
+   "rank": 7,
+   "source": "lane7",
+   "proposal_id": "161031-lane7-kv-mirror-headroom-literal",
+   "title": "`tests/test_kv_mirror_budget.py:301` 尾项恒真 `20 < 35` → 派生式 `headroom_mib * MIB < ROW_BYTES`",
+   "why_now": "3 行、只动 `tests/`；是清理（邻居已抓得住每个生产变异），不增加覆盖。"
+  },
+  {
+   "rank": 8,
+   "source": "queue",
+   "proposal_id": null,
+   "title": "`check_evidence.py` A64（`:6476-6477`）静默跳过（A103 的同类失明第二处）",
+   "why_now": "与 A103 同族的静默跳过，价值低于 A103，排在 lane8 之后。"
+  }
+ ],
+ "note_process": "本文件在 B1 之前落盘：8 份提案 mtime 16:14:51–16:35:25，本文件 2026-12-12T16:36:07，B1 在其之后提交。裁决内容只引用提案原文与 base `bd0c8599` 上既有的代码行，不引用任何施工后新增的行号。",
+ "census": {
+  "proposals": 8,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "worker_self_verdicts": {
+   "BUILD": 7,
+   "DEFER": 1,
+   "REJECT": 0
+  }
+ }
+}

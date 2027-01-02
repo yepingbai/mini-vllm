@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "040900",
+    "id": "kv-pool-capacity-boundary",
+    "note": "文档记录：KV 池下界是构造期硬校验，0/-1 语义不同（0 = max_num_seqs 满编容量），合法范围内的容量不足退化为等待/抢占而非失败，运行时防御分支只有绕过校验才可达；并记录了 scheduler-only 探针必须显式发布 Sequence.block_size"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

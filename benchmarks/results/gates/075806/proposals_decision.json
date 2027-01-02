@@ -1,0 +1,41 @@
+{
+ "approved_proposal": null,
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a5d1e316",
+ "branch": "bench-dev-improved-075806-agent1",
+ "changed_files": [
+  "benchmarks/ledger/075806.json",
+  "benchmarks/results/gates/075806/no_gate.json",
+  "benchmarks/results/gates/075806/pytest.json",
+  "benchmarks/results/gates/075806/proposals_decision.json"
+ ],
+ "cycle": "075806",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "timebox hit with no confirmed variable. No proposals were approved, no file edited, no commit made; the guard branch is left in place and the ledger records the round so the next cycle inherits the checked-off lanes. Checked and clean: every `*.py:NNN` citation in `docs/*.md` still resolves to its cited lines (no blank/comment/OOR pins); the `platform.py:104-109` env-override pin repaired last cycle; `prelease_publish.py --check` really does exit 1 and name each stale path (`:815-816`, `:827-828`, `:861-862` over `stale_derived_paths` `:324-331`), so CYCLE_RUNBOOK:167 is accurate; `--run-id` is a real flag (`:706`). Full suite re-run green at 4489 with this round's artifacts in place.",
+ "one_variable": null,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 0,
+  "record": null
+ },
+ "reason": "construction timeout: no variable was confirmed inside the box, so nothing was written. Four lanes were run down this cycle and each came back clean, which is why no proposal survived to a commit rather than the edit having failed. (1) A doc-wide pin sweep over every `*.py:NNN` citation in `docs/*.md` re-read the cited lines in place and found no range landing on a blank line or a comment, and no range reaching past the end of its file; the only misses are bare script names (`step_profile.py`, `linear.py`) that name a file rather than a line. (2) The present-tense `platform.py` and `model_runner.py` pins in CLOSED_DOORS and the FINDING doc resolve: `model_runner.py:577` is the `top_k` closure inside `prepare_sample`, `platform.py:81` is the widening-cap sentence, and the item 3 pin repaired last cycle at `:104-109` still reads env, converts with `int()` and raises. (3) The `prelease_publish.py` lane was checked claim by claim because CYCLE_RUNBOOK:167 promises that `--check` exits 1, prints `stale: <path>` and names the file: `:923` builds the aggregate list, `:927` prints the count line, and the individual paths are printed at `:815-816`, `:827-828` and `:861-862`, with `stale_derived_paths` (`:324-331`) covering the live, dashboard, registry and trend layers, so the promise holds for every layer. (4) The `--run-id` invocation documented in CYCLE_RUNBOOK:156 and the scheduled prompt is a real switch (`:706`), and `--check`/`--no-trend`/`--no-dashboard`/`--no-registry` all exist as documented. The branch is kept, the lock is released, and no engine file, script, threshold, golden case or 评测口径 was touched. perf_index stays 1.0 because nothing was measured",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/075806/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "no file changed this round; a clean full run on the round's own tree is green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat a5d1e316..HEAD lists only the ledger row and this gate directory: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

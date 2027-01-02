@@ -1,0 +1,39 @@
+{
+ "approved": {
+  "id": "200017-dashboard-projection",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 board considered, 2073 values re-derived from the ledger, 2073 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_dashboard_projection.py"
+   ],
+   "predicate": "every cycles[] row in dashboard.json must equal the ledger row naming the same run_id in decision, perf_index, b1, b8 and prefill_ms; summary.cycles must equal the ledger row count, summary.accepted the number of frozen bundles, and summary.cumulative the newest bundle's cumulative",
+   "tests_added": 8
+  },
+  "single_variable": "whether the machine-readable board is re-derived from the ledger rows it projects, or is trusted as a page that only agrees with itself",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (2073/2073), one code, and it closes the only per-cycle series the tooling reads without a witness.",
+  "why": "check_release_state reads this file's summary as the release's account of itself; nothing compared that account with the ledger behind it."
+ },
+ "base_sha": "34167c2",
+ "branch": "bench-dev-improved-200017-agent1",
+ "carried": {
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' and the board's accepted/pending classification are derived by make_dashboard from evidence; A22 binds the ledger's own fields and the bundle count rather than duplicating that re-derivation.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts are still not parsed; A13 binds the badge and version card, A21 the six headline cells."
+ },
+ "cycle": "200017",
+ "filed": [
+  "200017-dashboard-projection"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "200017",
+ "tl_signoff": "agent1 (TL)"
+}

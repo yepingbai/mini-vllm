@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "000158",
+  "id": "p-000158-lane-g",
+  "note": "只批准 G：把 `_cache_view` 的计数口径写进 docs/CLOSED_DOORS.md（新增「计数口径登记」+ #1/#8 两行就地标注）与 docs/CYCLE_RUNBOOK.md（§7.383 的作废指针 + §7.384），并加一条 greedy 确定性 pin tests/test_decode_determinism.py。docs/ 与 tests/ 都不在 TIMED（mini_vllm/、benchmarks/bench_gate.py、scripts/run_gate.py），故 timed_path_untouched true，不烧 gate，perf_index 记哨兵 1.0 = 未测量。其余七条 lane 全部 close，没有一条能构造出过 1.03 的单变量（1.003–1.0228，最有利的不可实现上限 1.036），全部落在 A/A 空带 0.9694–1.0290 内。"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

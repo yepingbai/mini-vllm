@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "221114-p1",
+  "title": "没烧门禁的轮次不能声称测过的比值",
+  "landed": {
+   "commit": "45260d6b7",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_no_gate_flat_index.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "aef6c6fbb14cb606e5c977ee6b5eb14fc8bc98cc",
+ "branch": "bench-dev-improved-221114-agent1",
+ "cycle": "221114",
+ "decided_at": "2026-12-24T22:14:30+08:00",
+ "filed": [
+  "221114-p1",
+  "221114-p2",
+  "221114-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "221114-p2",
+   "reason": "既有臂 10874/21939 已读四轮顺序与起点平衡"
+  },
+  {
+   "id": "221114-p3",
+   "reason": "167/390 份同一 lane 重复，关系被档案否证"
+  }
+ ],
+ "run_id": "221114",
+ "tl_approval": "APPROVED:221114-p1",
+ "tl_signoff": "APPROVED"
+}

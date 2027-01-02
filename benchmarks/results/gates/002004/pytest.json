@@ -1,0 +1,12 @@
+{
+ "cycle": "002004",
+ "run_id": "002004",
+ "passed": 1291,
+ "baseline": 1291,
+ "delta": 0,
+ "new_tests": [],
+ "raw": "1291 passed, 1 warning in 45.20s",
+ "command": "python3 -m pytest -q",
+ "base_sha": "7ea718459e81f13ef3a8874718cf5fde1e29363a",
+ "note": "candidate tree ffa5a93 = a40026f cherry-picked (prefill_threads 16 -> 24, 1.5x physical) + bookkeeping pin of 001005 in MEASURED_UNSTABLE (append-only, required because the 001005 ledger records structural_g4=false and prerelease 7ea7184 shipped without that pin, which had left tests/test_gate_registry.py::test_recorded_false_entries_are_real_measured_failures red on prerelease)."
+}

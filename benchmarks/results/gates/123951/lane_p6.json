@@ -1,0 +1,20 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 6,
+ "role": "methodology",
+ "verdict": "NO_ADMISSIBLE",
+ "perf_index_upper_bound": 1.0,
+ "hypothesis": "Some published identity (a ratio, a CV, a trend projection) still recomputes differently from its own source rows.",
+ "title": "All 90 metric rows, 76 comparison.json, 4 variants and 1337 live-view cycles replay exactly",
+ "evidence": "Replayed read-only on this base: 90 metric rows, 76 comparison.json plus 4 variants, and 1337 live-view cycles recomputed with 0 mismatches; accepted-row screening also clean. The identity classes a new arm could own are already owned by A11/A65/A66/A69/A76-A79/A85/A130/A131/A145/A225/A230.",
+ "why": "Not proposed: no live finding, and the runbook's 7.494 rule forbids spending a cycle's variable on a guard that has nothing to find.",
+ "files": [
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/PERF_TREND.md"
+ ],
+ "tl_decision": "rejected",
+ "proposal_id": "123951-r6"
+}

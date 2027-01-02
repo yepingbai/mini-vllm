@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-202849-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T20:41:10+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/202849/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a doc's negative claim about the checker must still be true). docs/PROPOSAL_NON_PERF_LANDING.md 2.3 read 'reason 可以为空（144001），而 check_evidence 不检查这一点'. scripts/check_evidence.py:237-238 has run A4-reason for a long time: an empty `reason` is an ERROR. 144001 escapes for a different reason -- the arm is gated on era = is_modern(cyc) or 'cycle'/'test_suite' in d, and 144001's no_gate.json carries neither key (keys: run_id, generated_at, kind, base_sha, branch, reason, accepted_change, deferred_with_plan, docs_errata, gate_invoked, loadavg_during_lanes, proposal_lanes), with is_modern('144001') False and GEN2=180002. Measured while repairing: benchmarks/results/gates/ holds 719 gate dirs, of which 32 (110009 .. 175001) are in that pre-schema generation and are exempt from A4-reason. The paragraph now states the check, its era gate, 144001's actual key set and the 32-dir count, so the third structural problem reads as a coverage gap rather than a missing rule. Refuted in the same pass: the doc's 12-row inventory table (all run ids, shas, file cells and kind labels match nonperf_landing_inventory.json's timed_path_landers, and its 288/13/12/10 summary matches), a search for other '不检查' claims naming an existing rule, and the fixes from 192231/194313/200137/201002. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "202849-stale-negative-claim",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. The proposal's third structural problem was built on a premise about the tooling that is no longer the whole truth -- it said check_evidence does not check an empty `reason`, but A4-reason does exactly that, and the row it names escapes only because the arm is gated on the schema era and 144001 predates it. Left as written, the doc would send the next decider to add a rule that already exists instead of widening an era gate. The paragraph now says the rule exists, where it lives, why 144001 slips past it, and that 32 of the 719 gate dirs share that generation. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "202849",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:202849-stale-negative-claim",
+  "tl_signoff": "agent1 (TL)"
+}

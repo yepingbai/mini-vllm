@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "dispatched_in_one_message": true,
+ "dispatched": 8,
+ "submitted": 1,
+ "admitted": 1,
+ "lanes": [
+  {
+   "id": "151224-l1",
+   "role": "b1-per-segment-census",
+   "perf_index_upper_bound": 1.0327,
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "title": "a b1 step is 1.191x a same-process byte-identical read control (83.10 vs 69.78 ms), so the '15 ms unattributed b1 overhead' is loaded-vs-idle DRAM bandwidth, not engine cost; anchor-scaled delete-segment ceilings are glue 1.0318, glue+attention 1.0327, head 1.0872, weights 1.4961"
+  },
+  {
+   "id": "151224-l2",
+   "role": "b1-gemv-dispatch-sweep",
+   "perf_index_upper_bound": 1.009,
+   "admissible": true,
+   "filed": true,
+   "approved": false,
+   "title": "_BMM_PANELS_LARGE 4 -> 16 streams the [151936,1024] head at 46.6 vs 43.3 GB/s (13.352/13.707 vs 14.370/15.405 ms), bit-exact (torch.equal, max|diff| 0.0) but worth only 1.0-1.7 ms of a 63.4455 ms step = index ~1.006-1.009, and the numel gate means it also rewrites the M=8 body path where linear.py:40-47 records 4 panels winning"
+  },
+  {
+   "id": "151224-l3",
+   "role": "b1-attention-bytes",
+   "perf_index_upper_bound": 1.0317,
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "title": "the archived 36,923,536 B / 7.98 ms attention line is a b1-shaped byte count; true b8 attention is 234,881,024 B at 59.275-75.178 ms (3.96 GB/s), shipped b1 SDPA is 5.670 ms at L=128, one batched 28-layer SDPA is 1.925 ms but torch.equal False, so the admissible ceiling is 1.0317 (L=128) / 1.0422 (L=160)"
+  },
+  {
+   "id": "151224-l4",
+   "role": "b1-elementwise-glue",
+   "perf_index_upper_bound": 1.00236,
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "title": "3758 ATen calls/step (134.2/layer, 30 ops) but the residue is 8.0318 ms of which 6.9160 is arithmetic and only 1.1157 dispatch/glue, so the best bit-exact fusion (merge the two KV index_copy_) is 0.1492 ms = 1.00236; the 4.3463 ms norm+RoPE item was REJECTED in 192001 and is not available"
+  },
+  {
+   "id": "151224-l5",
+   "role": "prefill-ttft-census",
+   "perf_index_upper_bound": 1.0,
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "title": "executed prefill FLOPs are 511.4 GFLOP not 610.3 (lm_head is M=1), the 876.654 ms anchor is a 24-thread number at 583 GFLOP/s, in-process 8-thread prefill is 2938.1 ms = 175.4 GFLOP/s = 68% of the same-process sgemm peak 258.4, and panel variants at M=512 are bit-exact but slower (33.22/30.56 vs 28.20 ms)"
+  },
+  {
+   "id": "151224-l6",
+   "role": "lm-head-consumer-restructure",
+   "perf_index_upper_bound": 1.0,
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "title": "the full 151,936-wide logit vector is materialised and consumed by exactly one op (max at sampler.py:218 after nan_to_num at :204-206), worth 2.01% b8 / 0.32% b1; chunked-vocab argmax is token- and bit-identical (0 mismatches / 900 tokens, max|dlogit| 0.0) yet strictly slower at every k (+74-163% b8, +208-265% b1) reading the same 622,329,856 B; bf16 refused at RELEASE_STANDARD.md:108"
+  },
+  {
+   "id": "151224-l7",
+   "role": "per-step-fixed-cost",
+   "perf_index_upper_bound": 1.005,
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "title": "the entire non-kernel host work is 0.56 ms/step at b1 and 0.64 ms/step at b8 (ring 0.0149-0.0260, postprocess 0.0197-0.0430, archived sampler 0.363), i.e. 9.6x and 14x short of the 5.38/8.99 ms the bar needs; deleting 100% of it gives index 1.00499 and the only bit-exact lever (kv_mirror planner, 0.028 ms b8) is not a free deletion"
+  },
+  {
+   "id": "151224-l8",
+   "role": "b1-anchor-provenance",
+   "perf_index_upper_bound": 1.0,
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "title": "ledger = registry = 1343, 23 void green squares, check_evidence PASS / 0 ERROR / 608 WARN, both parked debts confirmed non-ancestors, but 41 commits over 15 files of mini_vllm/ (+1004/-99) separate the last accepted candidate 324e09d6 from HEAD, so the b1 path measured today is not the path 63.4455 ms measured"
+  }
+ ],
+ "note": "Eight read-only lanes were dispatched in one message against 5067674c and each returned exactly one JSON proposal. One lane (l2) filed a construction; seven returned no_admissible. submitted counts the lanes that filed a proposal (1), admitted counts the filings the TL accepted for measurement (1, in the sense that it was read on merit and refused on measurement, so nothing was approved and no gate ran)."
+}

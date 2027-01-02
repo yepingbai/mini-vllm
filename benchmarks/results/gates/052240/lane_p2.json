@@ -1,0 +1,128 @@
+{
+ "lane": "l2b1pad",
+ "task": "rows==1 behaviour of the padded panel path and whether any pad can supply the missing b1 half",
+ "verdict": "NO_ADMISSIBLE",
+ "proposal": null,
+ "measurements": {
+  "code_path": "rows==1 is DEAD as a fallback for every decode matrix: _panel_plan returns non-None for all five classes, so rows==1 takes the panel bmm with M=1 per panel; a pad applied by handing a strided weight to _panel_plan would make is_contiguous() false and silently drop both regimes off the panel path",
+  "A/A_noise_floor": {
+   "minstat": [
+    0.9845,
+    0.9911,
+    0.9981,
+    1.0184,
+    1.0287
+   ],
+   "per_rep_CV_pct": [
+    1.1,
+    20.4
+   ]
+  },
+  "M1_ratio_median_vs_pad0_pads_0_4_8_12_16_32_48": {
+   "qkv": [
+    1.0,
+    0.9781,
+    1.0105,
+    1.022,
+    1.0865,
+    1.0612,
+    1.0486
+   ],
+   "o": [
+    1.0,
+    1.023,
+    1.0535,
+    0.9734,
+    1.0481,
+    1.0064,
+    1.0478
+   ],
+   "gate_up": [
+    1.0,
+    1.0099,
+    1.0561,
+    0.9971,
+    1.0332,
+    1.0357,
+    1.0916
+   ],
+   "down": [
+    1.0,
+    1.0115,
+    1.0021,
+    1.0057,
+    1.0116,
+    1.0198,
+    1.0207
+   ],
+   "head": [
+    1.0,
+    1.0032,
+    1.016,
+    1.0056,
+    1.0727,
+    1.0655,
+    1.0751
+   ]
+  },
+  "M8_ratio_median_vs_pad0_pads_0_4_8_12_16_32_48": {
+   "qkv": [
+    1.0,
+    0.8787,
+    0.8685,
+    0.8638,
+    0.9368,
+    0.9167,
+    0.9238
+   ],
+   "o": [
+    1.0,
+    0.8866,
+    0.8846,
+    0.8833,
+    0.8971,
+    0.9568,
+    0.933
+   ],
+   "gate_up": [
+    1.0,
+    0.8996,
+    0.8905,
+    0.8391,
+    0.9492,
+    0.9265,
+    0.9454
+   ],
+   "down": [
+    1.0,
+    0.897,
+    0.8954,
+    0.888,
+    0.9309,
+    0.9323,
+    0.9334
+   ],
+   "head": [
+    1.0,
+    0.8959,
+    0.8651,
+    0.8739,
+    0.9057,
+    0.9172,
+    0.9157
+   ]
+  },
+  "M1_implied_lane": [
+   [
+    45.85,
+    45.9,
+    47.5
+   ]
+  ],
+  "bit_exactness": "5 classes x 7 pads x rows{1,8} = 70/70 exact, max_abs_diff 0.0, argmax 100%"
+ },
+ "why": "At M=1 the activation vector is 4-12 KiB and stays L1-resident, each weight line is touched once, so the 4096 B column alias costs nothing and pad only adds a never-read gap (+0.39% span at pad 4, +1.56% at pad 16): the physically available b1 effect is neutral-to-negative, which is exactly 050019's 0.99827. No pad produced a reproducible b1 saving >= 0.3 ms. Independently confirms l1's direction at M=8: pad 12 beats 050019's pad 4 on qkv (0.864 vs 0.879), gate_up (0.839 vs 0.900), o (0.883 vs 0.887), down (0.888 vs 0.897) and the head (0.874 at 12 vs 0.896 at 8). Conclusion: the residual 0.0008 gap cannot be closed on the b1 side by pad at all.",
+ "confidence": "medium",
+ "cycle": "052240",
+ "run_id": "052240"
+}

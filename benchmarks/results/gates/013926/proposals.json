@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-013926-agent1",
+ "cycle": "013926",
+ "filed_at": "2026-12-29T01:57:23+08:00",
+ "proposals": [
+  {
+   "binds": 331,
+   "breaks": 11,
+   "detail": "本轮实测 331 份 pytest.json 同时写了整数 baseline.files 与 files，其中 11 份两个数相等或倒挂（000755 的 577/576、447/447、385/385 这类）——那几轮没有往切片里加文件，或者在更小的切片上重跑",
+   "filed_at": "2026-12-29T01:57:23+08:00",
+   "filed_clock": "01:57:23",
+   "id": "013926-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "331 份里 11 份的 baseline.files 不小于 files，按“每一轮都得比基线多跑一个文件”判会判破 11 份（000755、081552、085243、093318、100640、101550、102132、122855、133528、150756、160655）",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 1353,
+   "breaks": 7,
+   "detail": "本轮实测 1353 份 no_gate.json 的 test_suite.artifact 写成字符串，其中 7 份（040239、042831、181234、183819、185332、190752、192142）只写裸文件名 pytest.json，其余 1346 份写仓库相对路径",
+   "filed_at": "2026-12-29T01:57:23+08:00",
+   "filed_clock": "01:57:23",
+   "id": "013926-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1353 份里 7 份的 test_suite.artifact 是裸文件名不带目录，按“指针得写成仓库相对路径”判会判破 7 份：指针的形状按轮次变过",
+   "rel": "no_gate.json test_suite.artifact -> 仓库相对路径",
+   "title": "回执指向套件的指针得写成仓库相对路径",
+   "why": "早期几轮把指针当成“同目录下的那个文件”，后来统一写成了仓库相对路径。"
+  },
+  {
+   "binds": 335,
+   "breaks": 8,
+   "detail": "本轮实测 335 份 proposals_decision.json 的 approved.title 与它在 proposals.json 里批准的那条提案的 title 都能读成非空字符串：327 份逐字相同，8 份不同（121123、121851、154705、163707、171344、181235、191000、203845）——那 8 份的决定把批准标题改写成一句规范性指令",
+   "filed_at": "2026-12-29T01:57:23+08:00",
+   "filed_clock": "01:57:23",
+   "id": "013926-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "335 份里 327 份同标题、8 份被决定改写成规范句，按“approved.title 就是它批准那条提案的 title”判要一张 8 行的新在案表",
+   "rel": "proposals_decision.json approved.title -> 它批准的那条提案的 title",
+   "title": "决定给它批准的提案配的标题就是车道自报的那个标题",
+   "why": "决定文件用 approved.id 点名它批准哪条提案，却另写一个 approved.title，两者不必然同源。"
+  },
+  {
+   "binds": 130,
+   "breaks": 0,
+   "detail": "本轮实测 130 份回执（no_gate.json 与 gate.json）同时把 one_variable 与 gist 写成非空字符串：130 份两句话都不同（0 破），而这两个槽从没被互相比过",
+   "filed_at": "2026-12-29T01:57:23+08:00",
+   "filed_clock": "01:57:23",
+   "id": "013926-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "130 份 0 破，而 gist 与 one_variable 从没互相比过：判一条从没人读过的关系，看回执会不会把自己的一句结语抄进“这一轮动的是哪个变量”那一格",
+   "rel": "no_gate.json one_variable -> 不等于 gist",
+   "title": "130 份回执的 one_variable 不能照抄它自己的 gist（013926，只读）",
+   "why": "`gist` 被查过是不是一行实句，`one_variable` 被查过是不是在说本轮那一个变量，可两个槽并排写在一份回执里却从没被互相比过——一句结语抄进变量槽，读者就会把同一句话读两遍，还以为轮次已经把变量说清楚了。"
+  }
+ ],
+ "run_id": "013926"
+}

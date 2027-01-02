@@ -1,0 +1,48 @@
+{
+ "cycle": "151005",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-151005-agent1",
+ "base_sha": "1eecb45",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's command line must name the ref, model and repo it credits",
+ "one_variable": "whether the command line each row records -- provenance.argv, whose --baseline-ref no arm read, whose --model only fed a bundle's contract basename and whose --candidate-repo no arm read at all -- names the same baseline.ref, model.path and candidate.repo the row credits; 58 rows, 143 identities compared, 0 drift; 9 tests covering a clean transcript, another baseline ref, another model path, another absolute repo, a relative repo that resolves to the same tree, a relative repo against a copied archive (unjudgeable, skipped), a row with no transcript, a flag with no counterpart field and the --flag=value form, no measurement",
+ "reason": "whether the command line each row records -- provenance.argv, whose --baseline-ref no arm read, whose --model only fed a bundle's contract basename and whose --candidate-repo no arm read at all -- names the same baseline.ref, model.path and candidate.repo the row credits; 58 rows, 143 identities compared, 0 drift; 9 tests covering a clean transcript, another baseline ref, another model path, another absolute repo, a relative repo that resolves to the same tree, a relative repo against a copied archive (unjudgeable, skipped), a row with no transcript, a flag with no counterpart field and the --flag=value form, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "151005-gate-invocation"
+  ],
+  "approved": "151005-gate-invocation",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/151005/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_invocation.py",
+  "benchmarks/results/gates/151005/proposals_decision.json",
+  "benchmarks/results/gates/151005/pytest.json",
+  "benchmarks/results/gates/151005/no_gate.json",
+  ".orchestrator/proposals/151005/",
+  "benchmarks/ledger/151005.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/151005/pytest.json",
+  "baseline": 1814,
+  "passed": 1823,
+  "failed": 0,
+  "delta": 9,
+  "raw": "1823 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-151005-agent1 with the gate-invocation arm in place (1823 = 1814 baseline + 9 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: all 143 command-line identities name the baseline ref, model and candidate repo their rows credit, 0 drift across 58 rows."
+}

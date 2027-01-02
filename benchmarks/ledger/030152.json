@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "030152",
+  "created_at": "2026-12-25T03:04:11+0800",
+  "branch": "bench-dev-improved-030152-agent1",
+  "proposal_id": "030152-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:030152-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_perf_claim",
+  "notes": "只读臂：S2/S3 扫描图（s2_batch.svg、s3_prompt.svg）的每个点必须解码回 summary.csv 对应行的 out_tok_s/itl_p50_ms/ttft_p50_ms 与 batch/prompt_len 列位（13 点 0 破）；无 perf 主张",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/030152/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

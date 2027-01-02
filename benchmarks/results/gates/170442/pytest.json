@@ -1,0 +1,26 @@
+{
+  "run_id": "170442",
+  "scope_file": "/tmp/scope170442.txt",
+  "files": 295,
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope170442.txt)",
+  "baseline": {
+    "files": 294,
+    "passed": 4631
+  },
+  "predicted": {
+    "passed": 4644
+  },
+  "passed": 4644,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "4631 + 13 = 4644; the new module is the 295th file",
+  "published": {
+    "final_head": "eac4b115c480e0e0600e8b0e369897b8fa7b304f",
+    "final_tree": "89d0571099749422104ab2184d6205e07d07c738",
+    "refs_containing": [
+      "refs/heads/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

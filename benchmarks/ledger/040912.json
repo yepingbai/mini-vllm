@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-040912-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T04:12:00+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: construction was stopped inside the T+6 box with nothing committed and no perf claim: the round probed what is left of the gate-record and receipt families and each candidate fell through -- a gate record's run_id being the directory it sits in breaks on 50 records (comparison.json stamps a timestamp there, 004224, 011837, 010202 and the rest); a proposal's lane being its read_only flag breaks on 1165 lanes (000137's tooling lane, 000258's probe lane, and most of the archive's older lanes); no_gate.changed_files naming its own receipt and ledger row breaks on 330 receipts (000002, 001245, 001002 and the rest); a round's decided_at being the filed_at beside it breaks on 38 rounds (080902, 084630, 091238 and the rest, where the decision lands five seconds later); every gate directory carrying a receipt breaks on 42 directories (041002, 001005, 122003 and the rest); and a ledger row's proposal_id being the approved id its own receipt names breaks on 12 rows, all timeout rounds whose receipt approves a blank or -none id (075002-r2, 100001, 115006-r3 and the rest). The gate_artifact existence relation is already read under its grandfather set (124848, 130141), and the proposals cycle relation was landed last round. Nothing clean enough was left inside the box, so the round records the timeout instead of burning the gate on a read-only claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/040912/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为超时轮：04:09:12 取锁（T+6 盒 04:15:12），盒底停手，施工一行未落、没有性能主张。本轮探的是门记录与回执剩下的关系，每个候选都塌了：门记录的 `run_id` 就是它所在的目录在 50 份记录上破（`comparison.json` 那儿记的是时间戳，004224、011837、010202 等）；提案的 `lane` 就是它的 `read_only` 标志在 1165 条车道上破（000137 的 tooling、000258 的 probe 等）；`no_gate.changed_files` 点着自己的回执与台账行在 330 份回执上破（000002、001245、001002 等）；一轮的 `decided_at` 就是旁边的 `filed_at` 在 38 轮上破（080902、084630、091238 等，裁决晚五秒落）；每个门目录都带一份回执在 42 个目录上破（041002、001005、122003 等）；台账行的 `proposal_id` 就是它自己那份回执批准的 id 在 12 行上破，全是回执批准了空号或 `-none` 号的超时轮（075002-r2、100001、115006-r3 等）。`gate_artifact` 存在性那条已在它的祖父集（124848、130141）下读着，提案 `cycle` 那条上一轮刚落。盒内没剩下干净到能落臂的关系，所以这轮按 timeout 记。`mini_vllm/` 与计时路径一行没动，未跑门禁，perf_index 记 1.0（无主张），failure_reasons 记 construction_timeout；套件维持上一轮实测的 758 文件 12086 用例，本轮没长新用例",
+ "perf_index": 1.0,
+ "proposal_id": "040912-p1",
+ "proposals_record": "benchmarks/results/gates/040912/proposals.json",
+ "provenance": null,
+ "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the round probed what is left of the gate-record and receipt families and each candidate fell through -- a gate record's run_id being the directory it sits in breaks on 50 records (comparison.json stamps a timestamp there, 004224, 011837, 010202 and the rest); a proposal's lane being its read_only flag breaks on 1165 lanes (000137's tooling lane, 000258's probe lane, and most of the archive's older lanes); no_gate.changed_files naming its own receipt and ledger row breaks on 330 receipts (000002, 001245, 001002 and the rest); a round's decided_at being the filed_at beside it breaks on 38 rounds (080902, 084630, 091238 and the rest, where the decision lands five seconds later); every gate directory carrying a receipt breaks on 42 directories (041002, 001005, 122003 and the rest); and a ledger row's proposal_id being the approved id its own receipt names breaks on 12 rows, all timeout rounds whose receipt approves a blank or -none id (075002-r2, 100001, 115006-r3 and the rest). The gate_artifact existence relation is already read under its grandfather set (124848, 130141), and the proposals cycle relation was landed last round. Nothing clean enough was left inside the box, so the round records the timeout instead of burning the gate on a read-only claim",
+ "rounds": null,
+ "run_id": "040912",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 80eee6abf552b0a38db161dfa927e417b659370a lists no source, test or checker file at all: the round moved only its own ledger row, its own gate records and its own boards, so the timed path is untouched",
+ "tl_approval": "APPROVED:040912-p1",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,61 @@
+{
+  "base_sha": "8ca877c71cb2c6ae0636ead6042ee4a4e2de53cf",
+  "branch": "bench-dev-improved-012447-agent1",
+  "changed_files": [
+    "benchmarks/ledger/012447.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/012447/no_gate.json",
+    "benchmarks/results/gates/012447/proposals.json",
+    "benchmarks/results/gates/012447/proposals_decision.json",
+    "benchmarks/results/gates/012447/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_note.py"
+  ],
+  "cycle": "012447",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案批准 note 只读臂：理由必须非空单行、无首尾空白，且不得把被批标题抄回来",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "approval note: the note beside an approval is non-empty single-line text with nothing to trim and never restates its own approved title",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "012447-p5",
+    "filed": [
+      "012447-p1",
+      "012447-p2",
+      "012447-p3",
+      "012447-p4",
+      "012447-p5"
+    ],
+    "record": "benchmarks/results/gates/012447/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (an approval's note must say why this one variable was taken -- 352 records file it as non-empty single-line text with nothing to trim and none of them copies its own approved title back) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案的批准 note 说的是为什么只取这一条：非空单行、无首尾空白、不抄标题（352 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/012447/pytest.json",
+    "failed": 0,
+    "files": 469,
+    "passed": 7277
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

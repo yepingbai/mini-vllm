@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-060442-agent1",
+ "cycle": "060442",
+ "filed_at": "2026-12-25T06:07:00+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T06:07:00+08:00",
+   "id": "060442-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "summary.csv 的 out_tok_s 在 check_release_state.py 里只作为图形点被读，从未与同行的 total_tok_s 比较；20 行全部 out_tok_s <= total_tok_s"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv out_tok_s -> <= 同行 total_tok_s",
+   "title": "summary 每行印出来的 decode 速率不可能大过它自己那个总量"
+  },
+  {
+   "filed_at": "2026-12-25T06:07:00+08:00",
+   "id": "060442-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "req_s <= out_tok_s 同样 20 行全符，但两个都是速率族的序关系，与批准关系同族且更弱，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv req_s -> <= out_tok_s",
+   "title": "summary 的请求速率不高于它自己的 token 速率"
+  },
+  {
+   "filed_at": "2026-12-25T06:07:00+08:00",
+   "id": "060442-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 20,
+    "breaks": 2,
+    "detail": "summary.csv 的 status 20 行全是 ok，其中 2 行同行的 preemptions 大于 0，故“ok 即未被抢占”不成不变式，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv status -> 与 preemptions 一致",
+   "title": "summary 的 status 与抢占次数一致"
+  }
+ ],
+ "run_id": "060442"
+}

@@ -1,0 +1,36 @@
+{
+ "command": "python -m pytest tests/ -q",
+ "result": "3 failed, 921 passed, 1 warning in 24.81s",
+ "passed": 921,
+ "failed": 3,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 905,
+ "delta": 19,
+ "new_tests": "tests/test_check_g1_binding.py (19 nodes): the G1 reader derives True/False/None from the count shape, flags the real red dir 114408 (exit 1), stays quiet on a green dir, stays silent on the 152-row archive (0 false positives), refuses an accepted row that carries a red-but-unread pytest.json, and reproduces the recorder's blindness for every archived count payload.",
+ "failures": [
+  {
+   "node": "tests/test_gate_registry.py::test_no_measured_entry_moves",
+   "status": "PRE-EXISTING ON THE BASE, deterministic, not attributable to this cycle",
+   "message": "assert len(measured) == 29 -> assert 30 == 29",
+   "cause": "the tripwire hardcodes the number of 'measured' gate entries; commit 81e6fc6 (last cycle's evidence commit) appended the 152nd ledger row, moving registry summary measured_entries 29->30 and gates_assessed_clean 25->26, so the constant went stale in the same commit that generated the registry.",
+   "pristine_control": "git archive 81e6fc6 | tar -x -C /tmp/base120420; python -m pytest tests/test_gate_registry.py -q -> 2 failed, 15 passed. Identical on the candidate tree in isolation (2 failed, 15 passed). Zero of the two failures is caused by this cycle's diff (two new files, neither imported by the registry).",
+   "note": "This is a G1-red on prerelease that started at 81e6fc6 and is invisible to the recorder: pytest.json ships the count shape, so tests_passed() returns None and the row records G1_tests=null rather than False -- the exact defect vf-120420 measures. Named next-cycle fix: derive the count from the registry instead of hardcoding it (or bump both 29s to 30)."
+  },
+  {
+   "node": "tests/test_gate_registry.py::test_status_taxonomy_is_exhaustive_and_consistent",
+   "status": "PRE-EXISTING ON THE BASE, same root cause",
+   "message": "assert (26 + 4) == 29 -> 30 == 29",
+   "cause": "same stale constant in the summary invariant of the same commit."
+  },
+  {
+   "node": "tests/test_models.py::test_llama_batched_generation_is_consistent",
+   "status": "KNOWN LOAD-DEPENDENT FLAKE, pre-existing",
+   "message": "asymmetric failure under full-suite load",
+   "pristine_control": "passes in isolation on this tree (1 passed in 0.26s) and was reproduced on pristine 3015d8a under full-suite load in cycle 114408 (git archive -> /tmp/base114408: same node among 7 failures).",
+   "note": "Not attributable to this cycle: the diff adds a script and its test, neither of which imports torch or the model runner."
+  }
+ ],
+ "determinism": "the same 2 deterministic registry failures appear in every full run and in isolation on both trees; the llama node is load-dependent and appeared once in two full runs of this cycle (it was absent from the first run: 2 failed, 922 passed in 24.76s).",
+ "test_count_control": "pytest --collect-only: 924 nodes on the candidate, 905 on pristine 81e6fc6 (delta = exactly the 19 new nodes in tests/test_check_g1_binding.py)."
+}

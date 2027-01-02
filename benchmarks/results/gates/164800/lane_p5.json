@@ -1,0 +1,155 @@
+{
+ "id": "164800-l5",
+ "lane": "b8-lm-head-rows8",
+ "kind": "no_admissible",
+ "hypothesis": "At rows == 8 the shipped head plan is already the swept optimum: _panel_plan takes the large-weight branch (4 panels x 37984 output rows, linear.py:38-127 + embed_head.py:72) and no other bit-exact panel count or row split is faster. The rows=8 head is small-M compute-limited (2.49 GFLOP in 17.03 ms = 146 GFLOP/s, ~46% of the 314.8 GFLOP/s peak measured at M=256; 36.5 GB/s vs 52 GB/s at rows=1 and the ~67.5 GB/s streaming floor), and the residual gap is fp32 GEBP efficiency at M=8, not panel parallelism, so the panel decomposition cannot buy it.",
+ "single_variable": null,
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py",
+  "mini_vllm/engine/model_runner.py"
+ ],
+ "expected_effect": {
+  "b8_step_ms": 0.0,
+  "b1_step_ms": 0.0,
+  "ttft_ms": 0.0,
+  "index": 1.0,
+  "note": "no admissible change; the shipped 4-panel plan at rows=8 is the measured minimum of the swept decompositions"
+ },
+ "risk": "n/a - no change proposed. Two findings are nevertheless gate-relevant: (1) every panel count 2..64 at rows=8 is bit-exact vs F.linear(M=8) (maxdiff 0.0), so a panel change here would be gate-safe but is always slower; (2) splitting the 8 rows into 1-row or 2-row calls is NOT bit-exact (maxdiff 2.09e-07 / 1.94e-07), while 4+4 is exact - so any future row-splitting of the b8 head must be gated, not assumed safe. Absolute times drifted 2x with host load (sibling lanes put loadavg between 4.9 and 24 during the sweeps); only the interleaved min-of-N ratios are trustworthy.",
+ "test_plan": "One process, torch.set_num_threads(8), fp32 [151936,1024] = 622,329,856 B loaded from lm_head.weight of the real checkpoint, x = randn(8,1024); shipped and patched variants run round-robin interleaved (11-25 rounds, min and median reported, 2 warmups), each variant timed through mini_vllm.layers.linear._linear with module constants monkeypatched in-process only, and each output checked with torch.equal against F.linear(x, w) at the same M=8. Anchors: shipped rows=1 = 11.938 ms / 52.13 GB/s reproduces the archived 52-53 GB/s, and an F.linear peak probe at M=256 = 314.8 GFLOP/s gives the compute roof. No repo edits, no git changes, no gate run; scratch only in /tmp/r164800/l5/.",
+ "measurements": {
+  "weight_bytes": 622329856,
+  "rows": 8,
+  "shipped_plan": {
+   "n_panels": 4,
+   "rows_per_panel": 37984,
+   "source": "linear.py:38-127 (numel 155,582,464 >= _LARGE_WEIGHT_ELEMS 64M, 151936 % 4 == 0)",
+   "bit_exact_vs_F_linear_M8": true,
+   "max_abs_diff": 0.0
+  },
+  "shipped_rows8": {
+   "min_ms": 17.033,
+   "med_ms": 18.198,
+   "gbs_min": 36.54,
+   "gbs_med": 34.2,
+   "other_runs_ms": [
+    20.45,
+    20.59,
+    20.63,
+    27.2,
+    35.94
+   ],
+   "note": "quietest run; median-of-runs ~20.5 ms at loadavg 12, 27-36 ms at loadavg 15-24"
+  },
+  "shipped_rows1_anchor": {
+   "min_ms": 11.938,
+   "gbs": 52.13,
+   "med_ms": 12.863,
+   "matches_archive": "52-53 GB/s at 4 panels"
+  },
+  "panel_sweep_rows8_bit_exact_all": true,
+  "panel_sweep_rows8_ms_min": {
+   "2": 19.765,
+   "4": 17.033,
+   "8": 31.623,
+   "16": 32.409,
+   "32": 31.447,
+   "64": 26.643
+  },
+  "panel_sweep_ratios_vs_p4": {
+   "2": "1.02-1.21x slower",
+   "4": "1.00 (baseline)",
+   "8": "1.53-1.94x slower",
+   "16": "1.59-1.73x slower",
+   "32": "1.53-1.55x slower",
+   "64": "1.18-1.29x slower"
+  },
+  "panel_sweep_gbs_min": {
+   "2": 31.49,
+   "4": 36.54,
+   "8": 19.68,
+   "16": 19.2,
+   "32": 19.68,
+   "64": 23.36
+  },
+  "single_mm_rows8": {
+   "min_ms": 60.259,
+   "gbs": 10.33,
+   "ratio_vs_p4": "2.93-2.97x slower",
+   "note": "bmm batch=1 degenerates to the same bad M=8 GEMM as F.linear"
+  },
+  "single_mm_rows1": {
+   "min_ms": 37.239,
+   "gbs": 16.71
+  },
+  "row_split_2x4_rows": {
+   "panels": 4,
+   "min_ms": 35.814,
+   "ratio_vs_p4": "1.70-1.76x slower",
+   "bit_exact": true
+  },
+  "row_split_4x2_rows": {
+   "bit_exact": false,
+   "max_abs_diff": 1.937e-07
+  },
+  "row_split_8x1_row": {
+   "bit_exact": false,
+   "max_abs_diff": 2.086e-07
+  },
+  "rows16_padding": {
+   "bit_exact_first8": false,
+   "min_ms": {
+    "p2": 26.139,
+    "p4": 26.332,
+    "p8": 36.118
+   },
+   "note": "padding 8 -> 16 rows does not preserve bits and is slower per byte"
+  },
+  "compute_roof": {
+   "M256_gflops": 314.8,
+   "M64_gflops": 188.2
+  },
+  "rows8_achieved_gflops": 146.1,
+  "achieved_fraction_of_peak": 0.464,
+  "memory_roof_ms_at_67.5GBs": 9.22,
+  "compute_roof_ms_at_peak": 7.91,
+  "best_possible_ms": 9.22,
+  "best_measured_ms": 17.033,
+  "gap_factor": 1.85,
+  "end_to_end": {
+   "b8_step_ms": 101.568782,
+   "head_share_of_step_pct": 16.77,
+   "head_ms_at_best_variant": 17.033,
+   "shipped_head_ms": 17.033,
+   "saving_ms": 0.0,
+   "b8_ratio": 1.0,
+   "index": 1.0,
+   "free_head_upper_bound_index": 1.0631,
+   "index_needed_by_one_case": 1.0927,
+   "ratio_b8_needed_for_1.0927": 1.3047,
+   "b8_ms_needed_for_1.0927": 77.85,
+   "saving_needed_ms": 23.719,
+   "conclusion": "even deleting the b8 head entirely (17.03 -> 0 ms) caps the index at 1.0631 < 1.0927, so the required 1.0927 cannot come from the b8 head path at all, let alone from its panel count"
+  }
+ },
+ "bound": "Hard bound measured on this host at 8 threads: rows=8 head floor = max(622,329,856 B / 67.5 GB/s = 9.22 ms, 2.49 GFLOP / 314.8 GFLOP/s = 7.91 ms) = 9.22 ms. Shipped reaches 17.03 ms (1.85x off), but every bit-exact panel count (2, 4, 8, 16, 32, 64), the single M=8 mm, the 2x4 row split and 16-row padding were tested and none beats 4 panels; closing the remaining 1.85x needs a different fp32 GEBP kernel at M=8, which is outside this read-only measurement lane and cannot be expressed by monkeypatching panel constants.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "The archive had never swept rows == 8; it is now swept and the shipped plan is a local and (within the tested decomposition family) global optimum, so this lane contributes a bound plus two gate facts rather than a change. (a) The shipped plan at rows=8 is 4 panels (37984 rows/panel) because 155,582,464 elements >= _LARGE_WEIGHT_ELEMS and 151936 % 4 == 0; it is bit-exact vs F.linear(M=8) and takes 17.03 ms (quiet) / 20.45-20.63 ms (moderate load) = 30-37 GB/s. (b) The panel sweep at rows=8: 4 is best; 2 is a wash-to-slower, 8/16/32/64 are 1.2-1.9x slower - the rows=1 ordering (where 8/16 panels beat 4) does NOT transfer. All of 2..64 stayed bit-exact at rows=8, unlike rows=1 where 64/128 broke exactness. (c) Row splitting: 4+4 is bit-exact but 1.7x slower; 2-row and 1-row chunks change the K-accumulation order and are NOT bit-exact (2.1e-07), and padding to 16 rows also changes bits. (d) E2E: 0 ms saved, index 1.0; the head is 16.77% of the 101.568782 ms step and even a free head only reaches index 1.0631, below the 1.0927 one case needs - so the b8 head is a dead end for this cycle's target and the required gain must come from b1 or TTFT. Practical caveat: absolute milliseconds on this host moved up to 2.1x with sibling-lane load (loadavg 4.9 -> 24 during the window); the reported minima are the quietest samples and the cross-variant ratios were taken interleaved in-process. Also noted: embed_head.py:72 calls _linear(x, self.weight) without the module plan cache, so the head re-derives its panel plan on every call - harmless (a view, no copy) but it means the cache path is not what protects the head.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:38-127 - _LARGE_WEIGHT_ELEMS=64_000_000, _BMM_PANELS=8, _BMM_PANELS_LARGE=4; head numel 155,582,464 -> plan (4, 37984 rows/panel)",
+  "mini_vllm/layers/embed_head.py:72 - logits = _linear(x, self.weight) with no cache; decode b8 passes rows=8",
+  "mini_vllm/engine/model_runner.py:802 - compute_logits(graph_vars['outputs'][:bs]) with bs=8, i.e. exactly one rows=8 head call per b8 step",
+  "rows=8 shipped (4 panels): min 17.033 ms, med 18.198 ms = 36.54 / 34.20 GB/s; bit-exact vs F.linear(M=8), maxdiff 0.0",
+  "rows=8 panel sweep min ms: p2 19.765, p4 17.033, p8 31.623, p16 32.409, p32 31.447, p64 26.643 - all torch.equal to F.linear(M=8)",
+  "row split 2x4 exact and 35.814 ms (1.7x slower); 2-row chunks maxdiff 1.94e-07, 1-row chunks maxdiff 2.09e-07 - not bit-exact; rows=16 padding not bit-exact",
+  "anchors: shipped rows=1 11.938 ms / 52.13 GB/s reproduces the archived 52-53 GB/s; fp32 GEMM peak 314.8 GFLOP/s at M=256; rows=8 achieves 146.1 GFLOP/s (46.4%)",
+  "bound: 622,329,856 B at 67.5 GB/s = 9.22 ms memory roof vs 7.91 ms compute roof; shipped 17.033 ms is 1.85x off and no tested bit-exact decomposition closes it",
+  "e2e arithmetic: head 17.033/101.568782 = 16.77% of step; free head -> index (101.568782/84.535)^(1/3) = 1.0631 < 1.0927; 1.0927 needs b8 = 77.850 ms (save 23.719 ms, more than the whole head)",
+  "host: AMD EPYC 7K62, torch 2.15.0+cpu, 32 vCPU, 8 threads; loadavg drifted 4.86 -> 24.27 from concurrent lanes"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}

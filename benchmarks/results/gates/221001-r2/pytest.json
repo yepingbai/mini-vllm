@@ -1,0 +1,13 @@
+{
+ "baseline": 2152,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_documented_defaults.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-221001-r2-agent1: 2160 = 2152 baseline (A77-A116 included) + 8 new tests for the documented-defaults arm.",
+ "passed": 2160,
+ "raw": "2160 passed, 1 warning",
+ "skipped": 0
+}

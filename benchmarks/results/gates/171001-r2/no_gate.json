@@ -1,0 +1,49 @@
+{
+ "cycle": "171001-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-171001-r2-agent1",
+ "base_sha": "8463628",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the versions catalogue must be the projection of its bundles",
+ "one_variable": "whether benchmarks/results/versions/index.json is the projection of the vNNN bundles it catalogues: per entry the four identity strings (run_id, created_at, candidate_sha, proposal_id), cycle, perf_index and cumulative, and the three case triples (baseline/candidate/ratio) compared with the manifest.json in the same vNNN directory at 1e-9 relative; the cumulative of every entry replayed as the product of the perf_index values up to it; and the catalogue's own shape -- count == len(versions) == the bundle dirs on disk, latest == last entry == newest dir, versions and run ids unique and ascending, cycles strictly ascending, no phantom entry and no unlisted bundle; 11 bundles read, 195 identities, 0 drift; 11 tests; no measurement",
+ "reason": "whether benchmarks/results/versions/index.json is the projection of the vNNN bundles it catalogues: per entry the four identity strings (run_id, created_at, candidate_sha, proposal_id), cycle, perf_index and cumulative, and the three case triples (baseline/candidate/ratio) compared with the manifest.json in the same vNNN directory at 1e-9 relative; the cumulative of every entry replayed as the product of the perf_index values up to it; and the catalogue's own shape -- count == len(versions) == the bundle dirs on disk, latest == last entry == newest dir, versions and run ids unique and ascending, cycles strictly ascending, no phantom entry and no unlisted bundle; 11 bundles read, 195 identities, 0 drift; 11 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "171001-versions-index"
+  ],
+  "approved": "171001-versions-index",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "164218-proposal-batch: exhausted -- both carried clean candidates are now arms (A86 last cycle, A87 this one)."
+  ],
+  "record": "benchmarks/results/gates/171001-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_versions_index.py",
+  "benchmarks/results/gates/171001-r2/proposals_decision.json",
+  "benchmarks/results/gates/171001-r2/pytest.json",
+  "benchmarks/results/gates/171001-r2/no_gate.json",
+  ".orchestrator/proposals/171001-r2/",
+  "benchmarks/ledger/171001-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/171001-r2/pytest.json",
+  "baseline": 1927,
+  "passed": 1938,
+  "failed": 0,
+  "delta": 11,
+  "raw": "1938 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-171001-r2-agent1 with the versions-index arm in place (1938 = 1927 baseline, which already carries A77-A86, + 11 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. versions/index.json and the vNNN manifests were read, never written.",
+ "note": "release-safety lane: the catalogue is exactly the bundles' projection and its cumulative is the prefix product -- 11 bundles, 195 identities, 0 drift."
+}

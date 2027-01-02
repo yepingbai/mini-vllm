@@ -1,0 +1,83 @@
+{
+  "branch": "bench-dev-improved-031743-agent1",
+  "cycle": "031743",
+  "filed_at": "2026-12-26T03:20:40+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T03:20:40+08:00",
+      "id": "031743-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 949,
+        "breaks": 417,
+        "detail": "417 份老记录的 filed 与决策单不一致（000001/000002-r2/000849 等，早期只写 lane 名或顺序不同），有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-26T03:20:40+08:00",
+      "id": "031743-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 633,
+        "breaks": 33,
+        "detail": "33 份老记录一边写 1 或 lane8、另一边写完整 id，口径不统一，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-26T03:20:40+08:00",
+      "id": "031743-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 919,
+        "breaks": 212,
+        "detail": "212 份老记录指向 .orchestrator/proposals/...，收录时改过路径，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-26T03:20:40+08:00",
+      "id": "031743-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 1063,
+        "breaks": 3,
+        "detail": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected，有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，往后报 flake 都必须写明这一轮花了几个整跑，一次跑的绿不会在账面上混成两次跑的绿。",
+      "filed_at": "2026-12-26T03:20:40+08:00",
+      "id": "031743-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 187,
+        "breaks": 0,
+        "detail": "65 份 pytest 记录写了 flake，其中 64 份把 runs_this_cycle 写成正整数（59 份花一次跑、5 份花两次跑），0 破（105523 把这一格写成结果串、没有跑数，已收进 FLAKE_RUN_COUNT_GRANDFATHERED；flake 不是映射的条目不判；这个键此前没有任何臂读过）"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/pytest.json 的 flake.runs_this_cycle -> 正整数（1 或 2）",
+      "title": "提案的 flake 记录说的是这一轮花了几个整跑来判它",
+      "why": "flake 这一格记的是这一轮拿一个 flaky 节点怎么办：结果，以及这一轮愿意在它身上花几个整跑。没有跑数，一次跑出来的绿和两次跑出来的绿读起来一模一样，而这正是这格存在的意义。"
+    }
+  ]
+}

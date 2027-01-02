@@ -1,0 +1,72 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 2,
+ "role": "attention-kv",
+ "perf_index_upper_bound": 1.0,
+ "title": "CPU fp32 SDPA already runs the fused flash CPU kernel; the math fallback is not in the path and forcing it is 68-69x slower - no kernel-selection lever exists",
+ "hypothesis": "mini_vllm's SDPA falls back to the math path (bmm+softmax+matmul), so forcing aten::_scaled_dot_product_flash_attention_for_cpu would lift all three cases. Refuted by direct measurement: the shipped path is already flash.",
+ "evidence": {
+  "torch": "2.15.0+cpu",
+  "capability": "AVX2",
+  "mkldnn": true,
+  "flash_op_available": true,
+  "profiler_ops_b8_decode": [
+   "aten::scaled_dot_product_attention",
+   "aten::_scaled_dot_product_flash_attention_for_cpu",
+   "aten::as_strided",
+   "aten::empty",
+   "aten::empty_like",
+   "aten::empty_strided",
+   "aten::transpose"
+  ],
+  "math_ops_present": {
+   "bmm": 0,
+   "softmax": 0,
+   "matmul": 0
+  },
+  "per_call_ms": {
+   "prefill_causal_S128": 0.359,
+   "decode_b1": 0.084,
+   "decode_b8_uniform": 0.328,
+   "decode_b8_ragged_masked": 0.311
+  },
+  "forced_math_ms": {
+   "decode_b8": 22.693,
+   "ragged_masked": 21.225,
+   "prefill_S128": 7.22
+  },
+  "forced_math_penalty": {
+   "decode_b8": 69.26,
+   "ragged": 68.15,
+   "prefill": 1.23
+  },
+  "single_funnel": "mini_vllm/layers/attention.py:151 _sdpa(); prefill :247, decode b1 :309, b8 uniform :358, b8 ragged :361",
+  "cuda_path_unreachable": "mini_vllm/platform.py picks naive on this box, so _flash_forward is dead code",
+  "threads_scaling_b8_decode": {
+   "t1": 6.054,
+   "t4": 1.322,
+   "t8": 0.442
+  },
+  "cross_check": "7.508 r2 measured the attn block at 5.11 ms / 28 layers = 0.183 ms/layer, same order as the flash 0.33; math at this shape would be ~635 ms per 28-layer step, so that reading could only have been flash",
+  "loadavg": "0.88-4.36 during probes"
+ },
+ "why": "The kernel is already the fast one. This is a new closed door with a sharp edge: any attempt to 'improve' SDPA by hand (unfusing, explicit bmm/softmax, per-head loops, repeat_interleave for GQA) is a 68-69x regression on decode. The 8-thread scaling (6.054 -> 1.322 -> 0.442 ms) leaves 28 serial parallel regions as the residual, which retro-justifies 7.508's kernel/launch-bound claim rather than bandwidth-bound.",
+ "files": [
+  "mini_vllm/layers/attention.py:151",
+  "mini_vllm/layers/attention.py:247",
+  "mini_vllm/layers/attention.py:309",
+  "mini_vllm/layers/attention.py:358",
+  "mini_vllm/layers/attention.py:361",
+  "mini_vllm/platform.py"
+ ],
+ "change_scope": "none - hypothesis falsified, nothing to ship",
+ "expected_effect": "exactly 1.00 on all three cases",
+ "accuracy_risk": "none (no change); note math-vs-flash would change fp32 reduction order if anyone did switch",
+ "risk": "Re-proposing 'switch to flash CPU' burns a gate run on a no-op; a hand-rolled attention rewrite also has to survive the 12/12 golden gate",
+ "test_plan": "Reproduce in <=60 s: print torch version/capability, profile mini_vllm.layers.attention._sdpa on the four gate shapes, assert the only compute op is _scaled_dot_product_flash_attention_for_cpu, then re-time under SDPBackend.MATH to confirm the 68x gap. No gate run, no writes",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "REJECTED - falsified; register as closed door (kernel identity), not as a spent variable"
+}

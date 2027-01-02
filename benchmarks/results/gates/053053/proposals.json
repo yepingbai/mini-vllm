@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "5 个 @maybe_compile 装饰点、开关唯一消费者是 platform.py:116-121、benchmarks/scripts/CI 0 处设置；装饰只花 904.7 us 不编译，第一次调用才编译并抛 InductorError（本机缺 /usr/include/python3.11/Python.h）",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "compile-flag-lazy-crash"
+  },
+  {
+    "agent": "w2",
+    "claim": "真实引擎在 MINI_VLLM_COMPILE=1 下构造 2.6 s 即失败，栈底是 layernorm.py:55 的 rms_forward（:26-27），异常文本里 0 个 mini_vllm 帧，platform.py:130-133 的 except 未参与",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "compile-flag-lazy-crash-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "换 backend=eager 同一张图能跑：首调用 88.84 ms、稳态 0.0346 ms vs 普通 0.0208 ms（1.66 倍净开销）、逐位相同",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "compile-flag-lazy-crash-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "编译开关下 15 个解码步产生 29 个唯一图、190 次抓图，并在 layernorm.py:26 撞上 recompile_limit(8)，原因是 x 的 batch 维在 8/16 之间切换",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "compile-flag-lazy-crash-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "编译(eager back end)与 baseline 的解码 forward 中位 130.87 vs 140.66 ms，但 min 125.78 vs 121.82，两个统计量方向相反，故不下快慢结论",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "compile-flag-lazy-crash-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "本机 python3-config 不在 PATH、/usr/include/python3.11/Python.h 不存在，inductor 仍先警告后去调 g++，失败被包成 InductorError 抛回调用方",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "compile-flag-lazy-crash-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "dynamic=True 路径在仓里 0 个调用点，因此图被打碎是否与默认 dynamic=False 有关无法对照",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "compile-flag-lazy-crash-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "GPU 上 compile_enabled() 默认 True，首步编译时间与 CUDA graph 的交互未测；本节全部结论限于 CPU-only 机器",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "compile-flag-lazy-crash-w8"
+  }
+]

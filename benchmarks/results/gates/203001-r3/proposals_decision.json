@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "203001-r3",
+  "id": "scheduler-prefill-decode-policy",
+  "note": "release-safety 记录：调度器 prefill/decode 通路与抢占顺序实测"
+ },
+ "filed": [
+  "scheduler-prefill-decode-policy",
+  "scheduler-prefill-decode-policy-w2",
+  "scheduler-prefill-decode-policy-w3",
+  "scheduler-prefill-decode-policy-w4",
+  "scheduler-prefill-decode-policy-w5",
+  "scheduler-prefill-decode-policy-w6",
+  "scheduler-prefill-decode-policy-w7",
+  "scheduler-prefill-decode-policy-w8"
+ ],
+ "record": "benchmarks/results/gates/203001-r3/proposals.json",
+ "refuted": [
+  "scheduler-prefill-decode-policy-w2",
+  "scheduler-prefill-decode-policy-w3",
+  "scheduler-prefill-decode-policy-w4",
+  "scheduler-prefill-decode-policy-w5",
+  "scheduler-prefill-decode-policy-w6",
+  "scheduler-prefill-decode-policy-w7",
+  "scheduler-prefill-decode-policy-w8"
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 2087,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2079,
+ "raw": "2087 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_proposal_decision_binding.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-203003-agent1: 2087 = 2079 baseline (A77-A107 included) + 8 new tests for the proposal-decision-binding arm."
+}

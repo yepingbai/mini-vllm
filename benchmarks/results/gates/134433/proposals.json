@@ -1,0 +1,39 @@
+{
+ "run_id": "134433",
+ "branch": "bench-dev-improved-134433-agent1",
+ "proposals": [
+  {
+   "id": "134433-reader-rejection-reason",
+   "lane": "lane1-readonly-reader",
+   "outcome": "rejected",
+   "title": "every rejected proposal carries a written reason",
+   "why": "Measured 346 decisions, 816 rejected entries: most carry no reason field at all, because the early rounds recorded the refusal in the decision's prose instead. Refused.",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "134433-reader-changed-files-order",
+   "lane": "lane1-readonly-reader",
+   "outcome": "rejected",
+   "title": "changed_files is written in sorted order",
+   "why": "Measured 1799 receipts and 300 rows: 1598 and 263 break, since the list is written in the order the round touched files. That is a writer's habit, not an invariant. Refused.",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "134433-reader-lane-coverage",
+   "lane": "lane2-readonly-reader",
+   "outcome": "rejected",
+   "title": "every filed proposal names the lane that submitted it, and no two share one",
+   "why": "Measured 316 proposal files: 72 contain a proposal without a lane; and among the 245 where all lanes are present, 61 repeat a lane name because several read-only lanes legitimately share one label. Both halves would need a grandfather list longer than the rule. Refused.",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

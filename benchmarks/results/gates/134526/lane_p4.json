@@ -1,0 +1,55 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 4,
+ "role": "memory-allocator",
+ "perf_index_upper_bound": 1.0071,
+ "title": "Prefill allocation is 364 sites worth 2.03 ms and an arena saves at most 6.14 ms of 876.6 ms - index 1.0023 honest / 1.0071 ceiling, and it is not a bit-exact single variable",
+ "hypothesis": "prefill_512 allocates ~13 intermediate tensors per layer; pre-allocating them into a per-shape arena would cut TTFT. Refuted on size and on variable count.",
+ "evidence": {
+  "alloc_sites_per_layer": 13,
+  "alloc_sites_per_forward": 364,
+  "alloc_only_ms": 2.032,
+  "per_call_us": 5.58,
+  "alloc_plus_touch_ms": 48.112,
+  "preallocated_touch_ms": 41.97,
+  "delta_ms": 6.142,
+  "prefill_census_pct": {
+   "GEMM": 76.47,
+   "SDPA": 11.29,
+   "elementwise_non_gemm": 8.87,
+   "KV": 3.37,
+   "host": 0.07
+  },
+  "index": {
+   "honest": 1.0023,
+   "ceiling": 1.0071,
+   "whole_host_census": 1.0033
+  },
+  "single_case_needs_ms": 74.5,
+  "out_param_absent": "F.linear / F.rms_norm / SDPA have no out= on CPU, so writing into a persistent arena requires replacing them with addmm(out=)/hand-written norm/hand-written attention - a different variable",
+  "files_touched": 6,
+  "why_no_page_faults": "torch CPU caching allocator plus bench_gate.py:325 shape warm-up means the 1.46 GB working set is resident before timing starts (same mechanism as BC1-E4 zero GC)",
+  "loadavg": "2.94/2.42/6.51 -> 4.22/2.71/6.56, 13:47:53-13:48:04"
+ },
+ "why": "The prefill allocation door is closed by an order of magnitude, the same way the decode one was: 364 sites cost 2.03 ms to allocate and at most 6.14 ms including the fresh-buffer placement disadvantage, i.e. 0.23-0.70% of 876.6 ms. The 5.58 us/call it would save is exactly BC1-E1's per-op environment tax, not allocation. It also fails the other two admission tests: bit-exactness requires changing kernels (no out= anywhere) and single-variable requires editing six files plus shape-keyed branches. The 74.5 ms a single prefill case needs is 26-37x beyond this ceiling.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:582-635",
+  "mini_vllm/engine/model_runner.py:804-832",
+  "mini_vllm/models/qwen3.py:69-86",
+  "mini_vllm/layers/attention.py:221-256",
+  "mini_vllm/layers/linear.py:119-126",
+  "mini_vllm/layers/layernorm.py:57-63",
+  "mini_vllm/layers/rotary_embedding.py:23",
+  "mini_vllm/layers/activation.py:18-19"
+ ],
+ "change_scope": "none - read-only census plus a 60 s microbenchmark",
+ "expected_effect": "index 1.0023 honest, 1.0071 ceiling (single prefill case would need 1.0927)",
+ "accuracy_risk": "Writing into a fixed arena requires kernel changes (addmm(out=), hand-written RMSNorm/attention) which change reduction order; CLOSED_DOORS #12 priced hand-written causal attention at 1.020 TTFT, i.e. the effective part of this edit is a different variable",
+ "risk": "A persistent 1.46 GB arena raises RSS from 1698 MB and competes for L3/bandwidth with decode - same direction as the rejected 'resident packed weights' arm",
+ "test_plan": "If reopened, first falsify this ceiling: in-situ interleaved A/B on real prefill_512, n>=8 pairs, bit-level probe first (12/12 exact), counting torch.empty/zeros/tensor with monkeypatches to confirm 364. Precondition: paired delta >=74.5 ms",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "REJECTED - ceiling 1.0071 vs 1.0927 needed, and not a bit-exact single variable"
+}

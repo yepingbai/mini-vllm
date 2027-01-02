@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-044422-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T04:45:23+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/044422/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：04:44:22 取锁，04:45:18 提交 `ee25c0ab3`，按 `--mine --unread` 指出的 `timed_path_proof.json` 的 `timed_path_files` 加第 595 条臂 `_a_timed_path_entry_is_a_file_the_gate_times_unbound`（每条都必须是树里真有的路径，且必须落在 TIMED_ROOTS 定义的计时路径上；实测 39 份证明、195 条、破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（594→595 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 630 文件 9815 用例（上一轮 629/9797 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "044422-p1",
+ "proposals_record": "benchmarks/results/gates/044422/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the unread columns of timed_path_proof.json and took timed_path_files, the list 39 proofs use to say which files the gate measured -- 195 entries, and nothing in the checker reads it. The arms of this family read the timed_path_untouched flag, the proof sentence and the ledger row's changed_files; none reads this list, so a proof can put a file on the timed path that the gate never times -- a docs page, a ledger, a test module -- and every reader stays green, while the round's own account of what it measured names something outside the path its number came from. The round lands arm 595, _a_timed_path_entry_is_a_file_the_gate_times_unbound, which requires each entry to be a path the tree holds and to lie on the timed path this checker already defines for these rows (TIMED_ROOTS); measured on the archive, 39 proofs, 195 entries, all 195 on the tree and on the timed path -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "044422",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base b39abe199 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:044422-p1",
+ "tl_signoff": "REJECTED"
+}

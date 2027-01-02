@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "000500-p1",
+  "title": "趋势页的精度格就是它那轮数到的 pair"
+ },
+ "approved_proposal": "000500-p1",
+ "base_sha": "d4ce2dae53cf93922ed816c44c8985d772ecf122",
+ "branch": "bench-dev-improved-000500-agent1",
+ "cycle": "000500",
+ "decided_at": "2027-01-02T00:05:05+08:00",
+ "filed": [
+  "000500-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

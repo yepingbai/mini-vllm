@@ -1,0 +1,71 @@
+{
+ "cycle": "124249",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-124249-agent1",
+ "base_sha": "06b9a5d",
+ "approved_proposal": "none (timeout before construction)",
+ "decision": "rejected",
+ "timeout": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none applied. The cycle stopped at the proposal stage: T+6min arrived with no committed construction, and the runbook's rule 7 says to stop rather than carry construction into the next round.",
+ "changed_files": [
+  "benchmarks/results/gates/124249/no_gate.json",
+  "benchmarks/ledger/124249.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "no source file was modified: git diff --stat 06b9a5d over the whole tree is empty except this cycle's own evidence paths, so the timed path is untouched by construction"
+ ],
+ "reason": "Timeout, not a measurement. The eight read-only lanes produced two real defects but both need construction that could not be finished inside the box, and rule 7 forbids starting construction this late: 'T+6min 还没 commit 施工结果，就停止施工，按 timeout 记录并释放锁，不要为了再试一下拖到下一轮'. No gate was invoked, no variable was changed, nothing was merged.",
+ "correctness_evidence": {
+  "bite": "not applicable: no patch was applied this cycle",
+  "red_first": "not applicable",
+  "positive_control": "not applicable"
+ },
+ "proposals": [
+  {
+   "id": "rel-124249-accuracy-certificate-is-never-parsed",
+   "lane": "release/evidence-engineering",
+   "verdict": "deferred (needed construction time)",
+   "gist": "scripts/check_evidence.py never opens accuracy.json -- the string appears 0 times in 1646 lines. On a throwaway copy of the archive, overwriting all 84 certificates with truncated JSON produced a byte-identical report (RESULT: PASS, exit 0, 17 warnings); flipping the three accepted rows' certificates to exact=0/total=12/passed=false also produced a byte-identical report; deleting those three was silent too, because their ledger rows never cite the file (deleting all 84 is caught by A6, 51 findings). Corruption is silent for 84/84. Live instance: gates/231304/accuracy.json names commit 70d98807 while its comparison.json and ledger row name d08285e8."
+  },
+  {
+   "id": "mem-124249-memory-current-or-zero",
+   "lane": "memory",
+   "verdict": "deferred (needed construction time)",
+   "gist": "mini_vllm/platform.py:183 `usage = _cgroup_int(directory, 'memory.current') or 0` turns every unreadable/absent/malformed/max state into 'this cgroup uses zero bytes', so headroom becomes the entire memory.max. In a constructed cgroup with memory.max = 512 MiB the auto-sizer picks 36 blocks (252 MiB) where 1 block fits against the real 22 MiB headroom, and no exception is raised -- the engine is OOM-killed instead of raising the named RuntimeError its docstring promises. This is the current-half of the same defect the archive already fixed for memory.max."
+  },
+  {
+   "id": "corr-124249-a11-baselinable",
+   "lane": "correctness",
+   "verdict": "deferred (needs construction time)",
+   "gist": "The A11 error landed last cycle is not complete. Because it is emitted at cycle '-', its baseline key is '-:A11-envelope-malformed', and the freeze guard compares that key lexically against an ISO date ('-' > anything is False), so once baselined the entry is immortal; today frozen_at is null so Z1 is disabled for every key. Reproduced on a /tmp archive: empty baseline -> ERROR exit 1; known=['-:A11-envelope-malformed'] -> BASELINED exit 0; same with frozen_at set -> still exit 0. Runner-up, no baseline edit needed: validity is only num() and isfinite(), so max=-1.0 is 'valid' and all 10 accepted rows report nothing -- not even the missing-envelope WARN. Also survives: a dangling symlink reads as absent (WARN exit 0), duplicate 'envelope'/'max' keys are last-wins, and an accepted row with perf_index=1.30 and metrics deleted downgrades ERROR A11-index-not-reproduced to WARN A11-unverifiable."
+  },
+  {
+   "id": "lin-124249",
+   "lane": "gemm-linear",
+   "verdict": "no_proposal",
+   "gist": "Required reductions for 1.0376 (product 1.117094) are -6.4358 ms b1-only, -10.4341 ms b8-only, or -3.3069/-5.3614 ms both. b1 needs 59.16 GB/s over 2.3839 GB (body already runs at 50.00 GB/s, 94-95% of the best GEMM-shaped rate ever measured, 52.9). Head panels are all above the curve's top point so the corrected 2.3 MB anchor cannot price the head; best non-trivial all-bytes rate 58.39 GB/s gives 1.0343. Best remaining single lever is b8 P8->P16 at 6.14 ms = 1.0214; the measured two-variable stack is 1.032, itself inside the A/A null band."
+  }
+ ],
+ "deferred_findings": [
+  "rel-124249: accuracy.json is never parsed by the validator. A corrupted or tampered accuracy certificate is invisible for 84/84 gate dirs, including all three accepted rows that own one, because A6 only checks existence of cited paths and A12 binds the ledger to the embedded snapshot in comparison.json. Needs an A16 block plus red-first tests on the existing make_gate/ce.run harness.",
+  "mem-124249: platform.py:183 `or 0` on memory.current fails open; unreadable usage becomes zero usage, headroom becomes the full limit, and the engine is OOM-killed instead of failing with its named RuntimeError. tests/test_platform_cgroup.py has no case for an unreadable memory.current.",
+  "Both findings above are the same defect class (damaged input read as absent/benign) as the A11 fail-open fixed in cycle 123320 and the memory.max `or 0` fixed earlier; the class is recurring and worth a sweep rather than one instance per cycle.",
+  "attn-124249 settled a conflict the archive carried for several cycles: b8 pays 112 index_copy_ per decode step (2 paged + 2 mirror x 28 layers), because the mirror decision at model_runner.py:433-435 compares this step's end position (129..143 for the gate) against stride = min(160, max_model_len) and never crosses it; the mirror is skipped only by decode_b1 (batch<2, :407) and prefill_512 (512>160, :435). The whole write side is still 0.549 ms/step = 0.55% of the b8 step, so it remains worth 1.00314 at most.",
+  "meth-124249: a definition-preserving disclosure statistic (round_sd, min_round, n_rounds_below_1, lo90) is computable from the ledger's per-round sample arrays and reproduces comparison.json digit-for-digit, but it flags 0/10 accepted rows and 2/2 clean A/A nulls, so it cuts the false-accept rate by 0.0 pp -- the 18% is between-run common-mode bias, invisible to any within-run statistic. The archive should instead publish null sd 0.02027 (n=6 clean same-sha draws, 5% line 1.0384, FAR at 1.03 = 10.9%) and retire 1.0491, which is irreproducible under the n-1 convention.",
+  "lin-124249: the archive's 46.73 ms b1 figure minus the 3.42 ms head lever leaves 8.083 ms for 0.6223 GB, i.e. 77.0 GB/s, above the 67.3 GB/s pure-read wall -- so the 3.42 ms delta is only self-consistent if the baseline head is 16.47 ms and b1 linear is 51.70 ms rather than 46.73 ms. Either reading fails the bar; the archive should state which.",
+  "sched-124249 + attn-124249 converged independently on the same answer to a conflict the archive carried for several cycles: b8 decode reads and writes KV through the contiguous mirror (model_runner.py:434-435 compares this step's end position 129..143 against stride 160), so b8 pays 112 index_copy_ per step (56 paged + 56 mirror) and the paged gather is never forced; the 'beyond ~512 tokens' claim is true only for prefill_512 and was misapplied to b8. The mirror is the FASTER branch (mirror-off would re-pay a 12.83 ms gather, index ~0.955), so this is an archive errata, not a defect.",
+  "Errata: the '4.30 us fixed + 54 GB/s marginal' per-index_copy_ fit that this session's planning notes carried does not exist anywhere in the archive -- sched-124249 looked for it and found nothing. The only recorded price is the measured 9.98 us per 32 KB call from cycle 172746 (112 calls = 1.100 ms). Any future KV-write pricing must cite that, not the invented fit."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": null,
+  "failed": null,
+  "artifact": null,
+  "note": "full suite on the timeout tree (no source change from 06b9a5d): 1030 passed, 1 warning. Run after the row was written, so the count is this cycle's, not the previous cycle's."
+ }
+}

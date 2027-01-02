@@ -1,0 +1,144 @@
+{
+  "id": "153245-c5",
+  "lane": 5,
+  "verdict": "PROPOSED",
+  "hypothesis": "The three mandated relations all hold today with zero numeric drift (ledger 1324 = every derived artifact's cycle count; the 11 accepted perf_index multiply to 2.8372 both ways; run_id/decision/perf_index agree row-for-row in dashboard.json, live-cycles-data.js, gate_registry.json and PERF_TREND.md), and each of those relations has a named arm. The one projection no arm reads is the live bundle's dispersion family: live-cycles-data.js carries per-cycle cv_max plus, per case, cv and ratio (make_dashboard.py:183-229 computes them; make_live_cycles.py:83 keeps the six-field case record), and the page paints cv_max in the CV column of all 1324 rows. A25 (check_evidence.py:3082-3118) compares only created_at, decision, proposal_id, perf_index, accuracy.exact/total and cases.*.baseline/candidate; A38 (:4823-4861) compares only accepted, stamp and cumulative.  cv_max is present for 90 rows, 79 of which have no version bundle, so A13's cv_max re-read (the filing recorded in tests/test_check_evidence_cv_max.py, which argued exactly that a rewritten cv_max 'left every verdict untouched') covers 11 of the 90 published CV ceilings. A corrupted CV value therefore renders in the live table while all 551 add() call sites stay silent. Recomputed today: 0 of 9268 cells disagree, so this is a GUARD with 0 live findings, not a bug report.",
+  "single_variable": "The CV/ratio family in benchmarks/results/dashboard/live-cycles-data.js only: per-cycle cv_max and cases.{decode_b1,decode_b8,prefill_512}.{cv,ratio}, 9268 comparable cells, re-derived from benchmarks/ledger/*.json by make_dashboard.load_cycles' own rule. Nothing else in the archive is re-read, re-shaped or re-published.",
+  "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_live_cv.py",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/make_dashboard.py",
+    "/data/home/lucasbai/dsh_output/l5-153245/live_cv_guard.py"
+  ],
+  "expected_effect": "0 real findings today: the proposed A324 arm, run against the archive as published, reports 0 drift over 9268 compared cells (1324 cv_max + 3972 case cv + 3972 case ratio), of which 630 carry a number (90 + 270 + 270). The number it would have caught is 0. Its value is that the live page's CV column, which for 79 of 90 measured rows is the only artifact in the archive that publishes a dispersion figure at all, stops being unwitnessed: after the arm lands, a single hand-edited cv_max or case ratio in the bundle produces a drift finding instead of a plausible-looking page.",
+  "risk": "Low, three ways. (1) The writer ships full float precision, not rounded text: the first row's cv_max is 0.025609883214594467, so an exact-tolerance compare (1e-12 relative) cannot fire on formatting; if a future writer rounds, use A13_CV_TOL's half-ulp rule (check_evidence.py:1155-1161) instead of loose toleration. (2) cv_max is null for 1234 of 1324 rows and cv/ratio null for 3702 of 3972 cells, so the arm must compare None==None as agreement and count, not skip -- otherwise a writer that silently drops the field would look clean. (3) The ratio expectation re-implements two writer branches (recorded ratio_tok_s for the tok_s cases; ratio_ttft_base_over_candidate with a baseline/candidate division fallback for prefill_512, make_dashboard.py:201-207); if the writer ever changes direction, the arm fails loudly on 270 cells rather than silently -- which is the intended behaviour, but it means the patch must copy the writer's rule, not invent one. No effect on run_gate.py, on decisions, on any perf_index, or on what the page displays.",
+  "test_plan": "Unit-level, mirroring tests/test_check_evidence_cv_max.py: (a) mutate one cycle's cv_max in a copy of the published bundle to 0.4242 and assert check_live_cycles_cv returns a finding prefixed 'cv_max:'; (b) mutate one case's ratio and assert a 'ratio:' finding; (c) delete the cv_max key from one measured cycle and assert it is reported (present/absent asymmetry), while deleting it from an unmeasured cycle is not; (d) assert the clean archive yields no finding and a counts tuple of (1324, 9268, 9268) -- bundles considered, cells compared, cells agreed; (e) assert the arm declares its own -unreadable companion and that A25 already owns the missing-payload path, per the ownership rule in tests/test_check_evidence_unreadable_ownership.py. Then run the real auditor (50 s today) and confirm its summary line for the new arm prints '0 value(s) re-derived as drift'.",
+  "ceiling_estimate": "0.17 s wall (measured: 0.166 s on the clean archive, 0.160 s on the mutated copy, 1324 ledger files + a 7.4 MB bundle), i.e. well inside the auditor's existing runtime, and it executes no benchmark: it reads JSON already on disk and re-derives arithmetic, so no perf number anywhere in the archive can change. The only thing it can move is the count of findings, from 0 to k when the bundle is edited by hand.",
+  "measurements": {
+    "probe1_cycle_counts": {
+      "ledger_files": 1324,
+      "unique_run_ids": 1324,
+      "dashboard_json_cycles_len": 1324,
+      "dashboard_summary_cycles": 1324,
+      "live_cycles_data_cycles_len": 1324,
+      "ledger_index_count": 1324,
+      "ledger_index_runs_len": 1324,
+      "perf_trend_md_numbered_rows": 1324,
+      "gate_registry_md_data_rows": 1324,
+      "gate_registry_json_entries": 1324,
+      "perf_trend_svg_points_expected": 1228,
+      "rows_with_nonnull_perf_index": 1228,
+      "versions_dirs": 11,
+      "ledger_accepted_rows": 11,
+      "dashboard_summary_accepted": 11,
+      "verdict": "all seven independent counts of cycles equal 1324 and agree with each other"
+    },
+    "probe2_cumulative_product": {
+      "product_of_11_accepted_perf_index": 2.8371683108159393,
+      "published_cumulative_in_PERF_TREND_and_versions_index": 2.8371683108159402,
+      "abs_delta": 8.9e-16,
+      "to_4dp_recomputed": 2.8372,
+      "to_4dp_published": 2.8372,
+      "perf_trend_headline_prints": "2.837x / 11 / 1324 / latest 1.100",
+      "ledger_latest_accepted_perf_index": 1.0995477010754384,
+      "verdict": "identical at every printed precision; the 8.9e-16 gap is float association order, not a value"
+    },
+    "probe3_field_for_field": {
+      "dashboard_json": "1324/1324 run_ids present, 0 decision mismatches, 0 perf_index mismatches",
+      "live_cycles_data": "1324/1324 run_ids present, 0 decision, 0 perf_index mismatches",
+      "gate_registry_json": "0 missing run_ids, 0 decision mismatches, 0 duplicate run_ids",
+      "perf_trend_md": "0 missing run_ids, 0 decision mismatches, 0 perf_index mismatches",
+      "ordering": "identical (created_at, run_id) order in dashboard, live bundle, registry, PERF_TREND, ledger-index",
+      "mismatch_count_total": 0,
+      "mismatch_examples": [],
+      "verdict": "0 mismatches, so there is nothing to name"
+    },
+    "extra_checks_all_clean": {
+      "per_row_cumulative_chain": "dashboard 0 mismatches, live bundle 0 mismatches vs ledger recomputation",
+      "perf_trend_b1_b8_prefill_columns": "0 mismatches over 1228 measured rows",
+      "gate_registry_md_by_decision_table": "24 cells + 4 totals verified against gate_registry.json, 0 mismatches, column sums 1324",
+      "gate_registry_md_summary_block": "1324/59/31/23/1211/90 identical to JSON",
+      "svg_points_vs_nonnull": "1228 = 1228",
+      "live_bundle_cv_max": "90 non-null, 0 mismatches",
+      "live_bundle_cases_cv_ratio": "270 + 270 non-null, 0 mismatches",
+      "known_covered_anomaly": "ledger 124848 and 130141 cite /tmp gate_artifact paths; owned by A10 (check_evidence.py:442-497), not a new finding"
+    },
+    "new_relation_measured": {
+      "artifact": "benchmarks/results/dashboard/live-cycles-data.js",
+      "cells_compared": 9268,
+      "cells_carrying_a_number": 630,
+      "breakdown": {
+        "cv_max": 1324,
+        "cases_cv": 3972,
+        "cases_ratio": 3972
+      },
+      "drift": 0,
+      "cv_max_rows": 90,
+      "cv_max_rows_with_a_version_bundle": 11,
+      "cv_max_rows_without_one": 79,
+      "readers_of_this_file_in_auditor": 2,
+      "probe_command": "python3 /data/home/lucasbai/dsh_output/l5-153245/live_cv_guard.py  ->  cells=9268 nonnull=630 drift=0"
+    }
+  },
+  "evidence": [
+    {
+      "file": "benchmarks/results/dashboard/live-cycles-data.js",
+      "line": 1,
+      "fact": "window.__CYCLES__ inlines 1324 cycles; per-cycle keys are n, run_id, created_at, stamp, decision, accepted, perf_index, cumulative, cv_max, proposal_id, sha, reason, accuracy, cases (cases.* = label, kind, baseline, candidate, ratio, cv); 90 cycles carry a non-null cv_max, 270 a case cv, 270 a case ratio"
+    },
+    {
+      "file": "benchmarks/make_live_cycles.py",
+      "line": "79-88",
+      "fact": "_compact keeps the 13 scalars and, for each case, exactly (label, kind, baseline, candidate, ratio, cv) -- cv_max and cases.*.cv/ratio are published on purpose"
+    },
+    {
+      "file": "benchmarks/make_dashboard.py",
+      "line": "183-229",
+      "fact": "the rule the guard must copy: cv = max(baseline/candidate *_cv) per case, cv_max = max over cases; ratio = recorded ratio_tok_s, or for prefill_512 ratio_ttft_base_over_candidate with a baseline/candidate division fallback (:201-207)"
+    },
+    {
+      "file": "scripts/check_evidence.py",
+      "line": "2934-3118",
+      "fact": "A25 owns the live bundle and compares created_at, decision, proposal_id, perf_index, accuracy.exact/total, cases.*.baseline/candidate -- cv_max, cases.*.cv and cases.*.ratio appear in no comparison"
+    },
+    {
+      "file": "scripts/check_evidence.py",
+      "line": "4747-4861",
+      "fact": "A38, the only other reader, binds accepted, stamp and cumulative; its docstring says A25 'stops at the numbers a row carries', which is still true of the ratio/cv cells"
+    },
+    {
+      "file": "scripts/check_evidence.py",
+      "line": "1152-1161",
+      "fact": "A13 does re-derive cv_max, but from the version bundle's manifest.json -- 11 bundles, i.e. 11 of the 90 published CV ceilings; the other 79 exist only in the live bundle"
+    },
+    {
+      "file": "scripts/check_evidence.py",
+      "line": "3901-3944",
+      "fact": "A31 re-derives the same max-CV number for index.html's column, confirming CV is a quantity the archive elsewhere treats as worth guarding, and that the live bundle is the one place it is not"
+    },
+    {
+      "file": "tests/test_check_evidence_cv_max.py",
+      "line": "1-30",
+      "fact": "the precedent: the A13 cv_max arm was filed because 'a rewritten cv_max ... left every verdict untouched' -- the same argument, one artifact over, now covers 79 more rows"
+    },
+    {
+      "file": "tests/test_live_cycles.py",
+      "line": 83,
+      "fact": "the only test touching the live case record asserts the field SET {label,kind,baseline,candidate,ratio,cv}, never that its numbers equal the ledger's"
+    },
+    {
+      "file": "benchmarks/results/PERF_TREND.md",
+      "line": "1-20",
+      "fact": "headline 累计 accepted 倍数 2.837x, accepted/总轮次 11 / 1324, 最近 accepted 033005 perf_index 1.100 -- matches the recomputed product 2.8372 and ledger 1.0995477010754384"
+    },
+    {
+      "file": "benchmarks/results/gate_registry.json",
+      "line": 1,
+      "fact": "entries 1324, by_status {measured_clean 59, measured_unstable 31, not_assessed 1211, recorded_true_unmeasured 23}, metrics {null 1223, measured 90, empty 11}, invariant.exempt_run_ids 23 ids all <= 131730, violations [] -- all cross-checked against ledger and GATE_REGISTRY.md"
+    }
+  ],
+  "patch_sketch": "Add check_live_cycles_cv(rep, paths, livecv_counts=None) beside A38 (after check_live_cycles_chain, scripts/check_evidence.py:4861) and call it from the same driver block that calls A38 (:31804), with livecv_counts = [0, 0, 0, 0].  Body: reuse A38's payload extraction (find 'window.__CYCLES__', take the JSON after the assignment, strip trailing ';') but do NOT re-emit the unreadable cases -- A25 already owns a missing assignment, non-object payload and non-object row, so return silently when the payload is absent and increment a 'declined' counter instead.  Build the expectation from the ledger exactly as make_dashboard.py:183-214 does (decode_b1/decode_b8 use block.ratio_tok_s and max(baseline/candidate primary_tok_s_cv); prefill_512 uses ratio_ttft_base_over_candidate with the baseline/candidate fallback and max(baseline/candidate ttft_cv)), keyed by run_id, sorted (created_at, run_id) only for the counts.  Then, per cycle, compare cv_max, and per case compare cv and ratio, treating None==None as agreement and counting every cell.  Emit one finding per cycle whose cells disagree: add(rep, 'dashboard', 'ERROR', 'A324-live-cv-drift', 'the live bundle's CV column disagrees with the dispersion the ledger recorded: ' + '; '.join(out[:5]), bundle_path, 0).  Declare counts as (bundles, cells, agreed, declined) and have the driver print 'live-cycles-cv: N bundle(s) considered, M cell(s) compared, K agreed'.  A324 is unused: the highest arm code today is A323 (check_evidence.py:19974, commit reachability).  Add tests/test_check_evidence_live_cv.py with the five cases in test_plan.",
+  "red_first": "python3 /data/home/lucasbai/dsh_output/l5-153245/live_cv_guard.py   # prints: cells=9268 nonnull=630 drift=0 (0.17 s)\ncp /data/home/lucasbai/code/mini-vllm/benchmarks/results/dashboard/live-cycles-data.js /tmp/l5mut/mut.js\nsed -i '0,/\"cv_max\":0\\.025609883214594467/s//\"cv_max\":0.4242/' /tmp/l5mut/mut.js\npython3 /data/home/lucasbai/dsh_output/l5-153245/live_cv_guard.py /tmp/l5mut/mut.js   # prints: cells=9268 nonnull=630 drift=1 first: 20261130-004831.cv_max 0.4242 != 0.025609883214594467\n# observed: 0 drift on the archive as published, 2 drift when one cv_max and one case ratio are hand-edited",
+  "transcribed": false
+}

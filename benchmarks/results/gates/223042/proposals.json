@@ -1,0 +1,108 @@
+{
+ "schema_version": 1,
+ "cycle": "223042",
+ "filed": [
+  "223042-lane1-attention-scale-threading",
+  "223042-lane2-panel-view-contract",
+  "223042-lane3-affinity-smt-width",
+  "223042-lane4-no-variable-worth-a-round",
+  "223042-lane5-finalize-no-retract",
+  "223042-lane6-graph-bs-coverage",
+  "223042-lane7-ci-local-pytest-head",
+  "223042-lane8-no-variable-worth-a-round"
+ ],
+ "lane_count": 8,
+ "approved": "223042-lane5-finalize-no-retract",
+ "record": "benchmarks/results/gates/223042/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/223042/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 22:39:10，本轮无迟到登记）。approved 恰好 1 条（lane5：finalize 不回撤已流出的 delta）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.328.E。",
+ "proposals": [
+  {
+   "id": "223042-lane1-attention-scale-threading",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Thread Attention.scale into the portable SDPA path (prefill + decode + GQA)",
+   "one_variable": "把已存在但被丢弃的 `Attention.scale` 单值地接进 portable `_sdpa` 的 `scale=` 入参（prefill 用已有形参、decode 新增 keyword-only 形参、三处 F.sdpa 调用点转发），默认 None/`head_dim**-0.5` 下逐位不变。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane1/proposal.json",
+   "filed_clock": "22:35:16"
+  },
+  {
+   "id": "223042-lane2-panel-view-contract",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Pin the zero-copy panel view and the _linear plan cache: one new test file, zero-aliasing makes a copy RED",
+   "one_variable": "只新增 tests/test_linear_panel_view_contract.py（6 条用例），不改 mini_vllm/ 任何一行",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane2/proposal.json",
+   "filed_clock": "22:34:44"
+  },
+  {
+   "id": "223042-lane3-affinity-smt-width",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "prefill_threads 的宽度改由 affinity ∩ cpu.max 内的 SMT 组数推导（门禁 32/32/16 逐位 no-op）",
+   "one_variable": "把 prefill_threads 的可用 CPU 宽度输入从 `os.cpu_count()` 换成 affinity ∩ cpu.max 内的 SMT 组数，输出公式与 cap（*3//2、24、16）保持不变。",
+   "confidence": "medium",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane3/proposal.json",
+   "filed_clock": "22:34:51"
+  },
+  {
+   "id": "223042-lane4-no-variable-worth-a-round",
+   "lane": "lane4",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "读者/调用者三契约全部有守卫：本轮仍无可做的调度变量（消费型负结果，附 nouveau 缺陷与不可达性证明）",
+   "one_variable": "无（本轮为负结果；若被迫施工，唯一候选变量是 deallocate 的 ref_count 前置断言，纯护栏、0 性能收益）",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane4/proposal.json",
+   "filed_clock": "22:34:48"
+  },
+  {
+   "id": "223042-lane5-finalize-no-retract",
+   "lane": "lane5",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "detokenizer.finalize(): the stop-string cut must not retract text update() already streamed",
+   "one_variable": "finalize() 的 stop 截断条件加上 `and index >= len(self.emitted)`（禁止回撤已流出的文本），不动 _floor / _safe_prefix / _holdback / update",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane5/proposal.json",
+   "filed_clock": "22:37:34"
+  },
+  {
+   "id": "223042-lane6-graph-bs-coverage",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "CUDA-graph batch-size set must cover max_num_seqs, not just multiples of 16",
+   "one_variable": "the captured batch-size set covers max_num_seqs (candidates at model_runner.py:783 gets max_bs appended)",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane6/proposal.json",
+   "filed_clock": "22:35:41"
+  },
+  {
+   "id": "223042-lane7-ci-local-pytest-head",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "ci_local.sh 写的 pytest.json 补上它跑的那棵树（head=git rev-parse HEAD），让机械写端与手写档案都说同一种 commit 身份",
+   "one_variable": "ci_local.sh 写 pytest.json 时多一个从 `git rev-parse HEAD` 派生的 `head` 字段（只在套件真跑的 true/false 两种形状；skip 形状与 HEAD 不可用的退化路径写出的字节与今天逐字相同），除此之外脚本行为、passed 语义、门禁参数一个都不动。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane7/proposal.json",
+   "filed_clock": "22:35:48"
+  },
+  {
+   "id": "223042-lane8-no-variable-worth-a-round",
+   "lane": "lane8",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "发布链对抗性复核：§7.327 修复实测生效、tl_signoff 仍是零读者死字段、三份投影与账本 0 不一致 —— 本轮没有值得修的变量",
+   "one_variable": "none —— 本轮不提任何代码改动；下一轮若动 signoff，唯一变量应是 record_ledger.py:384 的写端前置拒绝（不是 :393 的 bool 派生）",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/223042/lane8/proposal.json",
+   "filed_clock": "22:36:24"
+  }
+ ]
+}

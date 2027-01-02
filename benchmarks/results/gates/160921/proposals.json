@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini-vllm 平台层（platform.py，267 行）的七条记录（只读探针：改 os.environ、替换 os.cpu_count、替换 torch.cuda.is_available/torch.compile，不加载模型、不起服务）：（1）resolve_device 的 auto 只认字面量：'auto ' 与 ' auto' 原样返回，env 值原样穿过（'CUDA' 保持大写、' cuda' 保留空格），下游 is_cuda 因此判假、静默退回 CPU；空串与 None 才走探测；（2）is_cuda 是 str().startswith('cuda')：'cudafoo' 为真、'CUDA' 为假、None 恒假；（3）attention_backend 只把 env lower() 用于匹配、返回值也小写，报错信息里的原值被改写（'Triton' 报 'triton'），而 MINI_VLLM_ATTN='' 直接 ValueError——同一个文件里 MINI_VLLM_DEVICE='' 却等于未设置；（4）prefill_threads(configured) 的正数参数完全无效（8 与不传结果相同），只有 <=0 被当哨兵夹到 1；（5）线程公式把 logical//2 当物理核数、physical>=8 才加半核 SMT，logical=16→wide 12/narrow 8、logical=32→24/16、logical=8→4/4，本机 32 逻辑核得到 24/16；（6）MINI_VLLM_PREFILL_THREADS 只改宽路径且不受 24 上限约束（'99'→99），'0'/'-5'→1、' 12 '→12（int 容空格）、'abc'/'1e3'→ValueError、空串回落默认；窄路径完全不读它；（7）可用内存的 CUDA 分支不可达：available_memory_bytes 调无参 is_cuda()，str(None) 使 if 恒假，实际永远走 CPU 的 min(MemAvailable, cgroup headroom)；另附环境变量普查表（7 个 MINI_VLLM_*，只有 3 个有解析校验，KV_MIRROR 两个是裸 int()）。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "mini-vllm 平台层环境变量解析、prefill 线程数公式与内存探测分支（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "platform-env-thread-math-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "把 decode 线程从 8 提到 12 能再买 1.05x B1",
+    "measured": false,
+    "variable": "线程绑定",
+    "verdict": "refuted",
+    "id": "decode-thread-cap-raise-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "让 MINI_VLLM_PREFILL_THREADS 默认 24 能稳定提分",
+    "measured": false,
+    "variable": "默认值策略",
+    "verdict": "refuted",
+    "id": "prefill-env-default-on-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "flash_attn 探测的模块级缓存可省 3ms 启动",
+    "measured": false,
+    "variable": "导入时机",
+    "verdict": "refuted",
+    "id": "flash-attn-detect-cache-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "遍历所有祖先的 memory.high 能更准地估预算",
+    "measured": false,
+    "variable": "内存探测",
+    "verdict": "refuted",
+    "id": "cgroup-high-ancestor-scan-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "CPU 上打开 torch.compile 能省 prefill 时间",
+    "measured": false,
+    "variable": "编译策略",
+    "verdict": "refuted",
+    "id": "compile-cpu-on-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "把 MINI_VLLM_DEVICE 统一 lower+strip 会改变默认后端",
+    "measured": false,
+    "variable": "环境变量语义",
+    "verdict": "refuted",
+    "id": "device-env-normalise-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "按 NUMA 节点数而不是 SMT 折算线程更准",
+    "measured": false,
+    "variable": "拓扑假设",
+    "verdict": "refuted",
+    "id": "thread-formula-numa-k8"
+  }
+]

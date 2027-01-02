@@ -1,0 +1,58 @@
+{
+ "base_sha": "0fe8dd40b3d83be5ed5ba75fc165e8d841cc2eb1",
+ "branch": "bench-dev-improved-004454-agent1",
+ "changed_files": [
+  "benchmarks/ledger/004454.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/004454/no_gate.json",
+  "benchmarks/results/gates/004454/proposals.json",
+  "benchmarks/results/gates/004454/proposals_decision.json",
+  "benchmarks/results/gates/004454/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "004454",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 00:44:53 and construction was stopped at 00:45:17, inside the T+6 box (00:50:53), with nothing landed -- three candidate relations were measured to the last record and none is a contract: the runbook's section numbering is already read by two arms (_runbook_heading_sequence, _runbook_numbering_is_append_only, which carry the 7.524 to 7.527 gap and now bound the 8.x sections this session appends), the rejected ids in a filing being disjoint from the approved one breaks in 3 of 414 decisions (004012, 013036, 023039), and schema_version across the 6252 gate records is deliberately heterogeneous (1, 2 and absent per family) with _a_lane_stamps_the_schema_version_its_round_states already reading consistency against the round; a three-run grandfather set for the disjointness relation would have encoded three defects to buy one weak arm inside a box that had no room left for the arm, its tests and the regenerated index"
+ ],
+ "gist": "一轮把卷号、驳回与批准不相交、schema_version 三处量到卷末：分别已被两条臂读着、414 份里 3 份不成立、本就按族混写，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can measure the runbook numbering, the rejected-versus-approved disjointness and the schema_version spread to the last record and land none of them: the first is armed twice, the second is false in 3 of 414 filings, and the third is heterogeneous by design and already read against the round that stamps it",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "004454-p1",
+  "filed": [
+   "004454-p1",
+   "004454-p2",
+   "004454-p3"
+  ],
+  "record": "benchmarks/results/gates/004454/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 00:44:53 and construction was stopped at 00:45:17, inside the T+6 box (00:50:53), with nothing landed -- three candidate relations were measured to the last record and none is a contract: the runbook's section numbering is already read by two arms (_runbook_heading_sequence, _runbook_numbering_is_append_only, which carry the 7.524 to 7.527 gap and now bound the 8.x sections this session appends), the rejected ids in a filing being disjoint from the approved one breaks in 3 of 414 decisions (004012, 013036, 023039), and schema_version across the 6252 gate records is deliberately heterogeneous (1, 2 and absent per family) with _a_lane_stamps_the_schema_version_its_round_states already reading consistency against the round; a three-run grandfather set for the disjointness relation would have encoded three defects to buy one weak arm inside a box that had no room left for the arm, its tests and the regenerated index",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮把卷号、驳回与批准不相交、schema_version 三处量到卷末：分别已被两条臂读着、414 份里 3 份不成立、本就按族混写（004454，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/004454/pytest.json",
+  "failed": 0,
+  "files": 618,
+  "passed": 9599
+ },
+ "timed_path_proof": "`git diff --stat` against base 0fe8dd40b lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

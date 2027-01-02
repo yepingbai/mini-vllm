@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "cycle": "045120",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-045120-agent1",
+ "base_sha": "677ff8d97e7a506b8c39a2b7028911c1926154ae",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "045120-p1",
+   "lane": "p1 scheduling / batching / step assembly",
+   "file": "benchmarks/results/gates/045120/lane_p1.json",
+   "perf_index_max": 1.004,
+   "below_bar": true,
+   "single_variable": "none: no source change proposed. Candidate considered and rejected (not a new variable, and all four are host-side within the already-measured 0.3687 ms tail): (a) persistent step-assembly staging buffers -> re-confirmed ceiling <= 1.0040; (b) length-sorted / padded-batch compaction for decode -> gate batch is already uniform (8x128 tokens), so the padded-compute saving it could buy is exactly 0; (c) chunk-size / max_num_batched_tokens tuning -> prefill_512 (512 tokens) already fits un-chunked in one step, so the knob has no effect at gate shapes; (d) admission-splitting or fairness-guard tuning -> waiting queue is empty on all 16 decode steps of b1/b8 and the streak never reaches MAX_CONSECUTIVE_PREFILL_ONLY_STEPS=8."
+  },
+  {
+   "id": "045120-p2",
+   "lane": "p2-attention-kv (read-only pricing, decode only)",
+   "file": "benchmarks/results/gates/045120/lane_p2.json",
+   "perf_index_max": 1.0014,
+   "below_bar": true,
+   "single_variable": "attention.py `_naive_decode` batch==1 branch: compute the block-table -> (flat offset, length) slice geometry once per decode step in `_step_memo(context)` and let all 28 layers take only `flat[offset:offset+length].view(L, H_kv, D)` twice, instead of re-running `_cache_view`'s block-list walk and validation per layer. No dtype, layout, mask, gather or numerics change; the tensor returned is byte-identical."
+  },
+  {
+   "id": "045120-p3",
+   "lane": "p3 Linear / GEMM / prefill fusion",
+   "file": "benchmarks/results/gates/045120/lane_p3.json",
+   "perf_index_max": 1.0147,
+   "below_bar": true,
+   "single_variable": "_panel_plan / _linear plan cache become a function of the row count for the LM head: rows==1 (batch-1 decode and the one-row prefill head) selects 8 column panels, rows==8 keeps the shipped 4. One decision made once per (weight, rows) at load/first call (cache key extended with rows, linear.py:50-65 and :99-120); the panel bmm, the operands, the dtypes and the prefill F.linear fall-through are unchanged."
+  },
+  {
+   "id": "045120-p4",
+   "lane": "memory/residency/allocator (attention.py SDPA K/V operand, mirror staging, allocator churn)",
+   "file": "benchmarks/results/gates/045120/lane_p4.json",
+   "perf_index_max": 1.0,
+   "below_bar": true,
+   "single_variable": "Does the portable SDPA operand (the non-contiguous transpose of a dense mirror row) get copied into a dense buffer before the attention math, or read in place? Measured as an allocation/op census under torch.profiler (profile_memory=True), not as wall clock. Nothing in the repo was changed; this variable decides whether the previous lane item (mirror layout + persistent staging) has any physical content at all."
+  },
+  {
+   "id": "045120-p5",
+   "lane": "p5",
+   "file": "benchmarks/results/gates/045120/lane_p5.json",
+   "perf_index_max": 1.0,
+   "below_bar": true,
+   "single_variable": "Replace the raw greedy reduction with one support-aware reduction: `best, tokens = logits.max(dim=-1)` (same single reduction `argmax` already performs), then, only when `~torch.isfinite(best).any()`, overwrite those rows with the first admissible id from `allowed = ~blocked`, where `blocked[ban_rows, ban_ids] = True` is built exactly as at :226-228 and `allowed` defaults to all-True when `ban_ids is None`; the same token source feeds both greedy sites (`:185` short-circuit and the `torch.where(greedy, ..., samples)` tail at :244). No temperature, ban, top-k/top-p, seed or non-greedy semantics change; for every row with a finite maximum the returned token is bit-identical to today."
+  },
+  {
+   "id": "045120-p6",
+   "lane": "p6",
+   "file": "benchmarks/results/gates/045120/lane_p6.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "One shared helper `_read_doc_page(page)` -> `(text, err)` that opens the page with strict encoding=\"utf-8\" and catches `(OSError, UnicodeDecodeError)` (no errors=\"replace\": a corrupt page must not be read as a page with no links and no decimals), called by A183 and A184 in place of their own open/read/except triple; an unreadable page is recorded, never skipped -- one ERROR `A184-doc-page-unreadable` naming the page and the decode exception, billed once (A184 is the arm that always walks the whole page set; A183 returns early at 17055 when the archive carries no long decimal), and both counts vectors grow a fourth slot [pages, claims/links, missing/unresolved, unreadable] with the two print lines at 32857-32862 gaining the matching clause."
+  },
+  {
+   "id": "045120-p7",
+   "lane": "p7",
+   "file": "benchmarks/results/gates/045120/lane_p7.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "Move the `_rebuild_mirror_row` call out of the reserve loop and into a second loop that runs after every bail-out: loop 1 only assigns rows (`_take_mirror_row`, row_of/row_seq/filled[row]=0) and validates rebuildability with the guard `filled[row] != start and start > 0 and not seq.block_table -> return`, appending `(seq, row, start, end)` to a `pending` ledger; loop 2 walks `pending`, performs each rebuild, then stamps filled/last_use/plan; the commit block follows unchanged. One structural change, one predicate duplicated from _rebuild_mirror_row so the write pass is infallible."
+  },
+  {
+   "id": "045120-p8",
+   "lane": "p8-docs-truth",
+   "file": "benchmarks/results/gates/045120/lane_p8.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "Two prose numerals in README.md only: line 252 '5219 个测试' -> '5246 个测试', and line 284 '502 个 `test_*.py`、5,219 个用例' -> '508 个 `test_*.py`、5,246 个用例'. No code, no tests, no CI file, no benchmark artifact changes; the 5.2k line-count claim at README.md:6 is explicitly DEFERRED (see risk) so this round keeps exactly one variable."
+  }
+ ],
+ "note": "Eight read-only lanes filed their own files. Every throughput lane priced under the 1.092727 single-case product bar -- and two of them closed their own best items by measurement -- so the TL approved the one correctness lane (p7) and no gate was burned."
+}

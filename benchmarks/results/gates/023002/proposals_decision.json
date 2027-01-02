@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "023002",
+  "id": "is-modern-is-a-clock-string",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/023002/no_gate.json",
+ "base_sha": "53c59909",
+ "branch": "bench-dev-improved-023002-agent1",
+ "cycle": "023002",
+ "decision": "rejected",
+ "filed": [
+  "is-modern-is-a-clock-string",
+  "is-modern-is-a-clock-string-w2",
+  "is-modern-is-a-clock-string-w3",
+  "is-modern-is-a-clock-string-w4",
+  "is-modern-is-a-clock-string-w5",
+  "is-modern-is-a-clock-string-w6",
+  "is-modern-is-a-clock-string-w7",
+  "is-modern-is-a-clock-string-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/023002/proposals.json",
+ "run_id": "023002"
+}

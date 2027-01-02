@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-161752-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T16:37:33+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/161752/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：16:17:52 取锁，16:18:21 就把施工提交 `fb909d02d` 落下（盒 16:23:52 内），然后才跑套件。臂钻进臂 666/667 填过的那批精度块的判定：每份比较产物的精度块都落了它跑过的 prompt 数、token 逐字相符的条数与一个布尔 `passed` 标记，而这个标记正是这次运行被认证的依据；相符数少于 prompt 数却判通过，就是给一次漏了 prompt 的运行发了证，全部相符却判失败，就是把一次没漏的拒了，两个计数单看都自洽。实测 72 块，全部相符，0 条破。同族 652-667 已读着轮数、轮号、各轮 case 覆盖、metrics 的 case 键、两侧测量项名、case 比值、相邻轮次顺序、每轮每 case 的正有限取值、样本计数、p50、样本下限、decode 主速率、prefill 速率形状、比较级判定对原因清单、精度计数对记录、记录标记对它自己的 token 列表。这是第 668 条臂 `_a_comparison_accuracy_passes_when_every_case_matched_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（667→668 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 703 文件 11086 用例（上一轮 702/11069 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "161752-p1",
+ "proposals_record": "benchmarks/results/gates/161752/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: each accuracy block files how many prompts it ran, how many matched token for token, and a boolean passed flag, and that flag is the certificate the run is read as having earned. A flag that says passed while the matched count is short of the run count signs off on a run that dropped prompts; a flag that says failed while every prompt matched rejects a run that dropped nothing; and the two counts each read fine alone, so the flag is the only place the disagreement shows. The round lands arm 668, _a_comparison_accuracy_passes_when_every_case_matched_unbound, measured on the archive: 72 comparisons carry an accuracy block, and every block's flag agrees with its own two counts, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and reads the block arms 666 and 667 filled: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, 662 the sample count against the declared minimum, 663 the decode case's primary rate against its decode rate, 664 the prefill case's rate shape, 665 the passed flag against the reason list, 666 the accuracy counts against the entries, 667 each entry's mark against its own tokens, and this one the block's verdict against the counts it files. Arms 610-667 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets, bucket keys, windows, moves, set count, rate series and window count against its run, the comparison's round count, round labels, rounds' case coverage, metrics' case keys, cases' two measure lists, cases' ratios, rounds' rotation, values per round, sample counts, p50, sample floors, decode cases' primary rates, prefill cases' rate shape, the verdict flag, the accuracy counts and the accuracy marks; this one reads the accuracy block's own pass flag against those counts, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "161752",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base bc52dc55f lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:161752-p1",
+ "tl_signoff": "REJECTED"
+}

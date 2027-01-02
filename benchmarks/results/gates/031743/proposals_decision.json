@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "031743-p5",
+    "landed": {
+      "commit": "586c5ae58a5fb85b82fdb4d6ffcf5f702b7135a1",
+      "files": [
+        "benchmarks/ledger/031743.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/031743/no_gate.json",
+        "benchmarks/results/gates/031743/proposals.json",
+        "benchmarks/results/gates/031743/proposals_decision.json",
+        "benchmarks/results/gates/031743/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_flake_run_count.py"
+      ]
+    },
+    "title": "提案的 flake 记录说的是这一轮花了几个整跑来判它"
+  },
+  "approved_proposal": "031743-p5",
+  "base_sha": "edc036df8b8ca9d1150a4878f422b1ce72f9bf12",
+  "branch": "bench-dev-improved-031743-agent1",
+  "cycle": "031743",
+  "decided_at": "2026-12-26T03:20:40+08:00",
+  "filed": [
+    "031743-p1",
+    "031743-p2",
+    "031743-p3",
+    "031743-p4",
+    "031743-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "031743-p1",
+      "reason": "4 份老记录两份名单连顺序都不同（152040/154001/153003 等）"
+    },
+    {
+      "id": "031743-p2",
+      "reason": "33 份老记录一边写 1 或 lane8、另一边写完整 id"
+    },
+    {
+      "id": "031743-p3",
+      "reason": "199 份老记录指向 .orchestrator/proposals/..."
+    },
+    {
+      "id": "031743-p4",
+      "reason": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected"
+    }
+  ],
+  "run_id": "031743",
+  "tl_approval": "APPROVED:031743-p5",
+  "tl_signoff": "REJECTED"
+}

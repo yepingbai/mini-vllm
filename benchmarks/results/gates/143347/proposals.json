@@ -1,0 +1,90 @@
+{
+ "schema_version": 1,
+ "cycle": "143347",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "dispatched_in_one_message": true,
+ "dispatched": 8,
+ "submitted": 1,
+ "admitted": 0,
+ "lanes": [
+  {
+   "id": "143347-r1",
+   "role": "b8-per-segment-bandwidth-census",
+   "perf_index_upper_bound": 1.0,
+   "title": "A per-segment census charges every millisecond of a 105.95 ms b8 step to either bytes or calls: 76.1 ms is weight streaming (gemm 55.71 ms at 31.6 GB/s, lm_head 20.06 ms at 31.0 GB/s) and the sub-wall segments move no bytes",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "143347-r2",
+   "role": "lm_head-m8-alternatives",
+   "perf_index_upper_bound": 1.0,
+   "title": "The 622 MB lm_head is 26% of the step and the shipped 4-panel bmm (24.18 ms, 25.7 GB/s) beats every bit-exact alternative - F.linear 58.3, chunk-2 63.9, chunk-4 60.6, mm(x,W.t()) 65.3 ms, all torch.equal true",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "143347-r3",
+   "role": "elementwise-fusion",
+   "perf_index_upper_bound": 1.026,
+   "title": "197 elementwise calls cost 7.66-8.35 ms, so zeroing them is 1.0834-1.0916 < 1.0927; residual+norm is already fused and norm+RoPE was landed at 1.019-1.026 in 192001",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "143347-r4",
+   "role": "attention-launch-bound",
+   "perf_index_upper_bound": 1.0,
+   "title": "Attention moves 36.93 MB of KV per step in 7.977-8.06 ms = 4.62 GB/s, i.e. launch-bound at 13% of the step; deleting the whole segment is 1.0855",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "143347-r5",
+   "role": "b1-byte-wall-crosscheck",
+   "perf_index_upper_bound": 1.0927,
+   "title": "PROPOSE (refused): the 35.2 GB/s wall is a taskset -c 0-7 artefact - full-affinity streaming is 63.81 GB/s best / 52.45 median - so b8's GEMM is ~51% of wall and 36.9 GB/s would give r_b8 1.0927; but the lane names no construction, r2 timed that whole space and the shipped plan won, and the 17.6-34.7 GB/s spread for one byte class is load",
+   "admissible": true,
+   "filed": true,
+   "approved": false
+  },
+  {
+   "id": "143347-r6",
+   "role": "unattributed-gap-and-thread-parking",
+   "perf_index_upper_bound": 1.0077,
+   "title": "The ring's unattributed gap is 0.771 ms (0.759%), so a free ring is r_b8 1.0077, and parking worker threads is 23.5% worse - refuting r1's 14.52 ms profiler-derived glue",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "143347-r7",
+   "role": "bit-exact-adjudication",
+   "perf_index_upper_bound": 1.0,
+   "title": "RELEASE_STANDARD.md:103-108 admits chunk_N (already shipped) and mm==F.linear, refuses transposed_mm (max|diff| 6.10e-05), and both fusions are equal but priced at nothing",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "143347-r8",
+   "role": "release-state",
+   "perf_index_upper_bound": 1.0,
+   "title": "ledger = registry = dashboard index = 1341, 23 void green squares, both release checks exit 0, 0 changed files; A329 and A327 stay parked",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  }
+ ],
+ "filed": [
+  "143347-r5"
+ ],
+ "approved": null,
+ "record": "benchmarks/results/gates/143347/proposals_decision.json",
+ "note": "Eight lanes, one message, all read-only against f0cc8d3b. Seven closed themselves with a number. The eighth (r5) filed a PROPOSE, the first filing in five rounds: its premise correction is real (the 35.2 GB/s streaming wall the archive has been dividing by is a taskset -c 0-7 artefact, and the gate constrains no affinity) but what it proposed is a target rate rather than a named bit-exact transformation, so the TL refuses it and this record files it as submitted-not-admitted. filed therefore names the one lane that actually filed something, which is what A18 and A220 compare."
+}

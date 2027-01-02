@@ -1,0 +1,123 @@
+{
+ "run_id": "190205",
+ "cycle": "190205",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-190205-agent1",
+ "base_sha": "1c8891af3ee7020d8bd35be54a5ead707abfb02a",
+ "decided_at": "2026-12-12T19:08:06+08:00",
+ "decided_clock": "19:08:06",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 19:05:57（lane6），B1 `0a9d672b` 在 19:09:26 提交：8 份提案全部早于施工，所以这一项写 false。",
+ "decision_precedes_b1_note": "裁决文件落盘 2026-12-12T19:08:06+08:00（mtime 19:08:06），B1 在 19:09:26 提交：裁决确实在施工之前写好，不需要倒填任何时间戳。",
+ "proposals_written_after_decision": [],
+ "proposals_written_after_decision_note": "这一项是空数组，且是如实的：8 份 proposal.json 的 mtime 是 lane1 19:04:07、lane2 19:04:16、lane3 19:04:32、lane4 19:04:55、lane5 19:04:54、lane6 19:05:57、lane7 19:04:37、lane8 19:04:22，全部早于裁决 19:08:06。上一轮（175853）这一项也是空的；再上一轮（170621）不是，因为那边 lane8 的替换 worker 在裁决后又重写了一次。本轮没有替换 worker，所以每一份都是 worker 自己写下的唯一一版。",
+ "decision_conditions_quote_implementation": false,
+ "code_existed_at_decision_time": "被改的三处在 base `1c8891af` 上就有：`scripts/cycle_guard.py:324` 的 `ensure_branch(args.agent, args.run_id)`、`:389` 的 `def ensure_branch(agent, run_id)`、`:410` 的 `\"lock_ttl_min\": 30`，以及 `:188/:192-193` 的 `acquire(ttl_min)` 过期判定与 `:485` 的 `--ttl-min` 默认 30。裁决引用的是这些既有行与 `docs/CYCLE_RUNBOOK.md:59-60` 的既有承诺；B1 之后没有新增任何函数或分支，只把 TTL 作为第三个参数透传进 `ensure_branch`。",
+ "approved": {
+  "id": "190205-lane1-start-receipt-ttl-echo",
+  "lane": "lane1",
+  "why": "APPROVED：缺陷可复现且读的是真实 args——`:410` 的 `\"lock_ttl_min\": 30` 是硬编码，而真正生效的 TTL 在 `:301 acquire(args.ttl_min)`（`:192-193` 用 ttl_min*60 判过期），worker 用 tmp 目录 + monkeypatch 的探针在 ttl_min=45 下复现 receipt 仍写 30；`docs/CYCLE_RUNBOOK.md:59-60` 逐字承诺「start payload 里回显的 lock_ttl_min 就是它」，所以这是文档契约与实现的直接不符，不是风格问题。硬理由：(1) 改动面 1 行、读已解析的 args、不新增分支，默认调用（无 --ttl-min）输出字节级不变，故不惊动任何既有断言；(2) 全仓 grep 确认 `lock_ttl_min` 只出现在 `scripts/cycle_guard.py:410` 与 `docs/CYCLE_RUNBOOK.md:60`，无代码消费者，改成真值不会有下游解析风险；(3) 落在 scripts/ + tests/，不在 timed_path_files 内 ⇒ 按协议不起门禁、perf_index 记占位 1.0，本轮是发布安全/可审计性变量而不是性能变量；(4) 它是 §7.353 K.1 的队列第 1 项、也是上一轮裁决写下的「下一轮第一顺位」，且规模被 worker 自己更正过（owner.json 里根本没有 ttl 字段，不是携带项记的「receipt 与 owner.json 两处/4 行」；既有 7 个 guard 套件基线 39 passed，加新文件是 39->40，不是 39->42）——这种主动缩规模的提案值得落地。批准范围：只改 `:410` 的取值来源 + 新增 `tests/test_cycle_guard_ttl_receipt.py`，其中必须同时含「ttl_min=45 -> 45」与「ttl_min=30 -> 30」两条断言（后者证明没有过度修改）；不许动 acquire 的过期/抢占语义、不许改 argparse 默认值、不许改 owner.json 字段、不许改退出码。操作风险须知（写进本轮 runbook）：本轮锁正由这个脚本持有，B1 提交前必须先跑 8 个 guard 套件全绿并确认 `cmd_release` 路径未受影响——万一脚本语法坏掉，本轮 release 会失败、锁会挂满 30 分钟。",
+  "one_variable": "scripts/cycle_guard.py:410 的 start 收据里 lock_ttl_min 的取值来源：常量 30 -> args.ttl_min（一行）。acquire() 的过期判定、--ttl-min 的默认值 30、owner.json 的字段集合、全部退出码一字节不动；外加一个新测试文件（默认 30 与非默认 45 两条断言）。",
+  "queue_order_note": "队列第 1 位的 lane1（锁 TTL 记录说谎）本轮就批：§7.353 K.1 明写它是「下一轮第一顺位」，§7.353 的裁决 queue_order_note 也写了「排在下一轮第一顺位」——再往后推一次，队列就只是文档装饰。第 2 位 lane3（9 处 linear.py 锚点）与第 3 位 lane7（:301 常量自比较）都是纯散文/测试断言精度，零判别力增量；第 4 位 lane6 的 A73 WARN 地板仍要拿 28 行不可变历史换永久噪声（worker 自己也把原形驳回、改判成 config∧¬provenance，历史 0 命中，但那是 check_evidence.py 里新增一个 arm、要一次接全四个自检臂，工作量与风险都比 lane1 大一个量级）；第 5 位 lane8（A64 absence 语义）是本轮判别力最强的候选（删 G3/G4 从 0 findings 变成 2 条 ERROR、且今天真树 0 findings），但 lane1 只有 1 行实现 + 1 个新测试，先清队头；lane8 排定下一轮第一顺位。"
+ },
+ "filed_clocks": {
+  "lane1": "",
+  "lane2": "",
+  "lane3": "",
+  "lane4": "",
+  "lane5": "",
+  "lane6": "",
+  "lane7": "",
+  "lane8": ""
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1": "0a9d672b7dee91b4a4736631ac2ffbd06b024a99",
+ "b1_clock": "19:09:26",
+ "verdicts": {
+  "lane1": {
+   "lane": "lane1",
+   "proposal_id": "190205-lane1-start-receipt-ttl-echo",
+   "worker_verdict": "BUILD",
+   "verdict": "approved",
+   "reason": "APPROVED：缺陷可复现且读的是真实 args——`:410` 的 `\"lock_ttl_min\": 30` 是硬编码，而真正生效的 TTL 在 `:301 acquire(args.ttl_min)`（`:192-193` 用 ttl_min*60 判过期），worker 用 tmp 目录 + monkeypatch 的探针在 ttl_min=45 下复现 receipt 仍写 30；`docs/CYCLE_RUNBOOK.md:59-60` 逐字承诺「start payload 里回显的 lock_ttl_min 就是它」，所以这是文档契约与实现的直接不符，不是风格问题。硬理由：(1) 改动面 1 行、读已解析的 args、不新增分支，默认调用（无 --ttl-min）输出字节级不变，故不惊动任何既有断言；(2) 全仓 grep 确认 `lock_ttl_min` 只出现在 `scripts/cycle_guard.py:410` 与 `docs/CYCLE_RUNBOOK.md:60`，无代码消费者，改成真值不会有下游解析风险；(3) 落在 scripts/ + tests/，不在 timed_path_files 内 ⇒ 按协议不起门禁、perf_index 记占位 1.0，本轮是发布安全/可审计性变量而不是性能变量；(4) 它是 §7.353 K.1 的队列第 1 项、也是上一轮裁决写下的「下一轮第一顺位」，且规模被 worker 自己更正过（owner.json 里根本没有 ttl 字段，不是携带项记的「receipt 与 owner.json 两处/4 行」；既有 7 个 guard 套件基线 39 passed，加新文件是 39->40，不是 39->42）——这种主动缩规模的提案值得落地。批准范围：只改 `:410` 的取值来源 + 新增 `tests/test_cycle_guard_ttl_receipt.py`，其中必须同时含「ttl_min=45 -> 45」与「ttl_min=30 -> 30」两条断言（后者证明没有过度修改）；不许动 acquire 的过期/抢占语义、不许改 argparse 默认值、不许改 owner.json 字段、不许改退出码。操作风险须知（写进本轮 runbook）：本轮锁正由这个脚本持有，B1 提交前必须先跑 8 个 guard 套件全绿并确认 `cmd_release` 路径未受影响——万一脚本语法坏掉，本轮 release 会失败、锁会挂满 30 分钟。",
+   "filed_clock": ""
+  },
+  "lane2": {
+   "lane": "lane2",
+   "proposal_id": "190205-lane2-decode-block-table-alias-clamp",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER：写穿是真的，而且这次是用真实调用链证明的（int64 调用方 block_tables 的 -1 哨兵被 `clamp_` 从 6 改成 4，int32 对照不变），今天安全只因为 `model_runner.py:470` 与 `:780` 钉死 int32。但落地无路：`mini_vllm/layers/attention.py:343` 在计时 tuple 内 ⇒ gate_required，而纯安全拷贝按构造到不了 perf_index 1.03，唯一零门禁通道 `docs/PROPOSAL_NON_PERF_LANDING.md:3` 仍是 DRAFT；另外 `:343` 在真实 gate 负载上 0/84 次执行（全走 dense-mirror 分支），连判别力都要靠构造。不占本轮名额，队列第 6 位。",
+   "filed_clock": ""
+  },
+  "lane3": {
+   "lane": "lane3",
+   "proposal_id": "190205-lane3-linear-anchor-content-pin",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：问题为真且比队列记得更大——9 处引用 / 6 个文件 / 11 个锚点全部指向错行，真闸是 `linear.py:99`，漂移是 58->81->99，多数陈旧行落在讨论同一机制、同一数字的 docstring 散文上，所以肉眼审不出来。方案（重指 + 一条内容钉测试）也对，pristine 树上 9 failed -> 重指后绿。但它买的是引用完整性，吞吐收益恰为 0，且要动 6 个文件；在本轮「1 行就能清掉队头」的对比下排后。队列第 2 位（lane1 落地后递补为第 1）。",
+   "filed_clock": ""
+  },
+  "lane4": {
+   "lane": "lane4",
+   "proposal_id": "190205-lane4-kv-blocks-sentinel-doc-alignment",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：语义判定被 worker 实测钉死——`0` 与 `-1` 在 `model_runner.py:233` 的 `<= 0` 上逐位同义，池大小是 512（bs64）/1024（bs32），「0 = 按 max_model_len 精确开池」差 16 倍。落点还比队列记的多一类：`config.py:94-95` 的假话、`config.py:86` 的真话错位、`tests/test_engine_e2e.py:405` 的副本，以及 `docs/CYCLE_RUNBOOK.md:7886-7888` 把假话当成「与 :96-98 注释一致」的交叉验证——这句最有害。但全部是注释/文档 + 一个新测试，零运行时数值、零判别力增量，排在 lane8/lane6 之后（队列第 7 位）。",
+   "filed_clock": ""
+  },
+  "lane5": {
+   "lane": "lane5",
+   "proposal_id": "190205-lane5-sampler-support-set-pin",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：小队提交的洞确实已在 HEAD 修好（两处修复 9e436831/1257d591 都是 HEAD 的祖先），worker 独立复核 72 组暴力并列行 + 300 组随机 batch + 4x4096 真实 seeded 抽样 = 0 违规、0 支持集外 token。真缺口只在「没有测试把 top_ks= 传进 Sampler.forward」（grep 0 命中），所以这是补覆盖不是修缺陷；新文件 4 个用例干净，但按优先级排在行为类/判据类之后（队列第 8 位）。",
+   "filed_clock": ""
+  },
+  "lane6": {
+   "lane": "lane6",
+   "proposal_id": "190205-lane6-config-without-provenance",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：worker 把携带项的原形自己驳倒了（给 28 行历史行报 WARN 只让 WARN 从 495 涨到 523、退出码不变、且那 28 行全部早于 provenance 纪元且不可变 ⇒ 纯历史噪声），并给出零噪声替代：`config` 存在而 `provenance` 缺失（写路径 `record_ledger.py:501-502` 的静默 null）。实测 1183 行历史命中 0、仿真新行命中 1、剥离真实行 `130001` 的 provenance 后命中 1，判别力确实从「不可触发」变成「可触发」。但它是 `check_evidence.py` 里新增一个 arm，按它自己列的四个自检臂（reachability / arm-id-emission / counter-wiring / counter-render）必须一次改全，还要同步 counter-arity 与 arm 清单——比 lane1 的 1 行大一个量级，本轮不取；队列第 4 位，下一轮与 lane8 竞争第一顺位。",
+   "filed_clock": ""
+  },
+  "lane7": {
+   "lane": "lane7",
+   "proposal_id": "190205-lane7-kv-mirror-headroom-bytes",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER：判定正确——`tests/test_kv_mirror_budget.py:301` 的 `assert SHIPPED_BUDGET_MB - B8_THRESHOLD_MB == 20 < 35` 只比较两个测试本地常量（AST 里无任何 ModelRunner 引用），对实现零敏感。但 worker 也如实把队列的判断收窄了：279/315/400 三个变异下同一函数的 `:298` 已经先变红，所以它不是文件级盲区，价值是「断言精度 / 防伪绿灯」而非新增覆盖；字节域上界（300MiB - 8*36,700,160B = +20.00MiB = 0.5714 row，要求 0 <= headroom < row）本身算得对。tests-only、零风险，但零新增判别力，队列第 3 位。",
+   "filed_clock": ""
+  },
+  "lane8": {
+   "lane": "lane8",
+   "proposal_id": "190205-lane8-a64-summary-row-absence",
+   "worker_verdict": "BUILD",
+   "verdict": "defer",
+   "reason": "DEFER（不是 REJECT——它是本轮判别力最强的候选，只是排在队头之后）：缺口实测成立，删掉 `docs/RELEASE_STANDARD.md` §1 的 G3/G4 两行后 A64 的 stdt_counts 从 [10,10,0] 掉到 [6,6,0]、findings 仍为 0，静默丢掉 4 条本该校验的发布门槛；同一份文档里缺 §4.4 行有 A103 的 ERROR 兜底（[5,4,1]），缺汇总行没有，不对称成立。方案也对：只加「G3/G4 行存在性」一维、以行标签 `^\\|\\s*G3\\s*\\|` 判存在（不能按值正则判——删掉 G4 后 `CV <= N%` 仍能命中文档别处的散文）、今天真树 0 findings 故升 ERROR 不烧历史、且与 A103 不重复计（删行前后 A103 均为 [5,5,0]）。但它要翻转一条专门钉住当前静默的既有用例（`tests/test_check_evidence_a64_summary_row.py:121`）并把同文件 7 处 `counts == [10,10,0]` 机械改成 12，工作量与「1 行 + 1 个新测试」的 lane1 差一个量级；既然 lane1 是队列第 1 位且必须清掉，lane8 排定下一轮第一顺位（与 lane6 的 config∧¬provenance 竞争，lane8 因零噪声 + 已有三路判别力证据占优）。",
+   "filed_clock": ""
+  }
+ },
+ "verdict_field_note": "verdict 只有 approved / deferred 两种取值；worker 自评的 DEFER 也记 deferred，原始自评保留在 worker_verdict。",
+ "queue_carried": [
+  "1 lane8 的下一层：A64 的 absence 语义（`docs/RELEASE_STANDARD.md` §1 的 G3/G4 行被删除时仍静默 skip——删两行后 stdt_counts 从 [10,10,0] 掉到 [6,6,0]、findings 仍 0；缺 §4.4 行已有 A103 的 ERROR 兜底，缺汇总行没有；必须按行标签 `^\\|\\s*G3\\s*\\|` 判存在，不能按值正则判）——**下一轮第一顺位**",
+  "2 lane6 `config ∧ ¬provenance` arm（历史 1183 行命中 0、仿真新行命中 1、剥离真实行 130001 的 provenance 后命中 1；但要一次接全 reachability / arm-id-emission / counter-wiring / counter-render 四个自检臂并同步 counter-arity）",
+  "3 lane3 9 处 `mini_vllm/layers/linear.py` 锚点（6 个文件 / 11 个 token，真闸 `:99`）+ 一条内容钉测试",
+  "4 lane7 `tests/test_kv_mirror_budget.py:301` 换成字节域 headroom 上界（0 <= 300MiB - 8*ROW_BYTES < ROW_BYTES，ROW_BYTES 36,700,160 B；279/315/400 MiB 变异下新断言失败、旧断言通过；:298 已先变红，故这是断言精度而非新覆盖）",
+  "5 lane4 `mini_vllm/config.py:94-95` 假注释（0 与 -1 逐位同义、池 512/1024 与「精确开池」差 16 倍；:86 真话错位、`tests/test_engine_e2e.py:405` 与 `docs/CYCLE_RUNBOOK.md:7886-7888` 是同一句假话的副本，runbook 那句还把它当交叉验证）",
+  "6 lane2 `mini_vllm/layers/attention.py:343` 别名写穿（int64 时 `.to(torch.long)` 返回 self、`clamp_` 把调用方的 -1 哨兵改成 0，实测 6→4；今天靠 `model_runner.py:470` 钉 int32；要 `PROPOSAL_NON_PERF_LANDING` 定稿才能落地）",
+  "7 lane5 采样器支持集测试钉（洞已在 HEAD 的 9e436831 + 1257d591 修好；剩下把「支持集外质量为 0、种子抽样不越界」从 `Sampler.forward` 层钉住——今天没有任何测试传 `top_ks=`）",
+  "8 新发现（本轮 lane1 施工时顺手看到的文档过期引用，未动）：`docs/CYCLE_RUNBOOK.md:59` 把 `--ttl-min` 默认值引为 `scripts/cycle_guard.py:471`，而 base 上 `:471` 是 `acquire(args.ttl_min)` 那一行、真正的 argparse 默认在 `:485`；与 lane3 的文档锚点同族，一并修"
+ ],
+ "note_process": "本文件引用的裁决在 B1 之前落盘（2026-12-12T19:08:06+08:00 vs B1 19:09:26），8 条提案在其之前落盘（19:04:07–19:05:57）。裁决内容只引用提案原文与 base 上既有的代码行，不引用任何施工后新增的行号。",
+ "census": {
+  "BUILD": 7,
+  "DEFER": 1,
+  "REJECT": 0,
+  "DROP": 0
+ },
+ "notes": "8 份提案全部落盘于 19:04:07–19:05:57，裁决文件落盘时间见 decided_at，故 decision_precedes_b1 为真、proposals_written_after_decision 为空。本轮 census 按 worker 自评记（7 BUILD / 1 DEFER，lane2 自评 DEFER）；TL 只批 1 条，其余 7 条全部 DEFER（无 REJECT/DROP：lane6 的原形已被 worker 自己驳回并改写，lane2/lane5 的技术判断本轮被实测确认或收窄，没有一条是错的假设）。本轮为 no-gate 周期：批准变量的两个文件都不在 timed_path_files 内，perf_index 记占位 1.0，B8 前后同值。"
+}

@@ -1,0 +1,32 @@
+{
+  "run_id": "122756",
+  "agent": "agent1",
+  "base_sha": "01bd2fc0f8732d999d2ce3adf279e94dd600e95b",
+  "proposals": [
+    {
+      "id": "122756-reader-case-readings",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle's per-case readings must be the ones its own gate recorded",
+      "why": "manifest.cases states baseline/candidate per case, but no arm compares them with the comparison artifact the round archived; a snapshot could carry a throughput from another round or swap the two sides",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_case_readings_are_the_gates_own.py"
+      ]
+    },
+    {
+      "id": "122756-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "122756-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

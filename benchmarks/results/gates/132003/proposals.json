@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "台账 937 个相邻 created_at 间隔的分布：中位 624 秒、均值 784 秒、最长 31690 秒，只有 334 个落在 600 秒上下 1 分钟内，10 分钟只是众数不是规则",
+  "id": "ledger-cadence-gap-and-retry-distance",
+  "measured": "938 行（rejected 901/timeout 17/accepted 11/inconclusive 9），跨度 2026-11-30T00:55:53 到 2026-12-08T13:12:14 共 204 小时；间隔 min 235 s、median 624 s、mean 784 s、max 31690 s；桶 <5m 12/5-9m 184/9-11m 330/11-15m 210/15-21m 141/>21m 60；>1800 s 有 23 个，>3600 s 只有 2 个（5073 s 与 31690 s）",
+  "variable": "无（文件记录轮，未构建性能变量）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "24 个时钟小时每小时都有记录，台账证明的是 7×24 运行而非人工时段",
+  "id": "ledger-cadence-gap-and-retry-distance-w2",
+  "measured": "小时桶 32（9 点）到 46（12 点），其余 33-45；9 个日历天每天 78 到 144 行",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "-rN 后缀不是同一轮的重试，而是同名目录在几天前已存在的撞车",
+  "id": "ledger-cadence-gap-and-retry-distance-w3",
+  "measured": "135 个后缀行（-r2 109/-r3 22/-r4 4），135 个父名全部存在，0 个父名自身带后缀",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "父行到后缀行的距离是小时级到天级",
+  "id": "ledger-cadence-gap-and-retry-distance-w4",
+  "measured": "父到后缀 min 86110 s、median 258915 s、max 691026 s（101004 到 101004-r2）",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "11 个 accepted 全挤在前四天，12-03 03:37 之后无接受",
+  "id": "ledger-cadence-gap-and-retry-distance-w5",
+  "measured": "按时间列出 11 个 accepted 的 run id 与时刻；之后 5 天 500 多行全是 rejected/timeout/inconclusive",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "最长中断之后没有补跑记录",
+  "id": "ledger-cadence-gap-and-retry-distance-w6",
+  "measured": "030253（12-04 03:04）到 115004（12-04 11:52）间隔 31690 s，紧接 115004 一轮",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "后缀行的决策以 rejected 为主",
+  "id": "ledger-cadence-gap-and-retry-distance-w7",
+  "measured": "135 个后缀行 132 rejected、3 timeout",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "台账时间戳跨小时不重复，但仅在本样本成立",
+  "id": "ledger-cadence-gap-and-retry-distance-w8",
+  "measured": "938 行落在 938 个不同分钟上",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

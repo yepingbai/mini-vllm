@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "run-id-hhmmss-format",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "90a14a50",
+ "branch": "bench-dev-improved-150156-agent1",
+ "changed_files": [
+  "benchmarks/ledger/150156.json",
+  "benchmarks/results/gates/150156/no_gate.json",
+  "benchmarks/results/gates/150156/pytest.json",
+  "benchmarks/results/gates/150156/proposals_decision.json"
+ ],
+ "cycle": "150156",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "The runbook and the proposal schema both taught a run id the tool never issues: their example payloads print `20261130-113000` (`YYYYMMDD-HHMMSS`), while `cycle_guard.py start` emits a bare 6-digit `HHMMSS` (`resolve_run_id`, time.strftime(\"%H%M%S\"), scripts/cycle_guard.py:354-369) and appends `-r2`/`-r3` when that second's archive is already taken. The run id is not decoration: it is the branch suffix, the `.orchestrator/proposals/<run_id>/` directory, `benchmarks/ledger/<run_id>.json` and `benchmarks/results/gates/<run_id>/`, so a copy-pasted date-style id produces a proposal directory with no ledger row -- the anomaly PROPOSAL_HOST_ADMISSION.md 2.1 already counts. This round rewrites both examples to the format the tool prints and states the format, the `-rN` retry suffix and the four artifacts the id names. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "run-id-hhmmss-format",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "run-id-hhmmss-format",
+  "filed": [
+   "run-id-hhmmss-format",
+   "run-id-hhmmss-format-w2",
+   "run-id-hhmmss-format-w3",
+   "run-id-hhmmss-format-w4",
+   "run-id-hhmmss-format-w5",
+   "run-id-hhmmss-format-w6",
+   "run-id-hhmmss-format-w7",
+   "run-id-hhmmss-format-w8"
+  ],
+  "record": "benchmarks/results/gates/150156/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: The runbook and the proposal schema both taught a run id the tool never issues: their example payloads print `20261130-113000` (`YYYYMMDD-HHMMSS`), while `cycle_guard.py start` emits a bare 6-digit `HHMMSS` (`resolve_run_id`, time.strftime(\"%H%M%S\"), scripts/cycle_guard.py:354-369) and appends `-r2`/`-r3` when that second's archive is already taken. The run id is not decoration: it is the branch suffix, the `.orchestrator/proposals/<run_id>/` directory, `benchmarks/ledger/<run_id>.json` and `benchmarks/results/gates/<run_id>/`, so a copy-pasted date-style id produces a proposal directory with no ledger row -- the anomaly PROPOSAL_HOST_ADMISSION.md 2.1 already counts. This round rewrites both examples to the format the tool prints and states the format, the `-rN` retry suffix and the four artifacts the id names. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/150156/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4489 passed, 1 warning; re-run after the merge to confirm",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 90a14a50..HEAD lists only the ledger row, this gate directory and the two doc files: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,45 @@
+{
+  "cycle": "183001",
+  "kind": "no_gate",
+  "reason": "single variable is the async facade's request-lifecycle bookkeeping; the gate harness drives the synchronous LLMEngine and never constructs AsyncLLMEngine, so perf_index is 1.0000 by construction, below the 1.03 bar",
+  "approved_proposal": "corr-183001",
+  "changed_files": [
+    "README.md",
+    "docs/TEAM_PROTOCOL.md",
+    "mini_vllm/engine/async_engine.py",
+    "tests/test_async_engine.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": {
+    "gate_harness_references": [
+      "benchmarks/bench_gate.py:66 'from mini_vllm import LLMEngine, SamplingParams'; :219 build_engine() returns LLMEngine(...) -- AsyncLLMEngine never imported or constructed",
+      "benchmarks/check_accuracy.py:51 'from mini_vllm import LLMEngine, SamplingParams'; :103 LLMEngine(...) -- same",
+      "scripts/run_gate.py does not import mini_vllm at all (it shells out to the two benchmarks above)",
+      "grep -rn AsyncLLMEngine mini_vllm/ benchmarks/ scripts/ (excluding __pycache__) -> mini_vllm/engine/async_engine.py:41 (definition), mini_vllm/__init__.py:4,14 (re-export), mini_vllm/server/cli.py:84,87 (server only), mini_vllm/server/api_server.py:25,130,154 (server only)"
+    ],
+    "other_mentions_in_tree": [
+      "mini_vllm/server/cli.py:87 is the only production construction site; it is the HTTP server entry point, not the gate"
+    ],
+    "hot_path_files_changed": []
+  },
+  "bite_proof": {
+    "revert_only_the_claim_call": "self._claim(state) -> self._requests[request_id] = state: 2 failed, 15 passed (test_duplicate_live_request_id_is_refused_and_survivor_completes, test_refused_duplicate_queues_nothing_and_keeps_the_incumbent_streaming; both 'Failed: the duplicate request_id was admitted instead of refused')",
+    "revert_the_whole_module_to_base": "git checkout HEAD -- mini_vllm/engine/async_engine.py: 2 failed, 15 passed; repro_duplicate_request_id.py prints fatal? True err=AssertionError(), incumbent HUNG, _seq_to_request == {1: 'dup'}, free blocks 64 -> 63",
+    "with_fix": "459 passed in 13.95 s"
+  },
+  "test_suite": {
+    "result": "459 passed",
+    "duration_s": 13.95
+  },
+  "perf_index": 1.0,
+  "decision": "rejected",
+  "generated_at": "2026-11-30T18:35:00",
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "accuracy_note": "not re-measured: no gate run (gate-inert by import graph)",
+  "passed": false
+}

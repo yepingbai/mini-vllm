@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "032402",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-032402-agent1",
+  "base_sha": "838bf83ead898fbacd6d9c21bc82d4169e506799",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 端到端记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:http-api-end-to-end-integration",
+  "tl_signoff": "SIGNED:032402",
+  "tl_approved": true,
+  "tl_proposal_id": "http-api-end-to-end-integration",
+  "approved_proposal": "http-api-end-to-end-integration",
+  "one_variable": "文档记录：真实 0.6B 上 HTTP/SSE 服务端契约——OpenAI 信封与 /v1/models 别名、单元素批量 tokenize 形状、completion 流式 9 帧与 include_usage 第 10 帧、chat 模板 11 token 与 enable_thinking 15 token、9 类 4xx 同信封且上界 151669、n=2 时 HTTP 计一次 prompt 而引擎计两次、客户端断连即 abort 但 gauge 陈旧到下一次 step",
+  "proposals": 7,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/032402/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/032402/no_gate.json",
+    "benchmarks/results/gates/032402/proposals.json",
+    "benchmarks/results/gates/032402/proposals_decision.json",
+    "benchmarks/results/gates/032402/timed_path_proof.json",
+    "benchmarks/results/gates/032402/pytest.json",
+    "benchmarks/ledger/032402.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/032402/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1050.77s (0:17:30)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.304",
+  "runbook_heading": "HTTP/SSE 服务端端到端：真实 Qwen3-0.6B 上的 OpenAI 兼容信封、流式语法、计费口径与断连语义",
+  "probe_dir": "/data/home/lucasbai/dsh_output/032402/http_api",
+  "note": "release-safety record: no perf lane is open; runbook §7.304 added（HTTP/SSE 服务端端到端，真实 0.6B）。（1）create_app 0.0181 s、引擎热加载 2.311 s、PUBLIC_PATHS 只有 /health。（2）OpenAI 信封齐全；/v1/models/default 可用；绝对路径在路由层 404（get_model 的 model_path 分支不可达）。（3）401 带 WWW-Authenticate 与 invalid_api_key；api_key 空串/首尾空白在构造期 ValueError。（4）completion 流式 8 数据帧 + [DONE]，增量拼接与非流式逐字符相同；include_usage 才有第 10 帧 usage。（5）chat 模板 3→11 token，prompt_tokens 与模板对齐；enable_thinking:false 变 15 token 且不再以 思考 开头。（6）9 类 4xx 同 error 信封；越界 id 上界 151669（tokenizer）而非 151936（embedding）。（7）n=2 时 HTTP 计一次 prompt（5）而引擎计两次（10），/metrics 不能反推账单。（8）客户端断连即 abort（active_requests 归 0、块归还），但 running/free/kv 快照陈旧到下一次 step。（9）AsyncLLMEngine.stats() 缺 preemptions 键。探针落 /data/home/lucasbai/dsh_output/032402/http_api/{http_probe.py,http_probe.json}（42 个观测点）；不产生门禁性能数字（时间仅单次墙钟），本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1050.77s (0:17:30), EXIT=0。"
+}

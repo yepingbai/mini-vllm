@@ -1,0 +1,39 @@
+{
+ "id": "121459-c4",
+ "lane": 4,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "An allocator/reuse lever exists in the per-step Python path: KV pool + mirror sizing (model_runner.py:292,:354), the plan_kv_mirror budget walk (:463-565), or per-step torch.tensor construction (:568-575, :587-598, :645-655) could be removing a measurable share of the step. Static read says no: every large allocation in the lane is load-time, and every per-step allocation is O(batch) bytes, so the whole allocator class is bounded far below the 1.02 index bar.",
+ "single_variable": "none proposed. The one candidate that survives static reading - reusing a preallocated block_tables/input-id staging tensor instead of torch.tensor(...) in _to_device (model_runner.py:568-575) for prepare_block_tables (:587-598) and prepare_inputs (:645-655) - moves <=1.835 MB/step of copy class, already tallied as the whole per-step copy class in gate 155631 (1.835 MB incl. mirror) and measured by lane l4 at 045851 as index 1.019834 for the ENTIRE copy class, i.e. the sub-variable is a strict fraction of a bound that already sits under 1.02.",
+ "files": [
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/utils/loader.py"
+ ],
+ "expected_effect": "0 ms/step and index 1.0000 for the allocator class as scoped (load-time only). Best case if every per-step allocation were hoisted and every COPY it implies became free: <=0.03 ms of a 99.69 ms b8 step = r_b8 1.0003 => index 1.0001. The dominant memory-movement item in the KV path is the b8 mirror append at 2.643 ms/step, which is a write-side store, not an allocation, and is already filed-and-deferred (124836, 045851-l2, 155631): its ceiling is index 1.0162 (archived accounting) / 1.0090 (2.643 ms on the 99.69 ms anchor) - both < 1.02.",
+ "risk": "Zero build risk because nothing is proposed. The honest risk of the lane is a FALSE POSITIVE: proposing a staging-buffer reuse as if it were a new lever would collide with the already-tallied 1.835 MB/step copy class (155631 k4) and with the closed b8 mirror-compaction door, and would spend the round on an arm whose ceiling is a fraction of 1.0198.",
+ "test_plan": "Read-only, no benchmark and no gate run this round (3-minute box). If it were ever built: assert that _to_device returns the SAME storage across two consecutive prepare_inputs calls (data_ptr identity), assert bit-equality of block_tables/input_ids/positions/slot_mapping/context_lens against the current build path for b1 and b8 shapes, and assert no aliasing when the batch shrinks (stale tail must be overwritten or masked by context_lens). Fail-first would be written against the current torch.tensor(...) body. This is recorded as NOT RUN.",
+ "ceiling_estimate": "index < 1.02 by three independent bounds. (1) b1 alloc slot is measured at 54.3 us of a 125.14 ms run = index 1.000424 (115119-c4) and deleting the ENTIRE host main loop gives only index 1.00455, so no Python-side allocation bookkeeping can reach 1.02. (2) scheduler-class constant overhead is 0.03-0.05% (115119-c4); plan_kv_mirror is O(len(seqs)<=8) list/dict work on a shadow copy (model_runner.py:505-508,560-565) plus a max 8-row _release_finished_mirror_rows scan (:405) - strictly smaller than that class. (3) The whole per-step copy class is 1.835 MB (155631 k4) = 1.835 MB / 60 GB/s = 0.031 ms of the 99.69 ms b8 anchor => r_b8 1.0003 => index 1.0001, and the archived whole-copy-class index is 1.019834 even when charged as one lever. Load-time allocations (kv pool torch.empty model_runner.py:292 = 2 x layers x blocks x block_size x kv_heads x head_dim, mirror torch.empty :354 budgeted by _kv_mirror_plan :312-345, loader's param.data.copy_ loader.py:26 with no intermediate tensor) are one-time and contribute 0 ms/step => index 1.0 exactly.",
+ "measurements": [
+  "115119-c4 (quoted, not re-measured): b1 allocation slot 54.3 us / 125.14 ms run = index 1.000424",
+  "115119-c4 (quoted): scheduler constant cost 0.03-0.05% of step",
+  "115119-c4 (quoted): b8 per-step mirror append 2.643 ms",
+  "115119-c4 (quoted): deleting the whole host main loop = index 1.00455",
+  "155631 k4 (quoted): per-step copies 0.918 MB, 1.835 MB with the mirror => <=0.01 ms",
+  "045851 l4 (quoted): whole copy class reproduced at index 1.019834; x.expand allocates 0 bytes",
+  "static: model_runner.py:292 and :354 are the only torch.empty calls on the KV path and both run once inside the runner constructor; _kv_mirror_plan (:312-345) is pure arithmetic over MINI_VLLM_KV_MIRROR_MB, no tensor work",
+  "static: model_runner.py:887-892 preallocates the CUDA-graph input buffers once; the decode path allocates only torch.tensor of <=8 scalar lists (:568-575 called from :598, :655)"
+ ],
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:292 kv_cache = torch.empty(2, layers, blocks, block_size, kv_heads, head_dim) - constructor, once",
+  "mini_vllm/engine/model_runner.py:312-345 _kv_mirror_plan: pure (stride, rows, bytes) arithmetic, no allocation, rows bounded by budget_mb//(stride*per_token)",
+  "mini_vllm/engine/model_runner.py:354 kv_mirror = torch.empty(...) - constructor, once; per-layer views assigned by slicing (:358-366)",
+  "mini_vllm/engine/model_runner.py:473-565 plan_kv_mirror: early-outs at :474,:477,:479,:485, then shadow lists (:505-508) and commit (:560-565); zero tensor allocation inside",
+  "mini_vllm/engine/model_runner.py:568-575 _to_device builds torch.tensor per call; :587-598 prepare_block_tables and :645-655 prepare_inputs are its only decode callers, all <=8 elements",
+  "mini_vllm/engine/model_runner.py:887-892 input_ids/positions/slot_mapping/context_lens/block_tables/outputs allocated once for CUDA-graph capture, not per step (CPU run is eager, capture_cudagraph not entered)",
+  "mini_vllm/utils/loader.py:26 param.data.copy_(loaded_weight) - loads straight into the preallocated parameter, so the loader adds no large temporary peak; the torch.empty in the docstrings (:238,:270,:287,:379) describes the model-initialised garbage, not a second buffer",
+  "mini_vllm/engine/block_manager.py — 231 lines, pure Python block-table bookkeeping (no tensor allocation), budget gate at the pool sizer only"
+ ],
+ "patch_sketch": "None. The only shape that would be written, for the record: a ModelRunner-owned staging buffer set (block_tables, input_ids, positions, slot_mapping, context_lens) sized max_num_seqs x max_num_blocks and reused across steps, with .fill_/-1 padding and a .narrow(0, 0, bs) view handed to the forward, replacing the torch.tensor(...) calls at model_runner.py:570 invoked from :598 and :655. Not proposed: its upper bound is the already-measured 1.0198 whole-copy-class index, and on CPU `.to(device)` is a no-op so the saving is the tensor construction itself, not any copy the run actually pays.",
+ "red_first": "NOT RUN (read-only lane, 3-minute box). A red-first for the above shape would monkeypatch torch.tensor to count calls per decode step and assert it is 0 for the staging path while the current tree reports >=2 (prepare_block_tables + prepare_inputs) - that assertion would pass today, which is exactly the point: the allocation happens, it is simply too small to price.",
+ "transcribed": false
+}

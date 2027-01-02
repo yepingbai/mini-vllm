@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "cycle": "134302",
+  "measured": false,
+  "measured_this_round": false,
+  "b8_tok_s": 78.76,
+  "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+  "timed_path_files": [
+    "benchmarks/bench_gate.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/layers/",
+    "mini_vllm/models/"
+  ],
+  "changed_files_this_cycle": [
+    "benchmarks/ledger/134302.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/134302/no_gate.json",
+    "benchmarks/results/gates/134302/proposals.json",
+    "benchmarks/results/gates/134302/proposals_decision.json",
+    "benchmarks/results/gates/134302/pytest.json",
+    "benchmarks/results/gates/134302/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "scripts/prelease_publish.py",
+    "tests/test_check_evidence_run_tree_sha.py",
+    "tests/test_prelease_publish_run_tree.py"
+  ],
+  "timed_path_intersection": [],
+  "timed_path_check": {
+    "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+    "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302",
+    "bench_gate_forbidden_module_occurrences": {
+      "http": 0,
+      "uvicorn": 0,
+      "api_server": 0,
+      "socket": 0,
+      "starlette": 0,
+      "fastapi": "n/a（本轮未重数；bench_gate.py 的 sha256 与 121851 逐字节相同，那次计数为 0）"
+    },
+    "what_changed_is_not_on_the_timed_path": "本轮源码改动是 `scripts/check_evidence.py`（+212/−1）与 `scripts/prelease_publish.py`（+228/−0）及其两个测试文件：都是离线证据/发布工具，`git diff --name-only 77664d4d..HEAD | grep -c '^mini_vllm/'` = 0。这是连续第四次「mini_vllm/ 零改动」。**注意**：本轮改的正是被 A243 与 A314 自己扫描的工具，所以误报必须实测而不是推理——见 §7.317.E 的 442 与 `problems: []`。",
+    "intersection_is_computed_not_asserted": "本文件的 `timed_path_intersection` 是本轮实际算出来的空集（`changed_files_this_cycle` 与 `timed_path_files` 无交集），不是抄上一轮。A243 会打开本文件检查这个字段：非空交集 + `perf_index=1.0` 会让仓库变红。**但本轮 w8 已实测出它的盲区**（§7.317.G1）：解引用写在 parity 分支里，`perf_index != 1.0` 或 `timed_path_untouched != true` 就绕过。",
+    "listing_is_author_written": "`timed_path_files` 仍由作者手写，仓库内无脚本定义/校验它（`grep -rn timed_path_files scripts/*.py` → 0 命中）。本轮修的 A314 管的是「记录里的 SHA 能不能 checkout」，**不管这份清单是否完整**；w7 另指出这份清单漏了 `mini_vllm/engine/model_runner.py`（KV cache 就在那里建），如实记下。"
+  },
+  "accuracy": {
+    "expected": 12,
+    "passed": null,
+    "note": "本轮未跑 12 条 golden：变量是离线证据扫描器与发布器的字段，不在生成/计时路径上"
+  },
+  "why_no_gate": "本轮是 release-safety 的证据臂修复（运行树 SHA 的写端与读端），没有构建可跑门禁的性能变量；16 条编号性能车道全部关闭，任何 perf_index 都不可能在本轮被真实测出，故记 1.0 并复用 v011 的 B8 中位数。"
+}

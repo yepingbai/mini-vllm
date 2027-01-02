@@ -1,0 +1,52 @@
+{
+ "id": "202905-c5",
+ "lane": "Tokenizer / sampling / request preprocessing",
+ "verdict": "defect",
+ "hypothesis": "Both defects survive on HEAD 7afc1408. (b) A string prompt is encoded twice: api_server.py:735 encodes it only to measure length, then the raw string reaches add_request and llm_engine.py:90 encodes it again; with body.n candidates the engine encodes n times, so cost is (n+1) encodes per request. (a) completion_token_ids is a fresh slice (sequence.py:92-93) per access: measured 2 copies per async decode step (async_engine.py:485,504) plus 3 on the final step (:485,:514,:534), not 3 every step; offline generate() is 1/step + 3 final (llm_engine.py:273,280,284).",
+ "single_variable": "encoded_prompts: one local in create_completion holding tokenizer.encode(p) for string prompts and the original list otherwise; the length guard and jobs both read it, so the engine receives ids and never re-encodes.",
+ "files": [
+  "mini_vllm/server/api_server.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/engine/sequence.py"
+ ],
+ "expected_effect": "perf_index ~1.000: the gate never tokenizes (bench_gate.py:150 submits token ids), so neither defect is gate-visible. Win 3.7 ms per string request at n=1, 29.8 ms at n=8 (1761 tokens), ~0.08% of its ~4.5 s prefill; (a) <=1.8 ms per 1024-token completion.",
+ "risk": "Served ids become the server tokenizer's instead of the engine's. Both load the same path in production (cli.py:105 vs llm_engine.py:46), but create_app accepts any tokenizer; a divergence now changes output (old code silently used the engine's). Keep list-prompt vocab validation keyed on the original type.",
+ "test_plan": "RED test tests/test_api_server_encode_once.py: wrap PreTrainedTokenizerBase.encode with a counter, POST /v1/completions {prompt: str, max_tokens: 2}, assert count == 1. HEAD: 'encoded 2x' (1 failed). n=4: HEAD 5, fixed 1. GREEN on patched copy: 1 passed; test_api_server + empty_prompt + chat_prompt_length_guard = 44 passed.",
+ "ceiling_estimate": "0.00% of perf_index; <=0.08% of a 1741-token prefill; <=0.003% of a 57 ms decode step (itl_p50 56.7-60.5 b1, 98.3-100.4 b8, gates/231304/raw.json).",
+ "measurements": {
+  "encode_ms_1761tok_median": 3.72,
+  "encode_ms_1761tok_min": 3.58,
+  "encode_ms_10tok": 0.026,
+  "encode_calls_n1": 2,
+  "encode_calls_n4": 5,
+  "ids_accesses_16tok": 33,
+  "sites": {"485": 16, "504": 15, "514": 1, "534": 1},
+  "ids_elems_16tok": 288,
+  "offline_calls_2x32tok": 68,
+  "slice_us_L1024": 2.08,
+  "slice_us_L4096": 7.22,
+  "copy_total_ms_per_1024tok": 1.8,
+  "qwen3_special_tokens_noop": true
+ },
+ "evidence": [
+  "mini_vllm/server/api_server.py:735",
+  "mini_vllm/engine/llm_engine.py:90",
+  "mini_vllm/server/api_server.py:898",
+  "mini_vllm/server/cli.py:105",
+  "mini_vllm/engine/llm_engine.py:46",
+  "mini_vllm/engine/sequence.py:92",
+  "mini_vllm/engine/async_engine.py:485",
+  "mini_vllm/engine/async_engine.py:504",
+  "mini_vllm/engine/async_engine.py:514",
+  "mini_vllm/engine/async_engine.py:534",
+  "mini_vllm/engine/llm_engine.py:273",
+  "mini_vllm/engine/llm_engine.py:280",
+  "mini_vllm/engine/llm_engine.py:284",
+  "benchmarks/bench_gate.py:150",
+  "benchmarks/bench_cpu.py:1121"
+ ],
+ "patch_sketch": "After prompt normalization: encoded_prompts = [p if isinstance(p, list) else tokenizer.encode(p) for p in prompts]; loop 'for prompt, encoded in zip(prompts, encoded_prompts)', use 'length = len(encoded)'; jobs enumerate(encoded_prompts). Chat path (api_server.py:898) already passes ids.",
+ "red_first": "tests/test_api_server_encode_once.py::test_string_prompt_encoded_once -- counter on PreTrainedTokenizerBase.encode, POST {'prompt':'w3 w4 w5 w6','max_tokens':2,'temperature':0.0}, assert count==1. HEAD: 1 failed (encoded 2x); patched /tmp copy: 1 passed; 44 existing API tests pass.",
+ "transcribed": false
+}

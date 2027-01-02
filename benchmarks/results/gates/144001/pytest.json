@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "run_id": "144001",
+  "created_at": "2026-11-30T15:23:00+08:00",
+  "command": "python -m pytest -q",
+  "passed": 379,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 9.38,
+  "new_tests_this_cycle": [
+    "tests/test_gate_provenance.py::test_run_gate_records_the_acceptance_function",
+    "tests/test_gate_provenance.py::test_run_gate_records_provenance",
+    "tests/test_gate_provenance.py::test_decide_uses_the_recorded_floor_table",
+    "tests/test_gate_provenance.py::test_record_ledger_carries_kind_config_rounds_model_and_artifact"
+  ],
+  "baseline_before_this_cycle": 375,
+  "per_file": {
+    "tests/test_gate_provenance.py": "4 passed in 0.15 s (new file). Each of the four fails against the pre-patch scripts: the three source pins fail on the missing config/provenance keys, and the round-trip pin fails because the entry had no kind/config/rounds/model/gate_artifact."
+  },
+  "bite_this_cycle": "Reverting scripts/run_gate.py and scripts/record_ledger.py alone (tests kept) fails 3 of the 4 new pins (config keys, provenance, CASE_FLOORS) and the ledger round-trip; the pre-existing gate/ledger/registry suites (65 tests over test_gate_finite_guard.py, test_ledger_g4_structural.py, test_gate_registry.py, test_gate_provenance.py) stay green with the patch.",
+  "warning": "1 warning (starlette TestClient httpx deprecation)"
+}

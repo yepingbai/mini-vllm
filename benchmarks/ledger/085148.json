@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "085148",
+  "created_at": "2026-12-10T08:53:17+0800",
+  "branch": "bench-dev-improved-085148-agent1",
+  "proposal_id": "incremental-detokenizer-stream-parity",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:incremental-detokenizer-stream-parity",
+  "tl_signoff": "SIGNED:085148",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "§7.262 incremental detokenizer text-level boundaries: stream==one-shot decode (5/5 texts, 0 U+FFFD), split 4-byte chars rebuild (𠀀 = 3 tokens), stop freezes in update, min_tokens floor finds first legal match, narrow stream/final inconsistency when min_tokens never reached (cannot retract emitted text), stop_token_ids gated on reason",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/085148/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

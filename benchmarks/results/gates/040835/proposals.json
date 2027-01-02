@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-040835-agent1",
+ "cycle": "040835",
+ "filed_at": "2026-12-25T04:10:45+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T04:10:45+08:00",
+   "id": "040835-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 2,
+    "breaks": 0,
+    "detail": "看板 git 块（branch/head_sha/head_subject）在 check_release_state.py 里 0 次被读；最新一轮的 branch 与 published.final_head 能把它钉住"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "dashboard.json git.{branch,head_sha} -> 最新账本行的 branch 与该轮 pytest.json 的 published.final_head",
+   "title": "看板出处块必须写的是写它的那一轮"
+  },
+  {
+   "filed_at": "2026-12-25T04:10:45+08:00",
+   "id": "040835-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 612,
+    "breaks": 0,
+    "detail": "612 个 pytest.json 的 published.final_head 都是 40 位小写十六进制，只是格式约定，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "published.final_head -> 40 位十六进制",
+   "title": "发布头是完整 40 位 sha"
+  },
+  {
+   "filed_at": "2026-12-25T04:10:45+08:00",
+   "id": "040835-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 11,
+    "breaks": 0,
+    "detail": "11 个版本的 cumulative 单调不减，但与已有版本链臂同族，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "versions[].cumulative -> 单调不减",
+   "title": "版本链 cumulative 单调不减"
+  }
+ ]
+}

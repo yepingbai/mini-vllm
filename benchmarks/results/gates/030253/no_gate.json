@@ -1,0 +1,48 @@
+{
+ "cycle": "030253",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-030253-agent1",
+ "base_sha": "dd294c2",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a ledger row's branch must exist as a local ref",
+ "one_variable": "whether every `bench-dev-improved-*` branch a ledger row names still exists as a local ref -- five tests covering a loose ref, a packed ref, a deleted branch, a row that worked on prerelease and a tree without a git dir, no measurement.",
+ "reason": "whether every `bench-dev-improved-*` branch a ledger row names still exists as a local ref -- five tests covering a loose ref, a packed ref, a deleted branch, a row that worked on prerelease and a tree without a git dir, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "030253-ledger-branch-exists"
+  ],
+  "approved": "030253-ledger-branch-exists",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/030253/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_branch.py",
+  "benchmarks/results/gates/030253/proposals_decision.json",
+  "benchmarks/results/gates/030253/pytest.json",
+  "benchmarks/results/gates/030253/no_gate.json",
+  ".orchestrator/proposals/030253/",
+  "benchmarks/ledger/030253.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/030253/pytest.json",
+  "baseline": 1684,
+  "passed": 1689,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1689 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-030253-agent1 with the branch-existence arm in place (1689 = 1684 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/030253/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round. Every ledger row records the branch it worked on, and the cycle contract's promise to a refused round is that the branch is kept so the work stays reviewable. Nothing re-read that field: A19 reads the landed files, A22 the numbers, the dashboards print the id, A13 opens only the frozen version slots -- so a branch can be deleted, or recorded under a name that never existed, and the archive still tells a reader to fetch something that is not there. This arm resolves each bench-dev-improved-* branch against refs/heads and packed-refs by reading the git dir directly (no subprocess), skips a row that names prerelease as a landing convention, and reports the names no ref carries. Read back after the construction: 455 rows state a branch, 442 name a cycle branch, 441 resolve, 1 does not -- bench-dev-improved-011820-lead, a row that recorded the TL's own adjective as the branch name. Also measured and refused this cycle: every row whose proposals.record names a path resolves to an existing file (0 findings, so that lane would be a guard with nothing to catch), and the version-manifest pairing is already A13's. Honest boundary: a human may legitimately delete a branch, so a miss is advisory, and the arm proves the ref exists, not that it contains the work the row describes. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

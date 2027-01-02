@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "090609-except-order",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "e1ed232f",
+ "branch": "bench-dev-improved-090609-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_except_order.py",
+  "benchmarks/ledger/090609.json",
+  "benchmarks/results/gates/090609/no_gate.json",
+  "benchmarks/results/gates/090609/proposals_decision.json",
+  "benchmarks/results/gates/090609/pytest.json"
+ ],
+ "cycle": "090609",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A303, which reads the handler list of every try in clause order and reports a clause that repeats an earlier type or sits below a broad BaseException/Exception/bare clause, where its recovery code can never run; 666 handlers still match today and no timed path is touched",
+ "one_variable": "except-order",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/090609/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/090609/pytest.json",
+  "baseline": 4335,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A303",
+  "passed": true,
+  "raw": "4349 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat e1ed232f..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

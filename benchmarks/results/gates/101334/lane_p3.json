@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 3,
+ "role": "archive-identity",
+ "proposal_id": "101334-r3",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "A326 (ledger null-draw visibility) landed on cycle 083307's branch but never reached prerelease, and the population it names is still unread.",
+ "evidence": "Lane census: A326 is absent from this base (git show bench-dev-improved-083307-agent1:scripts/check_evidence.py at 12c96d5c carries it); 104 rows name two full 40-hex shas, 29 of those pairs are equal, and 12 publish an index. Re-landing the arm would reproduce the 083307 census exactly.",
+ "perf_index_upper_bound": 0,
+ "why": "Rejected: this is a re-proposal of the previous round's variable on the same population -- cycle 083307 already spent its single variable on A326 and the arm is deliberately left on that branch (runbook 7.504.4). Re-landing it here would spend this round's one variable on a claim the archive has already accepted, and the id A326 is reserved for it.",
+ "files": [
+  "scripts/check_evidence.py"
+ ]
+}

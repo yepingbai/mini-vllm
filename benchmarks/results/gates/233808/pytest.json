@@ -1,0 +1,36 @@
+{
+ "passed": 5370,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "5370 passed, 1 xfailed, 1 warning in 1589.75s (0:26:29)",
+ "summary": "5370 passed, 1 xfailed, 1 warning in 1589.75s (0:26:29)",
+ "command": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider   (cwd = repo root, exit 0)",
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "green": true,
+ "baseline_run": {
+  "when": "the prerelease tree this round branched from (5ce1b477), i.e. the archive as the previous cycle left it. A fresh --collect-only on that tree before this round's new module existed read 5367 cases over 525 test_*.py files, which is also what README.md advertised; the flip side is that the branch tree the previous cycle ran its own suite on read 5370/5371 because 4 of gate 202905's tests never reached prerelease",
+  "raw": "5366 passed, 1 xfailed, 1 warning in 1602 s (quoted from the previous cycle's pytest.json baseline block)",
+  "passed": 5366,
+  "collected": 5367,
+  "failed": 0
+ },
+ "delta_vs_baseline": {
+  "passed": 4,
+  "failed": 0,
+  "explanation": "the 4 new tests in tests/test_prelease_unfrozen_refusal_precedes_freeze.py (a new module: 0 -> 4). Four neighbouring prelease modules changed by one line each -- their unfrozen_bundles stub now takes *a/**k -- with no assertion and no test added, removed or renamed. README.md's two count claims were refreshed in the same round (525 -> 526 test_*.py, 5,367 -> 5,371 用例; the parity table's 5,367 -> 5,371), because adding a module moves both numbers and A119 re-collects them; the edit landed while the suite was running, which only affects A119's WARN arm (its real-README assertions live in tmp_path fixtures), and the archive-reading tests were re-run against the final tree afterwards."
+ },
+ "marker_note": "run with benchmarks/results/gates/233808/in_flight.json live (the repository's own A15 sentinel), which check_evidence.py honours exactly while no ledger row claims the cycle: the unfinished directory is skipped as WARN A15-inflight-skip rather than judged. The marker carries no pid on purpose -- a self-stamped pid reads stale as soon as the writer exits -- so only its created_at age against ttl_s=7200 governs. It is deleted in the commit that records the row.",
+ "published": {
+  "final_head": "95d878f48356651a5e65ab0c2dd8572c8bc4a62c",
+  "final_tree": "f560bd64e0e5f8386d73f8a76542548c4e0c33bf",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-233808-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "075219-p1",
+  "title": "第 652 条臂：门禁比较产物声明的轮数必须等于它列出的轮数（075219，只读）"
+ },
+ "approved_proposal": "075219-p1",
+ "base_sha": "27654d38cb73ec95c6a66a4a5d689b2cd839757d",
+ "branch": "bench-dev-improved-075219-agent1",
+ "cycle": "075219",
+ "decided_at": "2026-12-31T08:09:35+08:00",
+ "filed": [
+  "075219-p1"
+ ],
+ "landed": {
+  "commit": "309262189",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_round_count.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

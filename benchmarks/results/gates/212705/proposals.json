@@ -1,0 +1,32 @@
+{
+ "run_id": "212705",
+ "agent": "agent1",
+ "base_sha": "d24f5e71b663e9a468029358d9a1ba7edf7cf2d0",
+ "proposals": [
+  {
+   "id": "212705-reader-gate-load-average",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the load average a gate files must be a reading the machine can produce",
+   "why": "comparison.json records the three load-average windows the round ran under and no reader in check_release_state.py touches the field, so a gate can file a negative or two-window reading and claim a machine state the round cannot have seen",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_load_average_is_a_reading_the_machine_can_have.py"
+   ]
+  },
+  {
+   "id": "212705-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "212705-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

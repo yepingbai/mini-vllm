@@ -42,6 +42,12 @@ def _coerce(key: str, value: str):
         number = float(value)
     except ValueError:
         return value
+    # ``float`` happily parses "nan"/"inf"/"-inf" and every downstream consumer
+    # then lies: truthiness guards keep a NaN row, and ``max`` returns NaN only
+    # when NaN happens to be *first*, so the published conclusion depends on row
+    # order.  Refuse here, at the single point every cell passes through.
+    if not math.isfinite(number):
+        raise ValueError(f"{key}: non-finite value {value!r}")
     return number
 
 
@@ -62,6 +68,21 @@ def load_hw(path: Path = RESULTS_DIR / "hw.json") -> dict:
 
 def load_env(path: Path = RESULTS_DIR / "env.json") -> dict:
     return json.loads(path.read_text()) if path.exists() else {}
+
+
+#: Files ``bench_cpu.py`` must have written before RESULTS.md may be published.
+#: Every tier (``smoke``/``core``/``full``) begins with S0, which writes
+#: ``hw.json``, and every run writes ``env.json`` before its first scenario, so a
+#: missing file means the run was truncated or never probed the box — not that
+#: the numbers are optional.  ``load_hw``/``load_env`` stay tolerant so the
+#: render helper can still be unit-tested against partial dicts; the refusal
+#: lives here, at the one place that publishes.
+REQUIRED_PROVENANCE = ("hw.json", "env.json")
+
+
+def missing_provenance(results: Path) -> list[str]:
+    """Required harness files absent from ``results`` (empty list when ok)."""
+    return [name for name in REQUIRED_PROVENANCE if not (results / name).is_file()]
 
 
 def load_raw_dir(path: Path = RESULTS_DIR / "raw") -> list[dict]:
@@ -337,6 +358,24 @@ def utilization(measured: float | None, ceiling: float | None) -> float | None:
     return round(measured / ceiling, 3)
 
 
+def _decode_gb(bounds: dict) -> float:
+    """Bytes one decode step must read, in GB -- the divisor of the ceiling.
+
+    ``roofline_bounds`` divides by weights *plus* the KV read of
+    ``context_len`` tokens (:341).  Quoting only ``weight_gb`` next to the
+    resulting ceiling makes the printed formula disagree with the printed
+    number (68.1 / 2.384 = 28.6 tok/s, while the real divisor 2.421 GB gives
+    the published 28.1), so both sites that print the ceiling now print the
+    divisor that produced it.
+    """
+    return bounds["decode_bytes_per_step"] / 1e9
+
+
+def _kv_gb(bounds: dict) -> float:
+    """The KV part of that divisor, in GB (0.0 when no KV term is used)."""
+    return (bounds["decode_bytes_per_step"] - bounds["weight_bytes"]) / 1e9
+
+
 # --------------------------------------------------------------------------- #
 # Report
 # --------------------------------------------------------------------------- #
@@ -379,6 +418,117 @@ def _by(rows: list[dict], scenario: str) -> list[dict]:
 def _slo_goodput(rows: list[dict], itl_limit_ms: float = 50.0) -> list[dict]:
     """Rows whose ITL p99 still meets the interactive budget."""
     return [r for r in rows if r.get("itl_p99_ms") is not None and r["itl_p99_ms"] <= itl_limit_ms]
+
+
+#: Under-delivery note for a recommendation whose numbers this run cannot back.
+UNVERIFIED = "未验证：{reason}；本轮不把该结论当作实测发现"
+
+
+def measured_findings(rows: list[dict], hw: dict | None = None, env: dict | None = None) -> dict[str, str]:
+    """The recommendation-table symptoms, with every number read off *this* run.
+
+    The first revision of the table hard-coded the numbers of one particular
+    run ("MFU only single-digit percent", "32 threads 20-40% slower", "TTFT
+    rises to 37 s", "L_in=2048 takes 4 s", "on/off differ by only 1%").  Those
+    sentences stayed true only by coincidence: re-running on different hardware
+    or with a tuned engine left the prose asserting measurements the fresh
+    ledger contradicts, while ``prelease_publish.py --check`` compared bytes
+    against an equally stale render and reported success.  Each symptom below
+    is therefore *computed* from the rows being published; when the rows a
+    sentence cites are absent the sentence degrades to an explicit
+    :data:`UNVERIFIED` note instead of a fabricated measurement.
+    """
+    hw = hw or {}
+    env = env or {}
+    model = env.get("model") or {}
+    params_est = int(model.get("params_est") or 0)
+    fp32 = float(hw.get("matmul_gflops_fp32") or 0.0)
+    ok = [r for r in rows if str(r.get("status")) == "ok"]
+    found: dict[str, str] = {}
+
+    def mfu_of(row_: dict):
+        if not (params_est and fp32 and row_.get("out_tok_s")):
+            return None
+        return 2 * params_est * row_["out_tok_s"] / 1e9 / fp32
+
+    # ---- R1: MFU / single-stream ITL ------------------------------------
+    mfus = [
+        m
+        for m in (mfu_of(r) for r in ok if scenario_id(r.get("scenario")) in ("S2", "S8"))
+        if m is not None
+    ]
+    itls = [
+        r["itl_p50_ms"]
+        for r in ok
+        if (r.get("batch") or 0) == 1 and r.get("itl_p50_ms") is not None
+    ]
+    if mfus and itls:
+        found["R1"] = (
+            f"最忙配置 MFU 只有 **{max(mfus) * 100:.1f}%**、单流 ITL p50 为 "
+            f"**{_num(min(itls), 0)} ms**（均为本轮实测），说明每步有大量与 batch 无关的固定开销"
+        )
+    else:
+        found["R1"] = UNVERIFIED.format(reason="本轮缺少可算 MFU 的 S2/S8 吞吐行或单流 ITL")
+
+    # ---- R2: 32-thread oversubscription ---------------------------------
+    s1 = [r for r in ok if scenario_id(r.get("scenario")) == "S1" and r.get("out_tok_s")]
+    slowdowns = []
+    for batch in sorted({r.get("batch") for r in s1 if r.get("batch")}):
+        wide = [r["out_tok_s"] for r in s1 if r.get("batch") == batch and r.get("threads") == 32]
+        base = [r["out_tok_s"] for r in s1 if r.get("batch") == batch and r.get("threads") in (8, 16)]
+        if wide and base and max(base) > 0:
+            slowdowns.append(1.0 - wide[0] / max(base))
+    util = [r["cpu_util"] for r in s1 if r.get("threads") == 32 and r.get("cpu_util") is not None]
+    if slowdowns:
+        worst = max(slowdowns)
+        cpu = f"，CPU 利用率最高 {max(util):.2f}" if util else ""
+        if worst >= 0:
+            found["R2"] = f"32 线程比 8/16 线程慢 **{worst * 100:.0f}%**（S1 最差批，本轮实测{cpu}）"
+        else:
+            found["R2"] = (
+                f"32 线程比 8/16 线程**不慢反快 {-worst * 100:.0f}%**（S1 最差批，本轮实测{cpu}），"
+                "超订不是本轮瓶颈，R2 应降级"
+            )
+    else:
+        found["R2"] = UNVERIFIED.format(reason="S1 缺少同批 T=32 与 T=8/16 的吞吐行")
+
+    # ---- R3: KV capacity ceiling ----------------------------------------
+    s8 = [r for r in ok if scenario_id(r.get("scenario")) == "S8" and r.get("out_tok_s")]
+    full = sorted(
+        (r for r in s8 if (r.get("kv_usage_peak") or 0.0) >= 0.99),
+        key=lambda r: r.get("batch") or 0,
+    )
+    if full:
+        first = full[0]
+        tail = max(s8, key=lambda r: r.get("batch") or 0)
+        peak_tok = max(r["out_tok_s"] for r in s8)
+        kv_cap = (env.get("extra") or {}).get("kvcache") or {}
+        blocks = f"在 {kv_cap['num_blocks']} 块 KV 下" if kv_cap.get("num_blocks") else ""
+        drop = (
+            f"，吞吐从 {_num(peak_tok, 0)} tok/s 掉到 {_num(tail['out_tok_s'], 0)} tok/s（抢占 + 重算）"
+            if tail["out_tok_s"] < peak_tok
+            else ""
+        )
+        found["R3"] = (
+            f"S8 {blocks}并发 {first.get('batch')} 就把 KV 池打满（`kv_usage=1.0`），"
+            f"并发 {tail.get('batch')} 时 TTFT 涨到 {_num((tail.get('ttft_p50_ms') or 0.0) / 1000.0, 1)} s"
+            f"{drop}（本轮实测）"
+        )
+    else:
+        found["R3"] = UNVERIFIED.format(reason="本轮 S8 没有 `kv_usage_peak` 打满的行")
+
+    # ---- R5: prefill TTFT ------------------------------------------------
+    s3 = [r for r in ok if scenario_id(r.get("scenario")) == "S3"]
+    ttft = {r.get("prompt_len"): r.get("ttft_p50_ms") for r in s3 if r.get("ttft_p50_ms") is not None}
+    long_ms, short_ms = ttft.get(2048), ttft.get(128)
+    if long_ms is not None and short_ms is not None:
+        found["R5"] = (
+            f"prefill 的 TTFT 随输入长度上升（S3 本轮实测：L_in=128 → "
+            f"{_num(short_ms / 1000.0, 2)} s，L_in=2048 → {_num(long_ms / 1000.0, 2)} s）"
+        )
+    else:
+        found["R5"] = UNVERIFIED.format(reason="S3 缺少 L_in=128 与 L_in=2048 的 TTFT")
+    return found
 
 
 def render_report(
@@ -462,13 +612,15 @@ def render_report(
         add(
             f"- **单流实测 vs roofline**：`{_num(single_stream['out_tok_s'])}` / "
             f"`{_num(single_ceiling)} tok/s`（{bounds['read_gbs']:g} GB/s ÷ "
-            f"{bounds['weight_gb']:.2f} GB 权重），达到 **"
+            f"{_decode_gb(bounds):.2f} GB 每步读取 = {bounds['weight_gb']:.2f} GB 权重 + "
+            f"{_kv_gb(bounds):.2f} GB KV），达到 **"
             f"{utilization(single_stream['out_tok_s'], single_ceiling) * 100:.0f}%**"
         )
     elif single_ceiling:
         add(
             f"- **单流 roofline 上界**：`{_num(single_ceiling)} tok/s`"
-            f"（{bounds['read_gbs']:g} GB/s ÷ {bounds['weight_gb']:.2f} GB 权重）"
+            f"（{bounds['read_gbs']:g} GB/s ÷ {_decode_gb(bounds):.2f} GB 每步读取 = "
+            f"{bounds['weight_gb']:.2f} GB 权重 + {_kv_gb(bounds):.2f} GB KV）"
         )
     if peak and peak_bounds and peak_bounds["decode_tok_s"]:
         add(
@@ -480,7 +632,23 @@ def render_report(
         )
     best_itl = [r for r in ok if r.get("batch") == 1 and r.get("itl_p50_ms")]
     if best_itl:
-        add(f"- **单流 ITL p50**：`{_num(best_itl[0]['itl_p50_ms'], 2)} ms`（每 token 最快）")
+        # The bullet says 最快, so it must be the minimum of the rows it names,
+        # not the first one in summary.csv order: the first row is an accident of
+        # which scenarios ran and in what order, and reading it as the extreme
+        # overstated the headline (62.37 ms vs the true 56.37 ms) on the very
+        # page whose R1 detail derives min(itls) -- the artifact contradicted
+        # itself.  min() over the same filtered list is order-invariant.
+        fastest = min(best_itl, key=lambda r: r["itl_p50_ms"])
+        # Name the row the number came from.  The bullet said 最快 but not 哪一行,
+        # so the one value the page leads with had no cell a reader could check it
+        # against: the S3 table (the scenario that wins) carried no ITL column,
+        # and the fastest B=1 cell visible anywhere was S1/T16's 59.38 ms -- 5.1%
+        # away from the headline.  The column is added above; this names the row.
+        add(
+            f"- **单流 ITL p50**：`{_num(fastest['itl_p50_ms'], 2)} ms`"
+            f"（{fastest.get('scenario')} / L={fastest.get('prompt_len')} / "
+            f"{fastest.get('threads')} 线程，每 token 最快）"
+        )
     s6_on = next((r for r in ok if str(r.get("scenario")) == "S6on"), None)
     s6_off = next((r for r in ok if str(r.get("scenario")) == "S6off"), None)
     if s6_on and s6_off and s6_on.get("ttft_p50_ms") and s6_off.get("ttft_p50_ms"):
@@ -556,7 +724,8 @@ def render_report(
             )
             add("")
         add(
-            f"按 {bounds['weight_gb']:.2f} GB 权重、{bounds['read_gbs']:g} GB/s 读带宽估算，"
+            f"按每步读取 {_decode_gb(bounds):.2f} GB（{bounds['weight_gb']:.2f} GB 权重 + "
+            f"{_kv_gb(bounds):.2f} GB 的 KV 读取）、{bounds['read_gbs']:g} GB/s 读带宽估算，"
             f"单流 decode 的理论上界约 **{_num(single_ceiling)} tok/s**"
             f"（prefill 上界约 {_num(bounds['prefill_tok_s'], 0)} tok/s）。"
             f"每 token KV 读取约 {kv_bytes_per_token / 1024:.0f} KB。"
@@ -603,8 +772,8 @@ def render_report(
         section("S3 输入长度扫描（prefill）")
         add("")
         add(_table(s3, [("L_in", "prompt_len"), ("TTFT p50 (ms)", "ttft_p50_ms"),
-                        ("E2E p50 (ms)", "e2e_p50_ms"), ("总 tok/s", "total_tok_s"),
-                        ("输出 tok/s", "out_tok_s")]))
+                        ("ITL p50 (ms)", "itl_p50_ms"), ("E2E p50 (ms)", "e2e_p50_ms"),
+                        ("总 tok/s", "total_tok_s"), ("输出 tok/s", "out_tok_s")]))
         add("")
         add("![输入长度扫描](figs/s3_prompt.svg)")
         add("")
@@ -681,9 +850,18 @@ def render_report(
         def total(items, key):
             return sum(float(s.get(key) or 0.0) for s in items)
 
-        section("分层耗时（S10：每 step 拆解）")
+        # S10 is defined in BENCHMARK.md as "reuse the steps S2 wrote to disk", but
+        # load_raw_dir pools every ``{"type":"steps"}`` record from raw/*.jsonl, i.e.
+        # S1/S2/S3/S6/S8 alike -- the published table counts 40 prefill + 1,146
+        # decode steps, which is far more than S2 (5 points x 16 tokens = 80 decode
+        # steps) can produce.  Name the real scope in the label instead of implying
+        # the table is an S2-only view; the counts themselves are printed below.
+        section("分层耗时（S10：每 step 拆解，数据来自 raw/ 全部 run 的 steps）")
         add("")
-        add("| 阶段 | prefill 步数 | decode 步数 | prefill 占比 | decode 占比 |")
+        # The header must describe the cells the loop actually writes: columns 2-3 are
+        # shared-of-step-time percentages and 4-5 are the accumulated milliseconds, so
+        # the step counts belong in the label, not in a column of their own.
+        add("| 阶段 | prefill 占比 | decode 占比 | prefill 耗时 | decode 耗时 |")
         add("| --- | --- | --- | --- | --- |")
         for key, label in (("schedule_ms", "调度 schedule"), ("forward_ms", "前向 forward"),
                            ("postprocess_ms", "后处理 postprocess")):
@@ -694,7 +872,7 @@ def render_report(
                 f"{de / de_all * 100 if de_all else 0:.1f}% | "
                 f"{_num(pf, 0)} ms | {_num(de, 0)} ms |"
             )
-        add(f"| **合计** | {len(prefill)} | {len(decode)} | "
+        add(f"| **合计（{len(prefill)} / {len(decode)} 步）** | 100.0% | 100.0% | "
             f"{_num(total(prefill, 'step_ms'), 0)} ms | {_num(total(decode, 'step_ms'), 0)} ms |")
         add("")
 
@@ -801,7 +979,8 @@ def render_report(
             f"{_num(s6_on['ttft_p50_ms'], 0)} ms（{speedup:.1f}×），"
             f"KV 占用 {_cell(s6_off.get('kv_usage_peak'))} → {_cell(s6_on.get('kv_usage_peak'))}。"
             "但命中前提是「该前缀已经 prefill 过」——同一批里 4 个完全相同的 prompt "
-            "同时调度时命中率为 0（实测 on/off 的 TTFT 只差 1%），因为谁都没先算完"
+            "同时调度时命中率为 0（未验证：本轮没有同批重复 prompt 的 on/off 对照，"
+            f"上面的 {speedup:.1f}× 是预热后的），因为谁都没先算完"
         )
         r4_action = (
             "批内前缀共享：同一 prefill step 里相同前缀的请求只算一次，其余等待/挂靠；"
@@ -813,11 +992,11 @@ def render_report(
         r4_action = "补跑 S6 后再评估前缀缓存的收益"
         r4_gain = "待测"
 
+    symptoms = measured_findings(ok, hw, env)
     rows_rec = [
         (
             "R1",
-            "MFU 只有个位数百分比、单流 ITL 近 200 ms，而同线程下 B=2 的**每步耗时反而下降**："
-            "说明每步有大量与 batch 无关的固定开销",
+            symptoms["R1"],
             "重写 `_naive_decode`：把每层、每请求的 `_gather_cached` 合成一次 `index_select`，"
             "或直接按 block 视图构造 SDPA 的 mask，不再物理拼接 KV",
             "decode 2–4×（预期最大的一笔）",
@@ -825,24 +1004,29 @@ def render_report(
         ),
         (
             "R2",
-            "32 线程比 8/16 线程慢 20–40%（S1），CPU 利用率只有 0.46",
+            symptoms["R2"],
             "默认线程数按物理核（16）而不是逻辑核（32）设置，并在 README/CLI 帮助里写明",
             "1.2–1.4×（免超订）",
             "重跑 S1，比较 T=8/16/32 的 out_tok_s",
         ),
         (
             "R3",
-            "S8 在 128 块 KV（4096 token）下并发 8 就 `kv_usage=1.0`，并发 32 时 TTFT 涨到 37 s、"
-            "吞吐从 23 tok/s 掉到 13 tok/s（抢占 + 重算）",
+            symptoms["R3"],
             "`num_kvcache_blocks` 按可用内存自动推导，启动日志打印 token 容量；"
             "抢占时优先换出而不是整段重算",
-            "消除抢占抖动；容量翻 4× 只需多 ~3.5 GB 内存",
+            # Arithmetic, not a guess: one KV token is 2 * 28 layers * 8 kv heads *
+            # 128 head_dim * 4 B = 229,376 B, a 32-token block is 7,340,032 B = 7.34 MB,
+            # and the S8 pool the sentence describes is 128 blocks = 0.94 GB.  Going 4x
+            # means three more pools, i.e. 3 * 0.94 = 2.82 GB extra (3.76 GB total) --
+            # the old "~3.5 GB" was neither the total nor the increment.
+            "消除抢占抖动；容量翻 4× 只需多 ~2.8 GB 内存"
+            "（每 32 token 块 7.34 MB，128 块 ≈ 0.94 GB，再买 3 池 = 2.82 GB）",
             "重跑 S8，看 preemptions 是否归零、out_tok_s 是否单调上升",
         ),
         ("R4", r4_evidence, r4_action, r4_gain, "重跑 S6，比较 S6on/S6off 的 ttft_p50_ms 与 kv_usage"),
         (
             "R5",
-            "prefill 吞吐只有 roofline 的个位数百分比（S3：L_in=2048 要 4 s，L_in=128 也要 0.35 s）",
+            symptoms["R5"],
             "prefill 复用 decode 的 block 视图，去掉逐层 gather；长 prompt 下开 `torch.compile`"
             "（CPU 上只编译线性层与 SDPA）",
             "prefill 1.5–2×",
@@ -870,9 +1054,19 @@ def render_report(
     add("- 未做多次跨进程重复；同机其它负载会影响离散度，报告中位数。")
     add("- 每点重复次数见 `env.json` 的 `extra.reps`（core 档 2 次，取中位数）；"
         "S6/S7 是 1 次，因为比较的是同机两组配置的比值。")
-    add("- S6 在测量前先跑一个**完整的同前缀请求**（预热计入 setup，不计入指标），"
-        "否则同批 4 个相同 prompt 谁都没先算完，前缀缓存必然全是 miss——"
-        "这正是第一次跑 S6 时 on/off 只差 1% 的原因。")
+    if s6_on and s6_off and s6_on.get("ttft_p50_ms") and s6_off.get("ttft_p50_ms"):
+        speedup = s6_off["ttft_p50_ms"] / s6_on["ttft_p50_ms"]
+        s6_note = (
+            "否则同批 4 个相同 prompt 谁都没先算完，前缀缓存必然全是 miss——"
+            f"本轮 S6（预热后）on/off TTFT 为 {speedup:.1f}×；"
+            "同批重复 prompt 的命中率本轮未验证。"
+        )
+    else:
+        s6_note = (
+            "否则同批 4 个相同 prompt 谁都没先算完，前缀缓存必然全是 miss"
+            "（未验证：本轮缺 S6on/S6off 的 TTFT）。"
+        )
+    add("- S6 在测量前先跑一个**完整的同前缀请求**（预热计入 setup，不计入指标），" + s6_note)
     add("- `core` 档不含 S4（输出长度）、S5（dtype）、S7（chunk 预算）：S5 在本机会因为"
         "无原生 BF16 而退化成衡量模拟层，已改为自动跳过；S4/S7 需要 `full` 档。")
     add("- 本机为单 socket 单 NUMA，没有跨 NUMA 访存；换双路机器数字不可直接比。")
@@ -940,9 +1134,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     results = Path(args.results)
-    rows = load_summary(results / "summary.csv")
+    try:
+        rows = load_summary(results / "summary.csv")
+    except ValueError as exc:
+        # Fail closed *before* build_figures(): a refused run must leave the
+        # previous RESULTS.md/figs untouched rather than half-rewritten.
+        raise SystemExit(f"refusing to build {results}: {exc}") from None
     if not rows:
         raise SystemExit(f"no results found at {results / 'summary.csv'}; run bench_cpu.py first")
+    # Refuse *before* build_figures() and before RESULTS.md is opened, so a
+    # refused run leaves the previous report and figs byte-identical.  Passing
+    # an empty dict through instead is what used to publish a report that
+    # asserted the hardware probe never ran (hw.json missing) or that the model
+    # weighs "0.00 GB" at "0.0%" MFU (env.json missing) — both as facts, exit 0.
+    missing = missing_provenance(results)
+    if missing:
+        raise SystemExit(
+            f"refusing to build {results}: missing {', '.join(missing)}. "
+            "Every tier of bench_cpu.py starts with S0, so these describe the run, "
+            "not optional decoration: without hw.json the roofline table and the "
+            "whole MFU section vanish while the report claims the probe never ran; "
+            "without env.json the model geometry is empty and the report prints "
+            "'0.00 GB' weights, '0 KB' KV per token and 0.0% MFU as measurements. "
+            "Re-run bench_cpu.py (smoke/core/full all regenerate both files)."
+        )
     hw = load_hw(results / "hw.json")
     env = load_env(results / "env.json")
     steps = load_raw_dir(results / "raw")

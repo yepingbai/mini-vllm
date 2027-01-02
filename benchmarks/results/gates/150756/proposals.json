@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-150756-agent1",
+  "cycle": "150756",
+  "filed_at": "2026-12-25T15:08:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T15:08:00+08:00",
+      "id": "150756-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 438,
+        "breaks": 0,
+        "detail": "438 条把 binds/breaks 都写成整数的提案里没有一条的 breaks 超过 binds、也没有负数，0 破；但这条关系已由 _proposal_measurement_counts_its_own_binding_unbound（22544 行）读着，且它更严（还要求 binds 必须为正），本轮施工后才发现，故撤回"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals[].measured 的 breaks -> 同一处的 binds",
+      "title": "量测的破数不得超过它绑定的样本数"
+    },
+    {
+      "filed_at": "2026-12-25T15:08:00+08:00",
+      "id": "150756-p2",
+      "lane": "verification",
+      "measured": {
+        "binds": 383,
+        "breaks": 0,
+        "detail": "383 处 transcribed 全是 bool，0 破；与 p1 同属字段形状族，一轮只动一个变量"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 transcribed -> 是否为 bool",
+      "title": "transcribed 必须是布尔值"
+    },
+    {
+      "filed_at": "2026-12-25T15:08:00+08:00",
+      "id": "150756-p3",
+      "lane": "verification",
+      "measured": {
+        "binds": 448,
+        "breaks": 448,
+        "detail": "239 份写了 deferred_findings 的记录共 448 项待判：424 项不是字符串（214357 起改成对象），余下字符串项里 24 项引的轮次号在 benchmarks/ledger 里没有对应行，历史形状与引用都不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 deferred_findings -> 条目类型与其中的轮次号",
+      "title": "deferred_findings 的每一项都必须是字符串且指向存在的轮次"
+    },
+    {
+      "filed_at": "2026-12-25T15:08:00+08:00",
+      "id": "150756-p4",
+      "lane": "verification",
+      "measured": {
+        "binds": 319,
+        "breaks": 6,
+        "detail": "319 处 ceiling_estimate 里 313 处是字符串，3 处对象、2 处浮点、1 处整数，形状不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 ceiling_estimate -> 是否为 str",
+      "title": "ceiling_estimate 必须是字符串"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "cycle": "153001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-153001-agent1",
+  "base_sha": "fc35a98",
+  "approved_proposal": "meth-152001 (carried from the 152001 methodology lane, re-verified and extended this cycle): benchmarks/make_trend.py must re-derive \"accepted\" with the canonical predicate instead of reading the ledger row's own decision string",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in how PERF_TREND.md derives its verdict: which field decides whether a cycle counts as accepted. A ledger row is a claim -- record_ledger.py copies the gate's own passed flag into gates.G3_performance, so decision can say \"accepted\" while the evidence the row carries does not support it -- and benchmarks/make_trend.py keyed on the raw string (four sites: the accepted list, the cumulative chain, the accepted/rejected series, and the table). Every other reader re-derives the verdict with benchmarks/make_dashboard.py's accepted_cycle (G2/G3 true, G4/G1 not false, accuracy.passed, no failure_reasons, both sides present per case): the dashboard summary, the versions/vNNN chain and check_release_state all do. The report could therefore publish a refused cycle as 最近 accepted and multiply it into its own cumulative chain. The fix reads the canonical cycle record once in load() (load_cycles(LEDGER), keyed by run_id) and carries its verdict as _accepted, which every derivation site now uses; the table still prints the row's claim and adds \"accepted（canonical 判定不通过）\" when the predicate disagrees, so a rejected-but-claimed row is visible instead of silently counted. No engine, server, benchmark input, gate, golden, ledger row or measurement-convention source changed, and no threshold was touched.",
+  "changed_files": [
+    "benchmarks/make_trend.py",
+    "tests/test_trend_canonical_accepted.py",
+    "tests/test_gate_tooling.py",
+    "benchmarks/results/gates/153001/no_gate.json",
+    "benchmarks/results/gates/153001/pytest.json",
+    "benchmarks/ledger/153001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commits 302fdf9 and 3cb3246 (cherry-picked to prerelease as 826d5fa and 5484e65) touch three files: benchmarks/make_trend.py, the new tests/test_trend_canonical_accepted.py, and tests/test_gate_tooling.py.",
+    "make_trend.py is an offline report renderer; it is not imported by mini_vllm, not imported by scripts/run_gate.py, and only runs inside prelease_publish.py after the measurements are already on disk. Nothing in the decode loop, the engine, the sampler or the gate calls it.",
+    "`git diff fc35a98 HEAD -- mini_vllm/ benchmarks/golden/` is empty: no engine source, no golden input, no threshold, no ledger row and no measurement convention was touched.",
+    "byte-neutral on the archive: `python3 benchmarks/make_trend.py --out-dir /tmp/trend153001` produces a PERF_TREND.md and figs/perf_trend.svg identical to the committed ones (diff exit 0), because all 10 accepted rows already satisfy the canonical predicate (min perf_index 1.0351848503047913; 7 declare no min_perf_index, 3 declare 1.03)."
+  ],
+  "reason": "An evidence-chain correctness landing, so the 1.03 bar is not in play and no gate was burned. The defect: PERF_TREND.md -- one of the three published artifacts of every cycle -- decided which cycles were accepted by reading the ledger row's own decision string, while the dashboard, the version chain and check_release_state all re-derive that verdict with accepted_cycle. The two disagreed by construction, so a row claiming accepted while its own gates said G2_accuracy false (or accuracy 11/12, or carrying failure_reasons) would be named as the latest accepted cycle and would multiply the report's cumulative chain, while being excluded everywhere else. The dashboard's load_cycles docstring is explicit that the claim is re-checked because two permanent things are built from it; the report was the one reader that skipped the check. Proven red first in-repo: tests/test_trend_canonical_accepted.py gives 2 failed / 1 passed with the base make_trend.py swapped in (the synthetic claimed-accepted row with G2 false is published as accepted and the canonical flag is absent) and 3 passed after it, including a guard that every row's verdict on the real 250-row archive equals load_cycles'. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "In-repo: tests/test_trend_canonical_accepted.py writes a two-row ledger in tmp_path -- one genuinely rejected row, one claiming accepted with gates.G2_accuracy false, accuracy 11/12 and a non-empty failure_reasons -- renders PERF_TREND.md through the real make_trend.main(), and asserts the report says 还没有 accepted 轮次 (no latest-accepted line) while still listing the row in the table marked accepted（canonical 判定不通过）. A second case pins that the report's cumulative chain equals load_cycles' chain (1 accepted, 1.032x) rather than the claim-only 1.066x.",
+    "red_first": "`python3 -m pytest tests/test_trend_canonical_accepted.py -q` with the base renderer swapped in (`git checkout HEAD~1 -- benchmarks/make_trend.py`): 2 failed, 1 passed in 0.13s. Restoring the patched file: 3 passed in 0.12s.",
+    "positive_control": "test_the_real_archive_is_unchanged asserts every one of the 250 rows' _accepted flag equals load_cycles' canonical verdict, so the fix cannot be satisfied by refusing everything; and the byte-diff above shows the published artifact did not move.",
+    "adjacent_regression": "tests/test_gate_tooling.py::test_trend_keeps_rejected_cycles_and_chains_only_accepted needed its fixture corrected: its synthetic rows carried decision+perf_index and no gates or accuracy.passed, which is a row the dashboard and the version chain already refuse, so under the canonical predicate they stopped multiplying the chain (1.071 assertion). The fields a real record_ledger row always carries were added and the assertion was left unchanged. Full suite: 1090 passed, 1 warning in 40.60s."
+  },
+  "rule7_note": "T0 15:30:01. The first construction commit 302fdf9 was made at 15:35:56 = T+5:55, inside the T+6 box; the second 3cb3246 at 15:38:43 was the fixture correction the full suite demanded after the cherry-pick (the assertion itself unchanged), and it is recorded as construction too. No gate existed to start, so the T+7 gate-start target does not apply. Only three of the eight lanes had reported by the time the box closed, which is why the approved variable is the carried meth-152001 rather than a fresh submission.",
+  "proposals": [
+    {
+      "id": "meth-152001",
+      "lane": "methodology (carried from 152001, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "make_trend.py derived accepted from the row's claimed decision instead of accepted_cycle, so PERF_TREND.md could name a refused cycle as the latest accepted one and multiply it into its own chain (measured on synthetic rows: 2/2 accepted and 1.066x vs load_cycles 1 accepted and 1.0324x). Byte-neutral on the real archive.",
+      "red_count": 2
+    },
+    {
+      "id": "meth-153001",
+      "lane": "methodology",
+      "verdict": "rejected (deferred; same class, different reader)",
+      "gist": "benchmarks/make_live_cycles.py's finalize() re-derives accepted with `decision === 'accepted' && perf_index != null` and overwrites a Python-supplied accepted:false, so the live board's count and cumulative chain disagree with dashboard.json / versions / check_release_state for any row the canonical predicate refuses. Proven in node against the real page JS: accepted true, cumulative 1.05 for a G2-false 11/12 row.",
+      "red_count": 2
+    },
+    {
+      "id": "l153001",
+      "lane": "linear/loader",
+      "verdict": "rejected (deferred)",
+      "gist": "loader._admit's shape/dtype refusals run inside the phase-2 write loop, so a checkpoint with one bad tensor leaves every parameter that sorts before it already filled (measured: 'a_first.weight' = ones after the refusal on 'z_bad.weight'), breaking the module's documented all-or-nothing contract.",
+      "red_count": 2
+    },
+    {
+      "id": "c153001",
+      "lane": "correctness",
+      "verdict": "rejected (deferred)",
+      "gist": "Config range-checks tensor_parallel_size 1..8 but never against the checkpoint head geometry, so tp=3..8 construct and then die inside layer construction (or, at tp=4, produce a 0-KV-head block and a ZeroDivisionError; under python -O the bare assert is stripped and the shard silently drops heads).",
+      "red_count": 6
+    }
+  ],
+  "deferred_findings": [
+    "meth-153001: mirror accepted_cycle in benchmarks/make_live_cycles.py's finalize/fromLedger so the live board cannot disagree with dashboard.json / versions / check_release_state, and cannot overwrite a Python-computed accepted:false.",
+    "l153001: move the per-tensor shape/dtype refusal from the phase-2 write loop into a phase-1 plan-time validation so a refused checkpoint leaves the model untouched (a meta-tensor variant costs no extra read).",
+    "c153001: validate tensor_parallel_size against num_attention_heads / num_key_value_heads in Config before any worker is spawned.",
+    "akv-152001: the paged KV pool is allocated with torch.empty, so unwritten slots reachable from the ragged gather path can NaN-poison a row's logits (measured 2 failed / 1 passed; one-line torch.zeros).",
+    "sched-152001: the decode pass never charges num_batched_tokens, so a step can emit one token per resident sequence on a smaller token budget (needs the rotation too, or skipped residents starve).",
+    "a152001: mirror-plan row for an empty block_table (1 red).",
+    "l152001: loader passes float8 weights through the non-float guard (2 red).",
+    "c152001: LLMEngine silently drops unknown config kwargs (3 red).",
+    "mem-152001: an explicit CPU KV pool is bounded from below but never from above (1 red).",
+    "samp-152001: a chat template that raises is swallowed into the transcript (1 red).",
+    "k151114: chat requests carrying tools are served with the definitions dropped (1 red).",
+    "t151114: accepted_cycle never compares perf_index against the bar (3 red).",
+    "r151114: version_snapshot freezes the immutable vNNN before the ledger_history refusal (2 red).",
+    "s151114: silent prefill budget clamp in config.py:64-66 (3 red).",
+    "c151114: sequence pickle state drops seq_id/status/is_prefill (1 red).",
+    "l151114: dotless owner lookup in the loader sweep (1 red, unreachable in-repo).",
+    "samp: _check_context_budget 400; per-choice role frame.",
+    "sched: _round_window and the exact repetition check.",
+    "lin: GENERATION_DTYPE should fail closed.",
+    "attn: covered-window handling at attention.py:172.",
+    "mem: cpu_kv_budget_bytes mirror charge; mirror env parsing.",
+    "corr: script shebangs; ChatMessage.text() non-str.",
+    "meth: --sentinel-cases ordering; RELEASE_STANDARD.md:175 median wording."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1090,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/153001/pytest.json",
+    "result": "1090 passed, 1 warning in 40.60s",
+    "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1090 passed, 0 failed. That is the base commit's 1087 plus the three new cases in tests/test_trend_canonical_accepted.py, with the corrected tests/test_gate_tooling.py fixture still asserting the same chain value."
+  }
+}

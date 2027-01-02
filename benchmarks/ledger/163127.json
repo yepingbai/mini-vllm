@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "163127",
+ "created_at": "2026-12-19T16:31:54+0800",
+ "branch": "bench-dev-improved-163127-agent1",
+ "proposal_id": "signoffepoch",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:signoffepoch",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The 101 bare tl_signoff verdicts are not two parallel conventions: 84 REJECTED with a contiguous 17-row APPROVED window (2026-12-16T15:45..19:34) between them, so a verdict rule would need an epoch carve-out and none is written.",
+ "notes": "documentation round, no gate. 162030 deferred the artifact slot's bare verdicts by name, guessing 'two eras'. Dating them by the ledger's own created_at replaces the guess with a measured bound: the last REJECTED before the window is 145812 (2026-12-16T15:02), then 152522..192448 -- 17 consecutive cycles, 15:45 to 19:34 -- all write APPROVED beside an APPROVED:<proposal> approval, and from 032353 (2026-12-17T03:32) all 84 write REJECTED again. One field, one convention, flipped for about four hours and flipped back; a verdict rule would have to carve out that epoch, which is exactly the horizon-as-judge failure 7.552.1 records, so the field stays unbound and the finding is written down. Two pins: the 17 are one contiguous window and the boundaries are 2026-12-16T15:45:00+08:00 / 19:34:00+08:00. Construction 51ddeb9b at 16:31:48 inside the box (start 16:31:27, T+6 16:37:27).",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/163127/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "163127",
+ "base_sha": "c975c862",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py",
+  "benchmarks/ledger/163127.json",
+  "benchmarks/results/gates/163127/proposals.json",
+  "benchmarks/results/gates/163127/proposals_decision.json",
+  "benchmarks/results/gates/163127/no_gate.json",
+  "benchmarks/results/gates/163127/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/163127/pytest.json",
+  "command": "python -m pytest -q <39 files>",
+  "passed": 546,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 544
+ },
+ "one_variable": "the bare-signoff verdicts are dated: 17 APPROVED values are one contiguous window (2026-12-16T15:45..19:34) with 84 REJECTED values outside it, so no verdict rule is written and two pins hold the census"
+}

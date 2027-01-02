@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-045307-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T04:53:40+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/045307/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：04:53:07 取锁，04:53:34 提交 `9352f85e6`，按 `--mine --unread` 继续挖 `timed_path_proof.json` 的 `timed_path_check` 子对象，取没人读的 `bench_gate_unchanged_since` 加第 596 条臂 `_a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound`（该行须点名至少一个 6 位轮次号；点名的每个轮次都要有 gates/<id> 目录；末环必须是本记录的 run；实测 35 份证明、破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（595→596 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 631 文件 9833 用例（上一轮 630/9815 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "045307-p1",
+ "proposals_record": "benchmarks/results/gates/045307/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the timed_path_check object of timed_path_proof.json, whose bench_gate_sha256 field an arm already compares and whose prose fields are the round's own account, and took bench_gate_unchanged_since -- the line 35 proofs use to assert the gate driver has been byte-identical across a chain of cycles, chains from 4 to 35 links, which no reader in the checker touches. With no arm reading the chain, a proof can assert continuity across rounds the archive does not hold, or stop the chain somewhere other than its own round, and every reader stays green -- the record's own account of how long the driver has been still links to rounds nothing can open. The round lands arm 596, _a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound, which requires the line to be a string naming at least one cycle id, requires every cycle id it names to be a run the archive holds a directory for, and requires the last of them to be the record's own run; measured on the archive, 35 proofs state the line, every chain ends at its own run and every id it names is a directory the archive holds -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "045307",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 0d4ed638c lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:045307-p1",
+ "tl_signoff": "REJECTED"
+}

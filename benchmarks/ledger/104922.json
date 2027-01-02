@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-104922-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T11:03:49+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/104922/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：把切片撑大的那个用例文件出现在这段切片自述里（140 份 scope 自述句里 138 份加了 tests/ 文件，138 份都点出文件名、0 破；旁边的臂读这句里的文件数、scope_file 路径、读它的命令行与 scope_note 散文，但没有一条把自述句与新增用例文件对读）；同轮否掉 rejected 条数等于 filed 减一（1533 份 1063 破）、test_suite.artifact 指本轮 pytest.json（1725 份 363 破）、published.final_head 等于 landed.commit（583 份 427 破）、发布印记含回执分支（633 份 57 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "104922-p1",
+ "proposals_record": "benchmarks/results/gates/104922/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a slice sentence names the test module the round added: 138 rounds compared, 0 leaving it out) plus 18 tests, green at 10:51:15 and committed at 10:51:19, inside the T+6 box from the 10:49:21 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "104922",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:104922-p1",
+ "tl_signoff": "REJECTED"
+}

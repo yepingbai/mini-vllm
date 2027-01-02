@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "101001",
+  "created_at": "2026-12-03T10:11:28+0800",
+  "branch": "bench-dev-improved-101001-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "100002 把『门禁的钱花在哪、被谁判死』钉住了：47/53 次被拒，bar 判死 33 次，且 33 次的 pi 全落在 0.9738–1.0278、17 次近失在 1.00–1.03，而 A/A 包络上限 1.02902 已把 1.03 包住。剩下唯一缺数是功效：这台仪器到底能分辨多大的真效应。本轮用 53 行 × 4 轮的 rounds[].perf_index 实测：单轮 pi 的轮间 SD 0.0216（中位 0.0187），4 轮 SE 0.0108，12 个 null 候选之间 SD 0.0088（两条独立估计一致）。于是 90% 功效的 MDE = 2.927×0.0108 = 3.16%——bar 恰好压在检测下限上。算出各设计的通过概率：现状 4 轮 @1.03 对真 +2% 的候选只给 17.7% 通过率、对纯噪声只给 0.27% 假通过——所以门禁不是松，是功效不足，那 17 次近失大部分很可能是真的 1–2% 改善；E（8 轮 @1.02）与 H（16 轮 @1.02）在真 1.02 处都恰好 50%（bar 就在 1.02），差别只在假通过 0.44% vs 0.01% 与对 1.01 候选的拒绝率；若人类要 90% 确认 +2%，bar 必须降到 1.006/1.010/1.013（4/8/16 轮），只加轮数永远 50%。另记：1% 级差异需 40+ 轮，在此机器不可判。本轮只钉数、不改判定、不出新提案（E/H 的裁决仍归人类，本文件只补上它们缺的功效依据）。未合并、无新版本（v011）。",
+  "notes": "只读轮：power_analysis.py 用 53 行 × 4 轮的 rounds[].perf_index 估 SE 与功效。pytest 1295 passed 在加行前跑。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/101001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

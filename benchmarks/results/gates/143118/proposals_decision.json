@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "143118-p1",
+  "title": "决定必须写在与它同轮评分记录同一时区"
+ },
+ "approved_proposal": "143118-p1",
+ "base_sha": "2208b1645a82ca295fb74d3876d9403956b79e90",
+ "branch": "bench-dev-improved-143118-agent1",
+ "cycle": "143118",
+ "decided_at": "2027-01-02T14:31:54+08:00",
+ "filed": [
+  "143118-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

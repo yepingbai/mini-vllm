@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-012322-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T01:24:03+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/012322/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a caveat must point at an artifact that actually contains the fields it reports). RELEASE_STANDARD.md said the rounds coverage was '按 versions/index.json'. Checked: index.json's 11 entries have keys version/run_id/created_at/cycle/perf_index/cumulative/candidate_sha/proposal_id/cases only -- no rounds, no config. Parsing each benchmarks/results/versions/vNNN/ledger.jsonl gives top-level rounds on exactly v008 172002, v009 082254, v010 091641, v011 033005 (each with config.rounds=4), and v001-v007 carry neither key, which is absent rather than null. The paragraph now cites the snapshot ledger line, records that index.json has neither field, and says the seven are absent (read as null). Its claims and the list of seven run_ids are unchanged. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "012322-rounds-source",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md's boundary paragraph on per-round data said '按 versions/index.json：11 个已落地版本里带 rounds 的是 172002、091641、033005、082254 四个，其余七个都是 rounds=null、config=null'. versions/index.json has no rounds or config field at all: its entries carry version/run_id/created_at/cycle/perf_index/cumulative/candidate_sha/proposal_id/cases. The four rounds-bearing rows are the archived ledger line copied into each snapshot, versions/vNNN/ledger.jsonl: v008 (172002), v009 (082254), v010 (091641), v011 (033005), and the other seven carry neither key (absent, not null). The paragraph now names the snapshot ledger line, notes that index.json has neither field, and says the seven are absent rather than null. The 4/7 split, the seven run_ids and the recomputability distinction are unchanged. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "012322",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:214238-bucket-completeness",
+  "tl_signoff": "agent1 (TL)"
+}

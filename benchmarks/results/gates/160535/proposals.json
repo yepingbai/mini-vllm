@@ -1,0 +1,71 @@
+{
+ "run_id": "160535",
+ "approved": "160535-k7-readme-counts",
+ "filed": 7,
+ "tl_record": ".orchestrator/tl/160535.json",
+ "lanes": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-160535/proposals/160535-k1-preemptions.json",
+   "lane": "k1 (scheduler/batching)",
+   "proposal_id": "160535-k1-preemptions",
+   "title": "bench_cpu._point publishes the scheduler's lifetime preemptions counter as each rep's per-rep count",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "kind: no_gate. No gate is needed because bench_gate.py never produces this key: run_case (bench_gate.py:143-190) returns only wall_s, out_tokens/out_tok_s/decode_tok_s, ttft/itl/tpot/e2e percentiles, cpu_util and peak_rss_mb, and summarize_reps (bench_gate.py:204-216) whitelists only out_tok_s, decode_tok_s, ttft_p50_ms, ttft_p99_ms, itl_p50_ms, itl_p99_ms, tpot_p50_ms, e2e_p50_ms, wall_s, cpu_util, peak_rss_mb (plus cv_* ratios). A grep for 'preemptions' across benchmarks/*.py finds it only in bench_cpu.py (and in make_report.py:758, which merely renders the column). The defect is therefore l"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-160535/proposals/160535-k3-linear.json",
+   "lane": "k3 linear/GEMM",
+   "proposal_id": "160535-k3-linear",
+   "title": "Nothing >=8.5% left on the b1/b8 linear path: linear_small is weight-byte-bound after the panel cache; only residue is a b8 reshape copy plus an uncached head plan (~0.3 ms/step)",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "arithmetic: linear_small 28.2 ms / 112 calls = 0.252 ms/call, and each call already reads its weight once (per b1 step the layer linears are 16 layers x (qkv 4096x1024 + gate_up 2x3072x1024 + o_proj 1024x2048 + down 3072x1024) = 251.7M elements = 503 MB bf16 / 1007 MB fp32, so 28.2 ms is an effective 17.8-35.7 GB/s against a 52-63 GB/s panel peak; the gap is the panel win that already landed, not a second removable cost). Removing >=8.5% of a 55.9 ms step needs 4.75 ms; every surviving non-dead-end item on this lane sums to <=0.3 ms. Head panel, transposed layout, packed weights, MKL route and"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-160535/proposals/160535-k4-mem.json",
+   "lane": "k4 memory/allocator",
+   "proposal_id": "160535-k4-mem",
+   "title": "No memory-side per-step cost reaches the 8.5% bar on the gate path (honest negative)",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "arithmetic: the whole memory-side per-step budget is ~1.8 MB of KV writes (~0.2-0.4 ms) plus 0.649/1.088 ms of allocator churn (do-not-refile) = ~1.5% of a step, versus the ~8.5% (5.2 ms b1 / 8.5 ms b8) the r_b1*r_b8*r_pre >= 1.092727 gate demands. No single memory-side variable on the gate path can produce the missing ~4-8 ms; the delta must come from a compute/dispatch lane."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-160535/proposals/160535-k5-prefill.json",
+   "lane": "k5 prefill/scheduling",
+   "proposal_id": "160535-k5-prefill",
+   "title": "Skip the 512-row LM head on prefill: compute logits only for the last token of each sequence",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "none identified: the removable cost is ~25% of prefill FLOPs (~8.5% needed), it is on the prefill path only, and it is not on the do-not-refile list. Only precondition is the sampler cu_seqlens/token_ids remap described in risk."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-160535/proposals/160535-k6-a23-selector.json",
+   "lane": "k6 audit checker",
+   "proposal_id": "160535-k6-a23-selector",
+   "title": "Replace A23's cosmetic '| # | run_id |' literal with a structural header predicate (cells[2]=='run_id' and cells[5]=='perf_index'), and align A208/A192 skip predicates",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "kind=no_gate: this lane touches only scripts/check_evidence.py and its docstring; it changes no model, kernel, scheduler or numerics path, so per the repo's gate registry any cycle landing this patch is perf-neutral by construction and must publish a no_gate perf decision (benchmarks/results/gates/<cycle>/no_gate.json) rather than an ABBA pair. A full audit run (~80 s) plus the doc-quartet check (~198 s) is required for verification, but neither is a perf gate."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-160535/proposals/160535-k7-readme-counts.json",
+   "lane": "k7 correctness/documentation",
+   "proposal_id": "160535-k7-readme-counts",
+   "title": "README.md:252 test-count claim: 4489 个测试 -> 5219 个测试 (machine-checked by A119)",
+   "viable": true,
+   "verdict": "APPROVED",
+   "why": "no_gate: README.md is not in GATE_TIMED_ROOTS (check_evidence.py:24675-24676) and not in MEASUREMENT_ONLY_FILES (:24684); it is a plain docs file, so a README-only edit yields kind=no_gate and needs no gate/anchor declaration."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-160535/proposals/160535-k8-releng.json",
+   "lane": "k8 release engineering / audit accounting",
+   "proposal_id": "160535-k8-releng",
+   "title": "README-only documentation-truth repair: README.md:252 '4489 个测试' -> the count the suite actually collects (~5219), recorded as kind=no_gate / perf_index=null / decision=rejected",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "none -- doc-only round; no gate artifact is required, A243 does not bite on a null perf_index, and A317's generated-artifact warning is advisory (WARN) and explicitly excludes regenerated_artifacts_by_publish from the required set"
+  }
+ ]
+}

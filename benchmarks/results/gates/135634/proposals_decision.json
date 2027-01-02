@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "135634-p1",
+  "title": "第 663 条臂：门禁比较产物 decode case 的主速率必须等于它自己落的 decode 速率（135634，只读）"
+ },
+ "approved_proposal": "135634-p1",
+ "base_sha": "f191617bf65523c9e25e677c6538af5afae31e36",
+ "branch": "bench-dev-improved-135634-agent1",
+ "cycle": "135634",
+ "decided_at": "2026-12-31T14:14:35+08:00",
+ "filed": [
+  "135634-p1"
+ ],
+ "landed": {
+  "commit": "1af8d2fce",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_decode_primary_rate.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

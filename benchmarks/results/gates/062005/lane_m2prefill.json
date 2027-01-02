@@ -1,0 +1,19 @@
+{
+  "lane": "m2-prefill-headroom",
+  "admissible": false,
+  "verdict": "NO >=10% SINGLE VARIABLE",
+  "measured": {
+    "prefill_ms_median_under_load": 960.0,
+    "aa_null_ratio_low_contention": 1.007,
+    "sgemm_peak_gflops_24t": 686.0,
+    "sgemm_peak_at_512x1024x3072": 504.0,
+    "effective_gflops": 532.0
+  },
+  "structure": "511 GFLOP total at M=512 (body 451 + attention core 60); lm_head is NOT a term during prefill because embed_head slices to the last row (tests/test_lm_head_last_token.py pins it). 532 GFLOP/s effective = 0.78 of the 686 peak and already above the 504 GFLOP/s the M=512 shape itself sustains, so the ~215 ms roofline gap is small-M GEMM inefficiency that M=512 cannot buy back.",
+  "reachable_gain_pct": 4.0,
+  "candidate": null,
+  "confidence": "structure high, absolute ms low (host loadavg 24-33 during most samples)",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1"
+}

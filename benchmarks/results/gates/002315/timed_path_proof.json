@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "cycle": "002315",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/002315.json",
+  "benchmarks/results/gates/002315/no_gate.json",
+  "benchmarks/results/gates/002315/proposals.json",
+  "benchmarks/results/gates/002315/proposals_decision.json",
+  "benchmarks/results/gates/002315/pytest.json",
+  "benchmarks/results/gates/002315/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/layernorm.py",
+  "tests/test_layernorm_fp64_precision.py"
+ ],
+ "timed_path_intersection": [
+  "mini_vllm/layers/layernorm.py"
+ ],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634 -> 002315",
+  "what_changed_is_on_the_timed_path_and_why_no_gate": "本轮**确实**改了计时路径上的文件：mini_vllm/layers/layernorm.py（每层两次，decode 与 prefill 都走）。但改的是一个 dtype 判据，而门禁固定 cpu/float32：float32 下 `orig_dtype in (_f32, torch.float64)` 与改前的 `orig_dtype is _f32` 判定完全相同，后续语句逐字未变（`xf = x`、`total = x + residual`），所以 float32 的指令流没有变化；fp16/bf16 的 else 分支文本也未变（测试用 spy 钉住「每次调用恰好一次 `.float()`」并用 torch.equal 钉住输出）。变化的只有 float64，而门禁从不跑 float64——跑门禁只会把一个位中性改动记成一次噪声读数。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，本轮为 1 个文件，如实列出。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. This cycle edits a timed-path file, so `timed_path_untouched` is False and the licence for not gating is bit-neutrality of the float32 branch, not distance from the timed path."
+}

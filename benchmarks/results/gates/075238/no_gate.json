@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "075238-call-signature",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "6dbcaf2a",
+ "branch": "bench-dev-improved-075238-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_call_signature.py",
+  "benchmarks/ledger/075238.json",
+  "benchmarks/results/gates/075238/no_gate.json",
+  "benchmarks/results/gates/075238/proposals_decision.json",
+  "benchmarks/results/gates/075238/pytest.json"
+ ],
+ "cycle": "075238",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A299, which rebuilds each file's own symbol table and re-reads every call to it against the parameters the def declares (keywords, positional count, required parameters), skipping calls that spread *args/**kw or that name a function a parameter shadows; 438 files and 10682 calls bind today and no timed path is touched",
+ "one_variable": "call-signature",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/075238/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/075238/pytest.json",
+  "baseline": 4279,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A299",
+  "passed": true,
+  "raw": "4293 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 6dbcaf2a..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,19 @@
+{
+  "note": "The edited files are scripts/check_evidence.py (one expression at :12068), tests/test_check_evidence_suite_note_arithmetic.py (two appended cases) and README.md (two counts). None is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: check_evidence.py is a post-hoc archive scanner, `mini_vllm/` imports nothing from `scripts/` at all, and the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`. The regex is compiled at module import of the scanner, so it cannot reach a measured step even transitively.",
+  "measured": false,
+  "b8_tok_s": 78.7643590802359,
+  "timed_path_untouched": true,
+  "timed_path_intersection": [],
+  "changed_outside_timed_path": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_suite_note_arithmetic.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "admission_cost_us": {
+    "a123_regex": 0,
+    "per": "one extra optional group in a compiled pattern, evaluated per test_suite note while scanning the archive offline; 154 notes on the shipped tree",
+    "note": "the scanner runs after the round, never inside it; no timing was taken and none is claimed."
+  },
+  "numeric_delta": "A123 coverage of stated suite arithmetic 150 -> 154 of 154 note-bearing claims ([150,150,0] -> [154,154,0], +4 rows, +2.60 pp, contradictory bar unchanged at 0). The four rows are gates/085743 (`4855 = 4854 + 1`), gates/094529 (`4858 = 4855 + 3`), gates/102604 (`4867 = 4858 + 9`) and gates/114026 (`4872 = 4867 + 5`): all four omit the word `baseline`, so the strict spelling treated them as free text and a wrong sum behind them was never computed. Whole-tree audit before and after the patch: both exit 0 / `RESULT: PASS` / ERRORS 0, and the line-by-line diff of the 885-line output is exactly the one counters line. Findings added: 0. The 4 rows all hold, so nothing was being hidden -- the win is that a whole spelling family stops being unverifiable."
+}

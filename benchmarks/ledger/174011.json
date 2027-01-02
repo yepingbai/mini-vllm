@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-174011-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T17:40:11+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/174011/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "RELEASE_STANDARD §10 supported the A108/A18 format argument with a frozen census of the gate archive (773 artifacts: 245 string / 190 count / 338 missing). The archive is append-only and grows every cycle, and the numbers no longer hold: counting today's gate.json+no_gate.json gives 744 artifacts, 254 string, 196 count, 294 missing -- every one of the four figures is off, so a reader checking the claim against the tree finds it false, including the conclusion figure '338 never checked' (it is 490). The section now gives the counting rule and a dated measurement instead of a snapshot, and keeps the conclusion the numbers support. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "proposals-census",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: RELEASE_STANDARD §10 supported the A108/A18 format argument with a frozen census of the gate archive (773 artifacts: 245 string / 190 count / 338 missing). The archive is append-only and grows every cycle, and the numbers no longer hold: counting today's gate.json+no_gate.json gives 744 artifacts, 254 string, 196 count, 294 missing -- every one of the four figures is off, so a reader checking the claim against the tree finds it false, including the conclusion figure '338 never checked' (it is 490). The section now gives the counting rule and a dated measurement instead of a snapshot, and keeps the conclusion the numbers support. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "174011",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:proposals-census",
+ "tl_signoff": "SIGNED:proposals-census"
+}

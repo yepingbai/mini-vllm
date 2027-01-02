@@ -1,0 +1,7 @@
+{
+ "passed": 991,
+ "failed": 0,
+ "raw": "991 passed, 1 warning in 33.76s",
+ "baseline": 989,
+ "note": "full suite on branch bench-dev-improved-203302-agent1 after making cycle_guard.py's heartbeat read and refresh ownership through one directory fd; 2 new tests in tests/test_cycle_guard_heartbeat_ownership.py (6 in file, up from 4), no existing assertion changed. Negative control on the same file against the unpatched scripts/cycle_guard.py: 2 failed, 6 passed -- the two new tests are the only reds, and they fail as 'DID NOT RAISE SystemExit' (old code reported ok:true while refreshing a foreign lock) and NotADirectoryError inside OWNER.touch() (old code resurrected a released lock path)."
+}

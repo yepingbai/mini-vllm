@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-170523-agent1",
+ "cycle": "170523",
+ "filed_at": "2027-01-01T17:06:05+08:00",
+ "proposals": [
+  {
+   "binds": 2136,
+   "breaks": 0,
+   "detail": "本轮候选：`benchmarks/results/gate_registry.json` 自上而下的 entry，每条的 `created_at` 不早于它上面那条（表序就是台账创建的先后）。归档里 2136 条全部递增，0 破；读这张表的臂只对计数与摘要，不读 entry 的先后。",
+   "filed_at": "2027-01-01T17:06:05+08:00",
+   "filed_clock": "17:06:05",
+   "id": "170523-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "entry 的 `created_at` 不早于上面那条",
+   "title": "门禁注册表 entry 的先后是台账创建的先后",
+   "why": "按 run id 排过再重建时计数照样对得上，而取最后一行的读者拿到的是旧轮的状态。"
+  }
+ ],
+ "run_id": "170523"
+}

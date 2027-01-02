@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "前缀缓存命中的十一条记录（toy 模型、max_model_len=32、默认 block=4、池 64、prompt 为 w1..wN）：（1）命中粒度是整块且必须从第 0 块连续：公共前缀 11 token 只命中 2 块=8 token；（2）最后一块永不共享（can_allocate 循环 range(num_blocks-1)）：完全相同的 16 token prompt 只命中 3 块=12 token、重算 4；block_size=1 时 16 token 只命中 15、重算 1；（3）尾块 hash 其实已登记：候选长到 24 token 时命中 4 块=16 token；block_size=8 且 base 恰好 1 块时命中 0，候选长到 2 块后命中 1 块；（4）候选能命中的上限还受自身块数限制：base 16、候选 8 token 时只命中 1 块=4 token；（5）命中只减 prefill token 数：num_scheduled_tokens=num_tokens-cached=4，块表仍 4 项，直接进 RUNNING；（6）省算力不省 step：prefill pass 一有产出就 return，4 token 的命中 prefill 把运行中序列的 decode 推迟一步；（7）同一 pass 内到达的两条相同 prompt 不共享（hash_blocks 在 postprocess 里），准入 cached 全 0；（8）enable_prefix_caching=False 时 can_allocate 直接返回 0、hash_blocks 直接 return；（9）跑完不等于失效：deallocate 走 _handoff_hash 保留条目，块被 _allocate_block 真正回收时 _retract_hash 才删除，空闲表 FIFO、无 LRU；（10）语义透明：共享复用后 A/B/C 的 text/ids/reason 与独跑逐字节相同；（11）可观测性缺口：stats() 只有 waiting/running/块数/kv_cache_usage/preemptions，没有命中计数。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "前缀缓存的命中粒度、最后一块规则、跨 pass 时机、淘汰时机与复用语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "prefix-cache-block-granularity"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

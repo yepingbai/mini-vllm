@@ -1,0 +1,44 @@
+{
+  "run_id": "015001",
+  "cycle": "015001",
+  "branch": "bench-dev-improved-015001-agent1",
+  "base_sha": "c9d0102",
+  "lane_count": 1,
+  "filed": [
+    "015001-accuracy-branch"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "not_filed": [],
+  "rejected": {},
+  "approved": {
+    "id": "015001-accuracy-branch",
+    "kind": "release-safety",
+    "single_variable": "whether the branch an accuracy artifact records it ran on -- accuracy.json's git_branch, the branch the twelve answers were produced on -- is the branch the cycle's ledger row names, or is trusted because A67 pairs the two files on the accuracy digest (passed/exact/total/token_agreement/git_commit) and never reads the branch; eight tests covering a matching branch, another branch, a row without a branch, an artifact without one, a gate dir without an accuracy file, a gate dir without a row, an unreadable artifact and two dirs counted separately, no measurement.",
+    "why": "A67 binds accuracy.json's pass counts, digest and git_commit to the ledger row, A68 the expected tokens and A131 the token agreement. git_branch -- the branch the certification was taken on -- was read by nothing, so an accuracy run from another cycle's checkout would still certify this cycle while both files agreed on every count. This is the artifact's own claim about where it ran, the defect class this lane has been mining.",
+    "tl_approval": "approved as the cycle's single construction; A67 pairs the digest the two files already share, this pins the branch they both record and neither compares.",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_accuracy_branch.py"
+      ],
+      "commit": "69a419563ca49d570961ad3cb193f71d26ba74e8",
+      "tests_added": 8,
+      "predicate": "for every gate directory whose accuracy.json records a string git_branch and whose ledger row records a string branch: the two must be equal; a row or artifact without a branch, or a directory missing either file, is skipped",
+      "archive": "122 accuracy artifacts paired with their rows, 122 branches compared, 0 contradicted; check_evidence RESULT: PASS, 0 errors, 354 warnings (unchanged by the arm)"
+    }
+  },
+  "carried": {
+    "registry-status-classification": "A45 binds identity and A46 recounts statuses, but measured_clean/measured_unstable/not_assessed stays the writer's own classifier.",
+    "registry-column-types": "A47 recounts the G4 numbers a row publishes; whether the row's own recorded_g4/structural_g4 columns were derived correctly is the writer's derivation.",
+    "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+    "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+    "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+    "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+    "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+    "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+    "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+    "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+    "empty-reason-rows": "85 of 445 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+  }
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/llm.py（7 行）+ __main__.py（8 行）+ __init__.py（18 行）入口面契约十四条（只读探针：不载模型、不建引擎，子进程只跑 --help/--version/解析失败，39 个观测点）：（1）__all__ 6 个名字（LLM/LLMEngine/AsyncLLMEngine/Config/SamplingParams/__version__）全部存在，无悬空名；（2）from mini_vllm import * 拿到全部 6 个，含 __version__（__all__ 显式列出时下划线规则不生效）；（3）LLM 不是 LLMEngine 的别名：LLM is LLMEngine 为假、MRO 为 LLM→LLMEngine→object、类体只有 pass、方法集逐名相同；（4）LLMEngine.__init__(self, model: str, trace=None, **kwargs)，LLM 不改签名；AsyncLLMEngine 与 LLMEngine 是并列类，不互为子类；（5）import mini_vllm 冷启动 4.022 s，连带加载 29 个 mini_vllm.* 子模块；（6）该导入拉进 torch（含 torch._C.*）与 transformers，但不拉 server.*、fastapi、uvicorn、pydantic；（7）mini_vllm.__main__ 不被 import mini_vllm 导入（只在 -m 下执行）；（8）-m mini_vllm --version 退出 0，stdout 'mini-vllm 0.1.0'；（9）无子命令退出 2（add_subparsers required=True）；未知子命令退出 2 并列出 serve/generate；（10）serve 缺 --model 在解析期退出 2，不会走到加载路径；generate --help 退出 0；（11）CLI 默认值 max_num_seqs=512、max_num_batched_tokens=16384、kvcache_block_size=256、num_kvcache_blocks=-1、enforce_eager=False；（12）门禁配置是另一套：16/2048/32/256、enforce_eager=True，显式传入时 _engine_kwargs 逐项复现；（13）_engine_kwargs 是纯映射，--no-prefix-caching 只把 enable_prefix_caching 翻成 False；（14）__version__ 恒为 '0.1.0'，而 benchmarks/results/versions 已到 v011（cycle=316、perf_index=1.0995），两套编号无同步机制。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "文档记录：公开面 6 个名字与 __all__ 一致、LLM 是空子类而非别名、import 拉进 29 个子模块与 torch/transformers 但不拉 server、CLI 六种参数形态的退出码、CLI 默认值与门禁配置两套数、__version__ 0.1.0 与发布线 v011 不同步",
+    "verdict": "approved",
+    "id": "entry-surface-and-version-drift"
+  },
+  {
+    "agent": "w2",
+    "claim": "LLM 应该是 LLMEngine 的别名（LLM = LLMEngine）而不是空子类",
+    "measured": false,
+    "variable": "空子类",
+    "verdict": "refuted",
+    "id": "llm-alias-not-subclass-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "__init__.py 应惰性导入，避免 from mini_vllm import Config 付 4 s",
+    "measured": false,
+    "variable": "29 个子模块",
+    "verdict": "refuted",
+    "id": "init-lazy-imports-b2"
+  },
+  {
+    "agent": "k4",
+    "claim": "无子命令应打印帮助并退出 0",
+    "measured": false,
+    "variable": "required=True 退出 2",
+    "verdict": "refuted",
+    "id": "cli-default-subcommand-k3"
+  },
+  {
+    "agent": "k5",
+    "claim": "CLI 默认值应等于门禁配置，避免两套数",
+    "measured": false,
+    "variable": "两套数",
+    "verdict": "refuted",
+    "id": "cli-defaults-equal-gate-k4"
+  },
+  {
+    "agent": "k6",
+    "claim": "__version__ 应跟随发布号（v011）",
+    "measured": false,
+    "variable": "恒为 0.1.0",
+    "verdict": "refuted",
+    "id": "version-track-release-k5"
+  },
+  {
+    "agent": "k7",
+    "claim": "serve 的依赖应在 import mini_vllm 时一并就绪",
+    "measured": false,
+    "variable": "server 未加载",
+    "verdict": "refuted",
+    "id": "serve-import-eager-k6"
+  }
+]

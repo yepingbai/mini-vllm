@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "001008",
+  "created_at": "2026-12-08T00:10:36+0800",
+  "branch": "bench-dev-improved-001008-agent1",
+  "proposal_id": "aa-gate-noise-floor-versus-1-03",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:aa-gate-noise-floor-versus-1-03",
+  "tl_signoff": "SIGNED:aa-gate-noise-floor-versus-1-03",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: 29 ledger rows measured A/A, meaning baseline.sha equals candidate.sha, and none of them was accepted - 27 rejected and 2 inconclusive across 29 distinct shas - yet 15 of those rows still record a perf_index whose range 0.9862 to 1.0316 and median 1.0017 bracket the 1.03 acceptance bar from both sides, with 111224 recording 1.0316 on identical code and still being rejected. The consequence is that the gate's 3 percent margin is smaller than the measured same-code noise amplitude of 3.16 percent, so a perf_index near the bar cannot by itself distinguish a speedup from drift. The baseline/candidate blocks are perfectly paired at 102 rows each, the ref field is prerelease in only 100 of them (104009 records a full sha and 20261130-004831 records prerelease~1), and the candidate dirty flag is true in just 3 rows, all rejected. Counted over all ledger rows with no sampling.",
+  "notes": "docs-only variable; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/001008/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

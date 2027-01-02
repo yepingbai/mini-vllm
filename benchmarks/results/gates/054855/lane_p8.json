@@ -1,0 +1,102 @@
+{
+ "id": "054855-y8",
+ "lane": "y8-release-docs",
+ "verdict": "Claim is ADMISSIBLE (a live count of a command the reader can run, not a historical anecdote), but the proposed bump is the wrong edit: 772 was a true measured snapshot at round #773 (PERF_TREND #773 records the same `ls benchmarks/ledger/*.json | wc -l` returning 772), and the only reason it is now false is that the ledger archive is append-only. A bump to 1297 is already falsified by the next ledger write (~1 file / 1.5 min at current cycle rate: 1296 last round -> 1297 now). Recommend the one-phrase dating fix that keeps 772 and drops the present tense.",
+ "hypothesis": "772 is not a typo or a confused round id: it is the exact output of the command the sentence names, captured at round #773 and corroborated in that round's own PERF_TREND row. Staleness is therefore a tense defect, not a value defect, so the smallest correct edit keeps the number and dates it instead of chasing a monotonically growing count.",
+ "single_variable": "Only the tense/attribution label of the count on docs/RELEASE_STANDARD.md:430 (`今天数` -> `修这条时（`PERF_TREND.md` #773）数`). The value 772 and the version count 11 are left byte-identical.",
+ "files": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "The sentence stops asserting a present-tense live count, so it can never again be contradicted by archive growth, while 772 stays auditable against PERF_TREND #773. Reader still has the runnable instrument (`benchmarks/ledger/*.json`) in the same clause to get today's value. No number changes, so no other claim in the bullet (748 / `184002-r2` / 11 versions / the empty git log / the A110 note / the publisher-owned artifact list) is touched.",
+ "risk": "(1) The page no longer prints today's archive size; a reviewer who wanted a current number will not get it here — the alternative one-token edit `772 -> 1297` is true only until the next ledger write (measured half-life ~1.5 min), which is why it is not recommended. (2) `轮` vs file count: `ls benchmarks/ledger/*.json | wc -l` = 1297 but only 1296 are round-named; the 1297th, `20261130-004831.json`, is a date-form version ledger (run_id 20261130-004831, proposal P-0001, accepted; listed among the seven rounds-less versions at :300). This ambiguity is harmless under the dated form (at #773 the same command printed 772) but is a real objection to any bump. (3) Read-only lane: this lane records the edit, it does not land it.",
+ "test_plan": "1) `git diff --stat` must show 1 file / 1 line (+1 -1) and nothing under mini_vllm/, benchmarks/ or scripts/. 2) `python scripts/check_evidence.py` must still print `RESULT: PASS`; no new A183-doc-quoted-decimal line for docs/RELEASE_STANDARD.md (edit adds no decimal) and A119 cannot fire (arm reads README.md only and its regex needs a digit before `个测试`; this file has 0 such matches). 3) `grep -rn '\\b772\\b' scripts/*.py tests/*.py` must stay empty (no pin exists to update). 4) Re-read :425-435 and confirm the clause still parses as one sentence with the `git log --all --` continuation on the next line intact.",
+ "ceiling_estimate": "1 replacement, 1 line, 4 -> 13 characters; 0 new lint arms, 0 other files, 0 archive edits. Benefit ceiling is permanent (the sentence can no longer rot) vs a literal bump whose correctness ceiling is one ledger write, ~90 s.",
+ "measurements": [
+  {
+   "what": "ledger json files on disk (the command the sentence names)",
+   "value": "1297",
+   "how": "ls benchmarks/ledger/*.json | wc -l"
+  },
+  {
+   "what": "round-named ledgers only (`<HHMMSS>.json` + `-rN` retries)",
+   "value": "1296",
+   "how": "ls benchmarks/ledger/ | grep -cE '^[0-9]{6}(-r[0-9]+)?\\.json$'"
+  },
+  {
+   "what": "composition of the 1297",
+   "value": "1101 plain <HHMMSS>.json + 147 -r2 + 40 -r3 + 8 -r4 + 1 date-form = 1297",
+   "how": "ls benchmarks/ledger/ | sed -E 's/[0-9]{6}/HHMMSS/g' | sort | uniq -c"
+  },
+  {
+   "what": "the one non-conforming file and what it is",
+   "value": "20261130-004831.json = a version ledger (run_id 20261130-004831, proposal P-0001, decision accepted, perf_index 1.0969), not a round",
+   "how": "ls | grep -vE '^[0-9]{6}(-r[0-9]+)?\\.json$'; cat that file; cross-checked against :300 which lists 20261130-004831 among the seven rounds-less versions"
+  },
+  {
+   "what": "version count asserted at :430 (`版本仍是 11 个`)",
+   "value": "11 -- still TRUE",
+   "how": "ls benchmarks/results/versions/ = index.json + v001..v011 (11 version dirs)"
+  },
+  {
+   "what": "is 772 a count or a round id (prior-round suspicion)",
+   "value": "a genuine count: PERF_TREND #773 row states 'benchmarks/ledger/ now holds 772 rows' and 're-counts today's archive (772 rows via `ls benchmarks/ledger/*.json | wc -l`, still 11 versions)' -- i.e. #773 is the round that authored :430, and 772 was the command output then",
+   "how": "awk 'NR==797' benchmarks/results/PERF_TREND.md"
+  },
+  {
+   "what": "current PERF_TREND depth (independent witness that 1297 is the live size)",
+   "value": "last row id 1297",
+   "how": "grep -oE '^\\| *#?[0-9]+' benchmarks/results/PERF_TREND.md | tail -3"
+  },
+  {
+   "what": "growth rate that kills any literal bump",
+   "value": "1296 (last round) -> 1297 now, delta = 053123.json written 05:48 against a 05:49 measurement; roughly one ledger per 1.5 min while cycling",
+   "how": "ls -lt benchmarks/ledger/ | head -5 vs clock at measurement time"
+  },
+  {
+   "what": "does any script or test pin the literal 772",
+   "value": "no -- 0 hits in scripts/*.py and tests/*.py; every `772` hit is docs prose (CYCLE_RUNBOOK.md x6, RELEASE_STANDARD.md:279 which is a run_gate.py line ref, and :430)",
+   "how": "grep -rn '\\b772\\b' README.md docs/*.md scripts/*.py tests/*.py"
+  },
+  {
+   "what": "A119 impact (exactly one `个测试` equal to collected count)",
+   "value": "not affected -- arm reads README.md only (A119_README = 'README.md'); RELEASE_STANDARD.md has 0 digit+`个测试` matches (its two hits are 一个测试 / 两个测试). Live report's A119 line is about README.md 5253 vs 5258, out of scope this lane",
+   "how": "sed -n '29443,29446p' scripts/check_evidence.py; grep -n '个测试' docs/RELEASE_STANDARD.md; python scripts/check_evidence.py | grep -E 'A183|A119'"
+  },
+  {
+   "what": "A183 impact (long decimals the archive does not carry)",
+   "value": "not affected -- edit introduces no decimal; live report flags only docs/CYCLE_RUNBOOK.md (13 decimals), zero A183 lines for docs/RELEASE_STANDARD.md",
+   "how": "grep -n 'A183' scripts/check_evidence.py; python scripts/check_evidence.py | grep A183"
+  },
+  {
+   "what": "OTHER stale live counts in the same file (candidate list, not recommended)",
+   "value": ":485 `今天 744 份` -> 1221 (32 gate.json + 1189 no_gate.json); :486 `254 / 196 / 294` -> 485 / 203 / 533 (sums to 1221); :487 `今天合计 490 份` -> 736; :371 `归档里 818 行` -> 1297 (its actual claim, grep=0 hits for skipped, still true); :376 `十八行 / 今天是 18` -> 30",
+   "how": "python enumeration over gates/*/gate.json+no_gate.json classifying proposals.approved; ls counts; python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision"
+  }
+ ],
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:428",
+  "docs/RELEASE_STANDARD.md:429",
+  "docs/RELEASE_STANDARD.md:430",
+  "docs/RELEASE_STANDARD.md:431",
+  "docs/RELEASE_STANDARD.md:300",
+  "docs/RELEASE_STANDARD.md:371",
+  "docs/RELEASE_STANDARD.md:376",
+  "docs/RELEASE_STANDARD.md:485",
+  "docs/RELEASE_STANDARD.md:486",
+  "docs/RELEASE_STANDARD.md:487",
+  "benchmarks/results/PERF_TREND.md:797",
+  "scripts/check_evidence.py:29443",
+  "scripts/check_evidence.py:29446",
+  "scripts/check_evidence.py:16997",
+  "benchmarks/ledger/20261130-004831.json"
+ ],
+ "edit_list": [
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 430,
+   "from": "今天数 `benchmarks/ledger/*.json` 是 772 轮",
+   "to": "修这条时（`PERF_TREND.md` #773）数 `benchmarks/ledger/*.json` 是 772 轮"
+  }
+ ],
+ "transcribed": false
+}

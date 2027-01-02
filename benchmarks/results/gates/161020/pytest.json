@@ -1,0 +1,22 @@
+{
+  "passed": 1121,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1112,
+  "summary": "1121 passed, 1 warning in 55.10s",
+  "raw": "1121 passed, 1 warning in 55.10s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_api_server_api_key_admission.py::test_empty_api_key_is_refused_at_construction",
+    "tests/test_api_server_api_key_admission.py::test_whitespace_only_api_key_is_refused_at_construction",
+    "tests/test_api_server_api_key_admission.py::test_padded_api_key_is_refused_at_construction[  s3cret]",
+    "tests/test_api_server_api_key_admission.py::test_padded_api_key_is_refused_at_construction[s3cret  ]",
+    "tests/test_api_server_api_key_admission.py::test_padded_api_key_is_refused_at_construction[\\ts3cret]",
+    "tests/test_api_server_api_key_admission.py::test_padded_api_key_is_refused_at_construction[s3cret\\n]",
+    "tests/test_api_server_api_key_admission.py::test_a_well_formed_api_key_is_still_accepted",
+    "tests/test_api_server_api_key_admission.py::test_no_api_key_still_means_authentication_is_off",
+    "tests/test_api_server_api_key_admission.py::test_an_unset_environment_variable_is_refused_not_fail_open"
+  ],
+  "note": "full suite on the patched prerelease tree (d525249): 1121 passed, 0 failed, which is the base commit's 1112 plus the nine new cases in tests/test_api_server_api_key_admission.py. Seven of those nine are the red ones: against the unpatched mini_vllm/server/api_server.py the file is 7 failed / 2 passed, the failures being the empty-key, whitespace-only, four padded-key and unset-environment-variable refusals. The two that pass on the base tree too are the controls -- api_key='s3cret' still enforces and api_key=None still means open -- which is what stops the fix from being a blanket refusal."
+}

@@ -1,0 +1,66 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-144746-agent1",
+  "candidate": null,
+  "changed_file_sha256": {
+    "benchmarks/make_trend.py": "a669f21b3b3c604e628b3be0d2208cba823696c1b32b1f6baa47bf71c3118716",
+    "tests/test_bench_trend_throughput_key.py": "b28994918b35a4f09217340d0c02a07541ccf16c59377c15bbbeae920be1027b"
+  },
+  "changed_files": [
+    "benchmarks/make_trend.py",
+    "tests/test_bench_trend_throughput_key.py",
+    "benchmarks/results/figs/perf_abs.svg"
+  ],
+  "config": null,
+  "created_at": "2026-12-16T14:54:18+08:00",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/144746/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "Recorded in the 115807/121604/123423/124836/130743/132118/133217/134905/141730 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Red-first: the new assertion in tests/test_bench_trend_throughput_key.py was written and run BEFORE the label edit and failed with 'absolute chart y-axis is output tok/s; the plotted series is decode_tok_s (TTFT excluded), not out_tok_s' (1 failed / 4 passed); after changing the one string at benchmarks/make_trend.py:146 to 'decode tok/s (TTFT excluded)' the file is 5 passed and the neighbourhood (trend-throughput, gate_tooling, the five check_evidence figure arms, dashboard) is 89 passed in 4.78s. Blast radius measured rather than assumed: after `python benchmarks/make_trend.py`, PERF_TREND.md and figs/perf_trend.svg are byte-identical to their committed bytes and figs/perf_abs.svg differs only in the label text run (git diff --stat: 2 files' worth of figures, +1/-1 line in the SVG), and `python scripts/prelease_publish.py --check` exits 0 with no stale target, which is the only check that proves the committed SVG matches what the renderer now emits. Anti-duplication before approving: the item was refiled from the 142900 lane (which filed it after that round's box closed) after grepping benchmarks/ledger/*.json, benchmarks/results/gates/*/gate.json candidate_changed_files and `git log --all -S 'output tok/s'` for an unmerged twin -- the only earlier hits are the generator, generated historical reason text in PERF_TREND.md:863 and runbook prose. explicit non-goals: the out_tok_s fallback's latent `or`-on-0.0 bug (separate, currently dead at 0/360 cells), the perf_trend.svg xlabel that is really a ledger row index (191 of 1258 rows are retries, recorded in ledger 839), and the README LOC count (its own queued item).",
+  "passed": false,
+  "perf_index": null,
+  "proposal_id": "144746-docs-perf-abs-axis-label",
+  "proposals": {
+    "approved": 1,
+    "filed": 8,
+    "record": "benchmarks/results/gates/144746/proposals.json"
+  },
+  "proposals_record": "benchmarks/results/gates/144746/proposals.json",
+  "provenance": null,
+  "reason": "no_gate: zero-tok/s measurement-integrity repair. The shipped benchmark figure benchmarks/results/figs/perf_abs.svg labelled its y-axis 'output tok/s', i.e. out_tok_s, while make_trend.throughput() plots decode_tok_s and its own docstring calls out_tok_s a legacy fallback for records with no decode window (360/360 ledger cells carry decode_tok_s, so the fallback is dead on today's data). On ledger 010008 the drawn B8 baseline is 38.6998 decode against 21.6291 out_tok_s -- 38.6998/21.6291 = 1.789, a 78.9% gap -- so the axis invited a reading that converts that artifact's recorded 0.968 regression into an apparent 1.732x win. Every filed perf lane ceiling this round is at or below 1.0057 (preemption counter 0.000; panel expand buffer 0.0% and 3.4-8.5% slower; KV/mirror and abort lanes filed negatives), all inside the 0.97-1.03 A/A null band, so no gate window could have produced a 1.0927 product.",
+  "rounds": null,
+  "run_id": "144746",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:144746-docs-perf-abs-axis-label",
+  "tl_record": ".orchestrator/tl/144746.json",
+  "tl_signoff": "REJECTED"
+}

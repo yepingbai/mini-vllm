@@ -1,0 +1,52 @@
+{
+ "cycle": "002359",
+ "run_id": "002359",
+ "branch": "bench-dev-improved-002359-agent1",
+ "base_sha": "e68c9e43",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:decision-branch-agreement",
+ "tl_signoff": "SIGNED:002359",
+ "decision": "rejected",
+ "approved_proposal": "decision-branch-agreement",
+ "approved": {
+  "id": "decision-branch-agreement",
+  "landed": {
+   "commit": "619a48b0",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_branch_agreement.py"
+   ]
+  },
+  "why": "read-only reader arm; zero tok/s claim"
+ },
+ "deferred": [
+  {
+   "id": "pytest-branch-in-scope",
+   "reason": "pytest.json's branch names where the suite finally ran (3 of 31 say prerelease); a different question"
+  },
+  {
+   "id": "proof-untouched-pair",
+   "reason": "84 pairs, 0 disagreements; the artifact's copy is already bound to changed_files"
+  },
+  {
+   "id": "proof-basis-wording",
+   "reason": "the 2 departures differ by punctuation inside the same sentence"
+  }
+ ],
+ "rejected": [
+  {
+   "id": "perf-gate",
+   "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE"
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/002359/pytest.json",
+  "command": "python -m pytest -q <77 files>",
+  "passed": 1059,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1044
+ },
+ "one_variable": "a round's proposals, decision and gate artifact name one branch: 691 directories, 0 disagreements"
+}

@@ -1,0 +1,37 @@
+{
+  "run_id": "101424",
+  "cycle": "101424",
+  "branch": "bench-dev-improved-101424-agent1",
+  "base_sha": "013d2ebcdab51aa651fb3fe48250a3202f50bfee",
+  "filed": [
+    "101424-p1",
+    "101424-p2",
+    "101424-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "101424-p1",
+    "title": "分支清单的 has_code 必须是它自己列出的 code_files",
+    "landed": {
+      "commit": "ca9379e0",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_branch_inventory_has_code.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "101424-p2",
+      "reason": "98 处历史条目按定义就不等：subjects 只留带主题的未落地提交，字段名是计数不是列表长度，判历史不公平"
+    },
+    {
+      "id": "101424-p3",
+      "reason": "122 处不等且合法：ahead 数的是分叉出去的全部提交，未落地提交数只数还没落地的那些，两者本来就不该相等"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:101424-p1",
+  "decided_at": "2026-12-23T10:16:35+08:00"
+}

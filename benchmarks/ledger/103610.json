@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "103610",
+ "created_at": "2026-12-12T11:05:50+0800",
+ "branch": "bench-dev-improved-103610-agent1",
+ "proposal_id": "103610-lane3-linear-shard-extent",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:103610-lane3-linear-shard-extent",
+ "tl_signoff": "SIGNED:103610",
+ "decision": "rejected",
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是两个 narrow 分片加载器是否在 narrow 之前校验源轴等于未切分的整轴——修前 Tensor.narrow 夹住越界起点、只在窗口跑出末尾时才抛，偏长的 checkpoint 张量被静默截断成前 shard_size 片（CP 权重 [8,8]→[4,8] 保留第 0-3 行、CP bias [8]→[4]、RP 权重 [4,16]→[4,8] 保留第 0-7 列），加载成功而权重是错的；一个模块级 helper 与两处调用在 narrow 之前抛 ValueError，改动只落 mini_vllm/layers/linear.py 与一个新测试；该文件虽在计时文件集内，但被改的 weight_loader 只在 load_model 走一次（真实 0.6B 加载 112 次调用全部接受、生成 8 token 期间 0 次），不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 10:39:16 / lane2 10:38:47 / lane3 10:39:30 / lane4 10:39:51 / lane5 10:39:15 / lane6 10:39:15 / lane7 10:38:28 / lane8 10:38:36），裁决文件写在 2026-12-12T10:40:31，B1 提交在 10:43:35——**提案 → 裁决 → 施工，顺序正确**。上一轮（100024）把提案文件压缩落盘放在 B1 之后（晚 36 秒），本轮没有重演：三个时钟可从文件本身复核，台账按事实写 `proposals_written_after_b1: false` / `decision_precedes_b1: true`；全量套件 4745 passed, 1 xfailed, 1 warning in 1142.97s (0:19:02)（B1 05bb829f，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.344 追加并填完占位后重跑：51 passed in 0.53s（DOC_EXIT=0，doc_tests.log））。本轮唯一变量：**两个 narrow 分片加载器（`ColumnParallelLinear.weight_loader`、`RowParallelLinear.weight_loader`）在 `narrow` 之前是否校验「源张量在被切分轴上的长度 == 每片大小 × tp_size」**。修前两者只算 `shard_size = param_data.size(self.tp_dim)` 就直接 `loaded_weight.narrow(self.tp_dim, start_idx, shard_size)`：`Tensor.narrow` 会把越界的**起点**夹住、只在窗口跑出末尾时才抛，于是**偏长**的 checkpoint 张量被静默截断成前 `shard_size` 片——ColumnParallel 权重 `[8,8]` 进 tp=2（每片 `[4,8]`）保留第 0-3 行、bias `[8]` 保留前 4 个、RowParallel 权重 `[4,16]` 保留第 0-7 列，**加载成功、值却是错的**。偏短方向本来就抛（narrow 越界），所以缺的正是上界——这正是它此前看起来「已覆盖」的原因；`mini_vllm/utils/loader.py` 的 `_admit` 也看不到，因为它在 narrow **之后**才判 `(dst, src)` 的形状对。修法：模块级 helper `_require_full_shard(loaded_weight, tp_dim, full_size, what)`（`mini_vllm/layers/linear.py:16`，15 行）在两个 `weight_loader` 的 `narrow` 之前各调用一次（`:177`、`:251`），`actual != full_size` 就抛 `ValueError`，异常文本同时给出两个 extent 与调用方名字（`ColumnParallelLinear(tp_rank=…/…)`）；`RowParallelLinear` 的 1-D bias 是复制的，仍在 guard 之前早返回（用例 `test_row_parallel_bias_is_replicated_not_sharded` 钉住）。`forward`/`_linear`/分块 GEMM、`loader.py`、tp 管线一个字符没改。改动 133 增 / 0 删，1 个源文件 + 一个新测试文件（1 个 helper、6 条用例全绿，无模型、2 秒）。RED→GREEN 都是真实链路：RED（未修的代码 + 想让它通过的测试）`3 failed, 3 passed in 0.20s`、`RED_EXIT=1`，三条失败全是 `Failed: DID NOT RAISE ValueError`（CP 权重、CP bias、RP 权重三个静默截断案例）；GREEN `32 passed in 2.05s`、`GREEN_EXIT=0`。相邻回归 62 passed in 3.84s（`tests/test_models.py` + `test_engine_e2e.py` + `test_linear_layout.py` + `test_loader_shard_integrity.py` + `test_loader_refuses_shape_broadcast.py` + `test_loader_unloaded_params.py`，`ADJ_EXIT=0`）。批准恰好 1 条（lane3），7 条 DEFER / 0 条 REJECT / 0 条 DROP。7 条 DEFER 的理由都不是「不重要」：lane1 的候选被证伪——每个被调度的路径都重新赋值 `num_scheduled_tokens`（`scheduler.py:96/118` 两个赋值点对两个 append 点），`postprocess` 清零，被丢的步由 `_requeue_unaccounted` 修补，400 配置 × ≤40 步（15% 丢步、随机 abort）的 fuzz 0 次双队列/重复/cached>num_tokens；lane2 步入口 KV 覆盖守卫正确且几乎免费（B=1 0.125µs / B=8 0.717µs / B=16 1.386µs 每步，<0.03%），但今天不可达（20 次 append 下 0 个短表，本轮重审 allocate/may_append/_needs_new_block/deallocate 也没找到新的产生者），拿不出 RED 就不占 timed-path 门禁位；lane4 的 block_manager 没有活的正确性缺陷（~6000 步物理 KV 影子回放 0 次不变式违规），剩下的只是命中率/容量；lane5 采样器不掩 151669–151935 的 267 个词表空洞是真缺陷（`sampler.py:126-128` 的注释是假前提），但修复要动 2 个文件 + 每步一次 267 列填充，属非性能轮；lane6 的方向对（A103 只绑数字、丢掉 `≥/≤` 字形），但它自己证明队列条目 A315 根本不存在（最高是 A314），属检查器覆盖面；lane7 `tests/test_live_dashboard.py:191` 的 `assert \"lower_is_better\" not in html or True` 是测试自身的空转断言；lane8 `scripts/version_snapshot.py:729` 无条件 `write_text` 会截断一个已冻结 bundle 的看板，是真缺口，但 RED 要靠注入崩溃/ENOSPC。**时间路径这一轮的答案与上一轮不同，而且是实测的**：`shard_extent_probe.py` 把 `mini_vllm.layers.linear._require_full_shard` 包一层计数器，再用真实引擎跑——`LLM('/data/home/lucasbai/models/Qwen3-0.6B')` 构建 + 加载期间 guard 调用 **112** 次全部接受（真实 checkpoint 的 112 个分片都是合法长度，守卫在场不会误伤），同一引擎 greedy 生成 8 个 token（`[3764, 3, 9, 2, 9, 2, 9, 2]`）期间调用 **0** 次；静态上也对得上——`weight_loader` 只被 `mini_vllm/utils/loader.py:316` 的 `param.weight_loader` 调用，`forward` 里没有它。但**文件本身**（`mini_vllm/layers/linear.py`）属于门禁计时的文件集 `mini_vllm/layers/`，所以本轮 `timed_path_untouched` 如实写 **false**、`timed_path_intersection` 写 `[\"mini_vllm/layers/linear.py\"]`，与 cycle 174001（改 `scheduler.py`，那个文件不在集合里，写 true）刻意不同：写 true 会让 A243 那句「没有引擎文件动过」变成假话。`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，因此本行**不被这条检查覆盖**——「检查器没报错」不等于「时间路径未被触碰」，后者是上面那次实测，不是检查器的结论。`benchmarks/bench_gate.py`（sha256 仍是 662ccd3e…）、`benchmarks/golden/`、`scripts/run_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/models/` 本轮零改动；不起门禁的许可来自「本轮没有构建任何性能变量 + 被改的加载器在一步生成里执行 0 次」，不是「这段代码不可能变快」。仓库里 0 个归档 bundle 被改写：本轮只改代码，11 块已冻结看板一个字节都没动（由生成脚本断言 `base..B1` 未触碰 `benchmarks/results/versions`）。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间：guard 在 112 次加载调用上的总代价、`size()` 与比较的成本一条都没测，台账与本行都不含加速/变慢主张。§7.344 追加并填完占位后读文档的 6 个测试文件重跑见 gates/103610/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/103610/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

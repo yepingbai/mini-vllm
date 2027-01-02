@@ -1,0 +1,110 @@
+{
+  "lane": "m2ops",
+  "cycle": "070923",
+  "kind": "measurement",
+  "admissible": true,
+  "submitted": true,
+  "status": "complete_after_bookkeeping_deadline",
+  "question": "Are (1) fusing q_norm+k_norm into one RMSNorm over a zero-copy qkv[:, :q_size+kv_size] view and (2) removing the sampler's full-logits nan_to_num copy bit-exact on Qwen3-0.6B fp32 CPU greedy, and do they save the claimed ~1.0 ms (b1) / 0.4 ms (b8)?",
+  "answer": "Both are bit-exact and implementable, and the qk-norm fusion is REAL AND LARGER THAN FORECAST: b1 ratio 0.9678, b8 ratio 0.9941 in the pinned cycle, i.e. a speedup index of ~1.0130 (a3price had priced this mechanism at 1.0029-1.0058, so the measurement beats the forecast by ~2x). Lever 2 is bit-exact and free but its step-time effect is below this host's resolution (the claimed 0.4 ms/step at b8 is not observed -- arm C is 0.9 ms slower at b8 and at b1 its ratio is numerically identical to the A/A null). The combined arm D lands at ~1.0140. Even so nothing is filed: 1.0130 is 1.7% short of the bar, and b1's magnitude is not separable from the null at high confidence on a host shared with a second measuring lane.",
+  "levers": {
+    "qk_norm_fusion": {
+      "implementable": true,
+      "bit_exact": true,
+      "bit_exact_method": "torch.equal on the whole Qwen3Attention.forward (shipped vs fused), computed back-to-back inside live engine steps at rows = 1, 8, 9, 16, 128 on every one of 28 layers with in-situ weights and inputs; plus torch.equal on q_norm/k_norm outputs for 28/28 layers on real captured (q,k) and on random fp32 rows 1,2,3,7,8,16,17,64,256,1024,4096,16384 with layers 0/13/27 weights including rows scaled 1e-30/1e25/1e-45; plus full-model logits torch.equal across arms at decode steps 21-23 (b1 and b8) and identical greedy token streams",
+      "b1_ratio": 0.9678,
+      "b8_ratio": 0.9941,
+      "implied_speedup_index": 1.013,
+      "note": "cached [24,128] stacked q/k norm weight + one RMSNorm over the zero-copy qkv[:, :q_size+kv_size] view; direction consistent at both batches"
+    },
+    "sampler_logits_copy_removal": {
+      "implementable": true,
+      "bit_exact": true,
+      "bit_exact_method": "the in-place variant FAILED as implemented (logits are inference tensors: @torch.inference_mode on ModelRunner.run_model makes nan_to_num_ raise 'Inplace update to inference tensor outside InferenceMode'); the measured variant folds the guard into the existing max and scrubs only rows where the best value is NaN (torch.equal of Sampler.forward tokens shipped vs folded on cloned [B,151936] adversarial logits: +inf/-inf/nan/duplicate-max/all-NaN row/all -inf row/all +inf row/nan adjacent to max/nan+inf row/bans including all -inf+ban rows/mixed temperature batch; all identical, and torch.max verified to propagate NaN); plus identical full-model logits at steps 21-23 and identical token streams at b1 and b8",
+      "b1_ratio": 0.9773,
+      "b8_ratio": 1.0073,
+      "note": "0.9773 at b1 is numerically identical to the A/A null 0.9766, i.e. indistinguishable from a duplicate A; at b8 the arm is 0.9 ms SLOWER. The 14.6 MB temp is not on the critical path on this machine"
+    }
+  },
+  "arms": {
+    "A": {
+      "desc": "shipped HEAD c1b51059, 8 logical CPUs pinned (0,2,4,6,8,10,12,14), one process, b1/b8 prompt 16, greedy, ignore_eos, >=15 warmup decode steps dropped, 40 measured",
+      "median_step_ms_b1": 87.43,
+      "median_step_ms_b8": 123.71
+    },
+    "A2": {
+      "desc": "A repeated (A/A null)",
+      "median_step_ms_b1": 85.38,
+      "median_step_ms_b8": 124.09
+    },
+    "B": {
+      "desc": "lever 1 only",
+      "median_step_ms_b1": 84.61,
+      "median_step_ms_b8": 122.98
+    },
+    "C": {
+      "desc": "lever 2 only",
+      "median_step_ms_b1": 85.44,
+      "median_step_ms_b8": 124.61
+    },
+    "D": {
+      "desc": "B + C",
+      "median_step_ms_b1": 84.75,
+      "median_step_ms_b8": 122.41
+    }
+  },
+  "paired_ratio_vs_A": {
+    "b1": {
+      "A2": 0.9766,
+      "B": 0.9678,
+      "C": 0.9773,
+      "D": 0.9693
+    },
+    "b8": {
+      "A2": 1.0031,
+      "B": 0.9941,
+      "C": 1.0073,
+      "D": 0.9895
+    },
+    "convention": "step-time ratio, lower is faster; speedup index = (1/r_b1 * 1/r_b8 * 1/r_pre)^(1/3) with r_pre = 1.000 assumed"
+  },
+  "aa_null_ratio": {
+    "b1": 0.9766,
+    "b8": 1.0031
+  },
+  "implied_saving_ms": {
+    "B": {
+      "b1": 2.82,
+      "b8": 0.73
+    },
+    "C": {
+      "b1": 1.99,
+      "b8": -0.9
+    },
+    "D": {
+      "b1": 2.68,
+      "b8": 1.3
+    }
+  },
+  "implied_speedup_index": {
+    "B": 1.013,
+    "C": 1.0,
+    "D": 1.014,
+    "assumptions": "r_pre = 1.0 for every arm (both levers touch only the decode-time q/k norm and the greedy sampler scrub; prefill shares the patched code so any prefill effect is unmeasured and assumed neutral); single pinned-cycle medians; note the lane's own JSON reports these as sub-1 'time-ratio' values (0.9872/0.9948/0.9862), which is the reciprocal convention -- the speedups are 1.0130 / 1.0000 / 1.0140"
+  },
+  "loadavg": {
+    "pinned_cycle": "11.1 -> 14.0 (1-min) on a 32-logical/16-core host jointly used by a second measuring lane",
+    "unpinned_cycles": "13.4 -> 26.9",
+    "note": "co-tenant lane visible at 650-820% CPU throughout; the pinned cycle was 20-40 s/process instead of 6-10 s"
+  },
+  "wall_clock_s": 434,
+  "filed": false,
+  "filed_reason": "NOT FILED. 1.0130 is a real, bit-exact, single-variable win and it is the best measured single mechanism since 050019, but it is 1.7 percentage points short of the 1.03 bar and 2.9 short of the 1.0423 MDE, so a one-shot gate would be a coin toss at best (P(pass) at true 1.013 is ~0.06 under the shipped rule per lane a6power's curve). The honest next step is to land it as one variable in a round that has a second mechanism to stack, which the one-variable rule forbids, or to accept a bar whose achievable space has just been shown to be 1.014 wide. Lever 2 should NOT be filed at all: it is free but unmeasurable.",
+  "confidence": "high on implementability and bit-exactness; low-medium on the b8 timing and low on the b1 timing; very low on any lever-2 ms figure",
+  "notes": [
+    "PRIMARY timing set is one pinned cycle (10 processes) because its A/A null is 0.3% at b8 and 2.3% at b1. The 2-cycle unpinned replication (20 processes) is retained but noise-dominated: its A/A null spans 0.857-1.085 at b1 and 0.963-0.971 at b8, and its b8 lever arms include 1.59x/1.46x outliers, so its geomean ratios (e.g. B/A b8 1.28) are inadmissible.",
+    "Both levers were injected by monkeypatch only (class-method rebinding plus one source-text transform of sampler.py executed as a separate module); no repo file was written and git was not touched. Patches /tmp/m2ops/patches.py, harness conf.py + driver.py, bit-exactness bitcheck.py.",
+    "Absolute medians are inflated by co-tenant memory-bandwidth contention (b1 ~87 ms pinned vs ~65 unpinned; b8 ~124 vs ~101), so only within-run ratios are usable.",
+    "This lane finished after the bookkeeping deadline and its result therefore lands as a post-hoc appendix in the same artifact set, not as a filed proposal."
+  ]
+}

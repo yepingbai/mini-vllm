@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 777,
+  "passed": 12447
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope194445.txt)",
+ "cycle": "194445",
+ "failed": 0,
+ "files": 777,
+ "new_tests": 0,
+ "passed": 12447,
+ "recorded_at": "2027-01-02T19:50:23+08:00",
+ "scope": "the same 777 files and 12447 cases round 190631 ran, including tests/test_check_release_state_suite_day_names_row_day.py and tests/test_check_release_state_suite_after_filing.py; this round landed no source, test or checker change -- the arm it wrote read a relation 45122 already reads and was reverted -- so it cut the same list with /tmp/scope194445.txt and the counts are the standing ones that round measured (777 files, 12447 cases) -- no new case was added",
+ "suite_size": 12447,
+ "published": {
+  "final_head": "cd446672858efd17657a0c342f97de6e03d72a19",
+  "final_tree": "b696cb66d50d5d0f0ac4c565a4a90ed7caf193c7",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-194445-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

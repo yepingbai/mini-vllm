@@ -1,0 +1,37 @@
+{
+ "run_id": "070149",
+ "cycle": "070149",
+ "proposals": [
+  {
+   "id": "070149-p1",
+   "lane": "readonly-verifier",
+   "title": "a gate round's verdict must be the measurement beside it",
+   "why": "gate.json states the index and the pass it was judged on; comparison.json beside it is the measurement; only existence was checked; 34 rounds measured, both numbers agree everywhere",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_verdict_is_the_measurement_beside_it.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "070149-p2",
+   "lane": "perf",
+   "title": "widen the fused attention tile to 64 keys",
+   "why": "prefill_512 is the weakest case; a wider tile cuts passes over K",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "070149-p3",
+   "lane": "bench",
+   "title": "carry the per-repetition first-token series in raw.json",
+   "why": "ttft spread is judged but its samples are not archived per repetition",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

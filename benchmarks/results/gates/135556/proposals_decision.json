@@ -1,0 +1,24 @@
+{
+ "run_id": "135556",
+ "tl": "agent1",
+ "approved": {
+  "id": "135556-reader-round-count",
+  "landed": {
+   "commit": "b4a88bde",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_count_is_its_own_round_records.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "135556-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "135556-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

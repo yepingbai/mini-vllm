@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "092002-r2",
+  "id": "runbook-structure-census",
+  "note": "runbook structure: 84 sections numbered 1-84 without gaps, 21 tables, 28 sections citing file:line, limitations blocks only in 7.74-7.84, and 7.2 printed before 7.1"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "56c38945c65eb09bbd1e9c9c5f31d994d43377a1",
+ "branch": "bench-dev-improved-092002-r2-agent1",
+ "cycle": "092002-r2",
+ "decision": "rejected",
+ "filed": [
+  "runbook-structure-census",
+  "runbook-structure-census-w2",
+  "runbook-structure-census-w3",
+  "runbook-structure-census-w4",
+  "runbook-structure-census-w5",
+  "runbook-structure-census-w6",
+  "runbook-structure-census-w7",
+  "runbook-structure-census-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/092002-r2/proposals.json",
+ "run_id": "092002-r2"
+}

@@ -1,0 +1,64 @@
+{
+ "schema_version": 1,
+ "run_id": "120746",
+ "branch": "bench-dev-improved-120746-agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "code_commit": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "claim": "The round changed no file at all: the branch tip is the base commit and the gate's timed path is byte-identical, so a gate measurement would be a pure A/A draw and this round must not spend a gate run.",
+ "changed_files": [],
+ "diffstat": {
+  "cmd": "git diff --stat f73409f478a9ae906ebcc602baa1f88b87c8c475..HEAD",
+  "exit": 0,
+  "out": ""
+ },
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": {
+  "cmd": "git diff --name-only f73409f478a9ae906ebcc602baa1f88b87c8c475..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden",
+  "exit": 0,
+  "out": ""
+ },
+ "runtime_imports_scanner": {
+  "cmd": "git grep -rn check_evidence -- mini_vllm/",
+  "exit": 1,
+  "out": ""
+ },
+ "bench_gate_imports_scanner": {
+  "cmd": "git grep -n check_evidence -- benchmarks/bench_gate.py",
+  "exit": 1,
+  "out": ""
+ },
+ "run_gate_imports_scanner": {
+  "cmd": "git grep -n check_evidence -- scripts/run_gate.py",
+  "exit": 0,
+  "out": "scripts/run_gate.py:49:#: A15: the sentinel ``scripts/check_evidence.py`` honours while a gate dir holds\nscripts/run_gate.py:220:    ``scripts/check_evidence.py`` already decides what a leftover marker means\nscripts/run_gate.py:228:    import check_evidence\nscripts/run_gate.py:230:    return check_evidence"
+ },
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "benchmarks/results/gates/120746/lane_p1.json",
+  "benchmarks/results/gates/120746/lane_p2.json",
+  "benchmarks/results/gates/120746/lane_p3.json",
+  "benchmarks/results/gates/120746/lane_p4.json",
+  "benchmarks/results/gates/120746/lane_p5.json",
+  "benchmarks/results/gates/120746/lane_p6.json",
+  "benchmarks/results/gates/120746/lane_p7.json",
+  "benchmarks/results/gates/120746/lane_p8.json",
+  "benchmarks/results/gates/120746/proposals.json",
+  "benchmarks/results/gates/120746/proposals_decision.json",
+  "benchmarks/results/gates/120746/timed_path_proof.json",
+  "benchmarks/results/gates/120746/pytest.json",
+  "benchmarks/results/gates/120746/no_gate.json"
+ ],
+ "admission_cost_us": {
+  "a328_relation_census": 0,
+  "per": "not measured: the arm was deferred, so nothing new runs on admission this round; the census figures the lanes used (341 whole-suite claims, 319 contradicted, 11 artefacts carrying the structural flag) were counted offline with json.load over benchmarks/results/gates/*/pytest.json"
+ },
+ "note": "git diff --stat f73409f4..HEAD is empty because the eight lanes and the TL wrote only the round's record under benchmarks/results/gates/120746/; no source file, test module, README counter or runbook section was edited, and the approved arm's implementation was deferred rather than half-landed."
+}

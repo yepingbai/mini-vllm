@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "run_id": "142426",
+ "created_at": "2026-12-19T14:24:58+0800",
+ "branch": "bench-dev-improved-142426-agent1",
+ "proposal_id": "none",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:none",
+ "tl_signoff": "REJECTED",
+ "decision": "timeout",
+ "reason": "timeout: the artifact-side tl_proposal_id rule had no defensible anchor by T+6; the census (436 artifacts, 3 real cross-wirings, two ambiguous anchors) is the round's product",
+ "notes": "timeout, no construction, no gate. Box: start 14:24:26, T+6 14:30:24. Census delivered instead: 436 artifacts carry tl_proposal_id; 3 are genuinely cross-wired (232002-r4, 233311, 234002-r2 name scheduler-stats-counters while their approved_proposal says cpu-kv-budget-cgroup-headroom / platform-env-resolution / usage-accounting); anchoring on approved_proposal reds 10 of which 7 are lane labels, anchoring on proposals.approved is bindable in 216 and catches none of the 3. Next round's question is which field states what a cycle approved.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/142426/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": null,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "142426",
+ "base_sha": "cafcff53488869e9dda5169fe138ade68463aff9",
+ "changed_files": [
+  "benchmarks/ledger/142426.json",
+  "benchmarks/results/gates/142426/no_gate.json",
+  "benchmarks/results/gates/142426/proposals.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "none spent: the round stopped inside its construction box before choosing the artifact-side anchor"
+}

@@ -1,0 +1,112 @@
+{
+ "schema_version": 1,
+ "id": "050019-l5cpu",
+ "lane": "l5cpu",
+ "agent": "specialist-l5cpu",
+ "read_only": true,
+ "source": "closing message of subagent session a669c1f6-ec94-4f75-b6ed-3b6c3e8b51d4 (extracted verbatim)",
+ "verdict": "NO_ADMISSIBLE",
+ "single_variable": null,
+ "proposal": null,
+ "measurements": {
+  "cpu": {
+   "model": "AMD EPYC 7K62 48-Core Processor",
+   "vendor": "AuthenticAMD",
+   "family": "Zen 2 (Rome)",
+   "sockets": 1,
+   "cores_per_socket": 16,
+   "threads_per_core": 2,
+   "logical_cpus": 32,
+   "numa_nodes": 1,
+   "hypervisor": "KVM",
+   "simd_flags_present": [
+    "sse4_1",
+    "sse4_2",
+    "sse4a",
+    "avx",
+    "avx2",
+    "f16c",
+    "fma"
+   ],
+   "simd_flags_absent": [
+    "avx512f",
+    "avx512bw",
+    "avx512vl",
+    "avx512_bf16",
+    "avx512_vnni",
+    "amx_tile",
+    "amx_bf16",
+    "amx_int8"
+   ],
+   "base_clock_ghz": 2.6,
+   "clock_evidence": "BogoMIPS 5190.24 (2x base) and MKL banner 'Lnx 2.60GHz'",
+   "fp32_flops_per_cycle_per_core": 32,
+   "flops_assumption": "Zen 2: 2x 256-bit FMA units x 8 fp32 lanes x 2 (FMA) = 32 FLOP/cycle/core; AVX2 only, no 512-bit datapath",
+   "theoretical_peak_1t_gflops": 83.2,
+   "theoretical_peak_8t_gflops": 665.6,
+   "theoretical_peak_24t_gflops": 1996.8
+  },
+  "torch_build": {
+   "torch": "2.15.0+cpu",
+   "cpu_capability_usage": "AVX2",
+   "PERF_WITH_AVX2": 1,
+   "PERF_WITH_AVX": 1,
+   "avx512_compiled": false,
+   "mkl": "oneMKL 2024.0 Update 2 Product build 20240605 (config reports 2024.2), gnu_thread, lp64",
+   "onednn": "v3.13.3 b38f97eb",
+   "mkldnn_available": true,
+   "mkldnn_enabled": true,
+   "openmp": "201511 (4.5)",
+   "parallel_backend": "OpenMP",
+   "hardware_concurrency": 32,
+   "default_threads": {
+    "at_num_threads": 16,
+    "interop": 32,
+    "omp_max": 16,
+    "mkl_max": 16
+   }
+  },
+  "mkl_threads": {
+   "torch_set_num_threads": 8,
+   "mkl_reported_NThr": 8,
+   "MKL_DYNAMIC_reported": "Dyn:0",
+   "consistent": true,
+   "env": {
+    "MKL_NUM_THREADS": "<unset>",
+    "OMP_NUM_THREADS": "<unset>",
+    "MKL_DYNAMIC": "<unset>"
+   },
+   "kernel_selected": "SGEMM_BATCH(T,N) — batched sgemm, not GEMV, not oneDNN fused",
+   "note": "MKL_VERBOSE=1 used only inside /tmp subprocess; nothing persisted"
+  },
+  "achieved_gflops": 178.7,
+  "achieved_detail": {
+   "shape": "gate_up [6144,1024] fp32, M=8, K=1024, 8 threads, real Qwen3-0.6B weights",
+   "shipped_bmm_C8_ms": 0.568,
+   "shipped_bmm_gflops": 177.3,
+   "shipped_bmm_gbps": 44.7,
+   "rows1_bmm_ms": 0.105,
+   "rows1_gflops": 119.5,
+   "alternatives_ms": {
+    "F.linear_contig": 1.402,
+    "F.linear_noncontig_t": 1.142,
+    "torch.mm_x_Wt": 1.389,
+    "addmm": 1.399,
+    "bmm_C16": 0.524
+   },
+   "bitwise_bmm_eq_linear": true,
+   "caveat": "microbench is L3-warm (25 MB weight fits L3); live streaming is 26-33 GB/s, so live equivalent is ~120 GFLOP/s"
+  },
+  "peak_gflops_8t": 665.6,
+  "utilization": {
+   "achieved_over_8t_theoretical_peak": 0.269,
+   "achieved_over_measured_665": 0.269,
+   "arithmetic_ceiling_at_M8": "M=8 gives 2*M/4B = 4 FLOP per weight byte; to reach 665 GFLOP/s needs 166 GB/s, live BW is 26-33 GB/s -> ceiling 104-132 GFLOP/s",
+   "conclusion": "b8 step is bandwidth/occupancy-bound, not dispatch-bound"
+  }
+ },
+ "why": "This box is an AMD EPYC 7K62 (Zen 2), whose /proc/cpuinfo exposes only avx/avx2/f16c/fma — there is no avx512f, no avx512_bf16 and no amx_tile/amx_bf16, so no wider SIMD path exists to dispatch to in the first place; torch is likewise built 'CPU capability usage: AVX2' with PERF_WITH_AVX2=1 and zero AVX-512 kernels, so even a hypothetical AVX-512 host would not help. The 8-thread fp32 theoretical peak is 8 cores x 32 FLOP/cycle x 2.60 GHz = 665.6 GFLOP/s, which reproduces the earlier 665 GFLOP/s measurement to within rounding — meaning that number IS 100% of achievable arithmetic peak, not 85% of some larger headroom, and the 24-thread 780 GFLOP/s result is only 39% of its own 1996.8 peak, proving that past 8 threads the machine stops being arithmetic-bound. MKL verbose shows the shipped path already dispatches to SGEMM_BATCH with NThr:8 exactly matching torch.set_num_threads(8) and Dyn:0, so there is no MKL_DYNAMIC/thread-count inconsistency to fix. At M=8 the arithmetic intensity is only 4 FLOP per weight byte, so 665 GFLOP/s would demand 166 GB/s of weight streaming against 26-33 GB/s observed — the observed 178.7 GFLOP/s (26.9% of 8t peak, warm-cache) is close to the ~120 GFLOP/s live bandwidth ceiling, i.e. the gap is physics, not dispatch. Every op alternative is already worse: F.linear 1.402 ms, non-contiguous .t() 1.142 ms, torch.mm 1.389 ms, addmm 1.399 ms, versus the shipped bmm's 0.568 ms, and the shipped bmm is bitwise identical to F.linear (maxdiff 0.0). The only residual signal is panel count C16 at 0.524 ms vs C8 0.568 ms (8% on a warm microbench, ~0.04 ms of a 96.34 ms step = 0.04% perf index), which is a repo-constant micro-tune inside noise, unvalidated at rows=1, not a dispatch lever; all remaining real levers — MKL_NUM_THREADS/OMP_NUM_THREADS/MKL_DYNAMIC, thread counts, MKL_ENABLE_INSTRUCTIONS, bf16/AMX, quantization — are forbidden by rule.",
+ "confidence": "high",
+ "filed": false,
+ "approved": false
+}

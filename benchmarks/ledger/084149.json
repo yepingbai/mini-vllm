@@ -1,0 +1,17 @@
+{
+ "run_id": "084149",
+ "cycle": "084149",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-084149-agent1",
+ "base_sha": "962a191ccad1dffda7b1454c80faf5963acf1dc8",
+ "created_at": "2026-12-15T09:19:41+0800",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "perf_index": 1.0,
+ "proposal_id": "084149-lane4-closed-doors-truth",
+ "tl_approval": "APPROVED:084149-lane4-closed-doors-truth",
+ "tl_signoff": "APPROVED:084149-lane4-closed-doors-truth",
+ "reason": "Zero-tok/s round: the approved unit is a documentation-truth correction in the closed-door registry, so there is no variable to measure and no gate to run. The correction itself is the deliverable, and it is falsifiable: each of the four re-checked rows was verified against source (mini_vllm/layers/attention.py mirror branch, mini_vllm/engine/model_runner.py kv mirror plan) or against an archived artifact (benchmarks/results/gates/121236/no_gate.json, benchmarks/results/gates/104154/no_gate.json, benchmarks/ledger/065005). Two rows (docs/CLOSED_DOORS.md #1 and #12) stated a closing reason that is no longer true; two more (#11 and the resolution paragraph) stated a number that does not match the archive while the conclusion holds. Full suite green with the gate directory absent, evidence audit PASS.",
+ "notes": "kind=no_gate: zero-tok/s documentation-truth round. Approved unit is docs/CLOSED_DOORS.md rows #1/#11/#12 plus the resolution paragraph; no gate ran and no benchmark tier was re-run, so perf_index 1.0 means NOT MEASURED. Four stale statements fixed (two wrong closing reasons, one percentage, one probability read from the wrong column, plus one statistical claim), old values kept in place and marked void, errata bullet appended at EOF so no external line reference shifts. Audit before and after the edit was identical: 0 errors, 531 warnings, PASS - the arms check citation form, not sentence truth, which is why the page could be green and wrong. Full suite green with the gate dir absent. Nothing performance-wise was learned or claimed this round. Time box overrun: the 10-minute box was exceeded (8 lanes plus the audit/publish/quartet sequence); the overrun is disclosed rather than trimmed, and no step was skipped.",
+ "schema_version": 1
+}

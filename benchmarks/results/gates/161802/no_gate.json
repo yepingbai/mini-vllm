@@ -1,0 +1,61 @@
+{
+  "base_sha": "97d58e7826668b348811944653926610877a9b0a",
+  "branch": "bench-dev-improved-161802-agent1",
+  "changed_files": [
+    "benchmarks/ledger/161802.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/161802/no_gate.json",
+    "benchmarks/results/gates/161802/proposals.json",
+    "benchmarks/results/gates/161802/proposals_decision.json",
+    "benchmarks/results/gates/161802/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_case_samples.py"
+  ],
+  "cycle": "161802",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "样本数对读数条数的只读臂",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a case files as many readings as it says it took: metrics.<case>.<side>.samples must be the length of the primary_tok_s_values and ttft_values lists beside it, so a case cannot claim the confidence of eight readings over three archived ones",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "161802-p5",
+    "filed": [
+      "161802-p1",
+      "161802-p2",
+      "161802-p3",
+      "161802-p4",
+      "161802-p5"
+    ],
+    "record": "benchmarks/results/gates/161802/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a case files as many readings as it says it took -- 444 archived case sides, 0 breaks on both lists) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "每个用例报几个样本就得存几条读数：444 侧 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/161802/pytest.json",
+    "failed": 0,
+    "files": 494,
+    "passed": 7619
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

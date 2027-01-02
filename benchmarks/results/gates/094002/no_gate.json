@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "094002-version-metrics-csv",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "7645c84c",
+ "branch": "bench-dev-improved-094002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/094002/proposals_decision.json",
+  "benchmarks/results/gates/094002/pytest.json",
+  "benchmarks/results/gates/094002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_metrics_csv.py",
+  "README.md",
+  ".orchestrator/proposals/094002/",
+  "benchmarks/ledger/094002.json"
+ ],
+ "cycle": "094002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Each version directory ships a metrics.csv copied from manifest.json; the manifest is bound to its ledger row (A13) and to the index (A180), the table to nothing. 11 tables, 132 cells, 0 drift.",
+ "one_variable": "one variable: the metrics.csv beside a version snapshot must be that snapshot's numbers. A181 compares each row's baseline/candidate/ratio with manifest.json at the precision the CSV prints, and requires every manifest case to appear. Tables without a manifest or with no printed cell are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "094002-version-metrics-csv",
+  "filed": [
+   "094002-version-metrics-csv"
+  ],
+  "record": "benchmarks/results/gates/094002/proposals_decision.json"
+ },
+ "reason": "one variable: the metrics.csv beside a version snapshot must be that snapshot's numbers. A181 compares each row's baseline/candidate/ratio with manifest.json at the precision the CSV prints, and requires every manifest case to appear. Tables without a manifest or with no printed cell are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/094002/pytest.json",
+  "baseline": 2733,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A181 (the metrics table beside a snapshot must be that snapshot's numbers); the rest of the archive is unchanged.",
+  "passed": 2745,
+  "raw": "2745 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_metrics_csv.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

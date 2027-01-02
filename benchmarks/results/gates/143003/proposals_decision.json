@@ -1,0 +1,57 @@
+{
+ "approved": {
+  "cycle": "143003",
+  "id": "branch-ahead-of-prerelease-census",
+  "note": "954 个本地分支：337 个 ahead=0，617 个挂着 1033 个互不共享的未落地提交，单分支最多 5 个"
+ },
+ "cycle": "143003",
+ "filed": [
+  "branch-ahead-of-prerelease-census",
+  "branch-ahead-of-prerelease-census-w2",
+  "branch-ahead-of-prerelease-census-w3",
+  "branch-ahead-of-prerelease-census-w4",
+  "branch-ahead-of-prerelease-census-w5",
+  "branch-ahead-of-prerelease-census-w6",
+  "branch-ahead-of-prerelease-census-w7",
+  "branch-ahead-of-prerelease-census-w8"
+ ],
+ "record": {
+  "agent": "agent1",
+  "approved": "branch-ahead-of-prerelease-census",
+  "approved_variable": "git/branch_ahead",
+  "cycle": "143003",
+  "filed": 8,
+  "note": "release-safety: 未构建性能变量，未开门禁",
+  "tl_signoff": "SIGNED:143003"
+ },
+ "refuted": [
+  {
+   "id": "branch-ahead-of-prerelease-census-w2",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "branch-ahead-of-prerelease-census-w3",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "branch-ahead-of-prerelease-census-w4",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "branch-ahead-of-prerelease-census-w5",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "branch-ahead-of-prerelease-census-w6",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "branch-ahead-of-prerelease-census-w7",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "branch-ahead-of-prerelease-census-w8",
+   "reason": "refuted: folded into the approved w1 lane"
+  }
+ ]
+}

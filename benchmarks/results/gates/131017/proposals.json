@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "cycle": "131017",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "131017-c1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/131017/lane_p1.json"
+  },
+  {
+   "id": "131017-c2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/131017/lane_p2.json"
+  },
+  {
+   "id": "131017-c3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/131017/lane_p3.json"
+  },
+  {
+   "id": "131017-c4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/131017/lane_p4.json"
+  },
+  {
+   "id": "131017-c5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/131017/lane_p5.json"
+  },
+  {
+   "id": "131017-c6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/131017/lane_p6.json"
+  },
+  {
+   "id": "131017-c7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/131017/lane_p7.json"
+  },
+  {
+   "id": "131017-c8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/131017/lane_p8.json"
+  }
+ ],
+ "note": "eight read-only lanes, one JSON proposal each, transcribed from their own files. Every verdict was already inside the lane vocabulary (PROPOSED|NO-PROPOSAL), so no verdict was normalised. The only normalisation is the ``lane`` field: the briefs asked for the role string, the record contract numbers lanes 1..8, so the ordinal was written at transcription and the role text is kept in each lane's hypothesis. Three lanes filed PROPOSED (c2 the CUDA KV-mirror charge, c6 the A/A power-table row, c7 A119's suffix blindness); five filed NO-PROPOSAL with their own arithmetic or a probe (c1 scheduler state machine, c3 linear closure -- which corrected the record rather than the code, c4 allocator invariants, c5 sampler/tokenizer contracts, c8 both publish-guard debt items already closed). Every perf lane closed itself with a number again; this is the twenty-second consecutive round in which no measured lever reaches the 1.0927 single-case bar."
+}

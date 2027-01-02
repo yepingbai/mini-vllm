@@ -1,0 +1,32 @@
+{
+  "run_id": "040427",
+  "agent": "agent1",
+  "base_sha": "ed22f941bdcdc6a5331d93beb4527cc43730ce22",
+  "proposals": [
+    {
+      "id": "040427-reader-runbook-headings",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "the runbook's numbered sections must each appear once, in rising order",
+      "why": "the append-only runbook's 7.N headings are the only map of it, and a cherry-picked heading collision (cycle 000708) has already produced a duplicate number in this file; no arm reads them",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_headings_are_distinct_and_in_order.py"
+      ]
+    },
+    {
+      "id": "040427-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "040427-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+ "schema_version": 1,
+ "id": "050019-l6b1pre",
+ "lane": "l6b1pre",
+ "agent": "specialist-l6b1pre",
+ "read_only": true,
+ "source": "closing message of subagent session c3c4d846-3356-4a56-a790-ccd83dfff058 (extracted verbatim)",
+ "verdict": "NO_ADMISSIBLE",
+ "single_variable": null,
+ "proposal": null,
+ "measurements": {
+  "host_caveat": "lane host != gate host: measured b1 step 69.99 ms (gate 58.42), prefill_512 TTFT 273.8 ms at the widened 24-thread pool (gate 881.86); absolute ms are not portable, line shares are",
+  "b1_total_ms": 69.99,
+  "b1_lines_ms": {
+   "qkv": 9.37,
+   "o_proj": 4.95,
+   "gate_up": 13.37,
+   "down": 7.02,
+   "linear_subtotal": 34.71,
+   "attn_sdpa": 3.15,
+   "attn_paged_store": 2.26,
+   "attn_paged_gather": 5.49,
+   "attn_cache_view": 0.13,
+   "attn_view_reshape_rest": 1.0,
+   "attention_subtotal": 12.03,
+   "lm_head": 11.14,
+   "qk_norm": 2.15,
+   "hidden_rmsnorm": 2.79,
+   "rope": 2.48,
+   "silu": 0.74,
+   "embed": 0.03,
+   "unaccounted_dispatch": 3.38,
+   "host_sampler_tail": 0.54
+  },
+  "b1_per_layer_us": {
+   "qkv": 334.7,
+   "o_proj": 176.7,
+   "gate_up": 477.5,
+   "down": 250.5,
+   "attention": 429.7,
+   "lm_head": 397.9,
+   "qk_norm": 76.9,
+   "rmsnorm": 99.7,
+   "rope": 88.7,
+   "silu": 26.2
+  },
+  "b1_ceiling": {
+   "structural": "whole attention+KV block 12.03 ms = 17.2% of step",
+   "structural_r_live": 1.2076,
+   "structural_r_frozen": 1.3114,
+   "bit_exact_deletable": "mirror write wasted at rows==1 = 0.17 ms/step; paged gather 5.49 ms is allocator-state dependent (0 on the documented gate path, 133419)",
+   "realistic_single_variable": "LM-head/linear rows<=1 panel plan 3.31-3.42 ms measured (4.0-5.4% of step)"
+  },
+  "prefill_total_ms": 273.83,
+  "prefill_lines_ms": {
+   "qkv": 47.27,
+   "o_proj": 21.71,
+   "gate_up": 77.91,
+   "down": 31.84,
+   "linear_subtotal": 178.73,
+   "attn_sdpa": 16.93,
+   "attn_paged_store": 9.36,
+   "attn_paged_gather": 7.04,
+   "attn_view_reshape_rest": 4.97,
+   "attention_subtotal": 38.3,
+   "lm_head": 15.73,
+   "norms": 20.63,
+   "rope": 8.97,
+   "silu": 4.36,
+   "embed": 0.05,
+   "unaccounted_dispatch": 6.43,
+   "host_sampler_tail": 0.64
+  },
+  "prefill_per_layer_us": {
+   "qkv": 1688.3,
+   "o_proj": 775.3,
+   "gate_up": 2782.6,
+   "down": 1137.2,
+   "sdpa": 604.6,
+   "kv_store": 334.3
+  },
+  "prefill_ceiling": {
+   "structural": "whole attention block 38.30 ms = 14.0%",
+   "structural_r_live": 1.163,
+   "structural_r_frozen": 1.156,
+   "realistic_single_variable": "M=1 LM head panel plan at 24 threads: 15-31.5 ms on the gate host (1.8-3.6% TTFT)",
+   "prefill_only_index_max": 1.012
+  },
+  "frontier_basis": "x_ms/y_ms are ms removed from the live 96.34 / 58.42, r=live/(live-removed), prefill pinned at parity, bar r_b8*r_b1 >= 1.03^3 = 1.092727",
+  "frontier": [
+   {
+    "x_ms": 0.0,
+    "y_ms": 4.96
+   },
+   {
+    "x_ms": 2.0,
+    "y_ms": 3.82
+   },
+   {
+    "x_ms": 4.0,
+    "y_ms": 2.64
+   },
+   {
+    "x_ms": 6.0,
+    "y_ms": 1.41
+   },
+   {
+    "x_ms": 7.0,
+    "y_ms": 0.77
+   },
+   {
+    "x_ms": 8.0,
+    "y_ms": 0.12
+   },
+   {
+    "x_ms": 8.18,
+    "y_ms": 0.0
+   },
+   {
+    "x_ms": 8.62,
+    "y_ms": -0.3
+   }
+  ],
+  "b8_only_required_ms": 8.18,
+  "b1_only_required_ms": 4.96
+ },
+ "why": "A rows=1 decode step is 28 x (qkv 0.335 + o 0.177 + gate_up 0.478 + down 0.251 ms) = 34.71 ms of linear (49.6%), attention 12.03 ms (17.2%: SDPA 3.15, paged store 2.26, gather 5.49, views 1.0), one M=1 LM head 11.14 ms (15.9%, a 0.62 GB tied-embedding GEMV), 113 norms 4.94 ms, 28 RoPE 2.48, SILU 0.74, dispatch 3.38, host/sampler tail only 0.54 ms. The largest single *deletion* in b1 is the whole attention+KV block at 12.03 ms (structural r_b1 1.208 vs 58.42 and 1.311 vs 63.4455), but that is not admissible: its only bit-exact deletable part at rows==1 is the mirror write the batch-1 read never uses (0.17 ms/step), and the 5.49 ms paged gather is an allocator-state artifact that is 0 on the documented gate path (133419: _cache_view 1680/1680, 0 gather) - a mirror-backed batch-1 read would remove it bit-exactly when it does fire, but its gate-path value is 0. The largest *realistic bit-exact, b8-safe* single variable in b1 is the rows<=1 LM-head/linear panel plan at 3.31-3.42 ms (4.0-5.4% of step, well under 8.62 ms/9.3% for a b8-only lever and under the literal 4.405 ms two-case bar; b1-only would need 4.96 ms = 8.5%, above the whole linear lane's 1.0308 raw bound). Prefill_512 does contain >=4.405 ms bit-exact single variables (M=1 LM head 15.73 ms = 5.7% of step; the 24-thread M=1 panel plan measured 15-31.5 ms on the gate host, whole attention block 38.3 ms = 14.0%), but a prefill-only lever caps at index <=1.012 and prefill is pinned at parity in the b8+b1 pair, so it cannot supply the missing case. The frontier therefore puts the whole burden on b8: b8 must remove 8.18 ms for b1 at parity, or b8 4.0 ms still needs 2.64 ms from b1, and every b1 route to that 2.64-4.96 ms is either the panel lever (3.4 ms, marginal) or a non-admissible deletion. Arithmetic caveat the TL must fix before ruling: on the frozen anchors 101.568782/63.4455/876.654 the given live times already give r_b8*r_b1*r_pre = 1.1382, index 1.0441 > 1.03, whereas the gate itself divides by the same-run baseline (parity 1.0) - those two accountings disagree on whether any lever is needed at all. Verdict is NO_ADMISSIBLE as a >=4.405 ms bit-exact b8-safe *deletion* in b1 (none: ceiling 0.17 ms) or in prefill (index <=1.012, not a decode case).",
+ "confidence": "medium",
+ "filed": false,
+ "approved": false
+}

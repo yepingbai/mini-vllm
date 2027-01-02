@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "125745-gate-base-sha",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "938878c5",
+ "branch": "bench-dev-improved-125745-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_base_sha.py",
+  "benchmarks/ledger/125745.json",
+  "benchmarks/results/gates/125745/no_gate.json",
+  "benchmarks/results/gates/125745/proposals_decision.json",
+  "benchmarks/results/gates/125745/pytest.json",
+  ".orchestrator/proposals/125745/"
+ ],
+ "cycle": "125745",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A309, which reports a gate artifact whose base_sha names no commit in this repository -- the field is the tree the candidate was measured on, and nothing re-reads it after the cycle copies it in, so a truncated sha reads exactly like a good one. 612 artifacts read, 612 distinct base_sha values asked of git cat-file, 0 unresolved. Construction landed inside its box and the suite is unchanged at 4433 passed apart from the 14 new tests.",
+ "one_variable": "gate-base-sha",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/125745/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/125745/pytest.json",
+  "baseline": 4419,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A309",
+  "passed": true,
+  "raw": "4433 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 938878c5..HEAD lists scripts/check_evidence.py, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

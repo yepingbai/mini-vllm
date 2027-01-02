@@ -1,0 +1,60 @@
+{
+ "base_sha": "0728825e80a43142488779dc532cc11d12030df7",
+ "branch": "bench-dev-improved-223415-agent1",
+ "changed_files": [
+  "benchmarks/ledger/223415.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/223415/no_gate.json",
+  "benchmarks/results/gates/223415/proposals.json",
+  "benchmarks/results/gates/223415/proposals_decision.json",
+  "benchmarks/results/gates/223415/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_new_tests_count.py"
+ ],
+ "cycle": "223415",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "pytest.json 的 new_tests_count 得等于 passed 减 baseline，不能是别的轮的数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round may state a new-test count copied from a neighbouring round while the arms beside this one read the suite's two totals against each other and the new_tests list as names of modules, so how many cases this round actually added is never read",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "223415-p4",
+  "filed": [
+   "223415-p1",
+   "223415-p2",
+   "223415-p3",
+   "223415-p4"
+  ],
+  "record": "benchmarks/results/gates/223415/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 16 tests were green at 22:35:58 (a new-test count is the difference its own run measured: 59 records, 59 agree, 0 breaks) and the construction commit landed at 22:36:05, inside the T+6 box; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "59 份 pytest.json 的 new_tests_count 得等于 passed 减 baseline（223415，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/223415/pytest.json",
+  "failed": 0,
+  "files": 576,
+  "passed": 8850
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

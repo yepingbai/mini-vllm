@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "024001-finding-level",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "3a11a6b9",
+ "branch": "bench-dev-improved-024001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_finding_level.py",
+  "README.md",
+  "benchmarks/ledger/024001.json",
+  "benchmarks/results/gates/024001/no_gate.json",
+  "benchmarks/results/gates/024001/pytest.json",
+  "benchmarks/results/gates/024001/proposals_decision.json"
+ ],
+ "cycle": "024001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A275, which requires the level a finding names literally to be one the summary separates, so a misspelled ERROR cannot be folded into the advisory column unnoticed; no timed path is touched",
+ "one_variable": "finding-level",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/024001/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/024001/pytest.json",
+  "baseline": 3943,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A275",
+  "passed": true,
+  "raw": "3957 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "225150",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-225150-agent1",
+  "base_sha": "07536fa19ef4d0604fd9749d6275da686c96928d",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:silu-and-mul-embed-head-shape-contracts",
+  "tl_signoff": "SIGNED:225150",
+  "tl_approved": true,
+  "tl_proposal_id": "silu-and-mul-embed-head-shape-contracts",
+  "approved_proposal": "silu-and-mul-embed-head-shape-contracts",
+  "one_variable": "文档记录：SiluAndMul 形状与奇数维广播、import 期别名、embedding/head 的分片算术与 tp>1 通信契约",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/225150/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/225150/no_gate.json",
+    "benchmarks/results/gates/225150/proposals.json",
+    "benchmarks/results/gates/225150/proposals_decision.json",
+    "benchmarks/results/gates/225150/timed_path_proof.json",
+    "benchmarks/results/gates/225150/pytest.json",
+    "benchmarks/ledger/225150.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/225150/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1057.71s (0:17:37)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.293",
+  "runbook_heading": "layers/activation.py + layers/embed_head.py：SwiGLU 门的静默广播，与词表分片的两条算术契约",
+  "probe_dir": "/data/home/lucasbai/dsh_output/225150/layers",
+  "note": "release-safety record: no perf lane is open; runbook §7.293 added（activation.py + embed_head.py）。（1）SiluAndMul 只切最后一维，前导维任意，空批不炸；与手写公式逐位相等。（2）dtype 透传、device 跟随输入、非连续输入可处理。（3）奇数最后一维不一定报错：切出 (2,1) 时静默广播，切出 (3,2) 才 RuntimeError；「偶数」无断言。（4）_chunk/_silu 在 import 期绑定，替换 torch.chunk/F.silu 无效。（5）tp=1 embedding 即全表直通，三维 id 可用；loader 严格等行数，标量报 0 rows。（6）num_embeddings % tp_size 在构造期断言；tp=2 分片是连续块，mismatch 消息带 per-partition。（7）tp>1 embedding 只接受一维 id：二维/三维在 mask.unsqueeze(1) 处按 hidden 维报 shape 错误。（8）对端区间 id 本卡先得全零，每次前向恒一次 all_reduce。（9）LM head 拒绝 bias；prefill 只算 cu_seqlens_q[1:]-1 行；decode 全行；tp>1 在 rank0 gather 拼列，其余 rank 得 None。探针落 /data/home/lucasbai/dsh_output/225150/layers/{layers_probe.py,layers_probe.json}（36 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1057.71s (0:17:37), EXIT=0。"
+}

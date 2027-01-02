@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 673,
+  "passed": 10574
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope004559.txt)",
+ "cycle": "004559",
+ "failed": 0,
+ "files": 673,
+ "new_tests": 0,
+ "passed": 10574,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "e27aa58d8d1a7e1dc592bebeeda2a0f2ffe0b036",
+  "final_tree": "4eb1e0d57d0ed747519977d0b28eb1f07143e308",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-004559-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2026-12-31T01:06:59+08:00",
+ "scope": "the same 673 files round 000946 ran, including tests/test_check_release_state_placement_step_fall.py, which round 000946 added; this round landed no source, test or checker change -- the arm and its 17 tests were written inside the box but discarded when the construction commit did not land before T+6 -- so the slice and its count are the ones already measured (673 files, 10574 cases)",
+ "suite_size": 10574
+}

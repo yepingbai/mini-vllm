@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "113259-p1",
+  "landed": {
+   "commit": "8fec42e6a5d1ea57ec296929d15b1f8255fd523d",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_baseline_passed_chain.py"
+   ]
+  },
+  "title": "基线的通过数，就是上一轮那套切片跑出来的通过数"
+ },
+ "approved_proposal": "113259-p1",
+ "base_sha": "30525ea514c1ed351b022c16ff4ac293afc210ba",
+ "branch": "bench-dev-improved-113259-agent1",
+ "cycle": "113259",
+ "decided_at": "2026-12-29T11:50:42+08:00",
+ "filed": [
+  "113259-p1",
+  "113259-p2",
+  "113259-p3",
+  "113259-p4",
+  "113259-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "113259-p2",
+   "reason": "1782 份里 141 份有未点名的产物、5 份点名了不存在的文件，要一张 141 行的在案表"
+  },
+  {
+   "id": "113259-p3",
+   "reason": "103 份里 5 份（000755、215858 等）带着破口被批准，成不了不变式，样本也小"
+  },
+  {
+   "id": "113259-p4",
+   "reason": "378 对全不同，另有 443 份缺一侧，链在中间被切碎，成不了不变式"
+  },
+  {
+   "id": "113259-p5",
+   "reason": "同一关系换 recorded_at 排序，511 对里 371 对破，时钟口径不成立，只留账本 created_at 那条"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

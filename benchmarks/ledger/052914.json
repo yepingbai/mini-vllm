@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "052914",
+ "created_at": "2026-12-12T06:16:22+0800",
+ "branch": "bench-dev-improved-052914-agent1",
+ "proposal_id": "052914-lane8-atomic-gate-record-stamp",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:052914-lane8-atomic-gate-record-stamp",
+ "tl_signoff": "SIGNED:052914",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是已归档 gate 记录的发布戳写入——从 truncate-in-place 改成同目录暂存 + fsync + os.replace，写失败不再留下截断的半文件，也不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 05:50:58 / lane2 05:38:02 / lane3 05:39:12 / lane4 05:41:54 / lane5 05:39:44 / lane6 05:39:08 / lane7 05:39:41 / lane8 05:45:10），8 条都不晚于裁决 05:50:58（lane1 与裁决时钟同秒，其余 7 条严格更早，取 mtime 秒级分辨率下的 <=），且都早于 B1 提交 05:54:31，本轮无迟到件；全量套件 4710 passed, 1 xfailed, 1 warning in 1119.84s (0:18:39)（B1 2259d66a，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：已归档 gate 记录的重写是否原子。`stamp_run_tree` 给 `benchmarks/results/gates/052914/pytest.json` 打发布戳时用的是 `path.write_text`（先 truncate 再就地写），而这份文件不是可再生的派生产物——它是证据原来那一份。写到一半崩溃（SIGKILL / ENOSPC / 断电）的后果三连：① 这个文件没有任何工具能重建（`gen_artifacts.py` 当初是 staged 好再 `cp -n` 过来的，源在会话目录 dsh_output/<run>/gate_staged/，不随仓库走）；② 下一次 publish 读不动它：`stamp_run_tree` 的 `except (OSError, ValueError)`（`:916-919`）把 `JSONDecodeError` 接住、返回 `(_, why)`，`:1318` 打印 `refusing to publish: the run-tree SHA cannot be recorded` 并 `return 1`——于是每一次发布都被同一条拒绝挡住（自锁，且没有栈可看），直到有人手工修好那份记录；③ 半文件会被 `git add -A benchmarks` 扫进发布提交推走，因为 `DERIVED_ROOTS`（`scripts/prelease_publish.py:1130`）含 `benchmarks/results/`、`is_derived_artifact`（`:1134-1135`）认为它是「工具渲染的、可以随便提交的派生产物」——一次本地崩溃就此变成一条永久错误的历史证据。修法是 `_write_text_atomic(path, text)`：同目录 `NamedTemporaryFile(delete=False)`（同文件系统，`os.replace` 才是原子的）→ 写 → `flush()` → `os.fsync(fileno())`（只 flush 到内核缓冲，断电仍会留下「名字是新的、内容是空的」文件）→ `os.chmod` 保留目标原 mode（`NamedTemporaryFile` 建的是 0600，`os.replace` 搬 inode，不显式保留就会把一份 0640 的共享证据静默收紧成 0600——JSON 合法、内容正确、只有 ls -l 看得出）→ `os.replace`；失败路径 `os.unlink` 暂存文件后原样 `raise`（用 `except BaseException`，因为 Ctrl-C 打断一次发布是最常见的「写到一半」）。成功路径字节逐字节不变（`render_stamped` 的输出一字未改），失败仍然抛——没有吞成 `(changed, why)` 返回，否则会出现「发布跑完了但承诺的 run-tree SHA 没记上」的假成功，比崩溃更糟。调用点 `:1318` 的 `return 1` 保留：那是「记录读不动就不要发布」的正确拒绝。新增 `tests/test_prelease_stamp_atomic_write.py`（196 行 / 8 条，全绿；纯 L1：临时目录 + monkeypatch `pp.run_tree_stamp` 与模块级 `os.replace`/`os.fsync`，不跑 publish、不跑 git、不起子进程）。RED 取得方式：`/tmp/052914-red` 里 `scripts/*.py` 软链回仓库、只有 `prelease_publish.py` 是从 base （73ad8db3）取出的 pre-patch 副本（md5 d150f0ee…，与 `git show <base>:...` 逐字节一致），`tests/*.py` 软链、新测试复制进镜像，工作树零改动：`6 failed, 2 passed in 1.24s`，三类形态——4 条 `AttributeError: module 'scripts.prelease_publish' has no attribute '_write_text_atomic'`（只说明函数还不存在，不是缺陷证据）、1 条 `Failed: DID NOT RAISE OSError`（旧发布器根本不调 `os.replace`，失败注入打在空气上，记录在注入点之前就已被就地覆盖）、1 条真缺陷 `json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 4 column 56 (char 100)`（撕裂写之后记录被截成半份，解析器走到第 4 行第 56 列就断了）。patch 后同一文件 8 passed；相邻 `tests/test_prelease_*.py` 145 passed（28.58 s，TL 亲手重跑），再加 `tests/test_record_ledger_atomic.py` 155 passed（28.29 s）。两处取证缺口照实写在这里：① 第一次 RED 是 6 条全 AttributeError（连差分那条也红），等于没证到缺陷，重写成 monkeypatch 模块级 `os.replace`/`os.fsync` 并加差分用例之后才有上面三类形态，第一版 RED 日志没有保留；② `redgreen.log` 的 `== adjacent:` 段最初只留了 `149 passed in 28.30s`、没记它跑的是哪一批（事后无法无歧义复原），所以改用两条可复现命令（145 / 155）并把命令追加进同一份日志，原来那行不删不改——它在场过，只是不完整。裁决记录这次排在 B1 之前：`decided_at` = 8 份全部落盘的时刻 05:50:58（lane1 的 mtime，比其余 7 份迟约 9 分钟：它把 preempt 复现跑到 out-of-repo 副本上，期间 TL 催过一次，催促发生在其余 7 份已落盘之后、裁决之前，未影响任何结论），文件序列化 05:51:39，比 B1 早 172 s。但它的 11 条条件里引用了实现细节（如 `pp.os.replace`、`new_bytes == render_stamped(...)`），所以「写条件时代码字节是否已存在」无法由产物证明，按未知记录，不宣称「先于一切代码」。一处 schema 缺陷（worker 侧）：lane3 落盘的 `honest_empty` 是一段自述字符串而不是 bool，普通真值计数会把诚实空数成 2（lane3 + lane4）。本轮按 `is True` 计数并在 `gen_artifacts.py` 里显式断言（lane4 是 True、lane3 是 str），没有悄悄兼容；下一个 cycle 的 prompt 要写明该字段为 bool。`scripts/`、`tests/`、`docs/` 都不在 `timed_path_files`，`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py` 零改动（sha256 仍是 662ccd3e…），所以 timed_path_untouched 写 True，不起门禁的许可来自「本轮没有构建任何性能变量」——不是「这段代码不可能变快」。本轮没有测量任何时间：fsync 的代价、os.replace 的开销、`--check` 的耗时一条都没测，台账与本行都不含加速/变慢主张。本轮只改这一处写点，**没有**普查 `prelease_publish.py` 里是否还有别的「重写已归档证据」的写点（`census.write_sites_reviewed.other_rewrites_of_archived_evidence_searched = false`），所以不声称「全工具已原子化」。§052914 追加后读文档的 6 个测试文件重跑见 gates/052914/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/052914/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

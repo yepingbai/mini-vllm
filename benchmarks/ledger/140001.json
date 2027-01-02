@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "run_id": "140001",
+  "created_at": "2026-11-30T14:11:30+0800",
+  "branch": "bench-dev-improved-140001-agent1",
+  "proposal_id": "rep-penalty-below-one-140001",
+  "agent": "agent1",
+  "tl_approval": "APPROVED: rep-penalty below one (main) + release docs errata (supplement)",
+  "tl_signoff": "lead",
+  "decision": "rejected",
+  "reason": "no perf variable approved: main proposal is a provably gate-inert correctness fix (D2 rep-penalty p<1) and the only remaining memory lever has a measured ceiling of 1.010; escape clause -> no gate burned",
+  "notes": "Cycle 140001 -- 8 read-only lanes dispatched, 4 returned inside the measurement window (sampling, memory, methodology, release) and 4 (linear, attention, scheduler, correctness) had not returned when the time box expired. TL approved 1 main proposal (correctness) + 1 docs-errata supplement. No perf variable was approved, so no gate was burned; the reason is recorded in gates/140001/no_gate.json.\n\nAPPROVED MAIN -- D2: repetition_penalty in (0,1) is silently dropped. CTRL semantics are logits/penalty for positive logits and logits*penalty for negative ones, so p<1 is a legitimate *boost*: it amplifies tokens the model already likes. SamplingParams accepts any p>0 (mini_vllm/sampling_params.py:33-34) and the HTTP schema declares Field(default=1.0, gt=0.0) (mini_vllm/server/protocol.py:20,61), so a client asking for a reward is inside the contract -- but three sites tested only the p>1 direction and turned the request into a no-op:\n  (1) sampler.py:_apply_repetition_penalty batch guard  (penalties <= 1.0 + 1e-5).all() -> (penalties - 1.0).abs().le(1e-5).all()\n  (2) sampler.py:_apply_repetition_penalty per-row skip  penalty <= 1.0 + 1e-5 -> abs(penalty - 1.0) <= 1e-5\n  (3) model_runner.py:306 history gate  any(value > 1.0 + 1e-5) -> any(abs(value - 1.0) > 1e-5)\nSite (3) is the load-bearing one: without it the sampler is handed token_ids=None/cu_seqlens=None and the other two fixes can never fire, so the whole feature was dead, not merely mis-guarded. The docstring now states the semantics so the next reader cannot re-derive the one-sided test.\n\nPIN -- tests/test_repetition_penalty_below_one.py, 7 tests, 0.1 s, no model load. Reverting each site individually gives 3 / 4 / 1 failures and in all three cases the only failing file is the new test, so the pin bites each site separately rather than passing on a shared side effect. Suite 332 -> 339.\n\nGATE-INERTNESS (why no gate). All three gate cases run greedy: bench_gate.py and check_accuracy.py pin temperature=0.0 and the default repetition_penalty=1.0, so every predicate above evaluates identically before and after (|1-1|=0 <= 1e-5 in all three). The lane confirmed byte-identical token SHA-256 for decode_b1 and decode_b8 pristine vs patched. perf_index therefore cannot move in either direction and a gate would only buy load noise.\n\nNO PERF VARIABLE. memory-capacity (mem-140) measured the one remaining in-window lever, KV-pool first-touch page faults: prefill_512 ratio 1.0267 on n=2 adjacent pairs at loadavg 18.9, decode_b8 1.002, decode_b1 1.000 -> 3-case ceiling perf_index 1.010, far under 1.03; scratch-buffer reuse changed nothing (0 faults in both arms, and the preallocated variant 2.5x slower); the 2.47 GB of faults per b8 case is prefill-phase GEMM temp churn outside the decode_tok_s window, and THP=madvise with AnonHugePages=0. Every other lane lever is already registered in docs/CLOSED_DOORS.md. Escape clause applied per SCHEDULED_CYCLE_PROMPT.md: a round whose measured ceiling is under the bar records the reason instead of burning the gate.\n\nDOCS ERRATA (supplement, rel-140). (a) RELEASE_STANDARD.md:134 claimed \"4 independent processes per variant (ABBA x2 round)\", contradicting :143-145 of the same file and scripts/run_gate.py:52-53 (\"each round contributes 2 processes per side\"), :366-367 (abba/baab four-slot schedules) and :385-403 (two samples per side per round, one persistent hot engine per side) -- the code matches :143-145, so :134 was wrong by 2x on both the round count and the process count; corrected to 4 rounds x 2 samples/side = 8 samples. (b) OPTIMIZATION_CHARTER.md:87-88 repeated the same error plus a stale 2-round count; corrected. (c) CLOSED_DOORS.md:38 said \"the corrected ceiling is 1.051-1.087\", which left a second, larger ceiling in the tree next to the measured 1.0278; reworded to \"the corrected arithmetic envelope is ...\" so 1.0278 is the only ceiling value.\n\nDEFERRED (not rejected). (a) method-140's --min-samples gate contract (default 8, preflight SystemExit, post-hoc insufficient_samples tag, 342 passed on a clean clone): it changes the sample floor and estimator semantics, which per TEAM_PROTOCOL.md SS5 + SS3 P3 must travel as its own governance proposal, never inside a perf or correctness cycle. Its blast radius is 55 ledgers -> exactly 1 decision flip (20261130-004831, n=6, accepted 1.0969, would become insufficient_samples), accepted 7 -> 6, so it is a real release-standard change and needs the stand-alone debate. (b) rel-140's check_release_state.py (72 lines, 12 tests, 12/12 mutants killed, relational assertions only) and gate_registry.py (55 entries, 24 measured_clean, 23 recorded-true-without-metrics, 0 true->false, negative control fires). Both validated green at 998f442, but gate_registry.py must be REGENERATED after benchmarks/ledger/140001.json exists, so landing it inside the same cycle that writes that ledger is an ordering hazard; and its test file asserts the not-yet-landed docs/CLOSED_DOORS.md G4-E1 block, so the four registry files are not self-sufficient. Deferred as a set.\n\nRELEASE STATE. Rejected, so no vNNN is created and main is untouched. 25 consecutive rejected cycles since v007 (081008); v001-v007 remain the only accepted versions.",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

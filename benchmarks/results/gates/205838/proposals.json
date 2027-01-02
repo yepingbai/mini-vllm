@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-205838-agent1",
+ "cycle": "205838",
+ "filed_at": "2026-12-24T20:59:53+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T20:59:53+08:00",
+   "id": "205838-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json filed_at -> <receipt> approval.at",
+   "title": "批准章不能早于它批准的提案落纸",
+   "measured": {
+    "binds": 106,
+    "breaks": 0,
+    "detail": "106 份回执两侧都有带时区的时间且批准都晚于登记；已有臂只读裁决时刻与章本身的先后"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:59:53+08:00",
+   "id": "205838-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json proposals[].id -> <目录名>-p<序号>",
+   "title": "提案 id 必须是自己轮名加序号",
+   "measured": {
+    "binds": 442,
+    "breaks": 284,
+    "detail": "284 份用自由命名的 id（lane 名、关系名），id 不是位置把手"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:59:53+08:00",
+   "id": "205838-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/no_gate.json changed_files -> 台账行 changed_files",
+   "title": "回执与台账行必须写同一份改动清单",
+   "measured": {
+    "binds": 351,
+    "breaks": 5,
+    "detail": "130444/181245/183513/231113/233002 两侧清单不同，回执只列自己的产物，不是同一份约定"
+   }
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "235558-p1",
+  "title": "门禁内嵌的 accuracy 块必须能从它自己的 token 列表重算出来",
+  "landed": {
+   "commit": "a96eed66e",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_embedded_accuracy.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "9c69dffa77c94ead7490a70630be17d775465624",
+ "branch": "bench-dev-improved-235558-agent1",
+ "cycle": "235558",
+ "decided_at": "2026-12-24T23:57:30+08:00",
+ "filed": [
+  "235558-p1",
+  "235558-p2",
+  "235558-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "235558-p2",
+   "reason": "既有臂 1954/2450/23485 已重算几何平均，重复"
+  },
+  {
+   "id": "235558-p3",
+   "reason": "_gate_commit_identity_unbound 已读同一对，重复"
+  }
+ ],
+ "run_id": "235558",
+ "tl_approval": "APPROVED:235558-p1",
+ "tl_signoff": "APPROVED"
+}

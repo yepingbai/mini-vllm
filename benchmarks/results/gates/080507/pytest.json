@@ -1,0 +1,28 @@
+{
+ "passed": 29,
+ "failed": 0,
+ "raw": "29 passed in 0.83s",
+ "summary": "29 passed in 0.83s",
+ "suite": [
+  "tests/test_kv_mirror_plan_atomic.py",
+  "tests/test_kv_mirror.py",
+  "tests/test_kv_mirror_alloc.py",
+  "tests/test_kv_mirror_budget.py",
+  "tests/test_kv_mirror_mixed_length.py",
+  "tests/test_kv_budget_charges_mirror.py"
+ ],
+ "red_first": {
+  "base": "6c0551a9493cc6c7897e72ab57d2950a44b88290",
+  "run": "Red first is in-process and needs neither a model nor a gate. (1) False negative: commit one plan, snapshot it (row_of {0: 0}, filled [8, 0], last_use [1, 0], step 1), then wipe all five fields back to their virgin values -- the retired constants return None (accept) while `_assert_bail_committed_nothing` rejects with `_mirror_row_of`, `_mirror_row_seq`, `_mirror_filled`, `_mirror_last_use`, `_mirror_step` all named. (2) The new dirty-start cases are live: with `_release_finished_mirror_rows` patched to a no-op, `test_a_bail_releases_only_the_finished_owners_row` fails with `{0: 0, 1: 1}`.",
+  "why_it_mattered": "The constants could only describe a fresh runner, so the two shapes the invariant actually governs -- a bail over a committed plan, and a bail that releases a finished owner's row -- were both unaskable, and the one shape they did catch could be satisfied by wiping live state."
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1, `-p no:cacheprovider`. 29 cases over the six-file KV-mirror family, because the changed file pins the invariant the whole family builds on and the neighbours drive the same plan/rebuild bookkeeping. The archive scan was run separately as the integration proof.",
+ "published": {
+  "final_head": "6d4254a8aa3acf062cbd2760f1d2b361349a6200",
+  "final_tree": "295b9dbafa9215e13cfb571e9a5c1849a70a729a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-080507-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

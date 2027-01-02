@@ -1,0 +1,61 @@
+{
+ "base_sha": "458a3c934a217b9079d75371a53d0a12fdfc7ab6",
+ "branch": "bench-dev-improved-081958-agent1",
+ "changed_files": [
+  "benchmarks/ledger/081958.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/081958/no_gate.json",
+  "benchmarks/results/gates/081958/proposals.json",
+  "benchmarks/results/gates/081958/proposals_decision.json",
+  "benchmarks/results/gates/081958/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_series_positivity.py"
+ ],
+ "cycle": "081958",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "门禁主速率序列的每次重复都量到了速率",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every repetition in a gate's throughput series must have measured a rate: each number in comparison.json's primary_tok_s_values must be above zero, so a skipped repetition cannot publish a zero reading that still yields a consistent median and CV",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "081958-p5",
+  "filed": [
+   "081958-p1",
+   "081958-p2",
+   "081958-p3",
+   "081958-p4",
+   "081958-p5"
+  ],
+  "record": "benchmarks/results/gates/081958/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every repetition in a gate's series measured a positive rate -- 3552 readings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "444 个案例块的 3552 个主速率读数都为正：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/081958/pytest.json",
+  "failed": 0,
+  "files": 521,
+  "passed": 8024
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

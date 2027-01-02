@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "cycle": "200748",
+  "timed_path_untouched": true,
+  "timed_tuple": [
+    "benchmarks/bench_gate.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/layers/",
+    "mini_vllm/models/"
+  ],
+  "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+  "changed_paths": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_a64_summary_row.py",
+    "tests/test_check_evidence_standard_thresholds.py"
+  ],
+  "changed_paths_vs_timed_tuple": [],
+  "authored_plus_regenerated": [
+    "benchmarks/ledger/200748.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/200748/no_gate.json",
+    "benchmarks/results/gates/200748/proposals.json",
+    "benchmarks/results/gates/200748/proposals_decision.json",
+    "benchmarks/results/gates/200748/pytest.json",
+    "benchmarks/results/gates/200748/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_a64_summary_row.py",
+    "tests/test_check_evidence_standard_thresholds.py"
+  ],
+  "authored_plus_regenerated_vs_timed_tuple": [],
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_sha_frozen": true,
+  "guard_check": "authored 3 个路径与 10 个由 publish 重渲染的产物、5 个本轮 gates 产物、docs/CYCLE_RUNBOOK.md 一起，与 tuple 逐条前缀匹配的交集为空。",
+  "numstat": [
+    "41\t1\tscripts/check_evidence.py",
+    "37\t12\ttests/test_check_evidence_a64_summary_row.py",
+    "6\t4\ttests/test_check_evidence_standard_thresholds.py"
+  ],
+  "files_changed": 3,
+  "insertions": 84,
+  "deletions": 17,
+  "b1": "2299f13d0d2886cd425f3bac78479d6af2fa4e21",
+  "b1_clock": "20:24:16",
+  "gate_would_be_blind": "门禁只对计时路径的变化有判别力；本轮改的是一条**文档自证的审计规则**（A64 是否允许一行被静默删掉），跑 4 轮 bench 只会复述「未改动计时路径」并给出 perf_index≈1.0，对「删掉 G3/G4 行是否还会 PASS」这个问题零信息。"
+}

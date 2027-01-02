@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "170406-p1",
+  "title": "第 628 条臂：线程放置探针报的移动线程数就是它放置里实际移动的那些（170406，只读）"
+ },
+ "approved_proposal": "170406-p1",
+ "base_sha": "c244bf04a07e3c7bddf4a573656f41090e7452d6",
+ "branch": "bench-dev-improved-170406-agent1",
+ "cycle": "170406",
+ "decided_at": "2026-12-30T17:23:24+08:00",
+ "filed": [
+  "170406-p1"
+ ],
+ "landed": {
+  "commit": "0de63fabd",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_moved_threads.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

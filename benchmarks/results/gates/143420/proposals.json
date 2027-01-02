@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-143420-agent1",
+ "cycle": "143420",
+ "filed_at": "2026-12-29T14:48:50+08:00",
+ "proposals": [
+  {
+   "binds": 1372,
+   "breaks": 16,
+   "detail": "本轮实测 1372 条提案的 id 与该轮 proposals_decision.json 的 filed 列表对读，1356 条在列表里，16 条不在（只在 134302、145004 两轮，都是决定写下之后才补记的提案），需要一张 2 行的在案表",
+   "filed_at": "2026-12-29T14:48:50+08:00",
+   "filed_clock": "14:48:50",
+   "id": "143420-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1372 条里 1356 条在 filed 列表里、16 条不在（两轮），2 行在案表落进新的一条臂里；“交上来的提案有没有进决定”这层没有臂读着",
+   "rel": "某一轮 proposals.json 的提案 id -> 同轮 proposals_decision.json 的 filed 列表",
+   "title": "决定列出了这一轮交上来的每一条提案",
+   "why": "提案是 lane 交上来的，决定是这条提案被读到过的凭据。交上来却没进决定，这一条就没人批过也没人驳过。"
+  },
+  {
+   "binds": 153,
+   "breaks": 131,
+   "detail": "本轮实测 153 份同时写了 no_gate.gist 与 approved.title 的轮次里，只有 22 份两处逐字相同、131 份不同（判定里的 gist 是短句，决定里的 title 是完整标题），成不了回显的不变式",
+   "filed_at": "2026-12-29T14:48:50+08:00",
+   "filed_clock": "14:48:50",
+   "id": "143420-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "153 份里 131 份不同，要一张 131 行的在案表，且标题对读已有新的一条臂读着",
+   "rel": "no_gate.json 的 gist -> 决定里 approved.title",
+   "title": "判定里的短句就是决定里的标题",
+   "why": "同一件事两处写，短句与标题该对得上。"
+  },
+  {
+   "binds": 1848,
+   "breaks": 1376,
+   "detail": "本轮实测 1848 份账本行的 proposal_id 与该轮决定的 approved_proposal 对读，472 份相同、1376 份不同（早期的账本行记的是自己挑的一条，与决定里的批准字段不是同一个来源），成不了不变式",
+   "filed_at": "2026-12-29T14:48:50+08:00",
+   "filed_clock": "14:48:50",
+   "id": "143420-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1848 份里 1376 份不同，要一张 1376 行的在案表，而“账本行点名的是哪条提案”已有臂读着",
+   "rel": "账本行的 proposal_id -> 决定的 approved_proposal",
+   "title": "账本行点名的提案就是决定批准的那条",
+   "why": "账本行是这一轮留在档案里的索引，点错了提案就指向别人做的事。"
+  },
+  {
+   "binds": 2519,
+   "breaks": 566,
+   "detail": "本轮实测 2519 条提案 id 里有 566 条不以该轮 run id 开头（000424 用 perf-gate、decision-proof-b8，001411 用 lane1-001411-...），早期轮次的 id 是自取的，成不了不变式",
+   "filed_at": "2026-12-29T14:48:50+08:00",
+   "filed_clock": "14:48:50",
+   "id": "143420-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2519 条里 566 条不以 run id 开头，要一张 566 行的在案表，且 id 唯一性已有臂读着",
+   "rel": "提案 id -> 该轮 run id 的前缀",
+   "title": "提案 id 以它那一轮的 run id 开头",
+   "why": "id 带着轮次，翻档案时不用先查表就知道它属于哪一轮。"
+  },
+  {
+   "binds": 443,
+   "breaks": 16,
+   "detail": "本轮实测 443 份提案记录里 427 份的 branch 就是同轮 pytest.json 发布所在的引用、16 份不同，但“提案记的分支”与“收据上的分支”这一对已经在 `_filing_branch_is_the_receipt_beside_it` 里读着",
+   "filed_at": "2026-12-29T14:48:50+08:00",
+   "filed_clock": "14:48:50",
+   "id": "143420-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "443 份里 16 份不同，且这一对已有 `_filing_branch_is_the_receipt_beside_it` 读着，重复",
+   "rel": "proposals.json 的 branch -> pytest.json 的 published.refs_containing",
+   "title": "提案记的分支就是套件发布所在的分支",
+   "why": "分支是复现这一轮的入口，两处写法不同就读不下去。"
+  }
+ ],
+ "run_id": "143420"
+}

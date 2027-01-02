@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "073002-gate-dir-copy-pairing",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a5852f6",
+ "branch": "bench-dev-improved-073002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/073002/proposals_decision.json",
+  "benchmarks/results/gates/073002/pytest.json",
+  "benchmarks/results/gates/073002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_dir_copy_pairing.py",
+  "README.md",
+  ".orchestrator/proposals/073002/",
+  "benchmarks/ledger/073002.json"
+ ],
+ "cycle": "073002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A169 binds the second copy of a gate dir's own verdict. All 189 directories that hold both no_gate.json and proposals_decision.json state the same decision wherever both copies record it: 188 dirs carry at least one duplicated claim, 1323 field claims compared, 0 disagreeing. A162-A168 paired everything a comparison copies into its ledger row; the copy inside the gate directory itself had no reader on either side.",
+ "one_variable": "one variable: the decision a gate directory records must be the same decision in both of the files that record it. A169 compares the duplicated decision block -- cycle, run_id, branch, base_sha, decision, kind, passed, perf_index, b8_tok_s, approved_proposal, one_variable, main_touched, failure_reasons and the proposals record -- between a gate dir's no_gate.json and its proposals_decision.json, numbers to 1e-9 and lists whole. Each file was read before, but never against the other copy. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "073002-gate-dir-copy-pairing",
+  "filed": [
+   "073002-gate-dir-copy-pairing"
+  ],
+  "record": "benchmarks/results/gates/073002/proposals_decision.json"
+ },
+ "reason": "one variable: the decision a gate directory records must be the same decision in both of the files that record it. A169 compares the duplicated decision block -- cycle, run_id, branch, base_sha, decision, kind, passed, perf_index, b8_tok_s, approved_proposal, one_variable, main_touched, failure_reasons and the proposals record -- between a gate dir's no_gate.json and its proposals_decision.json, numbers to 1e-9 and lists whole. Each file was read before, but never against the other copy. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/073002/pytest.json",
+  "baseline": 2589,
+  "delta": 11,
+  "failed": 0,
+  "note": "11 new tests for A169 (a gate dir's decision must read the same in both of its files); the rest of the archive is unchanged.",
+  "passed": 2600,
+  "raw": "2600 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_gate_dir_copy_pairing.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

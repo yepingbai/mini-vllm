@@ -1,0 +1,82 @@
+{
+  "branch": "bench-dev-improved-192438-agent1",
+  "cycle": "192438",
+  "filed_at": "2026-12-25T19:28:10+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T19:28:10+08:00",
+      "id": "192438-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "new_tests 说加了用例，files 说套件扩了，两个说法本该同时成立或同时不成立；不同步就是同一份记录自相矛盾。",
+      "title": "new_tests 为正 当且仅当 files 超过 baseline.files",
+      "relation": "gates/*/pytest.json 的 new_tests -> files 与 baseline.files 的比较",
+      "measured": {
+        "binds": 131,
+        "breaks": 1,
+        "detail": "131 份同时写了整数 new_tests/files/baseline.files，只有 1 份两者不同步；有例外就不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:28:10+08:00",
+      "id": "192438-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "failure_reasons 是机器读的失败分类，写进一个没人认得的词就等于把失败藏在一句话里。",
+      "title": "failure_reasons 只用已知的失败分类",
+      "relation": "gates/*/no_gate.json 的 failure_reasons -> 已知分类集合",
+      "measured": {
+        "binds": 1252,
+        "breaks": 389,
+        "detail": "389 份写了集合之外的短语（多为自由文本解释），口径太宽，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:28:10+08:00",
+      "id": "192438-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "批准单里批准的那个 id 必须真的是本轮登记过的提案，否则批准的是不存在的东西。",
+      "title": "approved.id 属于本轮 filed 的提案",
+      "relation": "proposals_decision.json 的 approved.id -> filed",
+      "measured": {
+        "binds": 1047,
+        "breaks": 488,
+        "detail": "488 份老记录 filed 与 approved 各写一套甚至 approved 缺失，历史噪音太大，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:28:10+08:00",
+      "id": "192438-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "证据、发现、风险这些字段若能留空，提案就等于只交了个标题。",
+      "title": "expected_effect / finding / risk / note 写了非空一句",
+      "relation": "gates/*/proposals.json 的这些键 -> 非空字符串",
+      "measured": {
+        "binds": 304,
+        "breaks": 0,
+        "detail": "expected_effect 83、finding 56、risk 57、note 108，全 0 破；但每族都只有几十份，太薄，撑不起一个不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:28:10+08:00",
+      "id": "192438-p5",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "标题说的是改什么，why 说的是为什么值得改；把标题抄进 why 等于没有给出理由，两条 lane 写同一句更是模板填空。",
+      "title": "提案的 why 是自己的一句理由，不是标题、也不是同轮别处的回声",
+      "relation": "gates/*/proposals.json 的 why -> 自身 title 与同轮其它 why",
+      "measured": {
+        "binds": 555,
+        "breaks": 0,
+        "detail": "555 份写了 why 的全部是非空一句；其中同时写了 title 的 501 份没有一份把标题抄进去，同轮登记两条以上理由的 186 轮没有一轮重复同一句。这个键此前没有任何臂读过"
+      }
+    }
+  ]
+}

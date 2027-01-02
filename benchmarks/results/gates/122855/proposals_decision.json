@@ -1,0 +1,36 @@
+{
+  "approved": null,
+  "approved_proposal": null,
+  "base_sha": "1dd6ba19758b1044ea334bc2c435d7ce6a969219",
+  "branch": "bench-dev-improved-122855-agent1",
+  "cycle": "122855",
+  "decided_at": "2026-12-25T12:33:30+08:00",
+  "filed": [
+    "122855-p1",
+    "122855-p2",
+    "122855-p3",
+    "122855-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "122855-p1",
+      "reason": "7 处历史抄写错误，令牌相等不成不变式"
+    },
+    {
+      "id": "122855-p2",
+      "reason": "已由 _decision_lane_count_counts_its_filed_ids_unbound 读着"
+    },
+    {
+      "id": "122855-p3",
+      "reason": "已由 _regenerated_artifacts_unbound 读着（上一轮撤回）"
+    },
+    {
+      "id": "122855-p4",
+      "reason": "1 处历史重复，判它会红整条历史"
+    }
+  ],
+  "run_id": "122855",
+  "tl_approval": "NONE",
+  "tl_signoff": "NONE"
+}

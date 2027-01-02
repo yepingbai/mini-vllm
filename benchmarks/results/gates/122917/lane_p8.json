@@ -1,0 +1,33 @@
+{
+ "id": "122917-c8",
+ "lane": 8,
+ "verdict": "PROPOSED",
+ "hypothesis": "A317 的豁免集合 regenerated_artifacts_by_publish 未按 is_projection 过滤：check_evidence.py:20089 的 `skip = set(regenerated)` 原样信任记录里写的每一个路径，而 prelease_publish.py:1210 的 is_projection 只认 dashboard/figs/versions 三个前缀加 GATE_REGISTRY.md / PERF_TREND.md / gate_registry.json 三个文件。于是历史记录里手写进去的非投影路径（gate 目录、台账行、runbook）也获得了『publish 会替我重写』的豁免，而 prelease_publish 永远不会写这些文件——一条真正未被声明的改动因此可以藏在豁免后面。离线复算：902 条豁免里 163 条（52 条记录）不是投影，其中 1 条（211602 的 benchmarks/results/gates/211602/pytest.json）确实出现在 base..anchor 的 shipped 集合且不在 changed_files 里，即今天的豁免正在掩盖一条真实的漏报。",
+ "single_variable": "A317 计算 skip 集合时是否对 regenerated_artifacts_by_publish 逐项施加 is_projection 谓词（其余判据、枚举、严重级、文案全部不动）。",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "A317 的豁免集合从『记录自称 publish 会重写的一切』收敛为『publish 真的会重写的投影』：902 → 739 条（163 条伪豁免失效）。当前 WARN 计数 4062 → 4062 不变（211602 本就因其它 5 个文件红），唯一变化是 211602 那条 A317 WARN 的 missing 列表从 5 条展开为 6 条、多列出它自己的 pytest.json；换言之 0 条新红、0 条翻绿，只是把一条已经在红的告警变成真话。价值是预防性的：此后任何轮次若把 gate 目录/台账/runbook 写进 regenerated_artifacts_by_publish，不再自动获得豁免。",
+ "risk": "低-中。(1) 对象是历史产物读取路径，不改写任何记录字节，可逆（单行 + 一个谓词）。(2) 会变红的轮次：离线抽样 52 条含伪豁免且能取到 diff 的记录，只有 211602 一条的 missing 集合增长——它已是 WARN，ERRORS 保持 0 (0 baselined, 0 new)，因此基线文件无需改动。(3) 真正的风险是共享常量漂移：check_evidence.py 不 import prelease_publish（独立脚本，见 :46 的 import 行），若两处各存一份前缀表，未来 publish 新增投影而此处未跟，就会把合法豁免判成漏报（假红）。缓解：补丁里把常量命名为 _PUBLISH_PROJECTION_*，并在旁边写明其真源是 prelease_publish.py:1210 的 is_projection，另加一条跨脚本一致性测试（读 prelease_publish 的常量做等值断言），这样漂移会先在测试里红而不是在 A317 里假红。(4) 无法修复已写下的 163 条历史记录——本补丁只让它们不再生效，不改字节。",
+ "test_plan": "1) 先红：新增 tests/test_check_evidence_a317_projection_filter.py，用合成记录断言『regenerated 里列 docs/CYCLE_RUNBOOK.md 时该路径仍必须出现在 missing 中』，在未打补丁的 scripts/check_evidence.py 上应失败（当前实现会放过它）。2) 后绿：打补丁后同文件通过；再加一条等值测试 assert check_evidence._PUBLISH_PROJECTION_PREFIXES/_FILES == prelease_publish.PUBLICATION_PROJECTION_PREFIXES/_FILES 防漂移。3) 端到端只跑一次 `python scripts/check_evidence.py`（~100s），比对 A317 的 found 数仍为 1 条记录级别（211602），ERRORS 仍为 0。4) 不跑全量 pytest。",
+ "ceiling_estimate": "判定力增益 ≈ 0.00pp（今天 0 条裁决翻转，211602 已经是红）；它买到的是『豁免不可被手写伪造』这条不变式，属预防性修补，天花板就是防止未来一类假阴性——与 runbook §7.114 附近两次被判 DEFER 的理由一致（46162/46197 行：「纯预防，0 条裁决翻转」）。之所以本轮仍选它：它是三条债里唯一能被离线数据证实、且补丁可以压到一行谓词的一条。",
+ "measurements": [
+  "豁免总数 902 条，其中非投影 163 条（18.1%），分布在 52 条记录",
+  "伪豁免的目录分布：benchmarks/results/gates/* 主体（134 份 gate 目录文件）、benchmarks/ledger 行、docs/CYCLE_RUNBOOK.md",
+  "52 条含伪豁免且能取到 base..anchor diff 的记录中，1 条（211602）的伪豁免路径 benchmarks/results/gates/211602/pytest.json 同时满足『在 shipped 里』且『不在 changed_files 里』——即被豁免掩盖的真实漏报",
+  "预期 WARN 总数 4062 → 4062（0 条新红、0 条翻绿），ERRORS 0 → 0"
+ ],
+ "evidence": [
+  "scripts/check_evidence.py:20089 —— `skip = set(regenerated)`，豁免集合原样取用，无任何投影谓词",
+  "scripts/check_evidence.py:20071 —— `for artifact, run, base, declared, regenerated in _gate_changed_files_claims(repo)`，regenerated 直接来自记录",
+  "scripts/check_evidence.py:19963-19968 —— `regenerated = body.get(\"regenerated_artifacts_by_publish\")`，只做 list/of-str 形状校验，不校验路径身份",
+  "scripts/prelease_publish.py:1210-1212 —— `def is_projection(path)` 只认 PUBLICATION_PROJECTION_PREFIXES 或 PUBLICATION_PROJECTION_FILES",
+  "scripts/prelease_publish.py:1199-1205 —— 投影集合恰为 dashboard/ figs/ versions/ 三前缀 + GATE_REGISTRY.md / PERF_TREND.md / gate_registry.json 三文件",
+  "scripts/prelease_publish.py:1297 —— stamp_regenerated_artifacts 写字段时**已经**用 is_projection 过滤，故新写记录天然干净，脏的全是手写/旧路径",
+  "docs/CYCLE_RUNBOOK.md:46162 与 46197 —— 前两轮同题被拒的记录，逐字给出 163 条伪豁免与『0 条裁决翻转』",
+  "benchmarks/results/gates/211602/no_gate.json —— 该记录 regenerated_artifacts_by_publish 含 benchmarks/results/gates/211602/pytest.json（非投影），且 A317 docstring (:20032-20037) 已自认该轮漏报 5 个文件"
+ ],
+ "patch_sketch": "--- a/scripts/check_evidence.py\n+++ b/scripts/check_evidence.py\n@@ -20020,6 +20020,20 @@\n+# The projection set publish renders from the ledger.  Single source of truth is\n+# ``scripts/prelease_publish.py:1210 is_projection``; this module is a standalone\n+# script (see the import block at :46) so it cannot import it.  Keep the two in\n+# step -- tests/test_check_evidence_a317_projection_filter.py asserts equality.\n+_PUBLISH_PROJECTION_PREFIXES = (\n+    \"benchmarks/results/dashboard/\",\n+    \"benchmarks/results/figs/\",\n+    \"benchmarks/results/versions/\",\n+)\n+_PUBLISH_PROJECTION_FILES = (\n+    \"benchmarks/results/GATE_REGISTRY.md\",\n+    \"benchmarks/results/PERF_TREND.md\",\n+    \"benchmarks/results/gate_registry.json\",\n+)\n+\n+\n+def _is_publish_projection(path):\n+    \"\"\"Whether ``prelease_publish`` renders ``path`` from the ledger.\"\"\"\n+    return path.startswith(_PUBLISH_PROJECTION_PREFIXES) or path in _PUBLISH_PROJECTION_FILES\n+\n+\n def check_gate_changed_files_coverage(rep, paths, cfcov_counts=None):\n@@ -20086,7 +20100,11 @@\n-        skip = set(regenerated)\n+        # A317's exemption is 'publish rewrites this every time', so it can only\n+        # cover paths publish can actually write.  A record that hand-lists its\n+        # own gate directory (or a ledger row, or the runbook) must not buy an\n+        # exemption publish will never honour -- 163 of 902 historical entries do.\n+        skip = {name for name in regenerated if _is_publish_projection(name)}\n         missing = [name for name in shipped if name not in skip and name not in set(declared)]\n \n新增测试（先红）tests/test_check_evidence_a317_projection_filter.py：\n+  def test_non_projection_exemption_does_not_hide_a_shipped_path():\n+      # regenerated 含 docs/CYCLE_RUNBOOK.md，shipped 也含它，changed_files 不含 -> 必须报\n+  def test_projection_exemption_still_suppresses_a_shipped_path():\n+      # regenerated 含 benchmarks/results/PERF_TREND.md -> 必须不报\n+  def test_projection_set_matches_prelease_publish():\n+      import prelease_publish as pp\n+      assert ce._PUBLISH_PROJECTION_PREFIXES == pp.PUBLICATION_PROJECTION_PREFIXES\n+      assert ce._PUBLISH_PROJECTION_FILES == pp.PUBLICATION_PROJECTION_FILES",
+ "red_first": "在 HEAD 244b6851 上先落 tests/test_check_evidence_a317_projection_filter.py：test_non_projection_exemption_does_not_hide_a_shipped_path 会红（当前 skip=set(regenerated) 把 docs/CYCLE_RUNBOOK.md 也豁免，missing 为空），预计 1 failed；test_projection_exemption_still_suppresses_a_shipped_path 绿（今天本就豁免投影），test_projection_set_matches_prelease_publish 因常量不存在而红（AttributeError，与 085005 记录里 is_projection 未落地时的红形态相同）。补丁落地后预期 3 passed。真实数据侧的红先由 211602 承担：离线复算已证其 pytest.json 在 shipped 中且被伪豁免吞掉。",
+ "transcribed": false
+}

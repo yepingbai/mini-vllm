@@ -1,0 +1,51 @@
+{
+  "approved": {
+    "id": "131056-p1",
+    "title": "同一轮里两条提案不得共用同一个标题",
+    "landed": {
+      "commit": "99c1706fa",
+      "files": [
+        "benchmarks/ledger/131056.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/131056/no_gate.json",
+        "benchmarks/results/gates/131056/proposals.json",
+        "benchmarks/results/gates/131056/proposals_decision.json",
+        "benchmarks/results/gates/131056/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_titles.py"
+      ]
+    }
+  },
+  "approved_proposal": "131056-p1",
+  "base_sha": "945f1ad7f49c43b197311ec9d290256107c564dc",
+  "branch": "bench-dev-improved-131056-agent1",
+  "cycle": "131056",
+  "decided_at": "2026-12-25T13:12:10+08:00",
+  "filed": [
+    "131056-p1",
+    "131056-p2",
+    "131056-p3",
+    "131056-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "131056-p2",
+      "reason": "relation 与 title 是同一份提案的两个字段，一轮一个变量，本轮只 arm title"
+    },
+    {
+      "id": "131056-p3",
+      "reason": "7 处历史抄写错误，令牌相等不成不变式"
+    },
+    {
+      "id": "131056-p4",
+      "reason": "已由 _decision_lane_count_counts_its_filed_ids_unbound 读着"
+    }
+  ],
+  "run_id": "131056",
+  "tl_approval": "APPROVED:131056-p1",
+  "tl_signoff": "APPROVED:131056-p1"
+}

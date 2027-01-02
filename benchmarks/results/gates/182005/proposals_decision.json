@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "182005",
+  "id": "missing-metric",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/182005/no_gate.json",
+ "base_sha": "27a3301e",
+ "branch": "bench-dev-improved-182005-agent1",
+ "cycle": "182005",
+ "decision": "rejected",
+ "filed": [
+  "missing-metric",
+  "missing-metric-w2",
+  "missing-metric-w3",
+  "missing-metric-w4",
+  "missing-metric-w5",
+  "missing-metric-w6",
+  "missing-metric-w7",
+  "missing-metric-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/182005/proposals.json",
+ "run_id": "182005"
+}

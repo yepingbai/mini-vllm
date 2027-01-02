@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 639,
+  "passed": 9977
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope062027.txt)",
+ "cycle": "062027",
+ "failed": 0,
+ "files": 640,
+ "new_tests": 18,
+ "passed": 9995,
+ "recorded_at": "2026-12-30T06:22:09+08:00",
+ "scope": "the 639 files round 061002-r2 ran plus tests/test_check_release_state_failed_test_list.py, the module this round added; the added module's 18 cases were run green in this round (18 passed in 0.31s), the rest of the slice is the one already measured",
+ "suite_size": 9995,
+ "published": {
+  "final_head": "8d74928429df80e3e27ba388d4ed8c96f80e1d51",
+  "final_tree": "96dc221e7fb18d1c2a0e3729185042080dbfdb22",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-062027-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

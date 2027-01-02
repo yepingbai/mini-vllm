@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "run_id": "120746",
+ "branch": "bench-dev-improved-120746-agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "lane": 3,
+ "role": "linear-quant",
+ "proposal_id": "120746-r3",
+ "verdict": "NO_ADMISSIBLE",
+ "tl_decision": "rejected",
+ "hypothesis": "The linear/quantized matmul path (or the fp32 dequant fallback) is the dominant cost of the b8 step and holds measurable headroom.",
+ "evidence": "Measured by the lane on this base, read-only. The archive's stored rates are internally consistent under the writer's own definitions and not under the naive ones: decode_tok_s == (out_tokens - batch) / (wall_s - ttft_p50/1000) holds for 2144/2144 samples at 1e-4 relative, out_tok_s == out_tokens / wall_s holds for 3216/3216, while the naive out_tokens/wall_s applied to decode_tok_s misreads b8 by 8.4667x. That means the 78.7643590802359 tok/s baseline is an honest marginal decode rate, not an inflated one, and the linear path's share of the step bounds any legal kernel change at 1.025 -- 1.4 ms of headroom in a step the bar needs 8.62 ms cheaper.",
+ "perf_index_upper_bound": 1.025,
+ "why": "Not proposed. The lane's most useful finding is a negative one (the stored rates already agree with the writer's definitions), so there is no artifact-level defect to guard; the perf side is 1.025 against a 1.03 bar and would need a real gate to separate from the 1.0423 four-round MDE.",
+ "files": [
+  "mini_vllm/linear.py"
+ ],
+ "title": "Linear/quantized matmul headroom and rate-definition consistency",
+ "change_scope": [
+  "mini_vllm/linear.py",
+  "benchmarks/bench_gate.py"
+ ],
+ "expected_effect": "<=1.025 perf_index, indistinguishable from noise at 4 rounds.",
+ "accuracy_risk": "high: kernel changes change summation order.",
+ "risk": "the honest ceiling is below the bar; burning a gate would only produce a rejection.",
+ "test_plan": "token-identical replay plus 4-round gate; not attempted.",
+ "rollback": "revert the linear edit.",
+ "estimated_minutes": 40,
+ "depends_on": [],
+ "conflicts_with": []
+}

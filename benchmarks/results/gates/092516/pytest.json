@@ -1,0 +1,29 @@
+{
+  "base_sha": "09e814cb7adedf874fefe4af123b54518dbf6db1",
+  "baseline": {
+    "files": 445,
+    "passed": 6963
+  },
+  "branch": "bench-dev-improved-092516-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope092516.txt)",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "files": 446,
+  "new_tests": 13,
+  "note": "新增 1 个模块 13 个用例：文件数 445 -> 446，用例 6963 + 13 = 6976",
+  "passed": 6976,
+  "predicted": 6976,
+  "published": {
+    "contract": "run-tree-sha/1",
+    "final_head": "0b6199986a346c9364fad220f3702670ec6096ea",
+    "final_tree": "d1d2b4735ae6a3590620fdc503ddd8357ffe7c2b",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-092516-agent1"
+    ]
+  },
+  "run_id": "092516",
+  "scope_file": "/tmp/scope092516.txt",
+  "skipped": 0,
+  "suite_size": 6976
+}

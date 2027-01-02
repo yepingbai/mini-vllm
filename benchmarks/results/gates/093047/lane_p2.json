@@ -1,0 +1,32 @@
+{
+  "id": "093047-y2",
+  "lane": "y2-a183-string-laundering",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "A183 accepts a decimal inside any JSON string as a witness, so quoting a warning's own numbers into an artifact retires it without the document changing.",
+  "single_variable": "Whether A183 counts a decimal that appears only inside a JSON string.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "The 119 unbacked decimals become visible instead of self-witnessing.",
+  "risk": "High: floats only leave 119 unbacked decimals (116 in frozen runbook history); string length cutoffs 40/80/120/200/400 leave 113/100/90/69/50.",
+  "test_plan": "Not proposed: the cutoff is the variable and every value is still large.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "unbacked_without_strings": 119,
+    "frozen_history": 116,
+    "left_at_cutoff": {
+      "40": 113,
+      "80": 100,
+      "120": 90,
+      "200": 69,
+      "400": 50
+    }
+  },
+  "evidence": [
+    "085005 y2 measurement",
+    "091920 y2 measurement"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

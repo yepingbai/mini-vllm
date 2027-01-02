@@ -1,0 +1,9 @@
+{
+ "summary": "1295 passed, 1 warning",
+ "passed": 1295,
+ "failed": 0,
+ "elapsed_s": 50.27,
+ "command": "python -m pytest -q",
+ "run_id": "151003",
+ "note": "full suite green with the corrected docs/ANALYSIS_STEP_PROFILE_2026.md, the step-attribution verifier and its JSON in place; no test file touched and no engine file changed"
+}

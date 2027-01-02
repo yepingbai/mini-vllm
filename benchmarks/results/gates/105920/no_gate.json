@@ -1,0 +1,132 @@
+{
+ "cycle": "105920",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-105920-agent1",
+ "base_sha": "7649a3e",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 7649a3e30a76e46a3cc6722df53ccb4476c27f6d; main stayed at 882232a. The dev branch was cut from that tip.",
+ "approved_proposal": "runtime-threads-105920-cgroup-memory-headroom",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "The value available_memory_bytes() returns on CPU hosts: min(host MemAvailable, tightest enclosing cgroup v2 memory.max - memory.current), clamped at 0. Nothing else: the KV-budget arithmetic in model_runner, the loader, the scheduler, the sampler, the API surface and the timed loop are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 7649a3e --stat: mini_vllm/platform.py +87/-5, tests/test_platform_cgroup.py +117 new. model_runner.py, attention.py, scheduler.py, sampler.py, loader.py, api_server.py and the timed loop in benchmarks/bench_gate.py have empty diffs.",
+  "available_memory_bytes() is called exactly once per ModelRunner construction (model_runner.py:197 allocate_kv_cache, via budget = int(available_memory_bytes() * min(0.5, config.gpu_memory_utilization))), i.e. once at start-up before any request is admitted and never inside a decode step.",
+  "on an unlimited host the function returns the identical integer as before (53511774208 -> 53511774208; cgroup_memory_headroom_bytes() is None), so the shipped CPU benchmark path is bit-for-bit unchanged.",
+  "the gate was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar was re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0"
+ ],
+ "reason": "mini_vllm/platform.py:available_memory_bytes() read only /proc/meminfo MemAvailable, which is host-wide and blind to any container or systemd-scope limit. Every deployment that runs this engine under a memory.max therefore sizes the KV cache against the whole machine: measured live under systemd-run MemoryMax=1G the function returned 50.04 GiB against a 1 GiB limit (49.9x over-reservation), and under MemoryMax=512M 49.93 GiB against 512 MiB. The model then allocates KV blocks for memory it cannot possibly get, and the kernel OOM killer picks a victim -- frequently not this process, so the failure is not attributable to the server that caused it and no error from this codebase is ever printed. That is why this ranks first this round: the damage lands on an unrelated process and the only trace is a kill in dmesg. After the patch the same scope reports 0.75 GiB (1 GiB - 256 MiB current) and 0.25 GiB, a limit tighter than current usage clamps to 0 rather than a negative budget (which would invert the downstream block-count arithmetic), and the existing fail-fast path then raises 'not enough memory for the KV cache: ... needs at least N blocks' instead of over-reserving. On an unlimited host the return value is bit-identical, so no existing deployment changes behaviour. This composes with the two capacity fixes already on prerelease: 103200 made the budget min(0.5, utilization) of this number, and 190244 made a too-small max_model_len refuse loudly; all three only work if the number itself respects the real ceiling.",
+ "defect_provenance": [
+  "mini_vllm/platform.py:available_memory_bytes() parsed /proc/meminfo MemAvailable and returned it directly, with no cgroup inspection anywhere in the module",
+  "mini_vllm/engine/model_runner.py:197-229 allocate_kv_cache sizes the whole block pool from that number, so the over-estimate propagates into num_gpu_blocks",
+  "the CUDA branch (is_cuda() with no argument) is unreachable on every host -- str(None).startswith('cuda') is False -- so the CPU branch is the only live path and is where the fix belongs",
+  "nothing else in the tree reads a cgroup limit, so there is no second chance to catch the overshoot before the allocation"
+ ],
+ "correctness_evidence": {
+  "bite": "Live systemd scope, measured: `systemd-run --scope -p MemoryMax=1G` -> base available_memory_bytes() = 50.04 GiB (memory.max 1073741824) vs patched 0.75 GiB; MemoryMax=512M -> base 49.93 GiB vs patched 0.25 GiB. Tiny limit (memory.max 256 MiB, memory.current 512 MiB) -> headroom 0, value 0, and model_runner raises its pre-existing fail-fast error rather than a negative budget.",
+  "no_false_positive": "Unlimited host, same process: _mem_available_bytes() = 53511774208 and available_memory_bytes() = 53511774208 (identical), cgroup_memory_headroom_bytes() is None; with a frozen 45 GiB stub MemAvailable the result is exactly 48318382080. The real Qwen3-0.6B still loads and the accuracy set is 12/12 exact on the patched tree.",
+  "tests_added": "tests/test_platform_cgroup.py (+117, 7 tests) -- a tmpdir cgroup v2 tree plus an injected _cgroup_self_path seam: the scope limit caps the host-wide MemAvailable, the tightest ancestor limit wins (with 'max' ignored), an unlimited root is ignored, a limit below current usage clamps to 0, and missing/unreadable/max files fall back cleanly. RED on pristine 7649a3e: 7 failed (the seam does not exist). GREEN patched: 7 passed in 0.06 s.",
+  "residual": "Only the cgroup v2 unified hierarchy is parsed; hosts on cgroup v1 or outside a cgroup namespace fall back to host-wide MemAvailable exactly as before. The dead CUDA branch (is_cuda() called with no argument) is deliberately NOT fixed here -- it is a separate variable and would have widened this diff."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "1 failed, 886 passed, 1 warning in 24.20s",
+  "passed": 886,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 879,
+  "delta": 7,
+  "flake_note": "tests/test_models.py::test_llama_batched_generation_is_consistent, the known load/order-dependent flake; fails on pristine 7649a3e at the same load and passes isolated (1 passed in 0.26 s). It pins num_kvcache_blocks=64 so the edited budget branch never runs."
+ },
+ "proposals": [
+  {
+   "id": "runtime-threads-105920-cgroup-memory-headroom",
+   "lane": "runtime-threads",
+   "title": "Clamp available_memory_bytes() by the tightest cgroup v2 memory headroom (MemAvailable is host-wide)",
+   "verdict": "approved",
+   "gist": "Silent resource over-reservation on the default deployment shape. Under MemoryMax=1G the engine measured 50.04 GiB available and sized the KV pool against memory it cannot allocate; the resulting OOM kill hits whichever process the kernel picks, so the damage is unattributable and leaves no error from this code. Patched: 0.75 GiB in the same scope, 0.25 GiB under MemoryMax=512M, 0 when the limit is already exceeded, bit-identical on an unlimited host. Composes with 103200 (budget = min(0.5, util) * this number) and 190244 (loud clamp refusal): all three need the ceiling itself to be honest."
+  },
+  {
+   "id": "gemm-linear-105920-loader-duplicate-key",
+   "lane": "gemm-linear",
+   "title": "Loader: one destination slot may be written only once (a key duplicated across shard files is refused)",
+   "verdict": "rejected",
+   "gist": "Same silent-wrong-model class as the 104950 tied-alias fix and worse in consequence: filled is keyed on data_ptr AND gated on owner != param_name, so a duplicate key appearing in two shard files lets file order silently win (base LOADED with 9.0 winning; patched REFUSED). Ranked next, not dismissed -- but the trigger is a malformed two-shard artifact, so it lands as its own reviewable step rather than riding a runtime change."
+  },
+  {
+   "id": "verification-105920-ledger-provenance-guard",
+   "lane": "verification",
+   "title": "Ledger provenance guard: audit every ledger row against its own gate artifact, fail CI on new contradictions",
+   "verdict": "rejected",
+   "gist": "Rebuilt and stronger: audits all 147 rows, finds 40 contradictions on 35 rows (31 MISSING_GATE_ARTIFACT, 8 BLANK_HASH on 4 rows, 1 ACCEPTED_HEAD_HASH_GAP on 172002 whose own comparison.json holds f47f7117.../654aaf2a... while the row is null). 36 rows claim accuracy, 0 pin a hash. Tamper demo: flipping gates/172002 perf_index and accuracy.exact moves exit 0 -> 1 with NEW PERF_MISMATCH + ACCURACY_COUNT_MISMATCH. Real, but the damage is confined to the report surface and recoverable by rewriting a row, and it touches scripts/ plus the ledger schema -- its own cycle."
+  },
+  {
+   "id": "prefill-sched-105920-bounded-prefill",
+   "lane": "prefill-sched",
+   "title": "Bound consecutive prefill-only steps so chunked prefill cannot freeze resident decode",
+   "verdict": "rejected",
+   "gist": "Measured: base 28 consecutive prefill-only steps with 1 resident token vs patched 1 step with 29 resident; cost 2.0x in steps (57 vs 29), gate plan sha byte-identical. A real liveness violation, but the damage is observable latency the client can time out on, not a wrong answer."
+  },
+  {
+   "id": "memory-capacity-105920-config-clamp-warn",
+   "lane": "memory-capacity",
+   "title": "Name the clamp: Config warns with both numbers when max_model_len exceeds max_position_embeddings",
+   "verdict": "rejected",
+   "gist": "True and measured (40960 -> 256 silently, then the refusal names 256 so the user's 40960 never appears). One UserWarning naming both numbers does not change the shipped 0.6B path. Observability, not correctness."
+  },
+  {
+   "id": "api-server-105920-detokenize-bound",
+   "lane": "api-server",
+   "title": "/v1/detokenize: apply the same [0, vocab) id bound and 400 contract that /v1/completions already enforces",
+   "verdict": "rejected",
+   "gist": "Re-pinned on 7649a3e over real uvicorn (base: [-1] -> 500 + traceback, [1e9] -> 200 '', [0,128] -> 200 with the id dropped; patched: all 400 invalid_request_error naming the range, control [5] -> 200 unchanged). The three higher-severity hypotheses in this lane measured CLEAN (disconnect leak, event-loop blocking, stream accounting), so a loud, recoverable contract defect is all that is left here."
+  },
+  {
+   "id": "attn-kv-105920-exactness-negative",
+   "lane": "attn-kv",
+   "title": "NEGATIVE: chunked-prefill mask, block-boundary KV rounding and ragged GQA decode are exact vs a dense HF reference",
+   "verdict": "rejected",
+   "gist": "30/30 and 32/32 exact against an independent transformers reference, no RED pin on base, so only a test-only differential guard is on offer. Saturated on correctness for two consecutive rounds; rotate this lane to a performance variable."
+  },
+  {
+   "id": "decode-sampling-105920-semantics-negative",
+   "lane": "decode-sampling",
+   "title": "NEGATIVE: sampler parameter semantics / greedy fast path / detokenizer show no reachable defect on 7649a3e",
+   "verdict": "rejected",
+   "gist": "Mixed-batch greedy equals argmax, penalties are applied before the temperature==0 short-circuit, an all -inf row resolves to token 3 with no NaN. Saturated on correctness for two consecutive rounds; rotate this lane to a performance variable."
+  }
+ ],
+ "deferred_findings": [
+  "gemm-linear: filled is keyed on (data_ptr) and gated on owner != param_name, so a key duplicated across two shard files lets file order silently win -- patch .orchestrator/deferred/105920/gl-105920-loader-dupkey.patch (+9.2 KB, key on (data_ptr, shard_id)); base LOADED with 9.0 winning, patched REFUSED. Ranked-next candidate.",
+  "verification: ledger provenance guard -- 40 contradictions on 35 rows of 147, 36 rows claim accuracy and 0 pin a hash, accepted head 172002 has null hashes vs its own comparison.json; artifacts .orchestrator/deferred/105920/check_ledger_provenance.py + test_ledger_provenance.py + verification.patch (red 9 failed -> green 9 passed).",
+  "prefill-sched: bounded prefill-only streak (base 28 steps / 1 resident vs patched 1 step / 29 resident, cost 2.0x); patch .orchestrator/deferred/105920/prefill-sched-105920-bounded-prefill.patch, gate plan sha byte-identical.",
+  "memory-capacity: silent max_model_len clamp (40960 -> 256, 0 warnings); patch .orchestrator/deferred/105920/memory-capacity-config-clamp-warn.patch (+25 + pin).",
+  "api-server: /v1/detokenize out-of-vocabulary ids -> 500 + traceback / silently dropped; patch .orchestrator/deferred/105920/api-server-105920.patch (+52).",
+  "attn-kv: differential exactness guard only (no RED pin); patch .orchestrator/deferred/105920/attn-kv-105920.patch (+106 test-only).",
+  "runtime-threads: is_cuda() is called with no argument, so str(None).startswith('cuda') is False and the CUDA branch of available_memory_bytes() is dead on every host -- deliberately left out of this patch as a separate variable."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: correctness/deployment-capacity variable only, no timing burned. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/platform.py",
+  "tests/test_platform_cgroup.py",
+  "benchmarks/results/gates/105920/no_gate.json",
+  "benchmarks/results/gates/105920/pytest.json",
+  "benchmarks/results/gates/105920/accuracy.json",
+  "benchmarks/ledger/105920.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

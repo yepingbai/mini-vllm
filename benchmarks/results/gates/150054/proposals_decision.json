@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "150054-p1",
+  "title": "同一轮几份记录必须声明同一个 schema_version"
+ },
+ "approved_proposal": "150054-p1",
+ "base_sha": "a2cf933a28ae29b7fa5df69d57cb3d1ad02b040e",
+ "branch": "bench-dev-improved-150054-agent1",
+ "cycle": "150054",
+ "decided_at": "2027-01-02T15:01:38+08:00",
+ "filed": [
+  "150054-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

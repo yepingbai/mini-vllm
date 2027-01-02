@@ -1,0 +1,63 @@
+{
+ "schema_version": 1,
+ "cycle": "080507",
+ "run_id": "080507",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-080507-agent1",
+ "base_sha": "6c0551a9493cc6c7897e72ab57d2950a44b88290",
+ "lane_count": 8,
+ "filed": [
+  "080507-y1",
+  "080507-y2",
+  "080507-y3",
+  "080507-y4",
+  "080507-y5",
+  "080507-y6",
+  "080507-y7",
+  "080507-y8"
+ ],
+ "approval": "APPROVED:080507-y1",
+ "approved": {
+  "id": "080507-y1",
+  "approval": "APPROVED:080507-y1",
+  "why": "Eight lanes, one approval. y1 is the last live false negative in the mirror suite and the only lane whose repair is confined to one test file with the production code already correct: the two existing bail cases keep their call sites, two dirty-start cases become expressible, and a wipe-to-virgin rollback stops passing. The other seven are filed with numbers and deferred: y2 is prose (six tense words), y3 widens a validator (434 -> 505 claims, 0 new findings), y4 needs a new publisher guard (medium risk, two-commit pattern), y5 is a rider, y6 is the advisory decimal backlog, and y7/y8 close the decode-only and prefill-only perf axes with numbers.",
+  "landed": {
+   "commit": "6d4254a8aa3acf062cbd2760f1d2b361349a6200",
+   "files": [
+    "tests/test_kv_mirror_plan_atomic.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "080507-y2",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "080507-y3",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "080507-y4",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "080507-y5",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "080507-y6",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "080507-y7",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "080507-y8",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  }
+ ],
+ "one_variable": "What a failed plan is compared against: the five virgin-state constants become the entry-state snapshot plus the one legal pre-bail delta (a released finished row).",
+ "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "035026",
+  "created_at": "2026-12-02T04:17:26+0800",
+  "branch": "bench-dev-improved-035026-agent1",
+  "proposal_id": "api-035026",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:api-035026",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Request-path prompt tokenization ran on the uvicorn event loop over an unbounded body: 2 MB chat body stalled the loop 1691 ms (real uvicorn, /health sampled from a separate process), /v1/completions 1499 ms, /v1/tokenize 1532 ms, 0.25 MB chat 118 ms, and the chat/completions stalls precede the max_model_len guard so a to-be-refused 400 froze the server. Fixed by moving three sites onto one dedicated single-worker thread (43 / 137 / 560 / 3 ms after). No perf_index is claimed and none is possible: the change is in the FastAPI layer and bench_gate.py never constructs the app.",
+  "notes": "no_gate sentinel: correctness-only round. perf_index recorded as 1.0 (not measured), decision rejected so nothing merges as a performance win; the branch keeps the code and prerelease receives the evidence artifacts only. accuracy 12/12 exact, pytest 993 passed (989 base + 4 new, 3 of which fail on base with 502/252/1002 ms loop stalls). Residual, priced not fixed: /v1/tokenize still stalls 560 ms because its 466k-int response is serialized on the loop. This supersedes the deferred api-034015 patch and its test.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/035026/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

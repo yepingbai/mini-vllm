@@ -1,0 +1,46 @@
+{
+ "schema_version": 1,
+ "run_id": "224330",
+ "claim": "The timed region of the gate executes none of this round's changed bytecode.",
+ "method": "import-graph and call-site inspection, not a timing claim",
+ "changed_product_files": [],
+ "changed_test_files": [
+  "tests/test_record_ledger_comparison_guard.py"
+ ],
+ "changed_tooling_files": [
+  "scripts/record_ledger.py"
+ ],
+ "facts": [
+  "The round's only product-side change is in scripts/record_ledger.py, an offline bookkeeping tool: it is not imported by the engine, the server, the benchmarks or the gate.",
+  "`grep -rn 'record_ledger' benchmarks/*.py scripts/run_gate.py` returns two comments and no import: the ledger writer is a separate process run by the release step (docs/SCHEDULED_CYCLE_PROMPT.md step 9), never inside a timed step.",
+  "benchmarks/bench_gate.py:161 drives engine.step() and :254 engine.generate(); the module imports the engine, the model runner, the tokenizer and the sampler -- nothing under scripts/.",
+  "tests/test_record_ledger_comparison_guard.py is a test file: it is collected by pytest, not imported by any product or benchmark module.",
+  "README.md is documentation; it carries no executable bytecode in the timed path.",
+  "Therefore a gate on this branch would compare identical timed bytecode and could only report the instrument's noise (empty-distribution sd 1.75pp per this round's lane c6; best archived lever 1.028 < MDE80 1.0423), which is why the round is recorded as a no_gate sentinel row with the index pinned at the parity value 1.0 (NOT MEASURED: no comparison ran) rather than spending ~4 minutes of a quiet box."
+ ],
+ "measured_effect_outside_the_gate": {
+  "what_the_guard_refuses": "a well-formed decision transcript cited as --comparison",
+  "rows_already_in_that_shape": 10,
+  "row_ids": [
+   "153245",
+   "160143",
+   "172712",
+   "183422",
+   "224009",
+   "225006",
+   "230007",
+   "231008-r2",
+   "232007",
+   "233007"
+  ],
+  "behaviour_before": "load_comparison accepted it, the row was written citing the transcript, and changed_files_gaps() returned None because the transcript declares no changed_files list",
+  "behaviour_after": "exit 1 before anything is read or written, with a one-line stderr naming RELEASE_STANDARD.md 10.1 and both legal alternatives (sibling no_gate.json, or the gate's comparison.json)"
+ },
+ "verification": {
+  "red_first": "tests/test_record_ledger_comparison_guard.py -> 2 failed, 1 passed on base record_ledger.py; 15 passed in 0.28 s with the guard",
+  "cli_case": "subprocess run -> exit 1, empty stdout, one-line stderr, out-dir left empty",
+  "repo_state_before_code_commit": "git status --porcelain empty at HEAD 19407225"
+ },
+ "timed_path_intersection": [],
+ "timed_path_intersection_note": "empty by construction: the timed set is the bytecode benchmarks/bench_gate.py executes (model runner, attention/kv, scheduler, sampler, lm head, tokenizer). This cycle's diff lies entirely in scripts/ and tests/ plus README, so it intersects the timed set in zero files."
+}

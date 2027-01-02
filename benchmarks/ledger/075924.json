@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-075924-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-25T08:00:35+0800",
+ "decision": "timeout",
+ "failure_reasons": [
+  "timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/075924/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": null,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "探测覆盖：1805 行台账 26 键（仅 notes 无臂读）、summary.csv 19 列全读、versions manifest/trend 全读、comparison.json 全读、raw jsonl 记录全读、gate_registry summary/by_decision/by_status 全读、dashboard 仅 head_subject 无臂读；另修正上一轮留下的测试覆盖回归（071520 的 956726a1e）后本轮以 ddf901bb8 为基线",
+ "perf_index": null,
+ "proposal_id": "",
+ "provenance": null,
+ "reason": "cycle timeout: T+6min 内没有可施工的新只读关系（台账 26 键里 25 个有臂、剩 notes 是自由文本；summary 两个 move 计数归 check_evidence 的 A47；十字表逐格已被 tally 臂重扫），未施工、未跑门禁",
+ "rounds": null,
+ "run_id": "075924",
+ "schema_version": 1,
+ "tl_approval": "NONE (timeout: nothing buildable, no gate)",
+ "tl_signoff": "NONE (perf_index never measured)"
+}

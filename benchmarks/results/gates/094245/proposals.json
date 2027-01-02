@@ -1,0 +1,178 @@
+{
+ "cycle": "094245",
+ "base_sha": "eb6bc606b016a58674f68c336bef5c1d4f50f289",
+ "lanes": 8,
+ "proposals": [
+  {
+   "proposal_id": "094245-lane1-gate-kv-pool-geometry",
+   "lane": "scheduling / batching",
+   "class": "measurement-integrity",
+   "one_variable": "which KV pool the gate's artifacts are allowed to claim: bench_gate.py's own 256-block/32-token geometry (8192 tokens, peak occupancy 0.0195/0.1406/0.0664 across the three cases) versus benchmarks/BENCHMARK.md:326's 128-block stress pool",
+   "evidence": [
+    "benchmarks/bench_gate.py:227",
+    "benchmarks/bench_gate.py:221-230",
+    "benchmarks/bench_gate.py:339-359",
+    "benchmarks/BENCHMARK.md:326",
+    "benchmarks/bench_cpu.py:1281-1282",
+    "mini_vllm/engine/llm_engine.py:37",
+    "scripts/check_evidence.py:10266-10275",
+    "scripts/check_evidence.py:18381-18459",
+    ".orchestrator/proposals/201159/a201159.json:1"
+   ],
+   "ceiling": "1.0000 (identity, not a null-band reading: no timed byte changes)",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "The gate builds its engine with num_kvcache_blocks=256 at bench_gate.py:227 (8192 tokens) while BENCHMARK.md:326 pins 128 blocks / 4096 tokens for bench_cpu.py, whose argparse default is 128 (:1282). Recomputed from golden.json's perf_cases and ceil(tokens/32): decode_b1 5/256 blocks, decode_b8 36/256, prefill_512 17/256 -- no gate case can preempt, and the b8 number every b8 claim folds through runs at 86% idle pool. The misquote is already in-tree: .orchestrator/proposals/201159 prices a 2.81 ms/step allocator cost on the assertion that the gate's own S8 config runs at kv_usage=1.0. Nothing checks the distinction: A90 compares BENCHMARK.md only against bench_cpu's defaults, A199 reads only results/raw/*.jsonl, A252 only gates/*/raw.json, and bench_gate never installs a trace callback, so the gate emits no kv_usage for any arm to audit.",
+   "rejected_because": "real and unclaimed, but it is not shippable inside this round's credential set: the artifact pin needs a bench_gate.py change, and bench_gate.py sits inside GATE_TIMED_ROOTS, so the row would have to carry the witness credential instead of A319 -- i.e. run the gate, which this round cannot do for a claim whose perf_index is 1.0 by construction. Also the geometry statement is currently true in bench_gate.py's published config block ({\"block_size\": 32, \"num_kvcache_blocks\": 256}); what is missing is the *docs* sentence that these are two harnesses, which belongs with lane2's README/docs pass, not with a timed file. Queue it behind the writer fix."
+  },
+  {
+   "proposal_id": "094245-lane2-readme-kv-capacity",
+   "lane": "attention / KV cache",
+   "class": "docs-truth",
+   "one_variable": "README.md:374-375: the S8 numbers (37.6 s TTFT / 76 s e2e p99) and the engine-level conclusion that capacity is the ceiling",
+   "evidence": [
+    "README.md:374-375",
+    "README.md:355",
+    "benchmarks/results/RESULTS.md:86",
+    "benchmarks/results/RESULTS.md:88-89",
+    "benchmarks/results/summary.csv:30",
+    "benchmarks/BENCHMARK.md:326",
+    "mini_vllm/engine/model_runner.py:233-259",
+    ".orchestrator/proposals/225648/proposals.json:21"
+   ],
+   "ceiling": "1.0000 (documentation only, zero code path)",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "Both quoted numbers are exact copies of the pre-regeneration S8/B=32 row (wall 76.069 s, ttft_p50 37,630.01 ms, e2e_p99 76,068.62 ms) and commit 7b388d4d (2026-12-15 08:36:40 +0800) re-ran S8 and rewrote the table to 32,893.01 / 56,920.36, which RESULTS.md:86,88 now render -- so the README overstates the report it links by 1.1440x and 1.3364x. The bullet was faithful when written (.orchestrator/proposals/225648 cross-checked it on 2026-12-06). Its second half is wrong as an engine statement even where the numbers held: the pool that fills at B=8 is the benchmark's pinned 128 blocks, while the shipped default (num_kvcache_blocks=-1) auto-sizes to ~365 blocks = 93,440 tokens on this host, i.e. 4.4% occupancy at that point. README.md:359-365 carries six more rows stale against the same regeneration.",
+   "rejected_because": "the right second unit, not this one: it is a 7-row table rewrite in the same block, and its numbers must stay consistent with RESULTS.md, which A88 pins as a byte-fresh render of summary.csv. That is a coherent docs pass of its own; doing it in the same round as a writer change to bench_cpu.py would mean the round moves a measured-number producer *and* re-quotes the table it feeds, which is two variables. It is also the first item that should follow this round's fix, because the corrected rates are what the next regeneration will print."
+  },
+  {
+   "proposal_id": "094245-lane3-linear-panel-abstain",
+   "lane": "linear / quant",
+   "class": "perf",
+   "one_variable": "the panel-count decision in mini_vllm/layers/linear.py:_panel_plan; the only unshipped token-exact variant is the rows==1 LM head 4->8 panels",
+   "evidence": [
+    "mini_vllm/layers/linear.py:38",
+    "mini_vllm/layers/linear.py:46-47",
+    "mini_vllm/layers/linear.py:50-65",
+    "docs/CLOSED_DOORS.md:12",
+    "docs/CLOSED_DOORS.md:14",
+    "docs/CLOSED_DOORS.md:25",
+    "docs/RELEASE_STANDARD.md:110-118"
+   ],
+   "ceiling": "1.0173 from measured closed levers; 1.0291 as the physically unreachable byte wall",
+   "needs_source_edit": true,
+   "viable": false,
+   "abstain_reason": "the lane's only quantity is 2.3839 GB/step of fp32 weight traffic, already at 83-88% of the machine's own read wall (head 58 GB/s, body 62 GB/s vs 70.3 GB/s torch.sum in the same process). The one unshipped bit-exact variant is 1.5-2.0 ms on a 63.4455 ms step -> index ~1.010, already archived as 1.0085-1.0147 with a ceiling of 1.0374* that rule 1 forbids re-proposing without beating. The union of both measured closed levers is 1.0173 and the zero-compute byte wall is 1.0291, both under 1.03 and under the 1.0423 MDE; the >1.04 levers exist only on the precision axis, which RELEASE_STANDARD 3.3 and the gate's fixed command exclude.",
+   "finding": "Accounting is closed: 595.984M params/step (head tied to embed_tokens), 39.15 ms of linear in the 63.4455 ms b1 step (61.7%), head 10.73 ms at 58 GB/s plus body 28.43 ms at 62 GB/s. The residual code items are below the instrument: the out.transpose(0,1).reshape copy is <=1.00738, a plan rebuild is 5-10 us/step. One case alone needs 1.0927, i.e. 14.81 ms off b1, and the entire byte headroom at a zero-compute wall is 5.24 ms. Actionable residue is documentation truth only: linear.py:82-83 justifies the panel path with 8-panel head numbers while :46-47 ships 4 panels, and :94 still normalises to a 94.3 ms batch-1 step instead of the current 63.4455 ms anchor.",
+   "rejected_because": "abstention accepted on arithmetic: 1.0173 (measured closed levers) and 1.0291 (unreachable byte wall) both sit under the 1.0423 four-round MDE and under the 1.0927 single-case bar, so a gate spent here would burn the box for a reading it cannot resolve. The two comment-truth nits it found go to the docs queue."
+  },
+  {
+   "proposal_id": "094245-lane4-decode-alloc-abstain",
+   "lane": "memory / allocator",
+   "class": "perf",
+   "one_variable": "deleting every named decode allocation on the gate path (0.117 ms of prep plus the 28 int32->int64 index conversions at 3.53 us)",
+   "evidence": [
+    "docs/CLOSED_DOORS.md:14",
+    "docs/CLOSED_DOORS.md:20",
+    "mini_vllm/engine/model_runner.py:595-601"
+   ],
+   "ceiling": "1.00218 folded",
+   "needs_source_edit": true,
+   "viable": false,
+   "abstain_reason": "the whole named allocation budget folds to 1.00218 -- 19x under the 1.0423 MDE and 25x under the 5.37 ms a single case would need -- and closed door #14 already shows the sign is unstable (+1.77/+2.36 ms/step slower on the two recorded arms).",
+   "finding": "Enumerated the gate path's allocation sites and priced each from the archived block times: 0.117 ms prep per CLOSED_DOORS:20 plus 28 int32->int64 casts at 3.53 us each. Nothing in the allocator lane is within two orders of magnitude of the bar, and the one arm that looked like a lever measured slower, so this is a closed lane rather than an unexplored one.",
+   "rejected_because": "arithmetic abstention: 1.00218 is 19x under the MDE and the closed-door record already contains both signs of the effect, so no measuring budget can make this certifiable."
+  },
+  {
+   "proposal_id": "094245-lane5-sampling-argmax-floor",
+   "lane": "tokenizer / sampling",
+   "class": "perf",
+   "one_variable": "the per-step prepare_sample tensor build for a wholly greedy batch (cache the constant row descriptors) while leaving Sampler.forward untouched",
+   "evidence": [
+    "mini_vllm/layers/sampler.py:165-167",
+    "mini_vllm/engine/model_runner.py:595-601",
+    "mini_vllm/engine/llm_engine.py:221-231",
+    "benchmarks/bench_gate.py:143",
+    "benchmarks/bench_gate.py:158-159",
+    "docs/CLOSED_DOORS.md:20"
+   ],
+   "ceiling": "1.000184 for the lane's 0.035 ms; 1.004306 for deleting the entire host tail in situ",
+   "needs_source_edit": true,
+   "viable": false,
+   "abstain_reason": "arithmetic: the gate times run_case, which drives engine.step() and never builds an IncrementalDetokenizer (its only caller is generate()), and add_request gets prompt_token_ids so tokenization never runs. On that window sampling is provably pure argmax, so the removable content is 0 and the only plumbing left is 0.035 ms = index 1.000184 against a 1.0927 requirement.",
+   "finding": "Verified by construction that Sampler.forward is pure argmax on the gate path: monkeypatching _apply_top_k/_apply_top_p/_seeded_multinomial to raise still returns bit-exact torch.equal(out, logits.argmax(-1)) at B=1 and B=8, and for the greedy row of a mixed batch. That means CLOSED_DOORS:20's 0.140 ms sampler decomposition is stale (the runbook already records the correction: 0.2241 ms gate-path vs 0.2244 ms standalone argmax), leaving a docs-truth residue rather than a lever. Also searched for a correctness defect instead: 7000 randomized detokenizer runs produced 0 violations of the never-retract invariant and no unprotected stop-string leak.",
+   "rejected_because": "abstention accepted: 0.035 ms of input plumbing, 423x short of the 14.81 ms a single case needs, and the lane's larger claim (0.504 ms whole tail, 1.004306) is 29x short. It would also touch the greedy/non-greedy split that the 12x16 golden set protects, for a reading 225x below the MDE."
+  },
+  {
+   "proposal_id": "094245-lane6-bench-wall-rounding-selfconsistency",
+   "lane": "benchmark / measurement",
+   "class": "measurement-integrity",
+   "one_variable": "the wall the rate columns divide: benchmarks/bench_cpu.py:summarize rounds the wall to the 3 dp it prints and derives out_tok_s/total_tok_s/req_s from that same value, pinned by two tests in tests/test_benchmarks.py",
+   "evidence": [
+    "benchmarks/bench_cpu.py:466",
+    "benchmarks/bench_cpu.py:478",
+    "benchmarks/bench_cpu.py:486-488",
+    "benchmarks/bench_cpu.py:640-641",
+    "benchmarks/bench_gate.py:189",
+    "benchmarks/bench_gate.py:192",
+    "scripts/check_evidence.py:17082-17194",
+    "scripts/check_evidence.py:24624",
+    "tests/test_benchmarks.py:137",
+    "tests/test_benchmarks.py:533",
+    "benchmarks/results/RESULTS.md:107",
+    "benchmarks/BENCHMARK.md:150-158"
+   ],
+   "ceiling": "1.0000 (identity: no rounded wall reaches the gate, so perf_index cannot move)",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "The defect is provable from shipped bytes. Replaying A185's rule over all 34 raw traces reproduces 14 failing traces / 14 failing claims, every one of them a total_tok_s cell, with deltas 0.0104-0.0567 against a one-printed-unit tolerance; recomputing the same cells from the printed wall closes 14/14 with a maximum residual of 0.0049. Across the archive 34 rate cells in 27 files move and 9 of them move downward, so the carried '27 files, all upward' claim is wrong in direction. The new fact is the single-repetition path: median_row early-returns at :640-641, so a --reps 1 point publishes summarize's rates as-is (14 cells beyond one printed unit in the archive, worst 0.0567 at S6on's total_tok_s), and RESULTS.md:107 publishes 28.49 from exactly that row. Both existing tests are blind by construction: :137 pins wall_s=2.0, where rounding is a no-op, and :533 pins only the multi-rep identity. The gate is untouched: bench_gate.py:189/192 publish unrounded wall and derive decode ratios from per-token timestamp spans and prefill from ttft_p50_ms, so no rounded wall reaches any ratio and perf_index is invariant at 1.0000 -- no re-baseline and no core re-run are forced.",
+   "approved_because": "it is the queue head 084149 deferred with exactly this reason ('the writer fix alone leaves the existing artifacts saying what they said'), it is falsifiable from shipped bytes rather than from a new measurement, and it is confined: bench_cpu.py is not in GATE_TIMED_ROOTS (the gate is run_gate.py -> bench_gate.py, which never imports bench_cpu), so the gate geometry cannot move and the row is a no_gate round with perf_index absent rather than a 1.0 gate reading. It is one variable with a two-test pin, and both tests are red on the pre-fix writer: the blinded 0.5004 s case needs out_tok_s == 128.0 where the old code prints 127.90, and the single-rep case needs median_row's early return to inherit a row that closes its own identity. Disclosed limit, recorded in the row's notes: this round does not regenerate summary.csv, so the 14 archived A185 WARNs and RESULTS.md:107's 28.49 stay as they are, and no A319 measurement-only block is claimed -- its rebaseline field would assert a re-baseline this round did not perform."
+  },
+  {
+   "proposal_id": "094245-lane7-kwargs-guard",
+   "lane": "correctness / tests",
+   "class": "correctness",
+   "one_variable": "make one unknown LLMEngine keyword loud: a 3-line unknown-kwarg TypeError at mini_vllm/engine/llm_engine.py:36 plus a tests-only AST/behavioural module",
+   "evidence": [
+    "mini_vllm/engine/llm_engine.py:36",
+    "mini_vllm/engine/llm_engine.py:37",
+    "mini_vllm/config.py:35-52",
+    "scripts/check_evidence.py:20681",
+    "scripts/check_evidence.py:20699",
+    "scripts/check_evidence.py:20707",
+    "mini_vllm/engine/async_engine.py:283",
+    "tests/test_accuracy_engine_config_parity.py:1"
+   ],
+   "ceiling": "1.0000 (cold path, 3 lines)",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "Confirmed red-first with stubbed ModelRunner/AutoTokenizer/Scheduler: LLMEngine(model, num_kvcache_block=64) builds an engine and the typo key vanishes silently; a 3-line guard raises TypeError before any tokenizer or weight load. A299 is blind by construction -- :18857 keeps only undecorated module-level functions, :20681 requires a bare ast.Name receiver (so no constructor), :20699 skips **keywords spreads and :20707 exempts receivers declaring **kwargs, and LLMEngine trips all three. Census at this head: 16 literal constructor sites with 0 offending keywords and 21 spreads, three of which resolve to literal dicts that are all subsets of Config's 16 fields; the carried '17 literal' is off by one. The serving path fails loudly rather than hanging (async_engine.py:283 re-raises as RuntimeError('failed to initialize the engine') at :64-65).",
+   "rejected_because": "correct and well-evidenced, but it is an engine-source change with a new test module, i.e. the larger of the two shippable units, and its own risk section says the full-suite confirmation of the raise is what decides it -- our suite is part of this round's budget already and a green suite here would be shared between two changes. It also cannot be carried by any credential this round has: llm_engine.py is inside GATE_TIMED_ROOTS, so a no_gate row would have to swear the timed path untouched, which is false. It is the queue head for the next correctness round, with the 16/21 census attached."
+  },
+  {
+   "proposal_id": "094245-lane8-ledger-row-schema",
+   "lane": "release / registry",
+   "class": "measurement-integrity",
+   "one_variable": "the ledger row shape: one forward-only test requiring the 20-key core on every row, with a frozen 17-filename grandfather allowlist",
+   "evidence": [
+    "tests/test_ledger_row_schema.py:1",
+    "scripts/record_ledger.py:623-666",
+    "scripts/ledger_integrity.py:38-49",
+    "scripts/check_evidence.py:477-484",
+    "benchmarks/ledger/020726.json:1",
+    "benchmarks/ledger/084149.json:1"
+   ],
+   "ceiling": "1.0000 (tests only)",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "benchmarks/ledger holds 1243 rows; the 20-key core (11 identity keys plus the 9 measurement keys record_ledger.py:623-666 always emits) is present on 1226. The 17 violators are the 16 known 11-key rejected rows -- 002955, 011755, 020726, 030427, 040840, 045851, 060754, 154816, 164738, 173826, 182307, 191648, 201416, 214357, 223607, 232209 -- plus 084149 itself with 15 keys, so the carried '16 rows of 26 keys' is 17 of a 20-key line. Nothing catches them: ledger_integrity's _check admits any row with a string run_id, A10 only fires for accepted rows, and no test asserts key presence. The shape is demonstrably reachable without a gate: 1106 rows declare kind=no_gate and 1105 of them satisfy the core.",
+   "rejected_because": "solid and cheap, but it lands a permanent 17-name exception list into the suite to police rows that can no longer be repaired, and its own risk section names the hole (nothing enforces the allowlist's length). The writer fix is the same class of defect on the live path -- a published number that contradicts its own columns -- and it needs no allowlist, so it goes first; this is the first item of the next release round, with 084149 added to the list."
+  }
+ ]
+}

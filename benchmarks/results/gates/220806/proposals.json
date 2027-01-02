@@ -1,0 +1,28 @@
+{
+ "run_id": "220806",
+ "agent": "agent1",
+ "base_sha": "a1f87f64174b1d47dbe96d3745d4a6d25b036c03",
+ "proposals": [
+  {
+   "id": "220806-reader-no-empty-round",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a round directory the archive names holds a record",
+   "why": "a phantom directory enumerates as a cycle but says nothing about what happened",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_no_empty_round_directory.py"
+   ]
+  },
+  {
+   "id": "220806-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "prefill chunked attention",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

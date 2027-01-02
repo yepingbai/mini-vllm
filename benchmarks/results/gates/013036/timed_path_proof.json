@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "run_id": "013036",
+ "claim": "The timed region of the gate executes none of this round's changed bytecode.",
+ "method": "import-graph and call-site inspection, not a timing claim",
+ "changed_product_files": [],
+ "changed_test_files": [
+  "tests/test_version_snapshot_index_atomic.py",
+  "tests/test_version_snapshot_atomic_refresh.py"
+ ],
+ "changed_tooling_files": [
+  "scripts/version_snapshot.py"
+ ],
+ "facts": [
+  "The round's only non-test change is scripts/version_snapshot.py, an offline archive tool run by hand at the end of a cycle (docs/SCHEDULED_CYCLE_PROMPT.md step 10) and by prelease_publish.py step 1; no engine, runner, kernel, scheduler, sampler or tokenizer bytecode moved.",
+  "grep -rn 'version_snapshot' over benchmarks/*.py, scripts/run_gate.py and mini_vllm/ returns no import at all: the matches in benchmarks/make_dashboard.py and benchmarks/make_live_dashboard.py are comment and display strings.",
+  "benchmarks/bench_gate.py:161 drives engine.step() and :254 engine.generate(); the module imports the engine, the model runner, the tokenizer and the sampler -- nothing under scripts/.",
+  "The changed function, update_index, is called only at the end of snapshot(), from main()'s --latest / --backfill path, and writes one JSON file under benchmarks/results/versions/.",
+  "The two changed test files are collected by pytest, not imported by any product, benchmark or release module.",
+  "The bytes written to the catalogue are unchanged: only the staging path is (same-directory mkstemp -> fsync -> chmod -> os.replace), so even the file's content identity is preserved and the reader-visible verdict is a parity, not an improvement.",
+  "Therefore a gate on this branch would compare identical timed bytecode and could only report the instrument's noise (this round's r6: 4-round MDE 1.0423 against a 1.03 bar; 7 of 71 archived gates cleared 1.03 and every one died on CV), which is why the cycle is recorded as a no_gate sentinel row with the index pinned at the parity value 1.0 (NOT MEASURED: no comparison ran)."
+ ],
+ "measured_effect_outside_the_gate": {
+  "what_changed": "the publish mechanism of versions/index.json in update_index",
+  "old_semantics": "path.write_text opens the catalogue with mode 'w', truncating it before the first new byte; an interruption (ENOSPC, SIGKILL/OOM, power loss) leaves a 0..N byte prefix at the exact path A87, A91, A92 and make_live_dashboard read",
+  "new_semantics": "the bytes are staged as .index.json.<random>.tmp in the same directory, flushed and fsynced, chmodded to the destination's mode, and published with a single os.replace -- the catalogue is either the old bytes or the new ones; snapshot()'s pre-run sweep also removes a leftover staging file, which the .tmp-v* glob could not match",
+  "observed_defect": "in-process on HEAD (tempdir only, no repo writes): a prior 84-byte catalogue, io.open torn at 64 chars -> OSError(ENOSPC) propagates, index.json is a 64-byte prefix that json.loads rejects, and version_snapshot._load_index reads it as {'schema_version': 1, 'versions': []} -- an empty ladder, not an error. The same tear against _write_text_atomic leaves the seed byte-identical.",
+  "real_artifact_it_applies_to": "benchmarks/results/versions/index.json is 7588 bytes, count 11, latest v011, updated_at 2026-12-03T03:37:08+0800, and git history shows every publish rewriting the whole file in place (4ca43ffe 7588 B, 0e02b0d7 6906 B, 7c7b4ccf 6218 B, e954c2bd 5532 B, 3386e453 4848 B).",
+  "why_atomic_and_not_a_repair": "the catalogue is derived from the manifests, so it can be rebuilt -- but nothing rebuilds it at read time: the readers run after the writer, and the cycle's own git add -A commits whatever bytes are on disk. Publishing old-or-new is the only shape that cannot lose a catalogue."
+ }
+}

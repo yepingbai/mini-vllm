@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "034007-counter-owner",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "9d0152f3",
+ "branch": "bench-dev-improved-034007-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_counter_owner.py",
+  "README.md",
+  "benchmarks/ledger/034007.json",
+  "benchmarks/results/gates/034007/no_gate.json",
+  "benchmarks/results/gates/034007/pytest.json",
+  "benchmarks/results/gates/034007/proposals_decision.json"
+ ],
+ "cycle": "034007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A281, which requires each *_counts list to be written by at most one arm and each arm to write at most one counter, so a shared or doubled counter can no longer keep every cell filled while the summary mixes two arms' rows; no timed path is touched",
+ "one_variable": "counter-owner",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/034007/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/034007/pytest.json",
+  "baseline": 4027,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A281",
+  "passed": true,
+  "raw": "4041 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

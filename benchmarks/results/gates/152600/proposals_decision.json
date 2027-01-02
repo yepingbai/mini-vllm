@@ -1,0 +1,24 @@
+{
+ "run_id": "152600",
+ "tl": "agent1",
+ "approved": {
+  "id": "152600-reader-pytest-pointer",
+  "landed": {
+   "commit": "7a9c66ae",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_points_at_its_own_pytest_record.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "152600-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "152600-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

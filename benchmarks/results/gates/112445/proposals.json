@@ -1,0 +1,65 @@
+{
+  "run_id": "112445",
+  "agent": "agent1",
+  "base_sha": "97cf965597af56df1889589121fb56f7dab1d4ad",
+  "proposals": [
+    {
+      "id": "errata-110539-suite-count",
+      "lane": "ledger-errata",
+      "claim": "round 110539's archived suite count is one short: its row and pytest.json both say 1620 passed, while the post-publish scoped run reported 1621",
+      "measured": {
+        "stated_passed": 1620,
+        "actual_post_publish_passed": 1621,
+        "modules_in_scope": 115,
+        "arithmetic_1606_plus_15": 1621
+      },
+      "outcome": "approved",
+      "files": [
+        "benchmarks/ledger/112445.json",
+        "benchmarks/results/gates/112445/no_gate.json",
+        "benchmarks/results/gates/112445/pytest.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ],
+      "note": "recorded through the ledger's own amendment channel (errata, supersedes_not_rewrites) rather than by rewriting the published row; no file in the timed path is touched"
+    },
+    {
+      "id": "gate-baseline-chain",
+      "lane": "read-only-checker",
+      "claim": "each gate dir's pytest.json.baseline.passed equals the previous gate dir's passed",
+      "measured": {
+        "gate_dirs_with_pytest_json": 1382,
+        "comparisons": 1381,
+        "mismatches": 16
+      },
+      "outcome": "rejected",
+      "note": "16 real mismatches: some rounds record a full-suite count as passed and a scoped count as baseline (4490, 5372, 84), so the column means different things in different eras; enforcing it would red sixteen published rows for a scoping difference, not a contradiction"
+    },
+    {
+      "id": "changed-files-self-membership",
+      "lane": "read-only-checker",
+      "claim": "a row's changed_files lists the row's own ledger file",
+      "measured": {
+        "rows_with_changed_files": 127,
+        "missing_own_ledger_path": 20,
+        "missing_own_gate_artifact": 5
+      },
+      "outcome": "rejected",
+      "note": "20 of 127 rows predate the convention that the row lists itself, so the rule would red two eras of the archive; the membership is a convention that arrived partway through, not a claim every row ever made"
+    },
+    {
+      "id": "changed-files-timed-contradiction",
+      "lane": "read-only-checker",
+      "claim": "a row claiming timed_path_untouched lists no file under a timed root",
+      "measured": {
+        "rows_with_changed_files": 127,
+        "contradictions": 2,
+        "examples": [
+          "155631",
+          "233002"
+        ]
+      },
+      "outcome": "rejected",
+      "note": "two published rows claim timed_path_untouched while listing mini_vllm/server/api_server.py (155631) and mini_vllm/utils/loader.py (233002); a hard rule would red them, and a grandfather set for exactly those two is the shape this file keeps having to grow, so the arm is not worth it"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+ "cycle": "132005",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-132005-agent1",
+ "base_sha": "03684fd",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the documented thresholds must be the ones run_gate applies",
+ "one_variable": "whether the acceptance thresholds docs/RELEASE_STANDARD.md states are the ones scripts/run_gate.py applies -- five values (perf_index, two decode floors, the prefill floor and the CV ceiling), six tests covering an agreeing document, an altered index, an altered floor, an altered CV, a document with no table and a missing code file, no measurement.",
+ "reason": "whether the acceptance thresholds docs/RELEASE_STANDARD.md states are the ones scripts/run_gate.py applies -- five values (perf_index, two decode floors, the prefill floor and the CV ceiling), six tests covering an agreeing document, an altered index, an altered floor, an altered CV, a document with no table and a missing code file, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "132005-standard-thresholds"
+  ],
+  "approved": "132005-standard-thresholds",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/132005/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_standard_thresholds.py",
+  "benchmarks/results/gates/132005/proposals_decision.json",
+  "benchmarks/results/gates/132005/pytest.json",
+  "benchmarks/results/gates/132005/no_gate.json",
+  ".orchestrator/proposals/132005/",
+  "benchmarks/ledger/132005.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/132005/pytest.json",
+  "baseline": 1737,
+  "passed": 1743,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1743 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-132005-agent1 with the standard-threshold arm in place (1743 = 1737 baseline + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: the standard stated the thresholds twice and no arm compared either with run_gate.py; five values now answer to the code, 0 drift."
+}

@@ -1,0 +1,100 @@
+{
+ "schema_version": 1,
+ "cycle": "171344",
+ "filed": [
+  "171344-r1-d1-text-fidelity",
+  "171344-r2-approved-shape",
+  "171344-r3-a17-a19",
+  "171344-r4-run-tree-sha-v2",
+  "171344-r5-test-evidence-anchor",
+  "171344-r6-frozen-errata",
+  "171344-r7-greedy-finiteness-cost",
+  "171344-r8-accepted-bypasses-release-bar"
+ ],
+ "lane_count": 8,
+ "approved": "171344-r1-d1-text-fidelity",
+ "record": "benchmarks/results/gates/171344/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/171344/r*/proposal.json，8/8 全部提交（w5/r5 于 17:51 落盘，晚于 B1 提交时点，B2 补记）。这里是 TL 视角的登记表：approved 恰好 1 条（w1/r1：发布器写端保真）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在 proposals_decision.json 与本轮 §7.321.E。",
+ "proposals": [
+  {
+   "id": "171344-r1-d1-text-fidelity",
+   "lane": "w1",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "prelease_publish must splice the published block into a gate record, not re-serialise the author's file at a hard-coded indent=1",
+   "one_variable": "The bytes written by stamp_run_tree at scripts/prelease_publish.py:668 (json.dumps(record, indent=1)) -- replaced by a style-preserving splice of the top-level `published` member; the semantic stamp decision is unchanged.",
+   "tl_note": "本轮唯一变量。写目标只有 1097 条 gate 记录（账本 0 条是只读），其中 265 条 indent=2；真实发布提交 134302/145004/154705 各 18→26 行、16/18 行被销毁。补丁后作者成员行 0 销毁，真实仓库 --check 仍 changed: 无。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r1/proposal.json"
+  },
+  {
+   "id": "171344-r2-approved-shape",
+   "lane": "w2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "prelease_publish: a truthy non-object `approved` must refuse the row, not raise AttributeError mid-preflight",
+   "one_variable": "scripts/prelease_publish.py:449 `(decision.get(\"approved\") or {}).get(\"id\")` — guard the `approved` value's shape before calling `.get`, leaving every other binding rule unchanged.",
+   "tl_note": "潜在形状：765 份 decision 里 approved 非对象 0 命中；崩溃发生在任何写之前。fail-closed 守卫正确，队列第 1 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r2/proposal.json"
+  },
+  {
+   "id": "171344-r3-a17-a19",
+   "lane": "w3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "A17/A19: a valid-JSON non-object proposals_decision.json aborts run() with AttributeError; guard the read and report A17-decision-unreadable / A19-decision-unreadable",
+   "one_variable": "Whether gates/<cycle>/proposals_decision.json whose top level is a valid-JSON non-object ([] / \"x\" / 42 / null / true) aborts scripts/check_evidence.py inside A17/A19 with an uncaught AttributeError (no summary) or is reported as a WARN and the scan completes.",
+   "tl_note": "潜在形状：真实树 0 ERROR / 505 WARN 改动前后一致；注入非对象时旧代码 1.4 s 中止且无 ERRORS 行，补丁后 71.7 s 0 ERROR / 507 WARN。队列第 2 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r3/proposal.json"
+  },
+  {
+   "id": "171344-r4-run-tree-sha-v2",
+   "lane": "w4",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "把 published.refs_containing 显式声明为写时快照（run-tree-sha/1 → /2），不新增字段、不回填、不新增判决读者",
+   "one_variable": "只改 published.contract 的声明值与对应注释：由 \"run-tree-sha/1\" 升为 \"run-tree-sha/2\"，在常量处写明 refs_containing 是 0g 写块瞬间的 git for-each-ref 快照、永不与后来的 ref 集合比较、旧 /1 行不回填；写入代码、字段形状、判决逻辑一律不变。",
+   "tl_note": "契约变更、无判决消费者；历史 4 行带 refs_containing 且 lost=[]。不与写端改动同轮（队列第 5）。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r4/proposal.json"
+  },
+  {
+   "id": "171344-r6-frozen-errata",
+   "lane": "w6",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Replace the inferred 9/10/11 版 errata with a machine-witnessed correction at benchmarks/results/versions/ERRATA.md",
+   "one_variable": "The three frozen v009/v010/v011 READMEs print a stale '8 版'; this adds exactly one correction document (plus one guard test) and changes nothing else.",
+   "tl_note": "机器见证已具备（三个冻结提交上重放 _chain_versions = 9/10/11，cumulative 乘积精确相等）；纯新增文档，队列第 4 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r6/proposal.json"
+  },
+  {
+   "id": "171344-r7-greedy-finiteness-cost",
+   "lane": "w7",
+   "status": "needs_design",
+   "verdict": "PATCH_READY",
+   "title": "Greedy argmax lets NaN win at :146 and :207; max(nan_to_num(logits)) closes both and is CHEAPER than today's argmax (0.91x B=1, 0.87x B=8, 0.91x B=32)",
+   "one_variable": "the greedy reduce: replace logits.argmax(dim=-1) with torch.max(torch.nan_to_num(logits, nan=-inf, posinf=+inf, neginf=-inf), dim=-1).indices at the two reachable greedy sites (sampler.py:146 and :207). Nothing else changes.",
+   "tl_note": "行为变更且需要自带不可退化口径；成本已证更快（0.87–0.91×），但必须与 KV pad lane 的 NaN 分开落。队列第 3 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r7/proposal.json"
+  },
+  {
+   "id": "171344-r8-accepted-bypasses-release-bar",
+   "lane": "w8",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "`accepted_cycle` re-derives every claim an accepted row makes about itself except the release bar, so a below-bar cycle is released: it multiplies the cumulative chain, mints a vNNN bundle whose README prints 门禁 >= 1.03 beside its 0.97 ratio, and `check_release_state.py` exits 0 on the push",
+   "one_variable": "Add one clause to `accepted_cycle` in benchmarks/make_dashboard.py -- `if perf_index < GATE: return False` -- so the number the row was measured at is compared with the bar its artifacts print. Nothing else changes: no other field is read, no legacy row is re-scored, and the live archive's dashboard.json/index.html stay byte-identical.",
+   "tl_note": "后果最重但今天 0/11 命中（最低 accepted 1.0352）；accepted_cycle 缺 perf_index >= GATE。队列第 0 位（下一轮队首）。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r8/proposal.json"
+  },
+  {
+   "id": "171344-r5-test-evidence-anchor",
+   "lane": "w5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Anchor the accepted-row G1 test-evidence boundary to the archived pytest stamp instead of a hand-picked timestamp",
+   "one_variable": "TEST_EVIDENCE_SINCE (literal 2026-11-30T17:00:00) -> a per-row obligation derived from the row's own archived benchmarks/results/gates/<run_id>/pytest.json, with the grandfathering boundary taken as the created_at of the earliest accepted row that archived one (measured: 2026-11-30T17:26:54+0800)",
+   "tl_note": "把 `TEST_EVIDENCE_SINCE` 手工时间戳换成「行自己的归档 stamp」：义务 = 该行归档了 `gates/<id>/pytest.json` **或** `created_at >= 最早一条带 stamp 的 accepted 行的 created_at`（实测 172002 的 2026-11-30T17:26:54+0800）。6 个候选在真实 11 条上度量，只有 C3+ 是 0 FP / 0 FN；同时证伪 §7.320.B 的「7 条 legacy 早于 recorder 写该字段」（`record_ledger.py` 自首个提交 0594af4a 就写 `G1_tests: None`，7 条缺的是 gate 目录，不是字段）。16/16 单测、自报全量 4613 passed；队列第 6 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/171344/r5/proposal.json"
+  }
+ ]
+}

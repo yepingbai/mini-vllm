@@ -1,0 +1,57 @@
+{
+ "id": "054855-y4",
+ "lane": "y4-memory",
+ "verdict": "closed",
+ "hypothesis": "No single bit-exact edit in the copy/allocation family can reach 8.46 ms/step: the three named candidates are individually capped at ~2.05 ms (panel reshape copy), ~0.60 ms (all 283 _to_copy) and ~1.90 ms (halving the 3.73 ms index_copy_ call family), and even their sum 6.38 ms is below the bar, so the lane is closed on arithmetic before any code is written.",
+ "single_variable": "The most promising single edit was priced: make torch.bmm write the panel output directly in the final [rows, out_features] layout (torch.bmm(x.expand(C,-1,-1), W_panels, out=buf.view(rows,C,P).permute(1,0,2))) so the transpose(0,1).reshape copy in _linear disappears. It is bit-exact (torch.equal True for all 5 gate shapes) but 2.4x slower, because a non-contiguous (ldc != P) output drops the GEMM off the contiguous-output kernel: step total 51.2 -> 125.1 ms (bmm-only 51.8 vs 125.1 including the copy). Rejected, not proposed.",
+ "files": [
+  "mini_vllm/layers/linear.py:116-120",
+  "mini_vllm/layers/attention.py:75-77",
+  "mini_vllm/layers/attention.py:98-101"
+ ],
+ "expected_effect": "0 ms. Best case per candidate: (a) 1.14 ms/step measured for the reshape copies (profiler's 2.05 ms copy_ is the same family under instrumentation), (b) 0.41 ms for the 112 slot_mapping.to(long) and at most 0.60 ms for all 283 _to_copy, (c) 0.53 ms here / <=1.9 ms at the profiled per-call rate by halving the 4 index_copy_ calls per layer. Nothing reaches 8.46 ms; even deleting all three (6.38 ms) plus the rest of the family stays under the established 8.28 ms family total (ceiling 1.0164).",
+ "risk": "None taken: read-only lane, no repo edit. Residual risk is only that the microbenchmarks are quieter than the gate run (load ~2/32 cores, warm caches), so absolute per-call numbers are ~3x faster than the profiler's for index_copy_ (9.8 us vs 33 us); this bias does not change the ranking or the verdict, since every candidate is priced at or below its profiled upper bound.",
+ "test_plan": "If anyone still wants a partial win, the only positive-sign item is the _to_copy removal: build slot_mapping/mirror_index as int64 once per step in ModelRunner and delete the .to(torch.long) in _store_kvcache_torch/_store_kvcache_mirror (bit-exact, ~0.41 ms), gated by bench_gate.py 8x128 fp32 8 threads --no-prefix-cache enforce_eager ABBA. Expected <0.5%, i.e. inside gate noise; not worth a cycle.",
+ "ceiling_estimate": "1.0306 (delete the entire copy+allocation family incl. the mandatory KV write); the three priced candidates together are 1.0164 at most. Bar requires 1.1000 at 9.2727%.",
+ "measurements": [
+  {
+   "what": "panel reshape copy, preallocated-buffer bmm+copy vs plain bmm (8x1024 rows=8, 8 threads): reshape cost summed over 28 layers x 4 linears + LM head = 1.14 ms/step",
+   "value": "bmm 51.84 ms vs bmm+reshape 52.98 ms; reshape total 1.14 ms/step; reshape into preallocated buffer 1.72 ms (worse)",
+   "how": "OMP/MKL=8 threads, torch 2.15.0+cpu, median of 50 reps after 8 warmups, per-shape torch.bmm then .transpose(0,1).reshape(rows,out)"
+  },
+  {
+   "what": "direct-layout bmm (out= permuted view) bit-exactness and speed",
+   "value": "exact=True for qkv/gate_up/o_proj/down/head; step 51.20 -> 125.10 ms (-73.9 ms, 2.4x slower)",
+   "how": "torch.bmm(x.expand(C,-1,-1), W_panels, out=buf.view(rows,C,P).permute(1,0,2)) compared with torch.equal against the current path; medians of 30 reps"
+  },
+  {
+   "what": "slot_mapping.to(torch.long) on the 8-element int32 vector (112 calls/step)",
+   "value": "3.72 us/call real cast (1.72 us no-op .to(long), 1.95 us empty(8,long)); 112 x 3.72 us = 0.42 ms/step",
+   "how": "median of 200 isolated calls, 8 threads"
+  },
+  {
+   "what": "whole _to_copy family removal ceiling (283 calls)",
+   "value": "0.60 ms/step (6.5% of the 9.2727% bar) - established profiler number, upper bound for candidate (b)",
+   "how": "torch.profiler self-CPU from the previous round; here only the 112-call subset was re-priced"
+  },
+  {
+   "what": "index_copy_ merging price at real geometry (8 tokens, 8 kv heads x 128 dim, fp32, 200k-slot tables)",
+   "value": "9.8 us/call, 38.1 us per layer for the 4 calls (paged k,v + mirror k,v) = 1.07 ms/28 layers; 2 calls/layer = 0.54 ms; profiled rate is 33 us/call (3.73 ms), so halving the calls saves <=1.9 ms",
+   "how": "median of 100 reps; index_copy_ into [slots,8,128] fp32 with strided and random indices (both ~9.7 us, index locality does not matter)"
+  },
+  {
+   "what": "arithmetic of the three candidates",
+   "value": "2.05 + 0.60 + 3.73 = 6.38 ms < 8.46 ms bar; established family ceiling 1.0164 vs required 1.10",
+   "how": "sum of the measured/established self-CPU times at 8x128 fp32 8 threads"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/linear.py:116-120",
+  "mini_vllm/layers/linear.py:65",
+  "mini_vllm/layers/linear.py:99",
+  "mini_vllm/layers/attention.py:75-77",
+  "mini_vllm/layers/attention.py:98-101",
+  "mini_vllm/layers/attention.py:63-64"
+ ],
+ "transcribed": false
+}

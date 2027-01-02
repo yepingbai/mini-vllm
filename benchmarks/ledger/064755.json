@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "run_id": "064755",
+  "created_at": "2026-12-21T06:48:20+0800",
+  "branch": "bench-dev-improved-064755-agent1",
+  "proposal_id": "064755-reader-bundle-files",
+  "agent": "agent1",
+  "tl_approval": "064755-reader-bundle-files",
+  "tl_signoff": "agent1",
+  "decision": "rejected",
+  "reason": "no perf claim: one read-only reader arm (a bundle's manifest must list files the bundle actually holds), timed path untouched",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/064755/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "f0dc9500d0d47804a15866c328eaf3bfa53d88ca",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_bundle_lists_only_files_it_holds.py",
+    "benchmarks/results/gates/064755/proposals.json",
+    "benchmarks/results/gates/064755/proposals_decision.json",
+    "benchmarks/results/gates/064755/no_gate.json",
+    "benchmarks/results/gates/064755/pytest.json",
+    "benchmarks/ledger/064755.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "a hundred-and-fifth reader arm: every path a versions/vNNN/manifest.json lists in files must exist inside that bundle. No timed file is read or written.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/064755/pytest.json",
+    "command": "python -m pytest -q $(cat /tmp/scope064755.txt)",
+    "passed": 2582,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": {
+      "passed": 2565,
+      "failed": 0
+    }
+  }
+}

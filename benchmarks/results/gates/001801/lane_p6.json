@@ -1,0 +1,22 @@
+{
+ "id": "001801-p6",
+ "role": "bench-methodology",
+ "hypothesis": "是否存在在冻结门禁下可采纳、且只用 4 轮 x ABBA 既有数据就能实质降低判定方差的估计量。H_alt: per-round geomean 在 n=4 下即是。H_0（归档实际给出）：没有离线估计量能提升通过力，因为主误差项是 side-persistent bias（candidate 在树内测、baseline 从 /tmp 全新 worktree 测；decode_b1 rho = 1.0090/1.0291/1.0276/1.0227，四次 A/A 全部 +2.22%），它不会随轮次或槽位抵消，只有改率标定或改门禁定义才能去掉，而两者都禁止。",
+ "single_variable": "仅估计量：pooled-median（现行）vs per-round log-ratio geomean 及三个离线变体（median-of-rounds、per-case median、trimmed mean）；不改源码、不改阈值、不新增测量",
+ "files": [
+  "benchmarks/results/gates/aa_calibration/summary.json",
+  "benchmarks/results/gates/aa_calibration/gate_aa/raw.json",
+  "benchmarks/results/gates/aa_calibration/gate_aa3/raw.json",
+  "benchmarks/results/gates/aa_calibration/gate_aa4/raw.json",
+  "benchmarks/results/gates/105009/aa_analysis.json",
+  "benchmarks/results/gates/105009/comparison.json"
+ ],
+ "expected_effect": "已记录结果：estimator_comparison 在同一四次 A/A 上给出 pooled_median mean 1.00621/sd 2.6045pp，per_round_geomean mean 1.00500/sd 1.8970pp（sd 降 27%）。离线复算 13 个归档轮 x 3 case 的 log-ratio：per-round index sd 2.17pp；方差分解得 within-run round sd 1.677pp（df=9）、between-run sd 1.901pp ⇒ sigma_est(4)=2.077pp、sigma_est(8)=1.991pp，即加轮次不降判定方差（结构性 floor 1.0391 的算术来源）。20k bootstrap 四估计量 sd 分别 1.055/1.221/1.236/1.210pp，没有一个严格更好。真值 +3% 时：run-clustered sigma 下 P(pass)=0.595（per-round geomean）vs 0.594（现行 pooled median），是洗牌；收益只在特异性（空分布误受从 ~18% 降到 ~10%）。",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "纯只读方法学分析，零代码路径改动，perf_index 恒为 1.0；且唯一不更差的变体（per-round geomean）替换 pooled median 属改门禁定义（口径），任务明令禁止。即便解禁，payoff 只有 +0.1pp 通过率（0.594 -> 0.595），因为 per-round 聚合只去掉轮内漂移（1.677pp），而 candidate-vs-worktree 的 side bias（index ~+0.5%、decode_b1 +2.22%）在任何槽位/轮次平衡下都存活。"
+ },
+ "risk": "n=4 的 run-level sd 估计本身不稳（gate_aa 的 0.9695 是 decode_b8=0.9013 驱动的低侧离群）；13 轮池不平衡（3/4/2/4，三种主机状态）不可交换，可辩护数是 clustered 2.077pp，iid bootstrap 的 1.055pp 不能当作门禁决策 sd 引用。per-round geomean 作为『非判定性诊断字段』才安全。",
+ "test_plan": "纯离线：(1) 引用 summary.json 的 estimator_comparison 两行；(2) 从 runs_detail 复算 13 轮 index，核对 sd 2.17pp / within 1.677pp / between 1.901pp / sigma_est(4)=2.077pp；(3) 20k bootstrap 四估计量比较；(4) 用 clustered sigma 报 0.595 vs 0.594 与空分布误受 10% vs 18%；(5) 用 105009/aa_analysis.json 交叉核对偏差归因（position_balanced 1.0158 vs gate 1.0290，order contrast a 无结构）⇒ 残余是 side-persistent 而非槽位序。结论：不落地；真降方差须去掉 baseline worktree 不对称，那是另一条协议提案。"
+}

@@ -1,0 +1,40 @@
+{
+ "cycle": "110212",
+ "tl_approval": "NONE",
+ "approved": null,
+ "approval": "NONE -- no proposal approved; v1supersede voided the carried candidate and v2hunt found no replacement above the noise floor.",
+ "approved_scope": [],
+ "approval_reason": "Nothing was built because there was nothing left to build. v1supersede proved the carried candidate (57f9880e/80d7a174/114a54a6, the only 1.09-1.10 family in the archive, carried by 102652) is byte-identical to the landed 324e09d6 widen: blob mini_vllm/platform.py = a37f60f2 in all of them and in prerelease, `git log -S` on prerelease returns exactly 324e09d6 for all five markers, and all 71 added widen lines are already in the tree. v2hunt then swept the whole archive for a substitute and found the only unlanded candidate above 1.03 is 5da0d2eb at 1.0311 with a median round of 1.0001 -- noise, not a speedup -- so building and gating it would spend the round's one variable on a measurement whose expected value is 1.00-1.02, under the 1.0423 four-round MDE. One variable per round then had nothing to admit, and the honest product of the round is the refutation itself, recorded in docs/CLOSED_DOORS.md so the next round does not carry the same dead candidate.",
+ "rejected": [
+  {
+   "id": "v1supersede (57f9880e / 1.0994 carried prefill widen)",
+   "why": "not a live candidate: its tree is byte-identical to the landed 324e09d6 widen, so gating it would be an A/A run against prerelease and its 1.0994 is a pre-merge arm of code already in the tree."
+  },
+  {
+   "id": "v2hunt/5da0d2eb in-place SwiGLU (1.0311)",
+   "why": "the only unlanded candidate above the bar, but its own four rounds are 1.0076/0.9718/1.0693/0.9921 with median 1.0001 and the whole spread in the single case it touches; gating it would buy a coin flip on a 1.0423-MDE instrument."
+  },
+  {
+   "id": "no construction at all",
+   "why": "with the carried candidate void and no substitute above the noise floor, there was no approved scope to open the construction box for; the timebox was never entered rather than entered and blown."
+  }
+ ],
+ "changed_files": [
+  "benchmarks/ledger/110212.json",
+  "benchmarks/results/gates/110212/no_gate.json",
+  "benchmarks/results/gates/110212/proposals.json",
+  "benchmarks/results/gates/110212/proposals_decision.json",
+  "benchmarks/results/gates/110212/pytest.json",
+  "docs/CLOSED_DOORS.md",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 23a63c23 -- mini_vllm/ prints nothing: no engine source changed this cycle",
+  "git diff --stat 23a63c23 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "the only edited file outside benchmarks/results/gates/110212/ and benchmarks/ledger/ is docs/CLOSED_DOORS.md (append) and docs/CYCLE_RUNBOOK.md (append); neither is a GATE_TIMED_ROOTS entry"
+ ],
+ "one_variable": "none: the carried candidate turned out to be already landed, so no code, no threshold, no golden file and no thread count was moved; the round's product is the refutation",
+ "note": "Two read-only lanes, zero approvals, zero construction, zero gates. This is the first round in the archive whose product is a refutation of the carried candidate rather than a build.",
+ "carried": []
+}

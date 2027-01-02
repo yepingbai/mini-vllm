@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "run_id": "120746",
+ "branch": "bench-dev-improved-120746-agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "lane": 7,
+ "role": "correctness-tests",
+ "proposal_id": "120746-r7",
+ "verdict": "PROPOSED",
+ "tl_decision": "approved",
+ "hypothesis": "Rows that record a passing whole-suite test gate sometimes cite a targeted pytest run that exercised a few hundred of the archive's 5367 cases, so gates.G1_tests: true is not backed by the run the row's own text describes.",
+ "evidence": "Measured by the lane on this base, read-only. 341 pytest.json artifacts carry whole-suite language ('whole suite', 'full suite', 'entire suite', or the canonical `python -m pytest -q` command whose subject is tests/), and 319 of them are contradicted by the artifact's own passed count -- e.g. benchmarks/results/gates/235754/pytest.json says 'whole suite' and records passed: 656 of the 5367 cases the archive held at that commit -- while 22 are consistent (passed >= 5360). A structural subset of the same defect is small and exact: the boolean whole_suite is present on 11 artifacts, all 11 true and all consistent, and absent on 1245, so the flag alone cannot see the 319. The arm reuses _a119_collected_stats at scripts/check_evidence.py:29844 for the collected-count baseline.",
+ "perf_index_upper_bound": 1.0,
+ "why": "Approved as this round's single variable: it is the only filed proposal whose subject population exists on this base (319 artifacts whose recorded suite claim disagrees with their recorded passed count) and whose surface is legal -- scripts/check_evidence.py is not a GATE_TIMED_ROOTS member and is imported only after decide() at scripts/run_gate.py:228, so no measured step can see it. Implementation is deferred, not abandoned: the TL's amendment is to anchor the relation on the structural whole_suite boolean where the artifact carries one, fall back to the prose claim only when the artifact also records a command naming the suite files, cap severity at WARN and gate no row.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_suite_subset.py"
+ ],
+ "title": "A328 must name a pytest artifact whose passed count contradicts its own whole-suite claim",
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_suite_subset.py",
+  "README.md"
+ ],
+ "expected_effect": "no perf effect; up to 319 advisory findings on the historical population, 0 verdict changes, WARN-only.",
+ "accuracy_risk": "none; no engine, kernel, sampler or golden byte moves.",
+ "risk": "as filed the relation is prose-dependent and floods 319 WARNs, which trains readers to ignore the checker; the TL amendment above is the condition of landing it.",
+ "test_plan": "red first (the arm does not exist on base), one test per limb of the relation, a census test pinning 341/319/22, the targeted audit suite and the archive scan; not run this round because implementation was deferred.",
+ "rollback": "revert one function, its wiring and one test file.",
+ "estimated_minutes": 40,
+ "depends_on": [],
+ "conflicts_with": [
+  "120746-r5"
+ ]
+}

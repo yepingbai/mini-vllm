@@ -1,0 +1,24 @@
+{
+  "run_id": "034305",
+  "scope_file": "/tmp/scope034305.txt",
+  "files": 322,
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope034305.txt)",
+  "baseline": {
+    "files": 321,
+    "passed": 5069
+  },
+  "predicted": 5086,
+  "passed": 5086,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "321 + 1 = 322 files; 5069 + 17 = 5086; the new module is the 322nd file",
+  "published": {
+    "final_head": "f792b8f315b8767889451530877f68fe9062a90a",
+    "final_tree": "f0e201e5823bfd41f6a82193360181e8f2fbc625",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-034305-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

@@ -1,0 +1,49 @@
+{
+ "cycle": "160002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-160002-agent1",
+ "base_sha": "5cbac50",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row must keep the rounds its own config declares, numbered 1..N",
+ "one_variable": "whether each row keeps exactly the rounds its own config declares, numbered 1..N in order -- 60 rows, 120 identities compared (length vs config.rounds, and the numbering), 0 drift; 9 tests covering four declared and four kept, a lost round, a gap, a duplicate number, an unnumbered round, a row without rounds, a row without a declared count, an empty list and two rows counted once each; no measurement",
+ "reason": "whether each row keeps exactly the rounds its own config declares, numbered 1..N in order -- 60 rows, 120 identities compared (length vs config.rounds, and the numbering), 0 drift; 9 tests covering four declared and four kept, a lost round, a gap, a duplicate number, an unnumbered round, a row without rounds, a row without a declared count, an empty list and two rows counted once each; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "160002-round-inventory"
+  ],
+  "approved": "160002-round-inventory",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "B8 headline vs the latest accepted bundle: measured first and REFUSED -- 212 of 330 no_gate artifacts quote a B8 that is not the latest accepted value at their own timestamp (self-measured branches, older quotes), so an arm would flood advisors rather than bind a claim."
+  ],
+  "record": "benchmarks/results/gates/160002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_round_inventory.py",
+  "benchmarks/results/gates/160002/proposals_decision.json",
+  "benchmarks/results/gates/160002/pytest.json",
+  "benchmarks/results/gates/160002/no_gate.json",
+  ".orchestrator/proposals/160002/",
+  "benchmarks/ledger/160002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/160002/pytest.json",
+  "baseline": 1860,
+  "passed": 1869,
+  "failed": 0,
+  "delta": 9,
+  "raw": "1869 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-160002-agent1 with the round-inventory arm in place (1869 = 1860 baseline, which already carries A77-A79, + 9 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: all 60 rows that store rounds keep exactly config.rounds entries numbered 1..N, 0 drift."
+}

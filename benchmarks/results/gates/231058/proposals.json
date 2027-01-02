@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-231058-agent1",
+ "cycle": "231058",
+ "filed_at": "2026-12-28T23:45:14+08:00",
+ "proposals": [
+  {
+   "binds": 327,
+   "breaks": 10,
+   "detail": "本轮实测 327 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T23:45:14+08:00",
+   "filed_clock": "23:45:14",
+   "id": "231058-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "327 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 1760,
+   "breaks": 126,
+   "detail": "本轮实测 1760 份 no_gate.json 的 changed_files 是字符串列表，其中 126 份没有把本轮自己那张 no_gate.json 列进去（171004、193007、075828、220503 这类）——那些轮只列源码与例题，回执是发布时另写的",
+   "filed_at": "2026-12-28T23:45:14+08:00",
+   "filed_clock": "23:45:14",
+   "id": "231058-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1760 份里 126 份的 changed_files 不含自己的回执，按“回执得算进本轮改过的文件”判会判破 126 份：回执的形状按轮次变过，早期只记源码",
+   "rel": "no_gate.json changed_files -> 含本轮回执自己",
+   "title": "改过的文件里得有本轮自己的回执",
+   "why": "回执是发布步骤另写的，早期轮次把它当记录而不是当改动，所以列表里只有源码。"
+  },
+  {
+   "binds": 187,
+   "breaks": 1,
+   "detail": "本轮实测 187 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 186 份写的是同一个 id",
+   "filed_at": "2026-12-28T23:45:14+08:00",
+   "filed_clock": "23:45:14",
+   "id": "231058-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "187 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 70,
+   "breaks": 0,
+   "detail": "本轮实测 70 份 no_gate.json 同时把 authored_files 与 changed_files 写成字符串列表，70 份逐条比对：69 份的每个 authored 路径都在 changed_files 里，1 份（211602）例外并列入案（0 破）——它把自己那对本轮的台账行与回执也算作亲手写的文件，而 changed_files 只记了臂的源文件；说明“亲手写”与“本轮改过”不是同一个集合，得把前者钉在前者之内而不是相等",
+   "filed_at": "2026-12-28T23:45:14+08:00",
+   "filed_clock": "23:45:14",
+   "id": "231058-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "70 份里 69 份的 authored_files 逐条落在 changed_files 里、1 份列在案（0 破），而现有臂只读 changed_files 的唯一性、仓库相对路径与它对 digests/landed 的对齐，从不读 authored_files：判一条从没人读过的字段，看它会不会点名本轮没改过的文件",
+   "rel": "no_gate.json authored_files -> subset of changed_files",
+   "title": "70 份 no_gate.json 的 authored_files 得都在 changed_files 里（231058，只读）",
+   "why": "`authored_files` 在本文件里只被查过它自述的规则；`changed_files` 被查过唯一性、是否仓库相对、是否与 `authored_file_digests` 和 `landed.files` 对齐，却没有一个臂问过“自称亲手写的文件是否真在本轮改过的文件里”，于是一条只在 `authored_files` 里出现的路径可以一直躺着，而读者以为它被施工过。"
+  }
+ ],
+ "run_id": "231058"
+}

@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-121421-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T12:14:21+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/121421/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "CYCLE_RUNBOOK §7, the step the cycle contract points at for recording, listed check_evidence then prelease_publish and never mentioned record_ledger.py at all -- `grep -n record_ledger docs/CYCLE_RUNBOOK.md` returned nothing. The order is load-bearing: with no row, `prelease_publish.py --run-id 999999 --check` answers 'no ledger file at benchmarks/ledger/999999.json（本轮可能未记账）' and then 'refusing to publish: ... its ledger row is missing' and writes nothing. And record_ledger.py cannot fill the gap for a round without a gate: --comparison is required and `kind` is read from that file (:121-122), so a doc/test/infra round has nothing to pass and its row is hand-written in the §10 shape, which is how every kind no_gate row in the archive came to be. §7 now opens with the record_ledger call and says all of that. Doc-only; perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "runbook-ledger-step",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: docs/CYCLE_RUNBOOK.md §7 now starts with the ledger step and states the two facts that make it mandatory -- record_ledger.py's --comparison is required and kind is read from it (record_ledger.py:121-122), so it can only record a gated round; a round that cannot produce a comparison.json writes its row by hand in the RELEASE_STANDARD §10 shape, which is how every kind no_gate row in this archive was made. The cost of skipping it is first-hand: prelease_publish.py --run-id 999999 --check printed 'no ledger file at benchmarks/ledger/999999.json' then 'refusing to publish: ... its ledger row is missing' and produced nothing. This closes the second measurement from 115554, whose TL note deferred it as its own variable. Nothing measured: the diff touches one markdown section, perf_index stays 1.0",
+ "rounds": null,
+ "run_id": "121421",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:runbook-ledger-step",
+ "tl_signoff": "SIGNED:runbook-ledger-step"
+}

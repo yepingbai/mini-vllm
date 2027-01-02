@@ -1,0 +1,61 @@
+{
+  "base_sha": "8ca976129dc549e7f00fd11cc87bad4a5815d9ae",
+  "branch": "bench-dev-improved-055741-agent1",
+  "changed_files": [
+    "benchmarks/ledger/055741.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/055741/no_gate.json",
+    "benchmarks/results/gates/055741/proposals.json",
+    "benchmarks/results/gates/055741/proposals_decision.json",
+    "benchmarks/results/gates/055741/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_clock.py"
+  ],
+  "cycle": "055741",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案交上来的时钟只读臂：不早于本轮自己的时钟",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "filed_clock: a proposal's filing clock is HH:MM:SS on a 24-hour clock and is not earlier than the clock its own round is named for (a gap of more than twelve hours backwards reads as a filing that crossed midnight)",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "055741-p5",
+    "filed": [
+      "055741-p1",
+      "055741-p2",
+      "055741-p3",
+      "055741-p4",
+      "055741-p5"
+    ],
+    "record": "benchmarks/results/gates/055741/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a proposal's filed_clock must be an HH:MM:SS clock and must not sit earlier than the clock its own round is named for -- 329 proposals state one and none sits before its round, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案交上来的时钟，不能早于它所属那一轮自己的时钟：不早于轮次自己的时钟（329 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/055741/pytest.json",
+    "failed": 0,
+    "files": 477,
+    "passed": 7382
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

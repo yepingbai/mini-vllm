@@ -1,0 +1,28 @@
+{
+ "id": "025057-p6",
+ "lane": "bench-methodology/ledger",
+ "agent": "q6-ledger",
+ "hypothesis": "G3_performance is bound to the run-wide verdict (record_ledger.py:577 `comparison.get('passed') is True`), so a CV/noise breach is charged twice: once to G4 (computed at :598) and again to G3, while G4 is never enforced at :580, so an accepted row can be frozen with G4 false. Repair: a fail-closed performance(comparison) helper that excuses only the reasons G4 owns (CV, unusable sample, rounds_incomplete), plus requiring reproducibility for accepted.",
+ "single_variable": "record_ledger.py:577 -> performance(comparison); :580 guard adds repro_ok; :598 stores repro_ok. Companion REQUIRED in the same variable: check_evidence A150 (:14178-14194) currently asserts G3 true exactly when decision is accepted and WARNs on rejected+true, so the split trips it on every future CV-only rejection.",
+ "files": [
+  "scripts/record_ledger.py:99-151 (insert helper),:577,:580,:598",
+  "scripts/check_evidence.py:14178-14194 (A150)",
+  "tests/test_ledger_g3_verdict_type.py:74 (accepted fixture has no metrics)",
+  "tests/test_check_evidence_row_decision_gate.py:33-52"
+ ],
+ "expected_effect": "zero runtime effect; a CV-only rejection records G3 true + G4 false, and accepted can no longer hide a G4 breach",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "record-time JSON derivation plus a release-audit predicate; no timed path, so 1.0 is a sentinel, not a measurement",
+ "measurements": [
+  "1284 ledger rows; 1251 carry gates (33 pre-schema); G3 true=11 (exactly the 11 accepted), false=1239, null=1",
+  "replay with the fail-closed helper: 1168 rows change = 1160 false->null + 8 false->true; zero true->false",
+  "CORRECTION to the queued 9 mis-charged rows: 8. The 7 gate_comparison flips are 011837, 014232, 015313, 021313, 030001, 031012, 111224; the eighth is 023005 (kind null, decision inconclusive). 210135 must NOT flip: its reasons also contain rounds_not_consistent, which G4 does not own",
+  "CORRECTION to 1129 no_gate false->null: 1130, the +1 being row 022954 itself (created after the prior snapshot)",
+  "CORRECTION to 'passed must not be used because 11 rows lack it': 22/1284 rows carry passed; the defensible version is that all 11 G3-true rows lack it, so re-deriving from passed flips all 11",
+  "all 11 accepted rows already have reproducibility True, so none would be refused if re-recorded; decision is a CLI input and never derived from G3/G4, so no committed decision can move"
+ ],
+ "risk": "A150 collision (needs the companion), tests/test_ledger_g3_verdict_type.py:74 fixture needs metrics, and fail-closed means an unknown reason keeps G3 false",
+ "test_plan": "red-first in tests/test_ledger_g3_verdict_type.py: a CV-only failure must record G3 true + G4 false, and an accepted row with a G4 breach must exit non-zero; plus an A150 test pinning rejected+true+G4 false as legal",
+ "transcribed": false
+}

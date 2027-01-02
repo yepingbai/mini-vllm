@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-230903-agent1",
+ "cycle": "230903",
+ "filed_at": "2027-01-02T23:15:38+08:00",
+ "proposals": [
+  {
+   "binds": 878,
+   "breaks": 5,
+   "detail": "探针：`proposals.json` 的 `filed_clock` 与同条提案 `filed_at` 的时钟必须一致（878 判、5 破，全在 121123）；立案 `filed_at` 与 `proposals.json` 的 `filed_at` 必须一致（1427 判、3 破，祖父集 PROPOSAL_FILED_AT_GRANDFATHERED 已在）；`no_gate.json.passed` 必须为 false（1882 判、0 破，`_no_gate_verdict_unbound` 已读）；臂索引行号从 1 连号（33869 已读）；`gist` 自带轮号（364 判、343 破）；provenance 形状对 kind（24 条老行 perf_index=1.0）；`approved.id` ∈ `filed`（921 判、4 破）；索引行按声明行升序（被连号臂蕴含）。没有一个能作为新关系落地。",
+   "filed_at": "2027-01-02T23:15:38+08:00",
+   "filed_clock": "23:15:38",
+   "id": "230903-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "none of the eight probed relations is unread",
+   "title": "超时轮：八个候选关系都已被既有臂读过或带老行噪声",
+   "why": "档案已饱和：跨文档的标量、顺序、时区、日对关系几乎都被读过，剩下的候选要么传递闭包、要么带需要新祖父集的老行破口。"
+  }
+ ],
+ "run_id": "230903"
+}

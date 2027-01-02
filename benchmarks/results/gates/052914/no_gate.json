@@ -1,0 +1,123 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "052914",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-052914-agent1",
+ "base_sha": "73ad8db32295492e7ddcd5295ed4548bd9825b17",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是已归档 gate 记录的重写是否原子：`stamp_run_tree` 给 `benchmarks/results/gates/052914/pytest.json` 打发布戳时用的是 `path.write_text`（truncate + 就地写），写到一半崩溃就留下截断的半文件——而这份文件没有任何工具能重建（源是 dsh_output 里的 staged 产物，不随仓库走），下一次 publish 读不动它就在 `:1318` `return 1`（自锁：每一次发布都被同一条拒绝挡住，没有栈可看），而 `DERIVED_ROOTS` 含 `benchmarks/results/`，`git add -A benchmarks` 还会把半文件扫进发布提交。现在改成同目录临时文件 → flush → `os.fsync` → `os.replace`，失败清暂存文件并把异常原样上抛。改动是 `scripts/` 与 `tests/`，两者都不在计时路径上；没有构建任何可测吞吐变量，fsync 的成本本轮没有测量（那是持久性，不是性能）。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:052914-lane8-atomic-gate-record-stamp",
+ "tl_signoff": "SIGNED:052914",
+ "tl_approved": true,
+ "tl_proposal_id": "052914-lane8-atomic-gate-record-stamp",
+ "approved_proposal": {
+  "id": "052914-lane8-atomic-gate-record-stamp",
+  "lane": "lane8",
+  "title": "The publish stamp rewrites an archived gate record in place: a failed write leaves a truncated record that the tool then refuses forever, and `git add -A benchmarks` ships it",
+  "verdict": null
+ },
+ "one_variable": "已归档 gate 记录的重写是否原子：`stamp_run_tree` 给 `benchmarks/results/gates/<run>/pytest.json` 打发布戳时不再用 `path.write_text`（truncate + 就地写），改成同目录临时文件 → flush → `os.fsync` → `os.replace`，失败路径清掉暂存文件并把异常原样上抛。成功路径字节不变；没有构建任何性能变量。",
+ "change_scope": [
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_stamp_atomic_write.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/052914.json",
+  "benchmarks/results/gates/052914/no_gate.json",
+  "benchmarks/results/gates/052914/proposals.json",
+  "benchmarks/results/gates/052914/proposals_decision.json",
+  "benchmarks/results/gates/052914/pytest.json",
+  "benchmarks/results/gates/052914/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_stamp_atomic_write.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "052914-lane8-atomic-gate-record-stamp",
+  "record": "benchmarks/results/gates/052914/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量，改动只在发布脚本写 gate 记录的方式与测试，被测的推理路径一个字符都没变。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/052914/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/052914.json",
+  "benchmarks/results/gates/052914/no_gate.json",
+  "benchmarks/results/gates/052914/proposals.json",
+  "benchmarks/results/gates/052914/proposals_decision.json",
+  "benchmarks/results/gates/052914/pytest.json",
+  "benchmarks/results/gates/052914/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_stamp_atomic_write.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/052914/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "2259d66a2ed8626daf64b8af83f814304ce70d1b",
+  "passed": 4710,
+  "failed": 0,
+  "duration_s": 1119.84,
+  "artifact": "benchmarks/results/gates/052914/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.338",
+ "runbook_heading": "cycle 052914 — 发布戳把已归档的 gate 记录**就地重写**，写到一半崩掉就留下截断的半文件；本轮改成同目录暂存 + fsync + `os.replace`",
+ "probe_dir": "/data/home/lucasbai/dsh_output/052914",
+ "notes": [
+  "8 个车道全部落盘，批准恰好 1 条（lane8）；没有迟到件——最后一份提案 mtime 05:50:58（最后一条 lane1 与裁决时钟同秒，故记 <=），不晚于裁决 05:50:58、且都早于 B1 05:54:31。lane1 迟了约 9 分钟（它把 preempt 复现跑到 out-of-repo 副本上），期间 TL 催过一次；催促发生在其余 7 份已落盘之后、裁决之前，最终形态与催促时预期一致（DEFER 的测试钉）。",
+  "全量套件 4710 passed, 1 xfailed, 1 warning in 1119.84s (0:18:39)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "新测试 8 passed（0.14 s）；相邻 prelease 测试 `tests/test_prelease_*.py` 145 passed （28.58 s），再加 `tests/test_record_ledger_atomic.py` 155 passed（28.29 s）。",
+  "RED（TL 亲手重跑）：`/tmp/052914-red` 里 scripts/*.py 软链回仓库、只有 `prelease_publish.py` 是从 base（73ad8db3）取出的 pre-patch 副本（md5 d150f0ee…，与 `git show <base>:...` 一致），tests/*.py 软链、新测试复制；工作树零改动。结果 `6 failed, 2 passed in 1.24s`，三类形态：4 条 `AttributeError: ... has no attribute '_write_text_atomic'`（只说明函数还不存在，不是缺陷证据）、1 条 `Failed: DID NOT RAISE OSError`（旧发布器根本不调 os.replace，注入打在空气上）、1 条 `json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 4 column 56 (char 100)`（真缺陷：撕裂写之后记录被截成半份，解析器在 char 100 处就断了）。修复后同一文件 8 passed。",
+  "写测试时才发现权限那一行：`NamedTemporaryFile` 建的是 0600，`os.replace` 搬 inode，不显式 `os.chmod` 就会把一份 0640 的共享证据静默改成 0600（JSON 合法、内容正确、只有 ls -l 看得出）。补了 mode 保留与 `0o640`/`0o644` 两条断言。",
+  "两处取证缺口，照实记：① 第一次 RED 是 6 条全 AttributeError（差分那条也红），等于没证到缺陷；重写成 monkeypatch 模块级 `os.replace`/`os.fsync` 并加差分用例之后才有上面三类形态，第一版 RED 日志没有保留。② `redgreen.log` 的 `== adjacent:` 段只留了 `149 passed in 28.30s`，没记它跑的是哪一批（事后无法无歧义复原），所以 D2 改用两条可复现命令（145 / 155）并把命令追加进日志；原来那行不删不改，它在场过，只是不完整。",
+  "裁决记录这次排在 B1 之前：`decided_at` = 8 份全部落盘的时刻 05:50:58（lane1 的 mtime），文件序列化 05:51:39（比 B1 早 172 s）。但它的条件里引用了实现细节（如 `pp.os.replace`），所以「写条件时代码字节是否已存在」无法由产物证明，按未知记录，不宣称「先于一切代码」。",
+  "一处 schema 缺陷（worker 侧）：lane3 落盘的 `honest_empty` 是一段自述**字符串**而不是 bool，普通真值计数会把诚实空数成 2（lane3 + lane4）。本轮按 `is True` 计数并在 gen_artifacts 里显式断言（lane4 是 True、lane3 是 str），没有悄悄兼容；下一个 cycle 的 prompt 要写明该字段为 bool。",
+  "本轮没有测量任何时间：fsync 的代价、os.replace 的开销、`--check` 的耗时一条都没测，台账与本节不出现「快/慢」断言。",
+  "worker 自报、本轮未重跑的数字：lane1 的重复驻留复现、lane2 的 `(64,8,128)` 形状、lane3 的 maxdiff 14.88 / 9.5e-07 与 352 ns/call、lane4 的 19018 步 / 120 种子、lane5 的 122 次归档精度 run / 最大观测 id 118139 / `grep -c tokenizer` = 0、lane6 的 `:418`/`:701`/`:780-787` 原文、lane7 的 /tmp 镜像 RED/GREEN——一律只用于「是否值得开工」的判断，未重跑、未写入本行结论。"
+ ],
+ "created_at": "2026-12-12T06:16:15+0800"
+}

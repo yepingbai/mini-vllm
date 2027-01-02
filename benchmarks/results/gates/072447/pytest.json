@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 587,
+  "passed": 9040
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope072447.txt)",
+ "cycle": "072447",
+ "failed": 0,
+ "files": 588,
+ "new_tests": 18,
+ "passed": 9058,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "61a1efc751234307bac45cb0a3185f2128493eb4",
+  "final_tree": "69431a043eef5ba3e5df5628e4212797762fdfe0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-072447-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T07:50:13+08:00",
+ "scope": "the 587 files round 064322 ran plus tests/test_check_release_state_accuracy_total_is_the_golden_set.py, which round 072447 added; this round changed no source or test file",
+ "suite_size": 9058
+}

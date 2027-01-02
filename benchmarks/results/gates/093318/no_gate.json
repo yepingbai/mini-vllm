@@ -1,0 +1,40 @@
+{
+  "base_sha": "133ae310bb56f0ab36e43971e337f8790f51f110",
+  "branch": "bench-dev-improved-093318-agent1",
+  "changed_files": [
+    "benchmarks/ledger/093318.json",
+    "benchmarks/results/gates/093318/no_gate.json",
+    "benchmarks/results/gates/093318/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "093318",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": true,
+  "passed": false,
+  "perf_index": null,
+  "reason": "T+6 盒内没有 commit 施工结果：本轮按 timebox 收尾，分支保留",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "run_id": "093318",
+  "schema_version": 1,
+  "test_suite": {
+    "failed": 0,
+    "files": 386,
+    "passed": 6191,
+    "suite_size": 6191
+  },
+  "timed_path_untouched": true
+}

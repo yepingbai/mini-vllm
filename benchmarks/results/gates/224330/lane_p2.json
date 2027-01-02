@@ -1,0 +1,29 @@
+{
+ "id": "224330-c2",
+ "lane": "Memory / write path",
+ "verdict": "no_lever",
+ "hypothesis": "The write side of the step -- logits/hidden copies, KV writes, and the buffer traffic the scheduler touches each step -- has a surviving copy or allocation that could be removed for the timed path. This lane enumerated every write in one decode step and priced each one, then priced the best pair that is implementable without changing numerics.",
+ "single_variable": "Whether one identifiable write in the per-step memory path can be eliminated or narrowed -- measured as a set of independent candidates, each one variable, none of which clears the bar.",
+ "files": [],
+ "expected_effect": "The whole write path is 7.973 ms per b8 step, and the best implementable combination of the candidates found -- a pair worth a joint product of 1.0541 on b8 -- is an index of 1.0176 on that case alone, far below the 1.0927 single-case bar and below what two-case arithmetic would need.",
+ "risk": "n/a -- no patch proposed. Named residual risk if a future round picks the largest single item: it is a copy that feeds the sampler, so any elimination must keep the sampled logits bit-identical (fp32, greedy) or it violates the token-identical contract.",
+ "test_plan": "Per-write accounting from the archived b8 trace, then a micro-benchmark for each candidate copy (median of 50 post-warmup) to confirm the predicted saving is inside the measured envelope rather than an estimate; the joint product is the product of the individually measured ratios, and it is compared against the gate's own arithmetic (1.03^1.5 = 1.0927 per case on the decode route).",
+ "ceiling_estimate": "Joint implementable product 1.0541 on b8 -> index 1.0176 on that case; with prefill and b1 unchanged the gate product would be cbrt(1.0*1.0176*1.0)=1.0058. The bar's product is 1.03 and the b8-only route needs 1.0927.",
+ "measurements": {
+  "write_path_total_ms_per_b8_step": 7.973,
+  "best_implementable_pair_product_b8": 1.0541,
+  "best_implementable_index_b8": 1.0176,
+  "best_implementable_product_all_cases": 1.0058,
+  "bar_single_case": 1.0927,
+  "bar_product": 1.03,
+  "method": "per-write accounting off the archived b8 trace + micro-benchmarks, median of 50 after warmup; no repo file written"
+ },
+ "evidence": [
+  "benchmarks/results/gates/224330/proposals_decision.json - records the 7.973 ms figure and the 1.0176 ceiling",
+  "benchmarks/results/gates/202905/lane_p2.json - the prefix-cache/_cache_view finding from the base two rounds earlier, which is gate-invisible because the gate runs --no-prefix-cache",
+  "docs/RELEASE_STANDARD.md - the fp32 token-identical contract any copy elimination must preserve"
+ ],
+ "patch_sketch": "none -- the candidates that survive accounting are all below the bar and are listed as debt, not as a proposal",
+ "red_first": "n/a: no code change proposed. Nothing was edited on the base tree; the lane's deliverable is the priced ceiling.",
+ "transcribed": false
+}

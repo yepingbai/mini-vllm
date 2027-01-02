@@ -1,0 +1,28 @@
+{
+  "run_id": "121551",
+  "tl": "lead",
+  "approved": {
+    "id": "gate-scope-files-121551",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_gate_scope_files.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "no-gate-needs-pytest-artifact",
+      "why": "measured 32 published directories with a no_gate artifact and no suite record; the rule would red the archive's middle era"
+    },
+    {
+      "id": "scope-file-names-its-run",
+      "why": "105130 and 112445 deliberately reused the previous scope because no file changed; the artifact records what was run, not a naming convention"
+    },
+    {
+      "id": "dashboard-live-shell",
+      "why": "already bound by A25/A26, which compare the inlined payload and ledger index against the ledger"
+    }
+  ]
+}

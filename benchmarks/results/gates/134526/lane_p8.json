@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 8,
+ "role": "release-engineering",
+ "perf_index_upper_bound": 1.0,
+ "title": "Archive is self-consistent at c2accc94: ledger = registry = dashboard index = 1339, check_evidence 0 ERROR / 602 WARN (advisory), and both cherry-pick debts (A329, A327) are still out of prerelease",
+ "hypothesis": "The record-only landing of 130438 left the derived artifacts consistent and no release blocker exists. Confirmed.",
+ "evidence": {
+  "gate_registry": "exit 0, 1339 entries, 23 void green squares, up to date, 0 ERROR / 0 WARN",
+  "prelease_publish_check": "exit 0, 0 ERROR / 0 WARN; 2 '!' notes (branch is not prerelease; 151003 approval binding is an append-only historical mismatch, A324 family, 6 rows)",
+  "check_evidence": "exit 0, RESULT: PASS, 0 ERROR / 602 WARN; 602 = the 600 recorded in 7.508 plus 130438's own A169 + A317",
+  "counts": {
+   "ledger_files": 1339,
+   "gate_registry_entries": 1339,
+   "dashboard_ledger_index": 1339
+  },
+  "warn_families": {
+   "A57": 127,
+   "A56": 69,
+   "A50": 49,
+   "A58": 33,
+   "A52": 32,
+   "A317": 32,
+   "A310": 30,
+   "A61": 21
+  },
+  "expected_a50": "exactly 1 A50-changed-file-missing for 123951, as written up in 7.507.6/7.508.1",
+  "debt_a329": {
+   "branch": "bench-dev-improved-123951-agent1",
+   "tip": "81493983",
+   "ancestor_of_prerelease": false
+  },
+  "debt_a327": {
+   "branch": "bench-dev-improved-101334-agent1",
+   "tip": "88722ee5",
+   "ancestor_of_prerelease": false
+  },
+  "parity_shape": "gates/130438/proposals_decision.json approved=null/approved_proposal=null/tl_approval=null so approval_binding.approved_id returns None and record_ledger.py:647 keeps G0_scope false; gates/230536/no_gate.json is the perf_index-1.0 + b8_basis-provenance precedent"
+ },
+ "why": "No release blocker: registry 0 ERR / 0 WARN, check_evidence PASS with 0 ERROR and 602 advisory WARN, three-way count 1339 == 1339 == 1339. The two remaining items are report-only: the 151003 approval-binding mismatch cannot be fixed in an append-only ledger, and A329/A327 stay stranded until the first round that clears 1.03, which by rule cannot be this one.",
+ "files": [],
+ "change_scope": "none - read-only checks",
+ "expected_effect": "none",
+ "accuracy_risk": "none",
+ "risk": "Fixing the 151003 binding or cherry-picking A329/A327 now would violate the append-only record and the cherry-pick rule respectively",
+ "test_plan": "Four read-only commands (gate_registry --check, prelease_publish --check, check_evidence, git merge-base) - all run",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "REJECTED - release lane, no variable; no blocker"
+}

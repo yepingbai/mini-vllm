@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "214411",
+ "cycle": "214411",
+ "created_at": "2026-12-23T21:46:57+08:00",
+ "branch": "bench-dev-improved-214411-agent1",
+ "proposal_id": "214411-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:214411-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on each request record's own timings (first token plus the gaps it files must reach its stated end, and there is one gap per token after the first); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_request_spans_add_up_to_their_total_unbound`: the raw archive's timing columns were read for the first time -- for every request record that times a first token, len(itl_ms) must be out_tokens-1 and ttft_ms + sum(itl_ms) must reach e2e_ms within 1e-4 relative: 340 bindings over 170 records, 0 breaks (worst observed deviation 1.55e-6); records with a null ttft/e2e (the 9 S9 streaming rows) are left alone, as are traces without a raw summary or with a non-positive token count; scope 363 -> 364 files; 5783 + 17 = 5800; runbook sections 8.142 (arm) and 8.143 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/214411/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "6a9ae7480ba68311f1522bd987de275beb1a88d8",
+ "changed_files": [
+  "benchmarks/ledger/214411.json",
+  "benchmarks/results/gates/214411/no_gate.json",
+  "benchmarks/results/gates/214411/proposals.json",
+  "benchmarks/results/gates/214411/proposals_decision.json",
+  "benchmarks/results/gates/214411/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_request_spans.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "214411-p1",
+  "filed": [
+   "214411-p1",
+   "214411-p2",
+   "214411-p3"
+  ],
+  "record": "benchmarks/results/gates/214411/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 364,
+  "passed": 5800,
+  "failed": 0
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-184918-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T18:49:18+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/184918/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "TEAM_PROTOCOL §4 documented one commit form, `perf(<scope>)`, but the cycle's own closing command (SCHEDULED_CYCLE_PROMPT.md:45) tells the agent to write `bench(<id>): ledger + vNNN + dashboard`, and §4 defined no `bench(` prefix at all -- so the two docs disagreed about what the ledger commit is called, and §4's `<scope>` (a module) was silently reused for a run id. A census of git log shows the practice: of 1718 commits, 700 carry a prefix, of which bench( is 240 (188 bench(<HHMMSS>), 45 bench(<HHMMSS>-rN), 3 bench(check), 4 bench(dashboard)), perf( is 8 and merge( is 9. §4 now separates the two commits (perf for kernel changes, bench for records/tooling with either a run id or the thing changed), cites the closing command, and records that only 4 of the 9 merge commits follow the documented merge format while 5 are ad-hoc -- merge messages are validated by no tool, so drift there is not a second convention. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "commit-prefix",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: TEAM_PROTOCOL §4 documented one commit form, `perf(<scope>)`, but the cycle's own closing command (SCHEDULED_CYCLE_PROMPT.md:45) tells the agent to write `bench(<id>): ledger + vNNN + dashboard`, and §4 defined no `bench(` prefix at all -- so the two docs disagreed about what the ledger commit is called, and §4's `<scope>` (a module) was silently reused for a run id. A census of git log shows the practice: of 1718 commits, 700 carry a prefix, of which bench( is 240 (188 bench(<HHMMSS>), 45 bench(<HHMMSS>-rN), 3 bench(check), 4 bench(dashboard)), perf( is 8 and merge( is 9. §4 now separates the two commits (perf for kernel changes, bench for records/tooling with either a run id or the thing changed), cites the closing command, and records that only 4 of the 9 merge commits follow the documented merge format while 5 are ad-hoc -- merge messages are validated by no tool, so drift there is not a second convention. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "184918",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:commit-prefix",
+ "tl_signoff": "SIGNED:commit-prefix"
+}

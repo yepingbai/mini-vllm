@@ -1,0 +1,120 @@
+{
+  "cycle": "172001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-172001-agent1",
+  "base_sha": "6f563d5",
+  "approved_proposal": "t171158 (tooling / evidence lane, filed last cycle): cycle_guard.cmd_start refused a start for three reasons but only the first (a mismatched published base ref) exited non-zero. The dirty_worktree branch (:288-299) and the bootstrap_failed branch (:313-319) printed their {\"acquired\": false, ...} payload and then fell off the end of a '-> None' handler, so main's `sys.exit(args.func(args) or 0)` turned both into exit status 0. Measured: with a dirty worktree cmd_start returned None (assert None == 1 in the new test) while printing reason=dirty_worktree; through main the process exit code was 0.",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in the cycle guard: whether a REFUSED cycle start is visible in the process exit status. Before, only base_ref_refusal and run_id_exhausted exited 1; dirty_worktree and bootstrap_failed returned nothing, so `main`'s `sys.exit(args.func(args) or 0)` reported success for a start that never cut a branch. After, both return 1, `cmd_start` is annotated `-> int`, and lock_busy is an explicit `return 0` with a comment recording that a busy lock is the documented skip answer. The lock protocol, the branch naming, resolve_run_id, release, heartbeat, status and base_ref_refusal are untouched.",
+  "changed_files": [
+    "scripts/cycle_guard.py",
+    "tests/test_cycle_guard_start_exit.py",
+    "benchmarks/results/gates/172001/no_gate.json",
+    "benchmarks/results/gates/172001/pytest.json",
+    "benchmarks/ledger/172001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 241316d (cherry-picked to prerelease as 8f31fa3) touches two files: scripts/cycle_guard.py (12 added / 4 changed lines inside cmd_start only) and the new tests/test_cycle_guard_start_exit.py.",
+    "cycle_guard.py is the lock/branch bookkeeping CLI; it is not imported by the engine, the sampler, the scheduler, the model runner or any benchmark, and it never runs inside a measured request.",
+    "`git diff 6f563d5 HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "full suite on the patched prerelease tree: 1162 passed, 1 warning in 42.36s -- the base 1158 plus the four new cases; the four cycle_guard test files (start exit, release exit, release, run_id, base ref, heartbeat) stay green."
+  ],
+  "reason": "A tooling/exit-status landing, so the 1.03 bar is not in play and no gate was burned. The defect is a false success rather than a wrong number: (a) the cycle prompt is a &&-style sequence, so a refused start whose exit status is 0 lets the shell go on to cherry-pick, record and publish against whatever branch it happened to be on, with the lock already released by _release_failed_start; (b) the guard's own sibling refusals already fail closed -- base_ref_refusal does `sys.exit(1)` with the comment \"a shell that only checks $? must not see 0\", run_id_exhausted exits 1, and cmd_release's docstring claims cmd_start exits 1 for the same reason -- so the two bare returns were an inconsistency inside one function; (c) cycle 152001 landed the identical fix for `release` (a refused release no longer exits 0) and this cycle closes the `start` half of the same class. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "the four new cases pin both directions. Refusals: cmd_start must RETURN 1 (not None) for a dirty worktree and for a branch-bootstrap exception, and must still release the lock it took, so the next cycle is not blocked for the 30-minute TTL; through the real main() dispatch a dirty worktree must raise SystemExit(1). Controls: a clean start still exits 0, still calls ensure_branch with (agent, run_id), still holds the lock -- and a second start on the live lock still exits 0 with reason=lock_busy, so the fix cannot turn the documented 'skip this cycle' answer into a failure and kill three cycles.",
+    "red_first": "`python3 -m pytest tests/test_cycle_guard_start_exit.py -q` with scripts/cycle_guard.py reverted to 6f563d5 (git stash push -- scripts/cycle_guard.py): 3 failed, 1 passed in 0.43s -- the two cmd_start returns and the CLI dispatch; the success + lock_busy control passes on both trees. With the patch: 4 passed in 0.34s.",
+    "positive_control": "tests/test_cycle_guard_release_exit.py (the 152001 landing for the same class), tests/test_cycle_guard_release.py, tests/test_cycle_guard_run_id.py, tests/test_cycle_guard_base_ref.py and tests/test_cycle_guard_heartbeat_ownership.py stay green: the six cycle_guard files are 7 passed, so the exit-code change does not disturb the lock protocol, run-id minting or the base-ref refusal.",
+    "adjacent_regression": "full suite on the patched prerelease tree: 1162 passed, 1 warning in 42.36s."
+  },
+  "rule7_note": "T0 17:20:01, T+6 = 17:26:01. The construction commit 241316d was made at 17:22:50 = T+2:49, inside the box, and cherry-picked to prerelease as 8f31fa3 immediately after; the red run (3 failed / 1 passed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried t171158 from the 171001 queue: it was re-derived in-repo against 6f563d5 rather than trusted, and the fix is two `return` statements plus one annotation in a single function plus one new test file. The eight lanes filed this cycle: l172145 and r172202 and c172309 and t172308 are new landable correctness findings and were deferred (they arrived after the decision), while k172228, s172320, m172245 and a172124 are explicit nulls that name exactly what they inspected.",
+  "proposals": [
+    {
+      "id": "t171158",
+      "lane": "tooling / evidence arms (carried from 171001, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "cmd_start's dirty_worktree and bootstrap_failed refusals ended in a bare `return` while their siblings exit 1, so a refused cycle start exited 0 through main's sys.exit(args.func(args) or 0). Both now return 1; lock_busy stays an explicit 0 as the documented skip.",
+      "red_count": 3
+    },
+    {
+      "id": "l172145",
+      "lane": "loader / config / tokenizer",
+      "verdict": "rejected this cycle, queued",
+      "gist": "config.py:69 builds AutoConfig with trust_remote_code=True but llm_engine.py:43 loads AutoTokenizer with no trust_remote_code, so a checkpoint with an auto_map custom tokenizer is accepted by Config and then refused at startup; llm_engine.py:36-37 filters **kwargs to Config field names, so LLMEngine(trust_remote_code=True) is silently dropped and no argument reconciles the layers. Fix: one kwarg at llm_engine.py:43.",
+      "red_count": 2
+    },
+    {
+      "id": "r172202",
+      "lane": "release / ledger / publish",
+      "verdict": "rejected this cycle, queued",
+      "gist": "check_release_state.py fetches the pushed dashboard but compares only summary.accepted (:206); the cumulative chain is checked against the local dashboard and the manifests, never against the pushed one, so a prerelease dashboard carrying the wrong summary.cumulative passes 'ok: true' with exit 0. Measured: rewrite the fixture's pushed cumulative to 9.99 and the verifier still exits 0.",
+      "red_count": 3
+    },
+    {
+      "id": "c172309",
+      "lane": "client surface",
+      "verdict": "rejected this cycle, queued",
+      "gist": "/health branches only on engine.is_fatal() and _refuse_fatal_stream likewise, while a clean shutdown is deliberately not fatal, so after AsyncLLMEngine.shutdown() /health answers 200 ok and a stream=true request commits 200 and ends with [DONE] although every generate() raises 'engine has been shut down' -- the non-streaming door correctly 500s.",
+      "red_count": 3
+    },
+    {
+      "id": "t172308",
+      "lane": "tooling / evidence arms",
+      "verdict": "rejected this cycle, queued",
+      "gist": "check_evidence never binds an accepted row's stored sample volume to the ABBA plan it declares: _a11_samples only refuses fewer than 2 samples, so a one-round artifact wearing config.rounds=4 replays its own perf_index and passes RESULT: PASS. Fix: one _a11_sample_volume(config) helper (2*rounds*reps) plus a length check per case/side, re-deriving the integer run_gate already demanded.",
+      "red_count": 3
+    },
+    {
+      "id": "k172228",
+      "lane": "kernel / sampler",
+      "verdict": "null result, no defect",
+      "gist": "mixed temperature in one batch, _seeded_multinomial batch-shape determinism, per-row top-k/top-p, prepare_sample row counts at chunked-prefill boundaries, the ignore_eos/min_tokens ban window and logits dtype/contiguity all measured clean on base 6f563d5; the host-side bool(tensor.any()) syncs are a barred perf shape and the greedy-row argmax at sampler.py:83 is dead work, not a defect.",
+      "red_count": 0
+    },
+    {
+      "id": "s172320",
+      "lane": "scheduler / sequence / block_manager",
+      "verdict": "null result, no defect",
+      "gist": "the prefix-caching gap s171147 named is green under the scheduler's real call order: can_allocate never returns the last block of seq.num_blocks and allocate always draws the rest fresh, so the only block a seq writes into is never a shared cached block; a block is always in exactly one of free/used and _allocate_block clears its hash mapping. Sequence.__setstate__ also drops sampling_params, but no worker reads it (run() gates those behind rank 0), so the only missing-state reader is the deferred s165423.",
+      "red_count": 0
+    },
+    {
+      "id": "m172245",
+      "lane": "memory / KV cache / threads",
+      "verdict": "null result, no defect",
+      "gist": "the CUDA branch of available_memory_bytes is unreachable dead code (is_cuda() with no argument is always False) with zero blast radius; _mirror_filled is conservative in both directions across preemption; chunked-prefill slot math re-derives exactly and prepare_block_tables' -1 is width padding; only config.py:88-89's stale comment about num_kvcache_blocks == 0 remains, which is comment-only.",
+      "red_count": 0
+    },
+    {
+      "id": "a172124",
+      "lane": "attention / model math / dtype",
+      "verdict": "null result, no defect",
+      "gist": "a165253 has no in-tree mixed-dtype caller (model_runner.py:107 sets the default dtype before construction and layernorm.py:21 builds the weight from it), so the cast-then-re-widen seam only reproduces standalone; a measured sweep of linear.py's panel plan over out_features/in_features/rows including non-%8 and stride-0 inputs found 0 shape/value mismatches, tightest deviation 5.34e-05 absolute from fp32 GEMM reassociation.",
+      "red_count": 0
+    }
+  ],
+  "deferred_findings": [
+    "l172145 (2 red, filed this cycle): config.py:69 trusts remote code for the model config but llm_engine.py:43 loads the tokenizer without trust_remote_code, and llm_engine.py:36-37 filters **kwargs to Config fields so the caller cannot pass it; the same bare AutoTokenizer.from_pretrained sits at server/cli.py:90, after the engine (and its TP shared memory) is already built. Fix: one kwarg at llm_engine.py:43, mirroring config.py:69.",
+    "r172202 (3 red, filed this cycle): check_release_state.py fetches the --ref dashboard but compares only summary.accepted against the printed one, leaving the pushed summary.cumulative unverified while the local dashboard and every manifest are checked; a pushed dashboard with cumulative 9.99 passes with exit 0. Fix: derive remote_chain and add one _close(remote_chain, chain) beside the existing summary check.",
+    "c172309 (3 red, filed this cycle): /health (:282) and _refuse_fatal_stream (:107) test only engine.is_fatal(), but engine shutdown is deliberately non-fatal, so a shut-down engine reports healthy and a streaming request returns 200 + [DONE] while every generate() raises. Fix: an is_shutdown predicate over the event _raise_if_closed reads, plus widening both checks (~10 lines, one file plus its caller).",
+    "t172308 (3 red, filed this cycle): check_evidence's A11 volume rule refuses fewer than 2 samples and nothing more, so an artifact whose declared config.rounds=4 but whose per-case/side values were truncated to one ABBA round replays its own perf_index and passes RESULT: PASS. Fix: _a11_sample_volume(config) = 2*rounds*reps and a length check per A11 case/side; verified archive-stable (every accepted row with a config block stores exactly 8 values).",
+    "t171158 second finding (recorded, not landed: it would rewrite the committed gate_registry.json/GATE_REGISTRY.md bytes, i.e. more than one variable): record_ledger.reproducibility() (:99-151) validates every present metrics item's CVs but never requires the three gate cases, so a one-case metrics block earns G4=true and gate_registry publishes it as measured_clean.",
+    "m165440 remains REJECTED (debunked twice: 171001's s lane and this cycle's s172320 both re-derived the can_allocate/allocate demand arithmetic under the scheduler's call order; its reproducer called can_append before append_token and may_append after). Do not resurrect it without a scheduler-order reproducer.",
+    "a165253 stays deferred but is now priced at zero: a172124 measured that no in-tree caller mixes dtypes, so the RMSNorm cast is only reachable when the module is built standalone; landing it would be a synthetic red with no behavioural delta.",
+    "carried queue unchanged, in rank order: c171258 (2 red, the api_key middleware guards only paths starting with /v1, so /version, /metrics, /openapi.json and /docs are open), r171146 (3 red, prelease_publish only pushes inside --commit and inside the else of `if not changed`, so --push alone is a silent no-op), m171200 (3 red, write_shm length word unbounded, peer ranks hang), t163002 (3 red, A13 never reads a frozen bundle's own declared file contract), t164002 (3 red, an accepted row may record an unapproved G0 scope; tl_approval written and read by nothing), l165211 (5 red / 4 on base, api_server.py:139-142 blanket except Exception around apply_chat_template serves an injected transcript), l164001 (4 red, Config accepts any non-floating torch.dtype), c163612 (5 red, unserved model name admitted on all five POST doors), c164257 (3 red, chat content-part text 500 + dropped vision parts), c165118 (3 red, ChatMessage.name admitted then dropped), r164332 (3 red, check_release_state never binds a bundle's own perf_index), r165318 (6 red, dashboard summary fields unbound), r163430 (4 red, accepted row's perf_index not bound to its own ratios), r170410 (3 red, _index_from_ratios guards only None), c170331 (2 red, streaming n>1 include_usage drops prompt_tokens when candidate 0 fails), m170256 (2 red, allocate_kv_mirror env knobs parsed with unguarded int()), a163412 (3 red, attention.py:325 clamp_(min=0) wipes -1 sentinels), a165253 (zero delta per a172124), m164509 (3 red, the engine never sets torch's intra-op thread count; --threads does not exist), m163700 (3 red, dense KV mirror sized from a fixed 300 MiB budget), k163002 (3 red, finalize() strips a trailing U+FFFD), s165423 (3 red, Sequence.__setstate__ misses seq_id/status; confirmed again by s172320 that status is the only worker-read field), s164531 (3 red, unchecked queue membership -- latent), s162001 (3 red, admission reservation granularity, needs protocol ack), c161020 (5 red, --default-max-tokens), t162001 (3 red, invalid_token_ids unread), r162001 (4 red, run_id uniqueness), k160003-r2 (4 red, event-loop tokenizer), c162001 (7 red, seed domain), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, A20 raw.json), r161020 (4 red, remote arm), m162001 (2 red, RLIMIT), m160003-r2 (3 red, prefill_threads vs affinity), meth-160003-r2 (3 red, Z1 id/date), rel-160003-r2 (4 red, versions/index.json), l161020 (2 red, quantised as fp32), l160003-r2 (2 red, skipped keys), s161020 (2 red, preemption counter), m161020/m153001 (3 red, allocate_kv_cache layer count), a160003-r2 (2 red, sentinel read semantics), a161020/a155012 (3 red, Attention.scale dead on naive path; a164147 duplicate), s155012 (2 red), rope_scaling silence (5 red), c155012 (2 red), k155012 (2 red), k165430 (null), t155012 (A18), r155012 (A19), m155012 (cgroup v1), plus tail: mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114. Lane a is genuinely exhausted at this base (four consecutive nulls: a162001, a170218, a171222, a172124); lanes k, s and m are null again this cycle (k172228, s172320, m172245)."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1162,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/172001/pytest.json",
+    "result": "1162 passed, 1 warning in 42.36s",
+    "note": "full suite on the patched prerelease tree (8f31fa3): python3 -m pytest tests -q -> 1162 passed, 0 failed. That is the base commit's 1158 plus the four new cases in tests/test_cycle_guard_start_exit.py; no existing test needed a fixture change."
+  }
+}

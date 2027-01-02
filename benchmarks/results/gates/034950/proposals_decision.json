@@ -1,0 +1,56 @@
+{
+  "run_id": "034950",
+  "branch": "bench-dev-improved-034950-agent1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-ttft-summary",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "approved": {
+    "id": "proposal-ttft-summary",
+    "landed": {
+      "commit": "bac00c97",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_ttft_summary.py",
+        "benchmarks/results/gates/034950/proposals.json",
+        "benchmarks/results/gates/034950/proposals_decision.json",
+        "benchmarks/results/gates/034950/no_gate.json",
+        "benchmarks/results/gates/034950/pytest.json",
+        "benchmarks/ledger/034950.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "v1",
+      "measured": {
+        "blocks": 558,
+        "disagree": 558,
+        "why": "a median is not a mean; the mean passes only on symmetric lists and would misread every skewed run"
+      }
+    },
+    {
+      "id": "v2",
+      "measured": {
+        "blocks": 558,
+        "disagree": 558,
+        "why": "the list is recorded in run order, not sorted, so the first entry is one sample rather than the middle of them"
+      }
+    },
+    {
+      "id": "v3",
+      "measured": {
+        "blocks": 558,
+        "why": "the two cv values describe different quantities measured over the same runs, so their agreement would not test either summary against its own samples"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ],
+  "one_variable": "a fifteenth reader arm: a case block's ttft median and ttft cv must be recomputable from the ttft values listed beside them. No timed file is read or written."
+}

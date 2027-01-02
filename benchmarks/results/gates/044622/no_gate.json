@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "044622-id-citation",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "23e1cbb9",
+ "branch": "bench-dev-improved-044622-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_id_citation.py",
+  "README.md",
+  "benchmarks/ledger/044622.json",
+  "benchmarks/results/gates/044622/no_gate.json",
+  "benchmarks/results/gates/044622/pytest.json",
+  "benchmarks/results/gates/044622/proposals_decision.json"
+ ],
+ "cycle": "044622",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A286, which requires every arm id cited in the module's messages, docstrings and comments to name an arm that declares or raises it, so a renumbered or retired rule can no longer leave citations that send a reader to the wrong invariant; no timed path is touched",
+ "one_variable": "id-citation",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/044622/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/044622/pytest.json",
+  "baseline": 4097,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A286",
+  "passed": true,
+  "raw": "4111 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

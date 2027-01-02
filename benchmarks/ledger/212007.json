@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "212007",
+  "created_at": "2026-12-07T21:20:51+0800",
+  "branch": "bench-dev-improved-212007-agent1",
+  "proposal_id": "results-md-is-frozen-snapshot",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:results-md-is-frozen-snapshot",
+  "tl_signoff": "SIGNED:results-md-is-frozen-snapshot",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: RESULTS.md/summary.csv are a frozen 2026-11-29 scenario table, not today's throughput: the report says so in its own line 21 ('非 git 工作副本 @ 2026-11-29T21:42:55+0800'), last committed as 6f6b900a on 2026-12-01, and summary.csv holds 20 S1-S3 8-thread rows whose first entry is out_tok_s 5.52 -- the whole-wall metric -- against the dashboard/trend's decode_b8 decode_tok_s 78.76, so the two tables differ by a metric and a month, not by a regression. Nothing requires it to track the ledger: A88 (check_evidence.py:9195) only re-renders the report from the tree's own summary.csv/hw.json/env.json and compares line for line, so a table stuck at 11-29 still renders green. RELEASE_STANDARD.md:156 warns only against comparing today's candidate with its baseline. Nothing measured: release-engineering record, perf_index 1.0.",
+  "notes": "accepted release-engineering record, no perf variable: RESULTS.md/summary.csv are a frozen 2026-11-29 scenario table, not today's throughput: the report says so in its own line 21 ('非 git 工作副本 @ 2026-11-29T21:42:55+0800'), last committed as 6f6b900a on 2026-12-01, and summary.csv holds 20 S1-S3 8-thread rows whose first entry is out_tok_s 5.52 -- the whole-wall metric -- against the dashboard/trend's decode_b8 decode_tok_s 78.76, so the two tables differ by a metric and a month, not by a regression. Nothing requires it to track the ledger: A88 (check_evidence.py:9195) only re-renders the report from the tree's own summary.csv/hw.json/env.json and compares line for line, so a table stuck at 11-29 still renders green. RELEASE_STANDARD.md:156 warns only against comparing today's candidate with its baseline. Nothing measured: release-engineering record, perf_index 1.0.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/212007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

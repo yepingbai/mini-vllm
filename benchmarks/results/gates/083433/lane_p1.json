@@ -1,0 +1,35 @@
+{
+ "id": "083433-y1",
+ "lane": "y1-a113-full-path-provenance",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "A113 asks whether the ledger row a no_gate.json names as the source of its B8 holds a measurement -- but only for the `ledger/<id>` and `row <id>` spellings. The lookbehind that kept `benchmarks/ledger/<id>.json` out of the bare form (so a path would not be read twice) also meant the path form was never asked the question, and 77 of the archive's artifacts cite their unit that way: the arm checked 434 provenance claims where the archive makes 511.",
+ "single_variable": "The set of citation spellings A113 treats as a provenance claim: the bare forms plus the full `benchmarks/ledger/<id>.json` path, deduped per row.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_basis_citations.py",
+  "README.md"
+ ],
+ "expected_effect": "77 more provenance claims are checked, and a path citation to a row with no unit can no longer pass in silence.",
+ "risk": "Low-medium: widening a checker can surface latent mismatches. Measured on the 1303-row archive before landing: 434 -> 511 claims, 1 own-skip, 510 rows read, 0 new findings -- every full-path citation already holds a unit, so the tightening costs nothing today. Residual: the arm's own-skip stays keyed on the gate directory name, unchanged.",
+ "test_plan": "1) The two new cases fail against the pre-change checker (2 failed, 12 passed), which is the red. 2) `python3 -m pytest -q` on the file -> 14 passed. 3) The archive scan must report the same WARN count as before the edit.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "claims_before": 434,
+  "claims_after": 511,
+  "new_claims": 77,
+  "own_skips": 1,
+  "new_findings": 0,
+  "suite_cases_before": 12,
+  "suite_cases_after": 14,
+  "readme_count_after": 5275
+ },
+ "evidence": [
+  "scripts/check_evidence.py:11584-11597 (the three A113 patterns)",
+  "scripts/check_evidence.py:28912 (the arm), :28978-28992 (the provenance loop)",
+  "tests/test_check_evidence_basis_citations.py:150-172 (the rewritten and new cases)",
+  "probe: check_basis_citations over benchmarks/ledger -> old [800,800,0,434,434,0], new [800,800,0,511,510,0]"
+ ],
+ "patch_sketch": "read the path form as its own pattern and union it into the provenance set.",
+ "red_first": "Replayed against `git show HEAD:scripts/check_evidence.py`: `test_a_full_path_is_a_provenance_claim` and `test_a_full_path_to_a_row_with_a_unit_is_clean` both fail (2 failed, 12 passed) because the path form produced no provenance claim at all. The third new case pins that one row cited in two spellings is read once; it is green either way.",
+ "transcribed": false
+}

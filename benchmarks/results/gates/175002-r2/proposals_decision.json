@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "175002-r2",
+  "id": "gates-archive-coverage",
+  "note": "w1 独批：930 个归档目录里 86.7% 只有记账文件，没有测量数据"
+ },
+ "filed": [
+  "gates-archive-coverage",
+  "gates-archive-coverage-w2",
+  "gates-archive-coverage-w3",
+  "gates-archive-coverage-w4",
+  "gates-archive-coverage-w5",
+  "gates-archive-coverage-w6",
+  "gates-archive-coverage-w7",
+  "gates-archive-coverage-w8"
+ ],
+ "record": "benchmarks/results/gates/175002-r2/proposals.json",
+ "refuted": [
+  "gates-archive-coverage-w2",
+  "gates-archive-coverage-w3",
+  "gates-archive-coverage-w4",
+  "gates-archive-coverage-w5",
+  "gates-archive-coverage-w6",
+  "gates-archive-coverage-w7",
+  "gates-archive-coverage-w8"
+ ]
+}

@@ -1,0 +1,24 @@
+{
+  "run_id": "193004",
+  "cycle": "193004",
+  "passed": 1219,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1211,
+  "summary": "1219 passed, 1 warning in 45.56s",
+  "tree": "7f5ad9c",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_version_snapshot_ledger_stem.py::test_an_absolute_run_id_cannot_rebase_the_ledger_path",
+    "tests/test_version_snapshot_ledger_stem.py::test_a_traversing_run_id_cannot_escape_the_ledger_dir",
+    "tests/test_version_snapshot_ledger_stem.py::test_a_malformed_run_id_is_refused_outright[]",
+    "tests/test_version_snapshot_ledger_stem.py::test_a_malformed_run_id_is_refused_outright[.]",
+    "tests/test_version_snapshot_ledger_stem.py::test_a_malformed_run_id_is_refused_outright[..]",
+    "tests/test_version_snapshot_ledger_stem.py::test_a_malformed_run_id_is_refused_outright[./x]",
+    "tests/test_version_snapshot_ledger_stem.py::test_a_malformed_run_id_is_refused_outright[x/y]",
+    "tests/test_version_snapshot_ledger_stem.py::test_a_normal_run_id_still_resolves_to_its_own_file"
+  ],
+  "red_first": "with scripts/version_snapshot.py at the base revision (690f6fa) and only the new test file added: `python3 -m pytest tests/test_version_snapshot_ledger_stem.py -q` -> 2 failed, 6 passed in 0.09s. The absolute vector resolved to /tmp/.../elsewhere/row.json and the traversal vector to ledger/../outside.json; both are files the lookup happily returned as the cycle's own ledger. The six passing cases are the controls (empty / '.' / '..' / './x' / 'x/y' had no file to find even before the guard, and the plain 193004 row resolves both before and after).",
+  "green_after": "`python3 -m pytest tests/test_version_snapshot_ledger_stem.py tests/test_version_snapshot_provenance.py tests/test_version_snapshot_immutable.py tests/test_version_snapshot_bundle_atomic.py tests/test_prelease_publish_freeze.py -q` -> 32 passed in 0.67s: the provenance, immutability, atomic-bundle and freeze guards are unchanged.",
+  "note": "full suite on the prerelease tree after the cherry-pick (7f5ad9c): 1219 passed, 0 failed -- the base 1211 plus the eight new cases."
+}

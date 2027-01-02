@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 508,
+  "passed": 7829
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope003505.txt)",
+ "cycle": "003505",
+ "failed": 0,
+ "files": 509,
+ "new_tests": 15,
+ "passed": 7844,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "89ccefece0e8eea4d1a8e920703629062e9a07b3",
+  "final_tree": "4544f337439a962857ca15819a91d163bcad4a71",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-003505-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-27T00:49:48+08:00",
+ "scope": "the 508 files the previous round ran plus tests/test_check_release_state_ttft_series_length.py",
+ "suite_size": 7844
+}

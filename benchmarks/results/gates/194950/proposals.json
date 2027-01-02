@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-194950-agent1",
+ "cycle": "194950",
+ "filed_at": "2026-12-24T19:50:46+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T19:50:46+08:00",
+   "id": "194950-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals_decision.json approved.landed.files -> 树里是否为文件",
+   "title": "裁决说落到哪的文件必须真的在树里",
+   "measured": {
+    "binds": 521,
+    "breaks": 9,
+    "detail": "521 轮给出落地清单，512 轮全部命中，9 轮点名的是自己那轮后来删/改名的文件，记入 LANDED_FILE_GRANDFATHERED；已有臂只做清单间的集合比较，从不打开路径"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T19:50:46+08:00",
+   "id": "194950-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json proposals[].title -> 非空",
+   "title": "提案必须有标题",
+   "measured": {
+    "binds": 1743,
+    "breaks": 565,
+    "detail": "565 条旧提案用 lane/hypothesis 字段而不写 title，词汇从未统一，判不出来"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T19:50:46+08:00",
+   "id": "194950-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals_decision.json rejected[].reason -> 非空",
+   "title": "被拒提案必须写明理由",
+   "measured": {
+    "binds": 238,
+    "breaks": 238,
+    "detail": "一半的旧裁决只记 id 不写理由，字段不是全程约定"
+   }
+  }
+ ]
+}

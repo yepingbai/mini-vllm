@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-034928-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T04:09:56+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/034928/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "proposal authored_files 只读臂：69 份 no_gate 收据列了非空 authored_files，每一份都写了非空的 changed_files_rule，0 破、不需要例外集合（只写规矩不列名单的 1 份不判、两者都不写的 71 份不判；此前无任何臂读过这一对键）；撤回记录：本轮先试 suite_size == passed + failed（535 份 0 破），施工后才知已被 _pytest_suite_size_is_the_counts_it_reports_unbound 读过，且用例文件名撞车覆盖了那份 17 用例的老模块——重复臂已撤回、老模块已恢复（17 passed），本轮改落 authored_files 关系；同轮否掉收据 filed 与决策单一致（417 份不一致）、收据 approved 与决策单 id 一致（33 份写 1/lane8）、record 指向同目录决策单（212 份指向 .orchestrator）、批准的 id 不在 rejected 里（3 份既批准又否掉）；只读工具轮，无 perf 主张；新增 14 用例",
+ "perf_index": null,
+ "proposal_id": "034928-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "034928",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:034928-p5",
+ "tl_signoff": "REJECTED"
+}

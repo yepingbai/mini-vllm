@@ -1,0 +1,70 @@
+{
+ "id": "053123-y1",
+ "lane": "y1-scheduling",
+ "verdict": "closed",
+ "hypothesis": "调度/批处理/主机侧仍存在一条能把 decode_b8 或 decode_b1 拉 >=9.27%（或 prefill_512 >=8.49%）的路径。本轮把它拆成三个可证伪的子假设：(a) 主机侧每步开销（schedule + prepare_decode + postprocess）里还有可回收的时间；(b) 批处理几何还有自由度（减少 decode 步数、改变每步行数、把 b8 的 prefill 与 decode 交错）能减少实际计算；(c) 门禁口径里 prefill 的批处理改动会体现在 b8 的比值上。三个子假设全部被实测/口径算术否证。",
+ "single_variable": "主机侧每步开销（Scheduler.schedule + ModelRunner.prepare_decode + Scheduler.postprocess）：在门禁几何下整段删除，看 decode_b8 / decode_b1 / prefill_512 各能到多少。",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/block_manager.py",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "expected_effect": "把主机侧整段尾巴（schedule 0.0080 + prepare_decode 0.0512 + postprocess 0.0102 = 0.070 ms/step，b8，本机实测）100% 删除，b8 decode 步只从 99.69 ms 变 99.62 ms = 单步 0.0702%，r_b8 <= 1.00070；b1 尾巴 0.0437 ms / 63.4455 ms = 0.0689%，r_b1 <= 1.00069；prefill_512 的调度 0.0135 ms / 876.6 ms = 0.00154%，r_pre <= 1.0000154。三者合成 perf_index <= (1.00070*1.00069*1.0000154)^(1/3) = 1.00047，即 0.047 pp。门要 1.03（+2.91 pp），差 62 倍；也远低于 A/A 空带 sd 1.75 pp 与 0.6% 的可分辨下限。单 case 需要 1.092727（即时间降 8.486%）：b8 按 99.69 ms/step 锚点是 8.46 ms/step（按给定的 1.6251 s 窗口 / 15 步 = 108.3 ms/step 口径则是 9.19 ms/step、共 137.9 ms），b1 是 5.39 ms/step，prefill_512 是 74.4 ms。b8 的 8.46 ms/step 是整段主机尾巴的 121 倍（9.19 口径下 131 倍）。",
+ "risk": "LOW",
+ "test_plan": "该 lane 判 closed，不再提任何代码改动。若将来有人以“调度/批处理”名义重开，必须先满足下列之一的不可能条件，否则一律按本轮算术驳回：(1) 在真引擎同进程配对 A/B 里给出 decode_b8 >=8.46 ms/step（按 1.6251 s 窗口口径 >=9.19 ms/step）或 decode_b1 >=5.39 ms/step 的实测，而主机侧全部代码加起来只有 0.070 ms/step（b8）/0.0437 ms/step（b1）；(2) 证明门禁 workload 的批处理几何可变——本轮已实测不可变：b8 恰好 1 个 prefill pass（8 seq / 1024 token）+ 15 个 decode pass，形状恒为 (8 seq, 8 token)，b1 恒为 (1,1)，每个驻留 seq 每步必须且只能产 1 token，前置的 8 条 prompt 在 max_num_batched_tokens=2048 下已合成一个 1024 行 forward，无 chunk、无抢占；(3) 证明 prefill 的批处理能影响 b8 比值——口径上不能，scripts/run_gate.py:451-454 的 decode 比值取 decode_tok_s，而 bench_gate.py:186-187 的 decode 窗口是首 token 到末 token 的时间差，prefill 被显式排除。复核脚本：/data/home/lucasbai/dsh_output/cycle-053123/scratch-y1/host_tail_probe.py（只读、不加载权重、75 步 × 2 形状，<1 s）。",
+ "ceiling_estimate": "perf_index ceiling 1.00047（0.047 pp），由三项实测主机开销除以各自 case 分母按立方根合成；b8 单 case 天花板 1.00070、b1 1.00069、prefill 1.0000154。门限要单 case 1.092727：按 index 口径差 2.9126/0.0471 = 62 倍；按每步 ms 口径 b8 要 8.46 ms/step，是 0.070 ms/step 的 121 倍。任何 <0.6% 的读数都在 A/A 空带（mean 1.0080, sd 1.75pp）之内，不可分辨。",
+ "measurements": [
+  {
+   "what": "b8 decode 主机侧整段每步开销（schedule + prepare_decode + postprocess），门禁几何 8 seq x 128 prompt，75 步",
+   "value": "median 0.0700 ms/step（p95 0.0976），分解 schedule 0.0080 / prepare_decode 0.0512 / postprocess 0.0102",
+   "how": "host_tail_probe.py：真 Scheduler + 真 BlockManager（prefix cache off, block_size 32, 2048 batched tokens, 16 max seqs）+ ModelRunner.prepare_decode 以 shim self 调用；不加载权重，torch.set_num_threads(8)"
+  },
+  {
+   "what": "b1 decode 主机侧整段每步开销，1 seq x 128 prompt，75 步",
+   "value": "median 0.0437 ms/step（p95 0.0664），分解 schedule 0.0027 / prepare_decode 0.0385 / postprocess 0.0026",
+   "how": "同一探针，n_seqs=1"
+  },
+  {
+   "what": "b8 的调度几何（批处理自由度）",
+   "value": "prefill 恰好 1 个 pass（8 seq / 1024 token，块表 4 块）；其后恰好 15 个 decode pass，形状恒为 (8 seq, 8 token)；无一次 chunked prefill、无抢占",
+   "how": "同一 Scheduler 驱动真实门禁 prompt 长度，打印每个 pass 的 (n_seqs, sum(num_scheduled_tokens))"
+  },
+  {
+   "what": "prefill_512 与 b8 prefill 的调度开销（单 pass）",
+   "value": "prefill_512 median 0.0135 ms（max 0.0409，200 次）；b8 prefill pass median 0.0333 ms（max 0.0596）",
+   "how": "同一探针，只计 Scheduler.schedule + postprocess（含 BlockManager.allocate/hash_blocks）"
+  },
+  {
+   "what": "删除主机尾巴能给出的 b8 比值与所需步长的倍数",
+   "value": "r_b8 <= 1.00070（0.0700/99.69）；门要的 8.46 ms/step（99.69 的 8.486%）是它的 121 倍；按 1.6251 s 窗口口径 9.19 ms/step 则是 131 倍",
+   "how": "实测 ms 除以既定分母（b8 step 99.69 ms、b1 step 63.4455 ms、prefill 876.6 ms）；时间降幅 1-1/1.092727=8.486%，比值口径同 scripts/run_gate.py:451-454"
+  },
+  {
+   "what": "perf_index 天花板合成",
+   "value": "1.00047（b8 1.00070 / b1 1.00069 / prefill 1.0000154 的立方根）",
+   "how": "cbrt(r_b1*r_b8*r_pre) 按给定公式代入实测上界"
+  },
+  {
+   "what": "门禁 decode 口径里 prefill 是否可见",
+   "value": "不可见：decode 比值只取 decode_tok_s，其窗口是首个 token 到末个 token 的时间差；b8 的 1024 行 prefill 在窗口之外（TTFT，不计入 r_b8）",
+   "how": "读 benchmarks/bench_gate.py:143,186-192 与 scripts/run_gate.py:451-454；b8 prefill pass 的存在由调度几何探针确认"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/engine/scheduler.py:76-145",
+  "mini_vllm/engine/scheduler.py:147-182",
+  "mini_vllm/engine/scheduler.py:247-273",
+  "mini_vllm/engine/llm_engine.py:144-167",
+  "mini_vllm/engine/model_runner.py:627-656",
+  "mini_vllm/engine/model_runner.py:839-864",
+  "mini_vllm/engine/block_manager.py:200-231",
+  "benchmarks/bench_gate.py:143",
+  "benchmarks/bench_gate.py:186-192",
+  "scripts/run_gate.py:451-454",
+  "docs/CLOSED_DOORS.md:20"
+ ],
+ "transcribed": false
+}

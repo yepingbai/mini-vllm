@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "run_id": "004012",
+ "claim": "The timed region of the gate executes none of this round's changed bytecode.",
+ "method": "import-graph and call-site inspection, not a timing claim",
+ "changed_product_files": [],
+ "changed_test_files": [
+  "tests/test_prelease_stamp_regenerated_artifacts.py"
+ ],
+ "changed_tooling_files": [
+  "scripts/prelease_publish.py"
+ ],
+ "facts": [
+  "The round's only non-test change is scripts/prelease_publish.py, an offline release tool run by hand at the end of a cycle (docs/SCHEDULED_CYCLE_PROMPT.md step 10); no engine, runner, kernel, scheduler, sampler or tokenizer bytecode moved.",
+  "`grep -rn 'prelease_publish' benchmarks/*.py scripts/run_gate.py mini_vllm/` returns three matches, all inside string literals: benchmarks/make_dashboard.py:730 (an empty-state hint), benchmarks/make_report.py:435 (a docstring), benchmarks/make_trend.py:93 (a comment). There is no import, so the module cannot execute inside a timed step.",
+  "benchmarks/bench_gate.py:161 drives engine.step() and :254 engine.generate(); the module imports the engine, the model runner, the tokenizer and the sampler -- nothing under scripts/.",
+  "The one changed test file is collected by pytest, not imported by any product, benchmark or release module.",
+  "The changed function, stamp_regenerated_artifacts, is called at prelease_publish.py:1853 from main(), guarded by `not args.check`, and runs after the renders; it writes JSON that only a post-hoc scanner reads.",
+  "The field it writes is read by scripts/check_evidence.py:20115 when A317 decides whether a changed path is publisher-owned -- a static check over committed artifacts, never part of a timed step.",
+  "Therefore a gate on this branch would compare identical timed bytecode and could only report the instrument's noise (this round's lane p6: 7 of 71 archived gates cleared 1.03 and all died on CV; 4-round MDE 1.0423 against a best archived lever of 1.02917), which is why the cycle is recorded as a no_gate sentinel row with the index pinned at the parity value 1.0 (NOT MEASURED: no comparison ran) rather than spending ~226 s of a quiet box on a measurement with no signal."
+ ],
+ "measured_effect_outside_the_gate": {
+  "what_changed": "the write of regenerated_artifacts_by_publish in stamp_regenerated_artifacts",
+  "old_semantics": "replace: the record's list becomes exactly the projection set that is dirty at the end of this invocation, so a second publish for the same run id stores only what it can still see",
+  "new_semantics": "monotone per run id: the list becomes the union of what the record already declares with the freshly projected set; the returned count is only the newly declared subset, and a call that adds nothing returns ([], None) without touching the file",
+  "observed_defect": "cycle 233808: first publish declared nine paths, a second publish of the same run id declared five, and the four committed publisher-owned projections became visible to A317 as unexplained changed paths again; the nine-path list in gates/233808/no_gate.json had to be restored by hand",
+  "why_union_and_not_replace": "A317 reads its exemption from the record (check_evidence.py:20115), so the field's meaning is 'paths this run's publish wrote', which is a monotonically growing fact; the new is_projection filter still guards every addition, and a pre-existing entry is already exempt, so the union cannot grant new immunity -- it only refuses to withdraw one",
+  "repro_measured_in_process": "stamp with a 9-path projection porcelain returns 9 and stores 9; stamp again for the same run id with a 2-path porcelain returned those 2 and stored 2 on HEAD (7 publisher-owned paths silently withdrawn), and now returns ([], None) with the record still holding 9"
+ }
+}

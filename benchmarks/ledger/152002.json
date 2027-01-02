@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "run_id": "152002",
+  "created_at": "2026-11-30T15:31:20+0800",
+  "branch": "bench-dev-improved-152002-agent1",
+  "proposal_id": "samp-152002-min-tokens-pre-draw-ban",
+  "agent": "agent1",
+  "tl_approval": "samp-152002-min-tokens-pre-draw-ban",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "gate-inert correctness landing, no gate burned: min_tokens ban entered only when min_tokens>0, unreachable in the three gate cases",
+  "notes": "Gate-inert correctness landing, no gate burned. Eight lanes; seven reported, corr-152002 did not return before the lock deadline.\n\nLanded (single main proposal, samp-152002): min_tokens was enforced only post-hoc. Scheduler._finish_reason compares num_completion_tokens AFTER postprocess appended the drawn token, so it declined to finish but left the eos/stop token in the completion -- measured min_tokens=3 with eos as argmax every step -> completion [1,1,1]. Sampler.forward now takes keyword-only ban_ids/ban_rows and applies an out-of-place logits.index_put((ban_rows, ban_ids), -inf) between _apply_repetition_penalty and the greedy split; ModelRunner.prepare_bans builds the per-row set (skip rows with num_completion_tokens + 1 >= min_tokens; stop_token_ids always, eos only when ignore_eos is False; drop ids outside [0, vocab_size) so eos=-1 sentinels are harmless; skip a row whose set is empty or covers the whole vocab instead of emitting all -inf). prepare_sample's 6-tuple is deliberately NOT widened because tests/test_repetition_penalty_below_one.py:95,:107 unpack it positionally. Default path (min_tokens=0) returns (None, None) and is bit-identical, so the gate is untouched: bench_gate.py never sets min_tokens and the gate is greedy with repetition_penalty=1.\n\nSupplement (test-152002, TEAM_PROTOCOL:139 pure-test slot, zero source change): test_block_manager.py::test_deallocate_shared_block_decrements_without_freeing pins deallocate() of a prefix-cache-shared block -- ref_count 2 -> 1 frees nothing and the block stays off free_block_ids until the last reference drops (free blocks 6 -> 5 -> 6 -> 8).\n\nTests 392 -> 405 (13 new). Bite: reverted sampler/model_runner -> AttributeError on ModelRunner.prepare_bans (all 12 fail), restored -> 12 passed; mutated block_manager.py:138 to free unconditionally -> 1 failed at :88, restored -> 12 passed.\n\nCeilings: perf-152002 found no admissible bit-exact single variable (13th consecutive round). Best measured ceiling anywhere is the dense-contiguous KV mirror at index 1.0278 (case ratio 1.0901 vs 1.0971 required) = 0.65 ms of a 110.88 ms b8 step short, and every named mechanism for those 0.65 ms is measured out. It also corrects 151152's \"closed by arithmetic\" line: 1.0892 is an index, 1.0927 is a case ratio, so deleting 100% of the b8 non-GEMM block would actually pass 1.03 -- the family is closed by implementability and measurement, not arithmetic. Box loadavg 4.43, above the <3 quiet window.\n\nDeferred by verdict: meth (provenance key absent in 0/63 ledger entries; the live governance finding is that decide() skips a None CV while collect() still feeds the single-sample median into perf_index -- G4-FLOOR-1 text recorded), rel (check_release_state.py contains no head_sha check at all and is invoked by nothing; wiring it is a publish-contract change), doc (README:17 config-stage KV claim false for the default -1 sentinel; no doc defines the gate-inert landing path the last three cycles used), sched (abstain -- 7 hypotheses falsified plus 9152 model-free fuzz runs, 0 violations), corr (not returned; the client-disconnect abort leak is still open and is the strongest next correctness candidate).",
+  "kind": "no_gate",
+  "config": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/152002/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

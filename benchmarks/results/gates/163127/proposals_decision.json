@@ -1,0 +1,25 @@
+{
+ "run_id": "163127",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:signoffepoch",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "approved": {
+  "id": "signoffepoch",
+  "landed": {
+   "commit": "51ddeb9b"
+  }
+ },
+ "rejected": [],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  }
+ ],
+ "one_variable": "the bare-signoff verdicts are dated: 17 APPROVED values are one contiguous window (2026-12-16T15:45..19:34) with 84 REJECTED values outside it, so no verdict rule is written and two pins hold the census",
+ "gate": null,
+ "protocol_note": "Documentation round by construction: no engine file, no gate file, no golden case, nothing to time. Construction 51ddeb9b at 16:31:48 inside the box (start 16:31:27, T+6 16:37:27). No perf claim, so no gate run."
+}

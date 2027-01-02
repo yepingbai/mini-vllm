@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "035303",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-035303-agent1",
+ "base_sha": "e55f19ee29f2ee192c1bad5a415878ba39ed1a8d",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the audit's version-README arms must not abort the run (A215/A218 catch only OSError after a strict UTF-8 read); perf-neutral, no gate burned",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:035303-p6",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "035303-p6",
+ "approved_proposal": "035303-p6",
+ "one_variable": "`scripts/check_evidence.py:27185`/`:27466` 的 `except OSError:` -> `except (OSError, ValueError):`（A218/A215 读 versions/vNNN/README.md 的容错元组），把 A40 (:5205) 的闭包镜像到这两处；A217 用 errors=\"replace\"，不动；dashboard.html 一族（A41/A98）故意不动",
+ "proposals": {
+  "filed": [
+   "035303-p1",
+   "035303-p2",
+   "035303-p3",
+   "035303-p4",
+   "035303-p5",
+   "035303-p6",
+   "035303-p7",
+   "035303-p8"
+  ],
+  "approved": "035303-p6",
+  "record": "benchmarks/results/gates/035303/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001, frozen as v011 78.7643590802359",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/035303/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_readme_unreadable.py",
+  "benchmarks/ledger/035303.json",
+  "benchmarks/results/gates/035303/lane_p1.json",
+  "benchmarks/results/gates/035303/lane_p2.json",
+  "benchmarks/results/gates/035303/lane_p3.json",
+  "benchmarks/results/gates/035303/lane_p4.json",
+  "benchmarks/results/gates/035303/lane_p5.json",
+  "benchmarks/results/gates/035303/lane_p6.json",
+  "benchmarks/results/gates/035303/lane_p7.json",
+  "benchmarks/results/gates/035303/lane_p8.json",
+  "benchmarks/results/gates/035303/no_gate.json",
+  "benchmarks/results/gates/035303/proposals.json",
+  "benchmarks/results/gates/035303/proposals_decision.json",
+  "benchmarks/results/gates/035303/pytest.json",
+  "benchmarks/results/gates/035303/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/035303/pytest.json",
+  "passed": 48,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_version_readme_unreadable.py",
+   "tests/test_check_evidence_version_readme_quotes.py",
+   "tests/test_check_evidence_version_readme_quote.py",
+   "tests/test_check_evidence_version_readme_identity.py",
+   "tests/test_check_evidence_version_readme.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "被测对象是审计器 scripts/check_evidence.py，不是被计时的引擎：改动只在两个 except 元组上，没有任何计时路径被读到（timed_path_untouched），B8 复用上次公开中位数 78.76 tok/s。门禁一枚未烧：八条车道的 ceiling 全部低于单例所需的 1.092727，按附录放弃烧门禁，记 rejected 而不是 timeout——施工结果在 T+6min 盒内 144 秒提交（d6427578）。残余如实记：同一 fail-open 在 dashboard.html 一族（A41 :5501、rows :28146、kpis :28016、heat :27819、A98 :29731）仍然存在，本轮只闭合 README 子集，坏字节的 dashboard 仍会让审计 abort。"
+}

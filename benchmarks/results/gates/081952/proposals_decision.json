@@ -1,0 +1,63 @@
+{
+ "schema_version": 1,
+ "cycle": "081952",
+ "run_id": "081952",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-081952-agent1",
+ "base_sha": "77167619e262e239f734cbe1dad8e5bfa8513c90",
+ "lane_count": 8,
+ "filed": [
+  "081952-y1",
+  "081952-y2",
+  "081952-y3",
+  "081952-y4",
+  "081952-y5",
+  "081952-y6",
+  "081952-y7",
+  "081952-y8"
+ ],
+ "approval": "APPROVED:081952-y1",
+ "approved": {
+  "id": "081952-y1",
+  "approval": "APPROVED:081952-y1",
+  "why": "Eight lanes, one approval. y1 is the only lane this round whose whole repair is one document, changes no integer, and closes a drift class that has been re-filed for four cycles: six counts in docs/RELEASE_STANDARD.md are stated in the present tense (`today 18`, `today 772 rounds`, `today 744 files`) while the archive only grows, so the page contradicts itself every round. Dated against the commit that measured them (5c03d9ba, 1ec28a13, 7348e3e1) the numbers stay checkable and stay true. The other seven are filed with measurements: y2 quantifies the A183 laundering channel found last cycle (floats-only witness -> 116 unbacked doc decimals, so the repair is a docs cleanup, not a predicate), y3 widens A113 (434 -> 505 claims, 0 new findings), y4 records that `landed.commit` is never reachable from prerelease, y5 shows A317 is a one-cycle-delayed finding by construction, y6 is the README rider, y7/y8 keep the decode-only and prefill-only perf axes closed with numbers.",
+  "landed": {
+   "commit": "d81ab7e8fde7e1913e9ba67269c1b7c07d3f9bbb",
+   "files": [
+    "docs/RELEASE_STANDARD.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "081952-y2",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "081952-y3",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "081952-y4",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "081952-y5",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "081952-y6",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "081952-y7",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "081952-y8",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  }
+ ],
+ "one_variable": "The tense of six live counts in docs/RELEASE_STANDARD.md: from `today` to the commit whose archive each number measured.",
+ "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

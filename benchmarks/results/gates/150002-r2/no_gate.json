@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "150002-r2-metrics-cells",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "cf38e6b9",
+ "branch": "bench-dev-improved-150002-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_metrics_cells.py",
+  "README.md",
+  "benchmarks/results/gates/150002-r2/no_gate.json",
+  "benchmarks/results/gates/150002-r2/proposals_decision.json",
+  "benchmarks/results/gates/150002-r2/pytest.json",
+  ".orchestrator/proposals/150002-r2/",
+  "benchmarks/ledger/150002-r2.json"
+ ],
+ "cycle": "150002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each snapshot bundle ships a metrics.csv beside the ledger row it was cut from; no arm re-read the two numbers the ratio sits on, so a mis-quoted baseline could drag its ratio along. 11 bundles read, 66 cells read, 66 cells recomputed, 0 the CSV and the row disagree on.",
+ "one_variable": "one variable: the two case numbers a snapshot bundle's metrics.csv prints must be the numbers the ledger row it copied holds. Every versions/vNNN/ bundle ships metrics.csv -- one row per gate case with baseline, candidate and the ratio between them -- beside its own ledger.jsonl copy. A204 recomputes the ratio column against the manifest and A205/A206/A207 own the cumulative chain and the curve, but nobody re-read the columns the ratio sits on: a mis-quoted baseline (15.09 tok/s, 901.63 ms) drags its ratio with it, so every ratio on the page can stay arithmetically consistent while the number a reader quotes is not the one the row holds. A211 resolves each row to the metric block of the bundle's own ledger copy and compares baseline and candidate at the four decimals the CSV prints -- decode_b1's primary_tok_s, decode_b8's decode_tok_s and prefill_512's ttft_p50_ms. Measured on 11 bundles / 66 cells with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "150002-r2-metrics-cells",
+  "filed": [
+   "150002-r2-metrics-cells"
+  ],
+  "record": "benchmarks/results/gates/150002-r2/proposals_decision.json"
+ },
+ "reason": "one variable: the two case numbers a snapshot bundle's metrics.csv prints must be the numbers the ledger row it copied holds. Every versions/vNNN/ bundle ships metrics.csv -- one row per gate case with baseline, candidate and the ratio between them -- beside its own ledger.jsonl copy. A204 recomputes the ratio column against the manifest and A205/A206/A207 own the cumulative chain and the curve, but nobody re-read the columns the ratio sits on: a mis-quoted baseline (15.09 tok/s, 901.63 ms) drags its ratio with it, so every ratio on the page can stay arithmetically consistent while the number a reader quotes is not the one the row holds. A211 resolves each row to the metric block of the bundle's own ledger copy and compares baseline and candidate at the four decimals the CSV prints -- decode_b1's primary_tok_s, decode_b8's decode_tok_s and prefill_512's ttft_p50_ms. Measured on 11 bundles / 66 cells with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/150002-r2/pytest.json",
+  "baseline": 3081,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A211 (a snapshot bundle's metrics.csv must print its own ledger numbers); the rest of the archive is unchanged.",
+  "passed": 3093,
+  "raw": "3093 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_metrics_cells.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

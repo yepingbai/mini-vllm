@@ -1,0 +1,25 @@
+{
+ "schema_version": 1,
+ "run_id": "171253",
+ "created_at": "2026-11-30T17:15:30+08:00",
+ "command": "python -m pytest -q  (full suite on the branch tree 629a9ac, byte-identical to landed tip f7cdd4b)",
+ "passed": 441,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 11.09,
+ "baseline_before_this_cycle": 440,
+ "baseline_state": "GREEN: 3a31a9b shipped 440 passed. 11.09 s is the idle-regime figure: loadavg fell from 98 (last cycle, 353 s) to 51 at cycle start and the suite got 32x faster, which is the clearest evidence yet that the recorded durations track host load, not code.",
+ "landed_tip_checks": {
+  "targeted_rerun": "python -m pytest -q tests/test_engine_e2e.py on prerelease tip f7cdd4b -> 21 passed in 1.04 s."
+ },
+ "new_tests_this_cycle": [
+  "tests/test_engine_e2e.py::test_gpu_memory_utilization_must_be_a_fraction"
+ ],
+ "bite": "Reverting only mini_vllm/config.py with the new test kept: 1 failed / 20 deselected, and the failure is 'Failed: DID NOT RAISE ValueError' -- i.e. the six illegal fractions were accepted at construction. Restoring the module: 1 passed in 0.13 s, whole file 21 passed in 1.04 s.",
+ "per_file": {
+  "tests/test_engine_e2e.py": "21 tests. The new case loops 0, 0.0, -0.5, 1.5, nan, inf expecting a ValueError naming the field, then asserts 1.0 / 0.9 / 0.01 stay legal, so the check cannot be satisfied by rejecting everything.",
+  "rest of suite": "440 pre-existing tests passed. No test was modified, skipped or weakened."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

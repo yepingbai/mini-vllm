@@ -1,0 +1,56 @@
+{
+ "run_id": "080113",
+ "agent": "agent1",
+ "base_sha": "d8867e7e88b6f9dc654410e605ed63e937a4edda",
+ "proposals": [
+  {
+   "id": "dashboard-page-census-080113",
+   "lane": "read-only-checker",
+   "claim": "the static dashboard's headline numbers are the archive's census: the 合入/总轮次 pair equals the accepted and total row counts, the printed chain and its 版 count equal the accepted product rounded to three places and the accepted row count, the 个周期 count above the curve equals the row count, and one version card is drawn per bundle on disk",
+   "measured": {
+    "ledger_rows": 1451,
+    "accepted_rows": 11,
+    "printed_pair": "11 / 1451",
+    "chain": 2.8371683108159393,
+    "printed_chain": 2.837,
+    "printed_versions": 11,
+    "printed_cycles": 1451,
+    "bundles": 11,
+    "cards": 11,
+    "mismatches": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_page_census.py"
+   ],
+   "note": "no timed file is read or written; the arm only reads benchmarks/results/dashboard/index.html, benchmarks/ledger/*.json and the versions directory names"
+  },
+  {
+   "id": "dashboard-page-kpi-cases",
+   "lane": "read-only-checker",
+   "claim": "the B1/B8/prefill KPI values are the last accepted row's case cells",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the page prints B1 15.9 / B8 78.8 / prefill 902 ms, but the 'vs #1' deltas are computed against the first accepted row's cases and the last row is not necessarily the best on every case, so a comparison would need a rule for which row each KPI comes from -- not measured, so not written"
+   }
+  },
+  {
+   "id": "dashboard-page-stamp",
+   "lane": "read-only-checker",
+   "claim": "the page's 生成于 stamp equals dashboard.json's generated_at",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the page prints 2026-12-20T07:46:25+0800 while dashboard.json carries the second publish pass's stamp; that one-second-two-passes family already measured red last round and is a clock reading, not a recorded relation"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}

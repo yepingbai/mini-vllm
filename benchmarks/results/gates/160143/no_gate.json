@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "160143",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-160143-agent1",
+  "base_sha": "fbb221a2ab2536b37a375158a479ae5b070c2def",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "One variable: the fake Config in tests/test_seq_block_size.py must provide every attribute the constructor it is handed to reads. It lands as (1) the single keyword `vocab_size=151936,` in the `types.SimpleNamespace(...)` that `_stub_config()` returns (tests/test_seq_block_size.py:41-52; 151936 is the Qwen3-0.6B table width and is inert in these six tests, none of which samples), and (2) tests/test_fake_config_constructor_contract.py, a tripwire that ast-parses `ModelRunner.__init__` for the `config.<attr>` reads it performs, finds the fake Configs that `tests/` actually hands to `ModelRunner(...)` -- scoped to the consumer on purpose, because a repo-wide rule fires on tests/test_scheduler.py:10 `make_config()`, a Scheduler-only stand-in with seven attributes that is never passed to ModelRunner -- and asserts each provides all of them. No file under mini_vllm/ changes, no kernel, no threshold, no golden case, no gate code; README.md's two test counts move 5358 -> 5362 and 523 -> 524 only because the tripwire adds one test file (A119 is an exact equality), and both numbers are what `pytest --collect-only -q` and `ls tests/test_*.py | wc -l` report after the change.",
+  "failure_reasons": [],
+  "tl_approval": "APPROVED:160143-c7",
+  "tl_signoff": "REJECTED",
+  "tl_approved": true,
+  "tl_proposal_id": "160143-c7",
+  "approved_proposal": "160143-c7",
+  "one_variable": "One variable: the fake Config in tests/test_seq_block_size.py must provide every attribute the constructor it is handed to reads. It lands as (1) the single keyword `vocab_size=151936,` in the `types.SimpleNamespace(...)` that `_stub_config()` returns (tests/test_seq_block_size.py:41-52; 151936 is the Qwen3-0.6B table width and is inert in these six tests, none of which samples), and (2) tests/test_fake_config_constructor_contract.py, a tripwire that ast-parses `ModelRunner.__init__` for the `config.<attr>` reads it performs, finds the fake Configs that `tests/` actually hands to `ModelRunner(...)` -- scoped to the consumer on purpose, because a repo-wide rule fires on tests/test_scheduler.py:10 `make_config()`, a Scheduler-only stand-in with seven attributes that is never passed to ModelRunner -- and asserts each provides all of them. No file under mini_vllm/ changes, no kernel, no threshold, no golden case, no gate code; README.md's two test counts move 5358 -> 5362 and 523 -> 524 only because the tripwire adds one test file (A119 is an exact equality), and both numbers are what `pytest --collect-only -q` and `ls tests/test_*.py | wc -l` report after the change.",
+  "proposals": {
+    "filed": [
+      "160143-c1",
+      "160143-c2",
+      "160143-c3",
+      "160143-c4",
+      "160143-c5",
+      "160143-c6",
+      "160143-c7",
+      "160143-c8"
+    ],
+    "approved": "160143-c7",
+    "record": "benchmarks/results/gates/160143/proposals_decision.json"
+  },
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "not re-measured. 78.7643590802359 is v011's decode_b8 candidate (row 033005); this cycle changed no engine kernel, no gate code and no golden case -- it repaired one test fixture and added one audit test that reads the AST of a constructor.",
+  "metrics": null,
+  "config": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "baseline": null,
+  "candidate": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/160143/pytest.json",
+    "passed": 5360,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "xfailed": 1,
+    "raw": "1 failed, 5360 passed, 1 xfailed in 1593.04s (0:26:33)",
+    "baseline": 5351,
+    "delta": 9,
+    "suite": [
+      "tests/"
+    ],
+    "whole_suite": true,
+    "note": "Whole suite, not a subset: `python3 -m pytest -q -p no:cacheprovider tests` on PYTHONDONTWRITEBYTECODE=1 after the fix is 1 failed, 5360 passed, 1 xfailed in 1593.04 s (26:33); the same command on the clean base fbb221a2 before it is 6 failed, 5351 passed, 1 xfailed in 1573.80 s (26:13). The six AttributeErrors are gone; the one residual failure is a pre-existing wall-clock race in a different test, described in `residual_failure`.",
+    "residual_failure": {
+      "test": "tests/test_api_server_logit_bias_refused.py::test_unknown_extras_are_still_accepted",
+      "diagnosis": "assert _body_without_id(response) == base compares whole response bodies, and `created` is int(time.time()); two requests that straddle a second boundary differ by 1. Observed under the full suite as {'created': 1797497020} != {'created': 1797497019}.",
+      "in_isolation": "12 passed, 1 warning in 0.78s (whole file)",
+      "flake_rate": "1 of 40 consecutive isolated runs of the single case, on this same unchanged tree",
+      "predates_round": true,
+      "why_not_fixed": "a second variable; the approved scope is the fake Config contract"
+    }
+  },
+  "changed_files": [
+    "tests/test_seq_block_size.py",
+    "tests/test_fake_config_constructor_contract.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/160143.json",
+    "benchmarks/results/gates/160143/no_gate.json",
+    "benchmarks/results/gates/160143/proposals.json",
+    "benchmarks/results/gates/160143/proposals_decision.json",
+    "benchmarks/results/gates/160143/pytest.json",
+    "benchmarks/results/gates/160143/timed_path_proof.json",
+    "benchmarks/results/gates/160143/lane_p1.json",
+    "benchmarks/results/gates/160143/lane_p2.json",
+    "benchmarks/results/gates/160143/lane_p3.json",
+    "benchmarks/results/gates/160143/lane_p4.json",
+    "benchmarks/results/gates/160143/lane_p5.json",
+    "benchmarks/results/gates/160143/lane_p6.json",
+    "benchmarks/results/gates/160143/lane_p7.json",
+    "benchmarks/results/gates/160143/lane_p8.json"
+  ],
+  "note": "no_gate round: a correctness/enforcement correction, not a speed lever. The subject is that the tree was RED on its own base. All five perf lanes closed with arithmetic this round (c1 scheduler/batching 0.086-0.339 ms of a 101.57 ms b8 step -> delete-100% index 1.0023, with the sampler's 3.398 ms/step as that lane's own 1.014 ceiling; c2 attention/KV delete-100% index 1.1254 but not implementable -- torch's flash-for-CPU floor is ~30-36 us/call, the ideal kernel bounds at 1.0224, KV-write-only at 1.0179, and prefill's stacked sub-bounds are 69.2 ms against the 78.1 ms a prefill-only lever needs; c3 proves the byte ledger is already exact, 227 named params but 226 unique storages = 2,384,199,680 B because the tied head shares one data_ptr, so the only never-used bytes are 267 head rows = 1,093,632 B = index 1.00042 and narrowing them drops the head off the panel path for a ~2.1x regression; c4 measures b1 at 47.17 GB/s against a 46.2-50.8 GB/s same-process read floor, 0-4% realisable headroom against the 5.23 ms b1 needs at r=1.0927; c5 probed four derived-artifact surfaces live and found 0 discrepancies). No gate was run and no comparison.json exists because nothing in this round is a measured step.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

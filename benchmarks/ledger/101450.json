@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "101450",
+  "created_at": "2026-12-19T10:20:31+0800",
+  "branch": "bench-dev-improved-101450-agent1",
+  "proposal_id": "none",
+  "agent": "agent1",
+  "tl_approval": "NONE",
+  "tl_signoff": "REJECTED",
+  "decision": "timeout",
+  "reason": "timebox: all eight read-only lanes filed; the best item (ledger_integrity.py:37 lets a non-UTF-8 row escape as a bare UnicodeDecodeError) arrived after the construction box closed, the make_trend.py:219 null created_at was refuted as an unproducible premise by the red lane, and no admissible perf build clears 1.03; no APPROVED issued, no variable moved, no gate burned",
+  "notes": "no gate, no perf claim, timed path untouched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/101450/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

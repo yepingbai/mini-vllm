@@ -1,0 +1,41 @@
+{
+ "approved_proposal": null,
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "c51e1eb0",
+ "branch": "bench-dev-improved-092025-agent1",
+ "changed_files": [
+  "benchmarks/ledger/092025.json",
+  "benchmarks/results/gates/092025/no_gate.json",
+  "benchmarks/results/gates/092025/pytest.json",
+  "benchmarks/results/gates/092025/proposals_decision.json"
+ ],
+ "cycle": "092025",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "timebox hit with no confirmed variable. No proposals were approved, no file edited, no commit made; the guard branch is left in place and the ledger records the round so the next cycle inherits the checked-off lanes. Checked and clean: every documented script invocation's flags exist in its script; `ci_local.sh`'s two banners against its four-stage header is a wording fold, not a false claim, and CYCLE_RUNBOOK:206 describes it as accuracy-in-the-gate; fast-forward vs `--no-ff` is allowed by all of CYCLE_RUNBOOK:144, OPTIMIZATION_CHARTER:63 and RELEASE_STANDARD:327. No file changed this round, so the pytest artifact carries 085959's run on the identical tree.",
+ "one_variable": null,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 0,
+  "record": null
+ },
+ "reason": "construction timeout: no variable was confirmed inside the box, so nothing was written. Three lanes were run down and each came back clean, which is why no proposal survived to a commit rather than the edit having failed. (1) Every `python scripts/... --flag` invocation printed in CYCLE_RUNBOOK, SCHEDULED_CYCLE_PROMPT, RELEASE_STANDARD and TEAM_PROTOCOL was parsed and each flag checked against its script's source: all of them exist, including the `--repo/--golden/--out` accuracy call in CYCLE_RUNBOOK:96-100 and `ci_local.sh`'s `--baseline-ref/--out/--model/--threads/--reps/--rounds/--skip-tests`. (2) The `ci_local.sh` lane: its header lists four stages (unit tests, paired ABBA perf gate, golden accuracy, comparison.json) while the script prints two step banners and folds accuracy into step 2 via `--accuracy`, which is what CYCLE_RUNBOOK:206's description says, so the wording is not wrong. (3) The merge-flavour question was re-read across all four governing docs: CYCLE_RUNBOOK:144 and OPTIMIZATION_CHARTER:63 allow fast-forward or `--no-ff` provided the gate record is linked, and RELEASE_STANDARD:327 says the same, so the scheduled prompt's `--no-ff` is one permitted choice rather than a contradiction. The branch is kept, the lock is released, and no engine file, script, threshold, golden case or 评测口径 was touched. perf_index stays 1.0 because nothing was measured",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/092025/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite re-run on this cycle's tree: 4489 passed, matching the 4489 carried from 085959",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat c51e1eb0..HEAD lists only the ledger row and this gate directory: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

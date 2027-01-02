@@ -1,0 +1,28 @@
+{
+ "run_id": "080113",
+ "tl": "lead",
+ "approved": {
+  "id": "dashboard-page-census-080113",
+  "landed": {
+   "commit": "698a5dcb",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_page_census.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "dashboard-page-kpi-cases",
+   "why": "the page prints B1 15.9 / B8 78.8 / prefill 902 ms, but the 'vs #1' deltas are computed against the first accepted row's cases and the last row is not necessarily the best on every case, so a comparison would need a rule for which row each KPI comes from -- not measured, so not written"
+  },
+  {
+   "id": "dashboard-page-stamp",
+   "why": "the page prints 2026-12-20T07:46:25+0800 while dashboard.json carries the second publish pass's stamp; that one-second-two-passes family already measured red last round and is a clock reading, not a recorded relation"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

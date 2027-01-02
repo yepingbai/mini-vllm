@@ -1,0 +1,37 @@
+{
+ "run_id": "041244",
+ "branch": "bench-dev-improved-041244-agent1",
+ "proposals": [
+  {
+   "id": "041244-reader-stamp-ref-pointer",
+   "lane": "lane1-readonly-reader",
+   "title": "the refs a publish stamp names must contain its commit",
+   "why": "pytest.json's published block says where the push left the round: final_head, the commit it pushed, and refs_containing, the refs that commit was left on. One arm reads that each entry is a full refs/... name; none checked that any such ref exists or holds the commit. A stamp could name a branch nobody has, or one that had moved past the run, and the receipt would still read as a pointer into the archive. Measured: 425 stamps name 624 refs between them, and every named ref contains the head it is filed under.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_publish_stamp_refs_contain_the_commit_they_publish.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "041244-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "041244-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

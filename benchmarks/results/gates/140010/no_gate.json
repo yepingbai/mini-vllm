@@ -1,0 +1,58 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file.",
+ "b8_tok_s": 82.34,
+ "base_sha": "b49f83f",
+ "branch": "bench-dev-improved-140010-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_CV_FIELD_ATTRIBUTION.md",
+  "benchmarks/results/gates/140010/cv_field_split.py",
+  "benchmarks/results/gates/140010/cv_field_split.json",
+  "benchmarks/results/gates/140010/pytest.json",
+  "benchmarks/results/gates/140010/no_gate.json",
+  "benchmarks/ledger/140010.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cv_field_split": {
+  "accept_rate_decision_fields_only": 0.8182,
+  "accept_rate_shipped": 0.4545,
+  "breach_draws_shipped": 6,
+  "decision_field_cv_in_those_draws": "decode_b1 baseline primary_tok_s CV 0.043-0.059, all under the limit",
+  "doc": "docs/ANALYSIS_CV_FIELD_ATTRIBUTION.md",
+  "hot_cell": "decode_b1/baseline/ttft, 4 of 6 refused draws, CV 0.0812-0.0920",
+  "n_draws": 11,
+  "realized_power_2pct_bar1030": {
+   "decision_fields_only": 0.2053,
+   "no_cv": 0.2509,
+   "shipped": 0.1141
+  },
+  "script": "benchmarks/results/gates/140010/cv_field_split.py",
+  "verdict": "the CV refusal is dominated by a decode ttft cell that does not enter perf_index; splitting the limit per decision field moves accept rate 45.5% -> 81.8% without releasing any draw whose decision field was unstable, but the bar remains the binding constraint on power"
+ },
+ "cycle": "140010",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: counts archived comparison.json cells with run_gate's own cv() estimator; --max-cv, run_gate.py, the golden cases and the accuracy set are untouched and run_gate never started. Denominator note: the 7/15 = 46.7% census uses all 15 draws, 4 of which (gate_aa*) carry no comparison.json, so this attribution can only count 6/11 = 54.5%. main untouched; branch kept.",
+ "one_variable": "per-field attribution of the --max-cv refusals on the archived A/A draws, i.e. which (case, side, field) cell actually fires -- a counting pass over archived comparison.json, no engine or gate change.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate to gate; this cycle counted which field makes --max-cv refuse a draw, because PROPOSAL_CV_DECOMPOSITION.md has only ever been argued qualitatively. On the 11 archived A/A draws that carry comparison.json, 6 are refused (54.5%) and 4 of those 6 are refused by ONE cell: decode_b1/baseline/ttft at CV 0.0812-0.0920 (1.5-15% over the 0.08 line), while the field that actually enters the decision variable in those same draws (b1 baseline primary_tok_s) sits at CV 0.043-0.059. That matters because run_gate.py:451 uses primary_tok_s for the two decode cases and only prefill uses ttft, so decode ttft never enters perf_index -- 4 of 6 refusals are over a field the decision does not use. Applying the CV limit only to decision fields (decode: tok_s, prefill: ttft) raises the accept rate 45.5% -> 81.8% and both remaining refusals are genuine decision-field excursions (123009 b1 tok_s 0.1052, 113627 prefill ttft 0.0948). This is the first CV variant with a measured gain (trimmed/MAD/--max-cv 0.09/within-pass all failed) but it does not move the bar question: at bar 1.030 a true +2% candidate still realizes only 20.5% power. No threshold, gate code, golden case or measurement rule changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/140010/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-140010-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/ANALYSIS_CV_FIELD_ATTRIBUTION.md, benchmarks/results/gates/140010/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/ or scripts/run_gate.py is touched and run_gate was never started; the script only reads archived comparison.json files.",
+ "timed_path_untouched": true
+}

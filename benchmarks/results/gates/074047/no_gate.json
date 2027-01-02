@@ -1,0 +1,51 @@
+{
+ "cycle": "074047",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-074047-agent1",
+ "base_sha": "ffc870b",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、未启动 run_gate（分解用的原始样本来自 073009/aa 的归档 raw.json）。",
+ "one_variable": "none built。本轮是仪器机制轮：用 073009 A/A 的归档逐样本数据做方差分解，裁决上一轮我留下的『给 b1 加采样（--reps / 更长 prompt）能压低门禁噪声』这条线索。",
+ "variance_decomposition": {
+  "path": "benchmarks/results/gates/074047/variance_decomposition.json",
+  "source": "benchmarks/results/gates/073009/aa/raw.json（4 轮 × 每臂每 case 2 个连续样本 = 4 group × 2）",
+  "method": "log 空间一元随机效应：sigma_sample^2 = MS_within，sigma_round^2 = (MS_between − MS_within)/n",
+  "per_case": {
+   "decode_b1": {"sample_sd_pct": 1.08, "round_sd_pct": 4.59, "observed_ratio_sd_pct": 6.16, "indep_pred_pct": 5.81, "rho": -0.14, "reps2_sd_ratio": 0.98},
+   "decode_b8": {"sample_sd_pct": 2.02, "round_sd_pct": 2.84, "observed_ratio_sd_pct": 2.01, "indep_pred_pct": 4.69, "rho": 0.82, "reps2_sd_ratio": 0.95},
+   "prefill_512": {"sample_sd_pct": 2.29, "round_sd_pct": 2.03, "observed_ratio_sd_pct": 1.89, "indep_pred_pct": 3.00, "rho": 0.68, "reps2_sd_ratio": 0.88}
+  },
+  "verdict": "样本散差只占两臂独立预测方差的 10–46%，82–90% 是 cell 级漂移 ⇒ --reps 翻倍只降 2–12% 的 sd，不是杠杆；b1 吵是因为两臂轮级漂移几乎不相关（ρ=−0.14），比值约不掉共同漂移。唯一方差杠杆是轮数（即标定提案 E/H 已在买的）。"
+ },
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/074047/variance_decomposition.json",
+  "benchmarks/results/gates/074047/variance_decomposition.py",
+  "benchmarks/results/gates/074047/no_gate.json",
+  "benchmarks/results/gates/074047/pytest.json",
+  "benchmarks/ledger/074047.json",
+  ".orchestrator/proposals/074047/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/074047/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat ffc870b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/074047/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值与脚本默认值一字未改（标定提案仍是 DRAFT）"
+ ],
+ "reason": "073009 结尾我留了一条未验证的线索：当天 83% 的 perf_index 方差来自 decode_b1，所以也许加采样（--reps 或更长的 b1 prompt）就能便宜地压低仪器噪声。本轮用归档 raw.json 裁决：run_gate 每次采样都落盘，轮内每臂恰好 2 个连续样本（4 group × 2 能精确还原 comparison.json 的逐轮比值），log 空间一元随机效应分解给出——样本内 sd 只有 1.1–2.3%，轮级 sd 2.0–4.6%，样本散差只占两臂独立预测方差的 10–46%，82–90% 是 cell 级漂移。因此每轮采样翻倍（门禁时长 ×2）只能把逐轮比值 sd 压低 2–12%（b1 0.98、b8 0.95、prefill 0.88），不是杠杆；b1 之所以是噪声源，是它两臂的轮级漂移几乎不相关（ρ=−0.14），比值无法像 b8（ρ=0.82，抵消 82%）与 prefill（ρ=0.68，60%）那样把共同漂移约掉。结论：唯一能压这一项的只有轮数，也就是标定提案 E（8 轮）/H（16 轮）已经在买的东西——这条线索据此作废并写进 CLOSED_DOORS 作废登记 BC1-E2 与提案 §2.6。未改任何阈值/脚本：不合并、不分配版本（最新 v011）。",
+ "correctness_evidence": {
+  "bite": "上一轮我给了下一轮一个「加采样就能降噪」的建议，而它其实会变成一条改门禁口径的提案——我没验证就写下了。本轮用已有数据否掉它：噪声的 82–90% 在轮级，加采样只买到 2–12%。",
+  "before_after": "before: 'b1 方差大，加 reps / 更长 prompt 是便宜的降噪杠杆。' after: 'b1 的方差 90% 是轮级漂移且两臂不相关（ρ=−0.14），加采样只能降 2%；降噪只能靠轮数，也就是 E/H 已经在做的事。'"
+ },
+ "next_variable": "无代码变量、也无仪器采样变量可派。剩余动作只有等人类对 docs/PROPOSAL_GATE_CALIBRATION.md 的裁决（E 1.02/8 轮 或 H 1.02/16 轮），以及台账/证据质量工作（fix(scope) 落地路径：ledger schema 只有 gate_comparison/no_gate 两种 kind，正确性修复类改动无处落地；~172 个未合并分支清单）。",
+ "extra": "仪器机制轮；无 --no-ff 合并；无新版本；阈值/脚本默认值未改；分解脚本可复跑（python benchmarks/results/gates/074047/variance_decomposition.py）。"
+}

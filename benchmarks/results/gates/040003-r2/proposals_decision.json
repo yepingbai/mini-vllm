@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "040003-r2",
+  "id": "outputs-choice-index-unread",
+  "note": "选 outputs.py 字段写/读普查：index 只写不读这一条最锐利且可静态复核"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

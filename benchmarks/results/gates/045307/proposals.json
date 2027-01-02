@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-045307-agent1",
+ "cycle": "045307",
+ "filed_at": "2026-12-30T04:53:40+08:00",
+ "proposals": [
+  {
+   "binds": 35,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 继续挖 timed_path_proof.json 的 timed_path_check 子对象，取没人读的 bench_gate_unchanged_since 加第 596 条臂 `_a_bench_gate_unchanged_chain_ends_at_its_own_round_unbound`：该行须是字符串且至少点名一个 6 位轮次号，点名的每个轮次在归档里都要有门禁目录，最后一个必须就是本记录的 run；实测 35 份证明，每条链都结束在自己的 run、点名的 id 都有目录，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 595→596 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T04:53:40+08:00",
+   "filed_clock": "04:53:40",
+   "id": "045307-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "timed_path_check.bench_gate_unchanged_since 里点名的 6 位轮次 -> 归档是否有 gates/<id> 目录、末环是否等于本记录的 run",
+   "title": "第 596 条臂：那条「bench_gate 自哪一轮起没改过」的链子，得真的连到自己这一轮（045307，只读）",
+   "why": "自报「这个驱动多久没动」却链到打不开的轮次，或链子停别处，这段连续性就无从核对。"
+  }
+ ],
+ "run_id": "045307"
+}

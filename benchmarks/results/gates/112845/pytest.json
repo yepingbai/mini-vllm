@@ -1,0 +1,23 @@
+{
+ "passed": 5129,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5124,
+ "raw": "5129 passed, 1 xfailed, 1 warning in 1321.62s (0:22:01)",
+ "command": "python -m pytest -q",
+ "duration_s": 1321.62,
+ "new_tests": 5,
+ "note": "full suite on the round's final code bytes with benchmarks/results/gates/112845 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5124 is the 103629 reading; this round adds one five-test module (tests/test_engine_unknown_kwarg_rejected.py), so the expected total is 5129 passed plus 1 xfailed.",
+ "published": {
+  "final_head": "6234aab60d0d8103375fe1dee0c6a46e3b030ac6",
+  "final_tree": "b58cf31a1a98c34788b00c778738a0f57a4ab6ff",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-112845-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 597,
+  "passed": 9220
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope124410.txt)",
+ "cycle": "124410",
+ "failed": 0,
+ "files": 598,
+ "new_tests": 18,
+ "passed": 9238,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "d20c699d53eff1f22d785226647eff79b39c2576",
+  "final_tree": "09e9785a56d60726b68f22cc5804444417df6ce5",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-124410-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2026-12-29T13:01:16+08:00",
+ "scope": "the 597 files round 121207 ran plus tests/test_check_release_state_slice_never_shrinks.py, which round 124410 added; this round changed no source or test file",
+ "suite_size": 9238
+}

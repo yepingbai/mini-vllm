@@ -1,0 +1,41 @@
+{
+ "passed": 192,
+ "failed": 0,
+ "raw": "192 passed in 34.84s",
+ "summary": "192 passed in 34.84s",
+ "suite": [
+  "tests/test_prelease_check.py",
+  "tests/test_prelease_freeze_violation.py",
+  "tests/test_prelease_g4_refusal_precedes_freeze.py",
+  "tests/test_prelease_index_non_object.py",
+  "tests/test_prelease_manifest_preflight.py",
+  "tests/test_prelease_masked_json_corrupt.py",
+  "tests/test_prelease_pin_preflight_precedes_freeze.py",
+  "tests/test_prelease_proposal_binding.py",
+  "tests/test_prelease_publish_commit_scope.py",
+  "tests/test_prelease_publish_freeze.py",
+  "tests/test_prelease_publish_push_guard.py",
+  "tests/test_prelease_publish_run_tree.py",
+  "tests/test_prelease_refusal_before_commit.py",
+  "tests/test_prelease_stamp_atomic_write.py",
+  "tests/test_prelease_text_fidelity.py",
+  "tests/test_prelease_trend_check.py",
+  "tests/test_prelease_unrecorded_gate_dir.py",
+  "tests/test_prelease_unstable_pin_preflight.py",
+  "tests/test_prelease_version_gate.py"
+ ],
+ "red_first": {
+  "base": "cb4df567f365a921bc6aa217c54c2ec2b3bf2bcb",
+  "run": "Red first is a single process and needs neither a model nor a gate: `python3 -m pytest tests/test_prelease_g4_refusal_precedes_freeze.py -q` on the unmodified file gives `1 failed, 2 passed in 0.39s`, with `ValueError: substring not found` raised at tests/...:114 by `source.index(\"if args.commit:\")`. The same command after the one-anchor edit is `3 passed in 0.36s`, and the full 19-file prelease batch is `192 passed in 34.84s`.",
+  "why_it_was_red": "b3ccafa4 (033711-p6) rewrote the publish-commit guard as `if args.commit and not args.check:` so that --check can never commit or push. The assertion was authored earlier (bbca8750, 041952 no_gate) and indexed the old string."
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1, `-p no:cacheprovider`. 192 cases = one batch over the whole `tests/test_prelease_*.py` family (19 files), because the changed file is the release publisher's own refusal-ordering seed and its neighbours are the suites that drive the same `main()`. The archive scan is not part of this suite; it was run separately as the integration proof (`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 566; RESULT: PASS`).",
+ "published": {
+  "final_head": "354f85834dabeb550d4733a74c979872ecc2e6b3",
+  "final_tree": "93a68f090e1bca85e6d0663918b260c7cb6d1e9c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-075828-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,56 @@
+{
+  "base_sha": "99da176ad9983c7f636aaec0c636eaacac30a0fc",
+  "branch": "bench-dev-improved-060515-agent1",
+  "changed_files": [
+    "benchmarks/ledger/060515.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/060515/no_gate.json",
+    "benchmarks/results/gates/060515/proposals.json",
+    "benchmarks/results/gates/060515/proposals_decision.json",
+    "benchmarks/results/gates/060515/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_approves_a_filed_proposal.py"
+  ],
+  "cycle": "060515",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把回执批准的提案 id 对到本轮自己交上来的提案：577 份、1 破（旧轮写 lane 标签），只读轮（060515）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding the id a no_gate receipt approves to the ids its own proposals.json files; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "060515-p1",
+    "filed": [
+      "060515-p1"
+    ],
+    "record": "benchmarks/results/gates/060515/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the proposal a no-gate receipt says the TL let through against the proposals its own round filed: every arm that reads proposals.approved compares it with the decision beside it or with the row, and none of them asks whether the round ever filed that id, so a receipt could credit its landing to work its own proposal file does not hold. The round lands _a_receipt_approves_a_proposal_its_round_filed_unbound: where the receipt states a non-empty approval and its proposals.json files proposals with string ids, the approved id must be one of them -- 577 receipts state an approval beside such a file, 576 name an id it holds, and one old run (143901) files a lane label instead, listed in the grandfather set because the archive is append-only. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 06:05:15. construction committed at 06:06:15, inside the T+6 box (06:11:15): no perf claim and no gate burned.",
+  "runbook_heading": "回执批准的提案是本轮自己交上来的那一个（725）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/060515/pytest.json",
+    "failed": 0,
+    "files": 760,
+    "passed": 12124
+  },
+  "timed_path_proof": "`git diff --stat` against base 99da176ad9983c7f636aaec0c636eaacac30a0fc lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

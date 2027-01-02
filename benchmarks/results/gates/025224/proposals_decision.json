@@ -1,0 +1,38 @@
+{
+ "run_id": "025224",
+ "cycle": "025224",
+ "branch": "bench-dev-improved-025224-agent1",
+ "base_sha": "ef68ac1b444ccd8ad39a89253080f9d263dabd92",
+ "filed": [
+  "025224-p1",
+  "025224-p2",
+  "025224-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "025224-p1",
+  "title": "关闭表的行号必须 1..N 不留空号，正文才能按行号引用",
+  "landed": {
+   "commit": "7d5de129",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_closed_door_numbering.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "025224-p2",
+   "reason": "读法被自己的测量否掉：按标题里第一个 6 位数字读，575 节里有 5 处递减（7.592 引 000424、7.718 引 000708、7.892 引 000230、8.040 引 001629、8.152 引 000137）。这不是笔误——档案里确实有晚落的节在讲更早排队/重跑的轮次，所以「标题顺序=轮次顺序」这条关系本身在档案里不成立，不占名额"
+  },
+  {
+   "id": "025224-p3",
+   "reason": "读法被自己的测量否掉：1730 行里 79 行不满足 proposal_id 为空 <-> timeout——既有 timeout 行写了 id，也有 rejected 行留空（无提案/整轮未立案的形状）。等价关系不成立，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:025224-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T02:55:07+08:00"
+}

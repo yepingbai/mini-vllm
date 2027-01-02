@@ -1,0 +1,29 @@
+{
+ "passed": 84,
+ "failed": 0,
+ "raw": "84 passed in 4.33s",
+ "summary": "84 passed in 4.33s",
+ "suite": [
+  "tests/test_check_evidence_trend_figure.py",
+  "tests/test_check_evidence_figure_x_scale.py",
+  "tests/test_check_evidence_figure_canvas_bounds.py",
+  "tests/test_check_evidence_sweep_axis_scale.py",
+  "tests/test_check_evidence_figure_legend_binding.py",
+  "tests/test_prelease_trend_check.py",
+  "tests/test_gate_tooling.py"
+ ],
+ "red_first": {
+  "base": "eba059f4",
+  "run": "红先是纯进程内的，不需要模型也不需要门禁：`git show HEAD:scripts/check_evidence.py` 存成 `/tmp/a221red/check_evidence.py`，与工作树版本并排 import 后跑同一组夹具。（1）真实归档：pre-patch 读已交付的 `perf_trend.svg` 得 `figpt_counts [1,24,21,3]` 并报 3 条 `row 011820 cycle is drawn as 2.64 but the ledger holds 3.0` / `031005 ... 7.67 ... 8.0` / `044012 ... 12.7 ... 13.0`；post-patch 是 `[1,24,24,0]` 且 findings `[]`。（2）按已交付几何造的夹具（1299 行 ledger、框 62..604、刻度 `500`@270.4 与 `1k`@479.1、accepted 行在第 3/8/13 位、墨落在 62+(i-1)*542/1298）：pre-patch `[1,8,5,3]`，三条 WARN 文本与真实归档逐字相同；post-patch `[1,8,8,0]`。（3）只把第 3 行的墨移到第 4 行的像素（+0.4176 px）：post-patch `[1,8,7,1]`，报 `row 000003 cycle is drawn as` 并给出 `4.0` vs `3.0`。（4）同一批新测试跑在 pre-patch 模块上是 `4 failed, 17 passed`，跑在工作树上 `21 passed`。",
+  "collected": "tests/test_check_evidence_trend_figure.py::test_the_shipped_axis_is_inverted_from_the_plot_frame / test_a_one_row_misplot_still_fires_under_the_frame_axis / test_a_legend_swatch_does_not_displace_the_frame / test_a_frame_the_ticks_do_not_confirm_keeps_the_tick_axis / test_the_frame_span_reader_ignores_everything_but_flat_rules（5 例）"
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1，`-p no:cacheprovider`。84 例 = 7 个文件的单次批量调用：`test_check_evidence_trend_figure.py`（21 例，其中 5 例是本轮新增，直接钉住本变量：已交付几何必须干净、1 行错位必须仍然发火、图例色块不得顶掉图框、标签与框不符时必须退回刻度轴、以及框跨度读取器本身）、四个图臂夹具（x_scale / canvas_bounds / sweep_axis_scale / legend_binding，全部靠 `#e5e7eb` 或无框的合成页，因此走的仍是刻度 fallback，正好证明 fallback 没被改坏）、`test_prelease_trend_check.py` 与 `test_gate_tooling.py`。整档扫描 `python scripts/check_evidence.py` 在改前/改后各跑一遍作为集成证明（各约 90 秒），写产物前最后一遍是 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 566; RESULT: PASS`，stdout 除 A221 那条消失外只有本轮的收数变化。另跑了一次全量做底：5270 例收数、5268 passed / 1 failed / 1 xfailed，红的是 `tests/test_prelease_g4_refusal_precedes_freeze.py::test_the_refusal_lands_before_the_stamp_and_the_freeze`（它找 `scripts/prelease_publish.py` 里的字面量 `if args.commit:`，而 `b3ccafa4` 已删掉该行）；`git worktree` 到 base `eba059f4` 单跑同样 `1 failed, 2 passed`，不是本轮引入，本轮不碰（单变量）。",
+ "published": {
+  "final_head": "95064b5f3334d5e496a5d9421f66519b8f40258e",
+  "final_tree": "5bae7bd5d39f3de65d2d1141ad64867af39ef749",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-071101-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

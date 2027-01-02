@@ -1,0 +1,21 @@
+{
+ "id": "131017-c1",
+ "lane": 1,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "审计假设是：scheduler.py 的请求生命周期记账（waiting/running 单一归属、block_table 与 ref_count、prefix-cache 行引用、异常路径出队）里还存在一条 HEAD 未覆盖的重复入队/泄漏/永不出队路径。本轮把它拆成 5 个可判定的不变量做负向探针（同前缀共享、抢占压力、chunked-prefill 中途 abort、finish 后重复 abort、静息残留计数），全部成立；未能在 ≤30 行测试可触达的范围内找到反例。因此本轮不出提案。",
+ "single_variable": "n/a: NO-PROPOSAL —— 本轮没有可批准的单变量改动；审计对象是 scheduler.py:47-77/79-89/105-174/176-211/213-241/276-303 的生命周期记账，未改任何文件。",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/llm_engine.py"
+ ],
+ "expected_effect": "n/a: NO-PROPOSAL —— 无代码改动，perf_index 按构造为 1.0（不跑门禁）。",
+ "risk": "n/a: 无改动。审计侧的残余风险是：探针是 model-free 的（FakeRunner 每次返回同一 token），因此 stop/stop_string、detokenizer 收尾、真实 KV 写与 hash_blocks 的时序耦合不在覆盖内。",
+ "test_plan": "已跑：/data/home/lucasbai/dsh_output/l1-131017/probe.py（model-free，直接驱动 Scheduler.schedule/postprocess/abort，5 个场景 × 6 条不变量：free∪used 划分、free 无重复 id、free∩used 为空、ref_count 无负值、live(ref>0)==used、静息 free==total）。若要立案，下一步是在 tests/test_scheduler.py 旁加同形状的 6 条断言；本轮没有找到能把这些断言逼红的动作序列。",
+ "ceiling_estimate": "n/a: NO-PROPOSAL，无数值杠杆可估；本轮所有候选要么是已关门项（preempt-on-waiting / exit-admission 112847 / generate-ownership 110549 / teardown 122917 / scheduler 常量 0.03-0.05% / abort-usage 115119），要么在探针下为不变量成立。",
+ "measurements": "5 个场景，全部不变量通过，无 FAIL 行：A 同前缀共享（2 条相同 12-token 请求，block_size=4、8 块）→ 静息 free=8/8、waiting=0、running=0；B 抢占压力（3 条 20-token 请求、6 块池）→ 静息 free=6/6；C chunked-prefill 中途 abort（8-token 预算、29-token 提示）→ abort 时 cached=8/29、waiting=1，abort 后 free=8/8；D finish 后重复 abort → FINISHED/block_table=[]/cached=0 且 free=8/8（scheduler.py:79-89 幂等）；E 静息无残留 num_scheduled_tokens（[]）。另：探针首版在漏调 Sequence.set_block_size 时于 block_manager.py:227 抛 IndexError（block_table 长 1、hash_blocks 算出 end=3），这是已知的 block 几何所有权问题（tests/test_sequence_block_size_ownership.py 已覆盖），不是新缺陷。",
+ "evidence": "命令：(1) `sed -n '1,303p' mini_vllm/engine/scheduler.py`、`cat -n mini_vllm/engine/block_manager.py`、`sed -n '95,200p' mini_vllm/engine/llm_engine.py`；(2) `python /data/home/lucasbai/dsh_output/l1-131017/probe.py`（timeout 55s，实跑约 1s）→ 输出 6 行，A/B/C/D/E 均 `OK`，末行 `ALL OK`；(3) `grep -ln scheduler tests/*.py` → 21 个测试文件引用调度器，其中 test_scheduler.py / test_scheduler_add_admission.py / test_scheduler_unaccounted_step.py / test_block_manager.py / test_prefix_cache_surviving_owner.py 覆盖本轮 5 个不变量族。关键行号：单一归属 add 守卫 scheduler.py:60-76；abort 幂等 :79-89；抢占先脱队 :252-260；_requeue_unaccounted 只扫 running :230-241；postprocess finish 路径 :295-302；block ref_count 守恒 block_manager.py:182-189。",
+ "patch_sketch": "无（NO-PROPOSAL）。若下一轮要在探针基础上立案，最小骨架是给 tests/test_scheduler.py 加 6 条静息断言（free∪used 划分 / free 无重复 / free∩used 空 / ref≥0 / live==used / free==total），本轮它们全绿，因此没有可写的修法 diff。",
+ "red_first": "无法给出红：把上述 6 条断言放到 HEAD 上跑是绿的（probe.py 的 A–E 全部 OK）。红只出现在我的探针自身的接线错误上（漏调 Sequence.set_block_size → block_manager.py:227 IndexError），而那条路径已由 tests/test_sequence_block_size_ownership.py 覆盖，属已关门项。",
+ "transcribed": false
+}

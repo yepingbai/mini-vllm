@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "164541-p1",
+    "landed": {
+      "commit": "6dc580ba0",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_rejected_id_filed.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    },
+    "title": "裁决不许驳回自己没有立案的提案"
+  },
+  "base_sha": "0a1036a00967fe90eb4e4566daba33c5726c0db0",
+  "branch": "bench-dev-improved-164541-agent1",
+  "cycle": "164541",
+  "decided_at": "2026-12-24T16:46:30+08:00",
+  "filed": [
+    "164541-p1",
+    "164541-p2",
+    "164541-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "164541-p2",
+      "reason": "6 处不符中 2 处已入 PYTEST_SCOPE_GRANDFATHERED，其余属 -r2/-r5 写法，既有臂已覆盖"
+    },
+    {
+      "id": "164541-p3",
+      "reason": "既有臂（第 602-625 行）已在读 tl_approval 与提案 id 的关系"
+    }
+  ],
+  "run_id": "164541",
+  "tl_approval": "APPROVED:164541-p1",
+  "tl_signoff": "APPROVED"
+}

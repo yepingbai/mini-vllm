@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "min_tokens 保护区 × 停串（桩 tokenizer 5 臂 + AsyncLLMEngine 6 臂）：（1）floor 的分界是精确的：停串起点 0 < floor 2 时永不命中（joined='abcde'），起点恰好 2 = floor 2 时命中（joined='ab'）；min_tokens 从 2 抬到 3，同一停串就再也不裁；（2）跨边界的停串不是'晚裁'而是'永不裁'，真引擎 trunc_filled 臂最终文本里 'w5 w5' 出现两遍、reason=length；（3）窗口没填满（只能靠 max_model_len 截断构造，SamplingParams 强制 min_tokens<=max_tokens）时，finalize 走 legacy floor=0 裁停串，但流式期间 floor=len(text) 只挡检测不挡发送：trunc_unfilled 的 'w100 w96 w5 w5 w' 比最终文本 'w100 w96 ' 长 10 字符，多出来的正是停串；（4）同请求 reason 被 finalize 翻成 stop（调度器实际因 max_model_len 返回 length）；（5）窗口填满且停串起点在 floor 之后的三臂 concat==text（与 §7.237 一致）。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "min_tokens 保护区的 floor 边界与未填满窗口下的流式/最终文本一致性（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "min-tokens-floor-stop-stream"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

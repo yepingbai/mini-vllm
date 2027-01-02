@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "202024",
+ "cycle": "202024",
+ "created_at": "2026-12-23T20:21:40+08:00",
+ "branch": "bench-dev-improved-202024-agent1",
+ "proposal_id": "202024-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:202024-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the page's restated environment (it must be the environment the run recorded); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_environment_claims_are_the_probe_record_unbound`: RESULTS.md §2's restated environment (CPU model, physical/logical cores, torch/transformers/Python/kernel versions, intra-op/inter-op thread policy, model path) was read against env.json and hw.json for the first time -- 11 bindings, 0 breaks (EPYC 7K62, 16 physical / 32 logical, torch 2.15.0+cpu, transformers 5.17.0, Python 3.11.6, kernel 6.6.119-49.27.tl4, intra-op 16, inter-op 1, Qwen3-0.6B path); a probe that records no such field is left alone; scope 359 -> 360 files; 5715 + 17 = 5732; runbook sections 8.134 (arm) and 8.135 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/202024/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "9289f0f5f9a2833815c81da0ece7852857d7e499",
+ "changed_files": [
+  "benchmarks/ledger/202024.json",
+  "benchmarks/results/gates/202024/no_gate.json",
+  "benchmarks/results/gates/202024/proposals.json",
+  "benchmarks/results/gates/202024/proposals_decision.json",
+  "benchmarks/results/gates/202024/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_environment_claims.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "202024-p1",
+  "filed": [
+   "202024-p1",
+   "202024-p2",
+   "202024-p3"
+  ],
+  "record": "benchmarks/results/gates/202024/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 360,
+  "passed": 5732,
+  "failed": 0
+ }
+}

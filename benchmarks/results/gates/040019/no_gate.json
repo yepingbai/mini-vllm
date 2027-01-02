@@ -1,0 +1,72 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "ledger-has-no-b8",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "c23d1e14",
+ "baseline": null,
+ "branch": "bench-dev-improved-040019-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/results/gates/040019/no_gate.json",
+  "benchmarks/results/gates/040019/pytest.json",
+  "benchmarks/results/gates/040019/proposals_decision.json",
+  ".orchestrator/proposals/040019/proposals.json",
+  ".orchestrator/proposals/040019/agent1.json"
+ ],
+ "config": null,
+ "cycle": "040019",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_approved_perf_variable"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety round: the approved lane is a documentation record, so no gate was burned; only this artifact and the runbook edit were written",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "ledger-has-no-b8",
+  "filed": [
+   "ledger-has-no-b8",
+   "ledger-has-no-b8-w2",
+   "ledger-has-no-b8-w3",
+   "ledger-has-no-b8-w4",
+   "ledger-has-no-b8-w5",
+   "ledger-has-no-b8-w6",
+   "ledger-has-no-b8-w7",
+   "ledger-has-no-b8-w8"
+  ],
+  "record": "benchmarks/results/gates/040019/proposals_decision.json"
+ },
+ "reason": "no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.52 ledger b8 census), so the round is rejected with no gate burned",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/040019/pytest.json"
+ },
+ "timed_path_proof": "no approved lane touched mini_vllm/ or scripts/; the approved variable is a documentation record (runbook 7.52), so the timed decode path is untouched and no gate was burned",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:ledger-has-no-b8",
+ "tl_approved": true,
+ "tl_proposal_id": "ledger-has-no-b8",
+ "tl_signoff": "SIGNED:040019"
+}

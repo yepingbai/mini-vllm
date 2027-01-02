@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-022837-agent1",
+ "cycle": "022837",
+ "filed_at": "2026-12-30T02:30:00+08:00",
+ "proposals": [
+  {
+   "binds": 74,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出的 pytest.json 的 new_tests_this_cycle 列加第 586 条臂 `_a_new_tests_list_names_modules_the_tree_holds_unbound`：清单里每条都要能读出 tests/<module>.py 且该文件在树里存在；实测 25 份记录、74 条、全部点名树里有的模块、0 破；同时按 AST 重生成臂索引 585→586 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T02:30:00+08:00",
+   "filed_clock": "02:30:00",
+   "id": "022837-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "pytest.json 的 new_tests_this_cycle 每一项里的 tests/<module>.py -> 树里是否有这个文件",
+   "title": "第 586 条臂：记录说这轮加了哪些用例，就得点名树里真有的模块（022837，只读）",
+   "why": "自报新增用例点名了树里没有的模块，这一轮引用的用例就跑不起来。"
+  }
+ ],
+ "run_id": "022837"
+}

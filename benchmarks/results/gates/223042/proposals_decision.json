@@ -1,0 +1,56 @@
+{
+ "run_id": "223042",
+ "cycle": "223042",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-223042-agent1",
+ "base_sha": "21e2f755d90ff063b9a9430f43783a30a8063af7",
+ "decided_at": "22:39:10",
+ "approved": {
+  "id": "223042-lane5-finalize-no-retract",
+  "lane": "lane5",
+  "title": "detokenizer.finalize(): the stop-string cut must not retract text update() already streamed",
+  "one_variable": "`IncrementalDetokenizer.finalize()` 的 stop 截断条件加 `and index >= len(self.emitted)`：只在切点位于调用方尚未见过的文本里时才截断，已流出的 delta 不回撤；`_floor` / `_safe_prefix` / `_holdback` / `_commit` / `_emit` / `update()` 一律不动，`finished_by_stop` 随同不再被误置。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量。TL 亲验：补丁前 6 条新用例红（1 + 3 参数化 + 1 + 1）、2 条护栏绿；补丁后 8 passed。8 个 detokenizer 文件 60 passed（含两条既有 pin：test_finalize_below_min_tokens_keeps_the_legacy_truncation 与 test_prefix_stable_tokenizer_keeps_protecting_the_window），相邻 9 个文件 131 passed。engine 级实测：同一 28-token length 收尾，改动前返回 2 字符且 finish='stop'，改动后 102 字符且 finish='length'（回撤 100 字符 → 0）。对门禁逐位 no-op：门禁 SamplingParams 不带 stop，整个 `if self.stop` 块不执行，且 finalize 只在 generate() 里被调用，门禁计时走 step()。",
+  "approval_conditions": [
+   "exactly one condition changes: `if index >= 0:` -> `if index >= 0 and index >= len(self.emitted):` at detokenizer.py:272 — no change to _floor, _safe_prefix, _holdback, _commit or update()",
+   "a stop cut may only shorten text the caller has NOT already received: the delta stream stays a prefix of the final text (`\"\".join(deltas) == detok.emitted`)",
+   "RED first: the new test must fail on the unpatched detokenizer.py before the condition is touched",
+   "both existing pins stay green: test_detokenizer_min_tokens_stop_string.py:112 (finalize keeps 'w3') and :217 (update emits the stop prefix 'w3 w')",
+   "no change to any timed path: bench_gate.py's SamplingParams carries no stop strings, so the whole `if self.stop` block is not executed on the gate host",
+   "if any detokenizer pin outside the two named above turns red, the approval is withdrawn rather than the pin rewritten"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "22:35:16",
+  "lane2": "22:34:44",
+  "lane3": "22:34:51",
+  "lane4": "22:34:48",
+  "lane5": "22:37:34",
+  "lane6": "22:35:41",
+  "lane7": "22:35:48",
+  "lane8": "22:36:24"
+ },
+ "late_filed": [],
+ "verdicts": {
+  "lane1": "deferred (7-point patch across _sdpa/_naive_decode/forward + a test spy signature; lane5 is a one-condition change and today's default is already bit-exact, so this buys nothing measurable — goes back on the queue)",
+  "lane2": "deferred (pure test file; the only stale-panel path is a same-storage dtype reinterpretation this fp32-only engine never performs)",
+  "lane3": "deferred (needs an affinity/cgroup rewrite in platform.py plus two unrelated findings; too wide for a 5-minute round)",
+  "lane4": "no proposal (explicitly declined: all three caller/callee contracts are guarded or unreachable)",
+  "lane5": "approved",
+  "lane6": "deferred (real bare StopIteration, but graph_bs is never taken on the gate host because bench_gate.py forces enforce_eager=True; lane5 is a silent wrong output on a shipped API)",
+  "lane7": "deferred (adds a claim to every pytest.json; 1090/1103 archived files carry none, so the round would need an archive-wide decision — goes to §K)",
+  "lane8": "no proposal (explicitly declined: §7.327 verified, tl_signoff has zero readers, projection crosscheck 0 drift)"
+ },
+ "census": {
+  "proposals_filed": 8,
+  "approved": 1,
+  "deferred": 5,
+  "declined": 2,
+  "mini_vllm_files_changed": 1,
+  "conditions_changed": 1,
+  "tests_added": 8,
+  "retracted_chars_before": 100,
+  "retracted_chars_after": 0
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "approved": {
+  "id": "211301-p1",
+  "title": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（只读）"
+ },
+ "approved_proposal": "211301-p1",
+ "base_sha": "eab4e0428f6e785909dbab10d9f2f190afb72fce",
+ "branch": "bench-dev-improved-211301-agent1",
+ "cycle": "211301",
+ "decided_at": "2026-12-29T21:15:45+08:00",
+ "filed": [
+  "211301-p1",
+  "211301-p2",
+  "211301-p3",
+  "211301-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "211301-p2",
+   "reason": "1060 份 0 重复，但同一文件里的 id 唯一已经有臂读着，重复"
+  },
+  {
+   "id": "211301-p3",
+   "reason": "494 份 0 例外，但 run_id 对目录名已经有臂读着，重复"
+  },
+  {
+   "id": "211301-p4",
+   "reason": "223 份是裸列表，‘都是对象’在它们身上不成立"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

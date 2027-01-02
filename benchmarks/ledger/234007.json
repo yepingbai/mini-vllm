@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "234007",
+  "created_at": "2026-12-07T23:41:48+0800",
+  "branch": "bench-dev-improved-234007-agent1",
+  "proposal_id": "rounds-field-is-per-round-evidence-not-a-count",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:rounds-field-is-per-round-evidence-not-a-count",
+  "tl_signoff": "SIGNED:rounds-field-is-per-round-evidence-not-a-count",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: the ledger's rounds field is a per-round evidence list of exactly four ratio dicts, not a round count, and the row-level perf_index is not any aggregate of it - 855 rows hold 691 null and 60 four-element lists sharing one 8-key signature, per-round perf_index reproduces cbrt(decode_b1*decode_b8*prefill_512) in 60 of 60 rows, yet the row value equals the median, the mean and the geometric mean of those four values in 0 of 60 each and lies outside their [min,max] in 5 rows (123009 records 1.0043 above its own maximum 0.9994 and is still rejected), because per-round ratios read the 2*reps tail of each round while the row pools every round. Counted over all ledger rows, with the round arithmetic reproduced to 1e-12.",
+  "notes": "docs-only variable; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/234007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

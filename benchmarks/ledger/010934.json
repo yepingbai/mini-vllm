@@ -1,0 +1,51 @@
+{
+ "schema_version": 1,
+ "run_id": "010934",
+ "created_at": "2026-12-17T01:18:59+0800",
+ "branch": "bench-dev-improved-010934-agent1",
+ "proposal_id": "010934-p7",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:010934-p7",
+ "tl_signoff": "REJECTED",
+ "decision": "timeout",
+ "reason": "no_gate: the approved variable (010934-p7) replaces A221's 0.3-cycle tolerance on perf_trend.svg with a 0.1 px budget; A221 is WARN-only and sits on no timing path, so perf_index is 1.0 by construction and no gate was applicable. All seven perf/methodology lanes self-priced below the 1.03 bar. The round is recorded as timeout because the eight lanes filed after the T+6min construction box.",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/010934/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "construction_timeout: the eight read-only lanes filed their proposals between about T+7min and T+8min, and the construction commit landed at about T+10min, i.e. after the T+6min construction box the prompt sets in step 7, so the round is recorded as a timeout rather than as a construction that ran inside its budget; no gate was burned and nothing was merged"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

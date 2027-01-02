@@ -1,0 +1,9 @@
+{
+  "summary": "1310 passed, 1 warning",
+  "passed": 1310,
+  "failed": 0,
+  "elapsed_s": 50.39,
+  "command": "python -m pytest -q",
+  "run_id": "160004",
+  "note": "full suite green on branch bench-dev-improved-160004-agent1 with collect_seed() raising on a present-but-unusable manifest and the rewritten plus new tests in tests/test_live_dashboard.py; 1309 baseline + 1 new test, no engine file touched"
+}

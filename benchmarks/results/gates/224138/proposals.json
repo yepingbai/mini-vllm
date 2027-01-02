@@ -1,0 +1,42 @@
+{
+  "run_id": "224138",
+  "round": "a ledger row could file a gated round as a tooling round",
+  "proposals": [
+    {
+      "id": "row-kind-names-artifact-kind",
+      "kind": "construction",
+      "title": "a ledger row must file the round as its artifact kind",
+      "claim": "the row is what dashboards and reports read and the artifact is what the gate reader reads; both say whether the round ran the gate and nothing compared them. Measured: 1272 rounds state one of the two roles on the row side beside an artifact of that shape, and every row names its artifact's kind.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_kind_agreement.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "row-kind-names-a-present-artifact",
+      "kind": "construction",
+      "title": "require the row's kind to name an artifact that exists in its directory",
+      "claim": "A row should point at a file the round left behind.",
+      "status": "rejected",
+      "reason": "measured 1337 rows state a kind and 65 name gate_comparison, a vocabulary whose rounds filed comparison.json/accuracy.json/raw.json instead -- so the rule would red 65 older rounds for a file naming convention that no longer exists."
+    },
+    {
+      "id": "decision-word-agreement",
+      "kind": "construction",
+      "title": "hold the row's decision word to the artifact's",
+      "claim": "Both files state whether the round was accepted.",
+      "status": "rejected",
+      "reason": "measured 1325 pairs state both words and 54 disagree: the artifact says rejected while the row says timeout or inconclusive (001801, 003052, 010934, ...), because the row records how the round ended while the artifact records the merge verdict."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

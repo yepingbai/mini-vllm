@@ -1,0 +1,28 @@
+{
+ "run_id": "133248",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-round-records-133248",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_records.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "collected-total-matches-predicted",
+   "why": "15 dirs collect four fewer tests than predicted, so the relation is red on the archive"
+  },
+  {
+   "id": "proposals-base-sha-matches-row",
+   "why": "both values come from the same guard payload, so the arm compares one input with itself"
+  },
+  {
+   "id": "gate-scope-has-no-duplicates",
+   "why": "clean on the 5 dirs that carry a files list, and a duplicate would not move any recorded count"
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "run_id": "195856",
+ "cycle": "195856",
+ "branch": "bench-dev-improved-195856-agent1",
+ "filed_at": "2026-12-23T20:01:32+08:00",
+ "proposals": [
+  {
+   "id": "195856-p1",
+   "lane": "tooling",
+   "title": "页面说「最优是 16 线程」，那它必须真是那张线程扫描表的最优",
+   "relation": "the page's stated best thread count and throughput per batch -> argmax of the same page's thread-scan tok/s column for that batch",
+   "measured": {
+    "binds": 4,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T20:01:32+08:00"
+  },
+  {
+   "id": "195856-p2",
+   "lane": "tooling",
+   "title": "RESULTS.md §3 的 roofline 上界必须能由读带宽与每步字节数重算",
+   "relation": "stated single-stream upper bound -> 68.1 GB/s / 2.42 GB per step",
+   "measured": {
+    "binds": 3,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T20:01:32+08:00"
+  },
+  {
+   "id": "195856-p3",
+   "lane": "tooling",
+   "title": "figs/s3_prompt.svg 的折线必须重画 summary.csv 里 S3 那一列",
+   "relation": "plotted vertex -> TTFT p50 == summary.csv S3 row",
+   "measured": {
+    "binds": 9,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T20:01:32+08:00"
+  }
+ ]
+}

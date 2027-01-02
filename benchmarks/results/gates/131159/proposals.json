@@ -1,0 +1,32 @@
+{
+ "run_id": "131159",
+ "agent": "agent1",
+ "base_sha": "7a1b5123d2bedffdcfb8853f3dbfb3987db5e87e",
+ "proposals": [
+  {
+   "id": "131159-reader-gate-accuracy",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the accuracy a gate carries must be the one its own artifact recorded",
+   "why": "every later copy of a round's accuracy is checked against another copy, but the two copies inside the gate's own directory are never compared, so an embedded block can report a different verdict from the run that wrote accuracy.json",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_accuracy_is_the_artifact_it_carries.py"
+   ]
+  },
+  {
+   "id": "131159-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "prefill attention chunk reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "131159-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate repetition accounting",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "run_id": "025224",
+ "cycle": "025224",
+ "branch": "bench-dev-improved-025224-agent1",
+ "filed_at": "2026-12-24T02:55:07+08:00",
+ "proposals": [
+  {
+   "id": "025224-p1",
+   "lane": "release",
+   "title": "关闭表的行号必须 1..N 不留空号，正文才能按行号引用",
+   "relation": "docs/CLOSED_DOORS.md 的编号行首格 -> 1..N 连续",
+   "measured": {
+    "binds": 16,
+    "breaks": 0,
+    "rows": 16
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T02:55:07+08:00"
+  },
+  {
+   "id": "025224-p2",
+   "lane": "methodology",
+   "title": "runbook 各节引的轮次号必须随节号递增",
+   "relation": "## M.N 标题里的第一个 6 位轮次 id -> 文件顺序单调不减",
+   "measured": {
+    "binds": 575,
+    "breaks": 5,
+    "detail": "7.592 引 000424、7.718 引 000708、7.892 引 000230、8.040 引 001629、8.152 引 000137 都早于上一节引的轮次"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T02:55:07+08:00"
+  },
+  {
+   "id": "025224-p3",
+   "lane": "release",
+   "title": "timeout 行的 proposal_id 必须为空",
+   "relation": "ledger proposal_id 为空 <-> decision == timeout",
+   "measured": {
+    "binds": 1730,
+    "breaks": 79,
+    "detail": "79 行里这份等价关系不成立：有 timeout 行不空，也有 rejected 行空"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T02:55:07+08:00"
+  }
+ ]
+}

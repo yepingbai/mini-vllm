@@ -1,0 +1,32 @@
+{
+ "run_id": "192723",
+ "agent": "agent1",
+ "base_sha": "13947be831335cef9167f5172aa5b61b1d036f00",
+ "proposals": [
+  {
+   "id": "192723-reader-gate-row-duration",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the duration a ledger row files must be the duration its gate recorded",
+   "why": "comparison.json states duration_s and the row files gate_duration_s for the same round, and no arm compares the two, so the accounting can report a duration its gate never claimed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_duration_is_the_rows_duration.py"
+   ]
+  },
+  {
+   "id": "192723-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "192723-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+  "cycle": "174001-r4",
+  "command": "python -m pytest -q $(cat /tmp/scope174001.txt)",
+  "passed": 622,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 609,
+  "raw": "622 passed",
+  "new_tests_count": 13,
+  "new_tests": [
+    "tests/test_check_release_state_artifact_identifier.py"
+  ],
+  "scope_note": "173001-r4's 45-file scope plus tests/test_check_release_state_artifact_identifier.py (46 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
+  "baseline_note": "622 - 13 new cases = 609, which is 173001-r4's post-publish 609; no case was deleted or skipped.",
+  "published": {
+    "final_head": "229f727bea541eedf80a5b00cbcb9a09a289b078",
+    "final_tree": "44633ee01597f8c0bdfd4acc49d6d3322f65e066",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-174001-r4-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

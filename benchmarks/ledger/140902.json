@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-140902-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T14:28:27+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/140902/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：14:09:02 取锁，14:12:52 就把施工提交 `c74dc7562` 落下（盒 14:15:02 内），然后才跑套件。臂读放置 run 的 `placement_changes_at` 是否正好等于移动数为正的探针编号集合：实测 2 个 run 同时带这两样、2 个都正好列全（20 条探针里 14 条、12 条探针里 10 条）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号已在臂 610-621 里读着，十三句话不同。这是第 622 条臂 `_a_placement_run_lists_exactly_the_probes_that_moved_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（621→622 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 657 文件 10302 用例（上一轮 656/10285 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "140902-p1",
+ "proposals_record": "benchmarks/results/gates/140902/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement run files placement_changes_at, the probe numbers at which the arrangement changed, and each probe files n_threads_moved_since_last, the threads it moved since the probe before it; a listed probe that moved nothing states a change nobody made, and a probe that moved threads while the run does not list it states a change the run does not admit. The round lands arm 622, _a_placement_run_lists_exactly_the_probes_that_moved_unbound, measured on the archive: 2 runs file both and both list exactly the probes that moved (14 of 20 probes, 10 of 12), 0 breaks, no grandfather set. Arms 610-621 read the same records' cpus against the placement, thread counts, thread sets, movement counts, pin state, t_s order, probe numbering, the cpu list's shape, the cpu-vs-thread bound and the decode rate's sign; this one matches the run's change list against the movement each probe reports, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "140902",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 043cba634 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:140902-p1",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,78 @@
+{
+ "cycle": "112534",
+ "tl_approval": "APPROVED:m1spec",
+ "approved": {
+  "id": "m1spec",
+  "what": "the report readers treat a malformed ledger row field as absent instead of fatal",
+  "files": [
+   "benchmarks/make_dashboard.py",
+   "benchmarks/make_trend.py",
+   "tests/test_bench_report_row_shape.py"
+  ]
+ },
+ "approval": "APPROVED:m1spec -- one proposal, one variable: the report readers treat a malformed ledger row field as absent instead of fatal",
+ "approved_scope": [
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "tests/test_bench_report_row_shape.py"
+ ],
+ "approval_reason": "m1spec reduced the defect to one guarded read at the chokepoint. make_dashboard.py:185 is the only `metrics` read in benchmarks/ and load_cycles is the single loader behind the board, dashboard.json, PERF_TREND.md (make_trend.py:45) and prelease_publish's rebuild-and-compare (:365, :1334), so one line covers four writers that all fail at publish time -- after the gate has been spent, which is exactly the wrong moment to discover a crash. m3risk measured the failure mode end to end: fail-loud with zero partial files everywhere, so the cost is not corruption but a publish that cannot be rebuilt. m3risk and m4alt independently proved byte-neutrality over the real 1369-row archive (five generated files sha256-identical; dashboard.json differs only in git.head_sha/git.branch/generated_at between any two runs). m4alt ruled that the second hunk belongs to the same variable rather than becoming a second one -- both hunks state the same rule over the same class of hand-authorable field, using the idiom check_evidence already applies to both fields -- and that C/D/E (accuracy, candidate/baseline, gates) must stay out so the patch remains one rule instead of a census sweep. m1spec also caught the depth trap that would have made the fix look verified while leaving a hole: `metrics: []` is falsy and never reproduced the crash, and `{\"decode_b1\": \"skipped\"}` is a dict so the outer guard passes while :186 still raises -- both are now in the patch and in the test matrix. m2test pinned the test convention (import + tmp ledger dir; monkeypatch LEDGER and line_chart with out_dir for the trend side) and proved red on a pristine 760b0d77 tree.",
+ "rejected": [
+  {
+   "id": "m4alt/C non-dict accuracy",
+   "why": "same class but archive-clean (1335 dict / 33 absent / 1 null) and lower visibility; adding it would make the patch a sweep rather than one rule"
+  },
+  {
+   "id": "m4alt/D non-dict candidate/baseline",
+   "why": "four call sites in the same function; would stop being one variable"
+  },
+  {
+   "id": "m4alt/E gate_registry non-dict gates",
+   "why": "gate_registry already tolerates a bad metrics by design (metrics:'invalid'); a bad `gates` only reaches GATE_REGISTRY.md, not the publish path"
+  },
+  {
+   "id": "check_evidence.py:3056 absent cycles key",
+   "why": "struck as a false positive: already guarded at check_evidence.py:3019-3025, so there was never anything to fix"
+  },
+  {
+   "id": "any gate",
+   "why": "no perf claim, no engine file touched: both edited modules are derived-report writers that no gate path imports or shells out to"
+  }
+ ],
+ "changed_files": [
+  "benchmarks/ledger/112534.json",
+  "benchmarks/results/gates/112534/no_gate.json",
+  "benchmarks/results/gates/112534/proposals.json",
+  "benchmarks/results/gates/112534/proposals_decision.json",
+  "benchmarks/results/gates/112534/pytest.json",
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_bench_report_row_shape.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 760b0d77 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing",
+  "GATE_TIMED_ROOTS at check_evidence.py:24962-24963 is (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden); benchmarks/make_dashboard.py and benchmarks/make_trend.py are not entries",
+  "no gate path reaches either module: run_gate.py imports only stdlib and shells out only to benchmarks/check_accuracy.py; bench_gate.py mentions make_trend.py in a docstring at :13 and does not import it; the only callers are prelease_publish.py:365 and :1824"
+ ],
+ "one_variable": "the derived-report readers treat a ledger field whose shape is not the expected one as absent instead of dereferencing it; no threshold, no golden file, no thread count, no benchmark load",
+ "note": "Four read-only lanes, one APPROVED (m1spec), built and committed inside the construction box at f6dc7488. No gate owed and none spent.",
+ "carried": [
+  {
+   "id": "make-dashboard-accuracy-candidate-shapes",
+   "what": "make_dashboard.py:226/:240-242 and make_trend.py:209-210 (non-dict accuracy), make_dashboard.py:259-265 (non-dict candidate/baseline), scripts/gate_registry.py:174 (non-dict gates)",
+   "why_carried": "same class as this round's fix, verified archive-clean, deferred so the patch stayed one rule",
+   "blocker": "none technical; each is a one-line guard",
+   "next": "one round with the same shape as this one, taking accuracy+candidate/baseline together as one rule"
+  },
+  {
+   "id": "record-ledger-shape-validation",
+   "what": "record_ledger.py:544-551 load_comparison refuses only an unreadable file or a non-object top level, so a comparison with a wrong-typed metrics is written verbatim",
+   "why_carried": "this round deliberately guarded the readers, not the writer; validating at the writer would have been a second variable",
+   "blocker": "needs its own round (it changes what a cycle is allowed to record)",
+   "next": "refuse a non-dict metrics/created_at at load_comparison, with a red-first test that a hand-made comparison is rejected rather than copied"
+  }
+ ],
+ "overrun": "construction commit landed at 11:38 against a T+6 box that closed at 11:31:34 -- see the runbook section; cause and correction recorded there"
+}

@@ -1,0 +1,44 @@
+{
+ "cycle": "060005",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-060005-agent1",
+ "base_sha": "9423c8e",
+ "approved_proposal": "gemm-linear",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.06,
+ "b8_basis": "unchanged; not re-measured。本轮无候选代码（施工尝试已按规则 7 还原），未跑门禁。",
+ "one_variable": "_panel_plan 面板数随 rows 变化（大权重 rows==1 -> 8 面板，rows>1 -> 4 面板）。已实现并验证逐元素相等，但 5 处实现 pin 测试需随契约更新，无法在 T+6min 前收敛，按规则 7 回退，补丁留档。",
+ "changed_files": [
+  "benchmarks/results/gates/060005/no_gate.json",
+  "benchmarks/results/gates/060005/out_view_and_head_panels.json",
+  "benchmarks/results/gates/060005/outview.py",
+  "benchmarks/results/gates/060005/head_m8.py",
+  "benchmarks/results/gates/060005/head_panels_rows.patch",
+  "benchmarks/results/gates/060005/pytest.json",
+  "benchmarks/ledger/060005.json",
+  ".orchestrator/proposals/060005/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 47.30s",
+  "artifact": "benchmarks/results/gates/060005/pytest.json",
+  "note": "干净树（源文件已还原）全绿；施工态的另一次全量跑为 5 failed / 1290 passed，失败全部是 pin 旧面板数的实现测试，已记入 out_view_and_head_panels.json。"
+ },
+ "timed_path_proof": [
+  "git diff --stat 9423c8e -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: benchmarks/results/gates/060005/ contains no comparison*.json",
+  "mini_vllm 先被改、再 git checkout 还原；git status --short 只剩 060005 产物目录"
+ ],
+ "reason": "055007 定的下一变量（bmm 用 out= 视图直写目标布局）本轮用微基准直接否掉：四个形状 x M=1/8 全部 bit-identical（equal=True, maxdiff=0），但一致更慢——M=8 慢 73-82%（[6144,1024] 0.533->0.923 ms、[1024,2048] 0.176->0.320 ms），M=1 约 -2%，因为非连续输出视图让 bmm 离开 BLAS 的连续输出快路径。同批微基准反过来找到真杠杆：622 MB [151936,1024] 头在 8 线程下 M=1 最优是 8 面板（plain 35.47 / panel4 13.79 / panel8 10.88 / panel16 11.07 ms），M=8 最优仍是 4 面板（55.17 / 19.16 / 34.09 / 33.07），而现在 _panel_plan 只看元素数、与 rows 无关，b1 的 head 也用 4 面板，等于每步白丢约 2.9 ms（约 57-60 ms 步长的 5%）。06:01 起施工该单变量：_panel_plan 增加 rows 参数，大权重 rows<=1 用 8 面板、rows>1 用 4，缓存键加 rows；本机四个形状 x rows=1/2/8 与 F.linear 全部逐元素相等。但 5 处实现 pin 测试把“大权重=4 面板”写死，需要随契约一起改，加全量 pytest 重跑无法在 T+6min（06:06:05）前可靠收敛，于是按规则 7 在 06:03:49 停手：diff 存为 benchmarks/results/gates/060005/head_panels_rows.patch，git checkout 还原源文件，工作树干净，不跑门禁、不合并、不分配版本（最新仍是 v011）。main 未触碰。",
+ "correctness_evidence": {
+  "bite": "一个 restructure 假设被自己的微基准推翻：'去掉一份输出复制' 在本形状上代价更大（-73~-82%），因为没有量目标布局的开销。",
+  "before_after": "before: 'b8 的 linear 时间被转置后 reshape 的整份输出复制撑大，改成 out= 视图可省。' after: '复制不是成本，stride 才是——同一批微基准反而暴露 b1 的 head 面板数选错，值 2.9 ms/步。'"
+ },
+ "next_variable": "head 面板随 rows 变化（补丁已存档，下一轮只剩改 5 处 pin + 门禁）。",
+ "extra": "规则 7 记录为 timeout；无 --no-ff 合并；无新版本。"
+}

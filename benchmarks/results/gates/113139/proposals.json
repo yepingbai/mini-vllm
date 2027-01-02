@@ -1,0 +1,47 @@
+{
+  "run_id": "113139",
+  "cycle": "113139",
+  "branch": "bench-dev-improved-113139-agent1",
+  "filed_at": "2026-12-23T11:33:56+08:00",
+  "proposals": [
+    {
+      "id": "113139-p1",
+      "lane": "correctness",
+      "title": "raw 记录写的配置必须是它文件名里编码的那次运行",
+      "relation": "raw.summary[field] == field encoded in the jsonl filename",
+      "measured": {
+        "binds": 160,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T11:33:56+08:00"
+    },
+    {
+      "id": "113139-p2",
+      "lane": "correctness",
+      "title": "提案 id 必须以它所在轮次的 id 开头",
+      "relation": "proposal.id.startswith(gate_dir_name)",
+      "measured": {
+        "binds": 3224,
+        "breaks": 2308
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T11:33:56+08:00"
+    },
+    {
+      "id": "113139-p3",
+      "lane": "tooling",
+      "title": "账本行的 perf_index 必须是它四轮 perf_index 的中位数",
+      "relation": "row.perf_index == median(round.perf_index)",
+      "measured": {
+        "binds": 65,
+        "breaks": 65
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T11:33:56+08:00"
+    }
+  ]
+}

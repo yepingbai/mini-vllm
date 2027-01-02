@@ -1,0 +1,115 @@
+{
+  "cycle": "100015",
+  "run_id": "100015",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-100015-agent1",
+  "base_sha": "3fc1a023b6933e17b7e1e06a7b1618c25fd706a7",
+  "approved_proposal": "p-100015-lane-f",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+  "one_variable": "WHAT the accuracy certificate builds, not what it judges. benchmarks/check_accuracy.py's engine configuration becomes one explicit engine_config dict carrying the same nine keys bench_gate.py:219-230 passes to the timed server, with enable_prefix_caching pinned to the literal False instead of inherited from mini_vllm/config.py:47; the accuracy payload records that dict verbatim; and a model-free test compares the two builders key by key, pins the literal False, and pins scripts/run_gate.py's --no-prefix-cache to the timed server. No threshold, case, golden token id, sampler or timed server moves, and the 12/12 verdict is unchanged (measured: cache on, cache off and golden agree token for token).",
+  "reason": "No perf lane constructed a single variable above the 1.03 bar (A-E all closed by measurement, five independent ceilings between 1.0000005 and 1.054 with only the correctness-breaking one above the bar). The round landed the accuracy-engine parity defect instead: the 12/12 certificate was earned on an engine configuration the perf gate never times, and the archive had no key that could reveal it. Rejected as a matter of kind (no_gate: nothing measured, perf_index 1.0 means NOT MEASURED), not as a failed experiment.",
+  "changed_files": [
+    "benchmarks/check_accuracy.py",
+    "benchmarks/ledger/100015.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/100015/no_gate.json",
+    "benchmarks/results/gates/100015/proposals.json",
+    "benchmarks/results/gates/100015/proposals_decision.json",
+    "benchmarks/results/gates/100015/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "tests/test_accuracy_engine_config_parity.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat 3fc1a023 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The authored change is benchmarks/check_accuracy.py (one engine_config dict + the payload key that records it), tests/test_accuracy_engine_config_parity.py (new, 5 tests, no model), docs/CYCLE_RUNBOOK.md (the §7.392.F erratum and §7.393) and this run's artifacts.",
+    "benchmarks/check_accuracy.py builds an engine and compares token ids; it times no case and no benchmark process imports it. Its cost cannot appear in any case's step time.",
+    "No gate was run and no microbenchmark or subagent overlapped the test suite."
+  ],
+  "defect_provenance": [
+    "The gap was exactly one key: benchmarks/check_accuracy.py:102-113 built LLMEngine(str(model), device='cpu', dtype='float32', max_model_len=2048, max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True) -- the same eight values benchmarks/bench_gate.py:219-230 passes -- and omitted enable_prefix_caching, so it inherited mini_vllm/config.py:47's `enable_prefix_caching: bool = True`.",
+    "The timed side was already pinned: scripts/run_gate.py:475 appends --no-prefix-cache to the BenchServer command, benchmarks/bench_gate.py:229 turns it into enable_prefix_caching=not ARGS.no_prefix_cache, and the comparison writes the literal \"prefix_cache\": False (:619).",
+    "The two configurations are not equivalent in code: with caching off, block_manager.can_allocate early-returns 0/-1 (:143) and hash_blocks returns immediately (:219).",
+    "The mismatch was invisible to the archive: the accuracy payload (benchmarks/check_accuracy.py:163-181) carried repo/git hashes, model and golden sha256, mode, exact/total, token_agreement and cases -- and no engine section. scripts/check_evidence.py mentions neither engine_config nor enable_prefix_caching in any of its twelve accuracy arms.",
+    "Erratum recorded this round: §7.392 deferred this fix on the ground that benchmarks/check_accuracy.py is in scripts/land_verified.py's TIMED_FILES (G3-N). Neither the file nor the symbol exists in this checkout (git ls-files empty; git log --all -- scripts/land_verified.py empty). The only on-disk TIMED tuple is benchmarks/results/gates/075006/nonperf_landing_inventory.py:17 = mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py -- check_accuracy.py is not in it, and the chosen repair does not touch the other three."
+  ],
+  "correctness_evidence": {
+    "bite": "The certificate and the timed run can now be shown to describe the same engine from the archive alone. Measured on the real model with the patched script: `python benchmarks/check_accuracy.py --repo . --model /data/home/lucasbai/models/Qwen3-0.6B --golden benchmarks/golden/golden.json --no-prefix-cache --out /tmp/acc_pre_100015.json` printed PASS exact=12/12 token_agreement=1.0000 and wrote engine_config {device: cpu, dtype: float32, enable_prefix_caching: false, enforce_eager: true, kvcache_block_size: 32, max_model_len: 2048, max_num_batched_tokens: 2048, max_num_seqs: 16, num_kvcache_blocks: 256}. Before the change the identical run printed the same 12/12 but the payload had no engine section at all, so a reader could not tell which engine earned it.",
+    "before_after": "Before: the accuracy engine was cache-ON (inherited default) while every timed case was cache-OFF, and the payload recorded nothing about the engine -- a candidate that only broke on the cache-disabled path could bank a fast perf_index next to a green 12/12 earned elsewhere. After: the accuracy engine is cache-OFF as a literal, the nine keys match the timed server key for key, and the payload carries the configuration it measured. The verdict itself is unchanged: 12/12 exact, token_agreement 1.0, identical token ids with caching on and off.",
+    "positive_control": "On the unmodified tree the same command also prints PASS 12/12 (the defect was coverage, not a wrong verdict), and `python scripts/check_evidence.py` on this tree still prints `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521` and `RESULT: PASS`, so the new payload key breaks no accuracy arm.",
+    "red_first": "Measured, not assumed: `git stash push -- benchmarks/check_accuracy.py` (leaving the new test file) makes `python -m pytest tests/test_accuracy_engine_config_parity.py -q` read `4 failed, 1 passed in 0.20s` -- test_accuracy_engine_names_every_timed_key, test_shared_literal_values_agree, test_prefix_cache_is_off_on_both_sides and test_accuracy_payload_records_the_engine_it_built all red because there is no engine_config dict and no payload key. On the patched tree the same file reads `5 passed in 0.24s`.",
+    "red_control": "The four red tests are independent witnesses: the key-set test fails on the missing dict, the literal-value test on the missing device/dtype/... keys, the prefix-cache test on both the missing literal and the absent run_gate pin, and the payload test on the absent engine_config key. The fifth test (the argparse smoke) passes on both trees by design -- it only proves the edited script still builds its parser."
+  },
+  "test_suite": {
+    "result": "4988 passed, 1 xfailed, 1 warning in 1245.15s",
+    "failed": 0,
+    "errors": 0,
+    "command": "python3 -m pytest -q",
+    "duration_s": 1245.15,
+    "artifact": "benchmarks/results/gates/100015/pytest.json",
+    "note": "full suite on branch bench-dev-improved-100015-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the six regenerated projections, then the doc quartet). 4988 = 4983 baseline + the 5 new model-free parity tests; the 1 xfail is pre-existing.",
+    "doc_tests_rerun": "89 passed in 176.08s (tests/test_check_evidence.py, _doc_links.py, _document_references.py, _markdown_table.py), rerun after the ledger row, the artifacts and the six regenerated projections were in the tree"
+  },
+  "proposals": {
+    "approved": "p-100015-lane-f",
+    "filed": [
+      "p-100015-lane-a",
+      "p-100015-lane-b",
+      "p-100015-lane-c",
+      "p-100015-lane-d",
+      "p-100015-lane-e",
+      "p-100015-lane-f",
+      "p-100015-lane-g",
+      "p-100015-lane-h"
+    ],
+    "record": "benchmarks/results/gates/100015/proposals_decision.json"
+  },
+  "deferred_findings": [
+    {
+      "lane": "G",
+      "finding": "A33 check_dashboard_chain (scripts/check_evidence.py:3855) declares A33-dashboard-chain-unreadable and emits it nowhere: its two read-nothing branches (:3892-3894 json OSError/ValueError, :3895-3898 cycles not a list or empty) only bump chain_counts[4] and return. On the real archive the arm reports counts [1,1222,3667,3667,0] with findings 0; on a copy of the real dashboard.json truncated to 40000 bytes it reports [0,0,0,0,1], findings 0, and the printed line `0 board(s) considered, 0 row(s), 0 value(s) ... 1 unreadable` -- byte-identical to a checkout that never published. tests/test_check_evidence_dashboard_chain.py:109 pins the fail-open for the empty-cycles case. NEXT ROUND'S FIRST ENTRY: three hunks, one flipped test, two new tests."
+    },
+    {
+      "lane": "G",
+      "finding": "The family count is now stable at 13 real arms by AST over scripts/check_evidence.py: A24, A25, A27-A35, A38, A39 (two more docstring tokens are prose: A123 illustrative in check_id_citation, A156-era in check_provenance_identity). The meta-audit still compares only the arm prefix (`emitted.add(tag.value.split('-')[0])`, :22213 against the leading-token regex at :22195), so A266 stays [304,305,304,0] while a full-id comparison names 22 unemitted declarations."
+    },
+    {
+      "lane": "H",
+      "finding": "Publish push is not retried after a failure: `changed` is captured at scripts/prelease_publish.py:1781, the published stamp is written at :1652-1662, and the push lives only inside the else of `if not changed:` at :1836-1845. A failing push raises SystemExit from run() (:128-132) after the local commit; retrying --commit --push on the same run id sees a clean tree, prints `nothing to commit`, never pushes, and exits 0 (reproduced out-of-repo with /tmp/repro_push.py: run 2 rc=0 with add/commit/push = []). Only check_release_state's ahead_by would reveal it."
+    },
+    {
+      "lane": "H",
+      "finding": "A317's `regenerated_artifacts_by_publish` exclusion is vacuous for a freshly published row: A317 anchors on the commit that last touched the ledger file (the cycle branch tip) rather than the record's published.final_head (its child merge) or the publish commit (grandchild), and no_gate.json carries no regenerated_artifacts_by_publish key at all. For 082950 the diff therefore contains the 9 regenerated projections and the arm reports them -- expected for a row that genuinely under-declared its changed_files, not an A317 computation bug."
+    },
+    {
+      "lane": "B",
+      "finding": "Prefill's attention block is 11.8-12.6% of prefill_512 and already at ~274 GFLOPS on 8 threads; the only constructive prefill lever left would have to come from the 72% linear stack, which lane C measured at 87-89% of the fp32 FMA roof. Both halves of prefill are now closed by measurement, not by inference."
+    },
+    {
+      "lane": "D",
+      "finding": "The KV-pool first-touch bill is real but small and structural: 224 KiB/token faulted lazily from torch.empty (model_runner.py:271) every round, 61 ms of prefill_512 and 17 ms of b8 at the measured 2.115 us/fault. Pre-filling the pool at construction (kv_cache.fill_()) removes the in-region faults but costs 1.35 GB RSS and a 0.5-1 s startup; at 61 ms of 1313 ms it is index <=1.017, so it cannot clear the bar on its own."
+    },
+    {
+      "lane": "E",
+      "finding": "The prefill KV store's ascending-run slice copy (attention.py:61-78) is the only new removable item in the sampler/host lane: 4.6 ms of a 852.4 ms TTFT = 0.54%, index contribution ~1.0018. Pairing it with the 1.0004 host path and the 1.0000005 harness ceiling still leaves the lane under the MDE."
+    },
+    {
+      "lane": "A",
+      "finding": "The b8 step loop's entire Python surface is 330 us/step (plan_kv_mirror 31, prepare_decode 150, prepare_sample/seeds/bans 86, schedule/postprocess 63) = 0.33% of a 100.7 ms step; 140/140 layer-steps already take the batched mirrored path. The lane reopens only for a shape that binds a scheduler decision point, which the three frozen gate cases do not."
+    }
+  ],
+  "main_touched": false,
+  "failure_reasons": []
+}

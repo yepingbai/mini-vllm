@@ -1,0 +1,36 @@
+{
+ "id": "112847-c2",
+ "lane": 2,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The brief's b8 attention+KV figure (18.17 ms of 128.2 ms: gather 12.83 + store 5.33 + SDPA 5.11) is stale: the dense mirror landed in gate 172002, so the gather half is already gone and only the two irreducible halves remain. Re-measured in situ at the frozen gate geometry, b8 spends 5.36-5.50 ms/step on store_kvcache (5.1%) and 8.06-8.13 ms/step on decode SDPA (7.5%), with 0 _gather_cached and 0 _cache_view calls in 420/420 layer-calls (15 decode steps x 28 layers). What is left for a bit-exact lever is the mirror layout, worth 0.65-0.95 ms/step.",
+ "single_variable": "The b8 decode-step KV read/write path only: mirror tensor layout, the mirror append, and the paged scatter. Model (Qwen3-0.6B fp32), 8 threads, block_size 32, 256 blocks, max_model_len 2048, prefix cache off, greedy, prompt and token counts are held at the frozen gate values in every run, and each probe varies one path at a time (probe_store_split.py MODE=full|no_mirror|no_paged).",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "docs/CLOSED_DOORS.md"
+ ],
+ "expected_effect": "None - no code change proposed. The strongest surviving bit-exact candidate (head-major mirror, so the decode SDPA operand is contiguous instead of a transpose of the [L, H, D] slice) measures 0.65-0.95 ms out of a 104.7 ms b8 step: r_b8 <= 1.0092, perf_index <= 1.0031. The other candidate, dropping the paged half of the KV write while a mirror row is authoritative, measured no step-time reduction at all (108.17 vs 105.61 ms/step).",
+ "risk": "None as delivered (no patch). Risk recorded for whoever reopens this: the paged scatter looks redundant in gate b8 - removing it leaves output tokens byte-identical - only because no eager-decode path reads it. _rebuild_mirror_row (model_runner.py:427), mirror-row release, preemption and every prefill do read it, so dropping it is a silent-corruption bug class, not a saving.",
+ "test_plan": "Three read-only probes under /data/home/lucasbai/dsh_output/l2-112847/, no repo edit, no pytest suite, no golden/threshold change: probe_kv_budget.py (real Qwen3-0.6B, counter+timer wrappers on store_kvcache/_sdpa/_gather_cached/_cache_view/_naive_decode, gate b8 + b1 + prefill_512 geometries, counters reset after the prefill step so only decode steps are attributed); probe_layout.py (SDPA operand-layout and KV-write half-split microbenchmarks at L=129/143, B=8, H_q=16, H_kv=8, D=128, stride 160, with torch.equal controls); probe_store_split.py (in-situ MODE=full|no_mirror|no_paged with token capture).",
+ "ceiling_estimate": "Erasing 100% of the KV write in all three cases - impossible, the mirror is the b8 read path and the paged copy is what rebuild/release/prefill read - buys r_b8=1.0555 and r_pre=1.0208, i.e. perf_index 1.0252, still under the 1.03 bar. The single-case 1.0927 target needs 8.88 ms removed from the b8 step: the entire 5.50 ms KV store plus 41.6% of the attention math itself. Best implementable subset: 0.65-0.95 ms (layout) => 1.0031.",
+ "measurements": [
+  "cd /data/home/lucasbai/code/mini-vllm && OMP_NUM_THREADS=8 python /data/home/lucasbai/dsh_output/l2-112847/probe_kv_budget.py -> b8 decode step 104.69 ms over 14 decode steps; store_kvcache 5.36 ms/step; decode SDPA 8.06 ms/step; _gather_cached 0 calls; _cache_view 0 calls; mirror live 420/420 layer-calls.",
+  "same probe, second invocation -> 108.35 ms/step, store 5.50 ms/step, decode SDPA 8.13 ms/step, gather 0, mirror live 420/420 (the run-to-run band used for every ratio below).",
+  "same probe, prefill_512 case -> one step 908.75 ms, store_kvcache 18.49 ms (2.0%), SDPA 108.71 ms (12.0%), gather 0; r_pre if the store were free = 1.0208.",
+  "same probe, decode_b1 -> 62.9 ms/step, store 1.68 ms/step, SDPA 2.97 ms/step, _cache_view 420/420 hits, mirror 0 calls: b1 is already zero-copy and is not a lever.",
+  "python probe_layout.py (L=129) -> strided mirror view 0.1562 ms/layer vs contiguous-copy operands 2.2275 ms/layer vs head-major zero-copy 0.1331 ms/layer; the layout lever saves 0.0231 ms/layer = 0.65 ms/step; torch.equal true for all three variants. L=143: 0.1771 / 0.2253 / 0.1431, saving 0.0340 ms/layer = 0.95 ms/step.",
+  "MODE={full,no_mirror,no_paged} python probe_store_split.py -> 105.61 / 101.20 / 108.17 ms/step with store 8.56 / 5.00 / 3.10 ms/step; no_paged reproduces the baseline token ids exactly yet is 2.6 ms/step slower, so the paged-half deletion has no measurable saving to sell."
+ ],
+ "evidence": [
+  "mini_vllm/layers/attention.py:107-146 store_kvcache writes the same rows twice per decode token: the paged scatter via _store_kvcache_torch (:61) and, only when mirror_index.numel()==key.size(0) and k_mirror.numel()>0, the mirror append via _store_kvcache_mirror (:87).",
+  "mini_vllm/layers/attention.py:323-336 the mirrored gate (batch<=k_mirror.size(0), max_len<=k_mirror.size(1), mirror_rows.numel()==batch) is what makes the b8 read a view instead of a gather, so the 12.83 ms gather in the brief cannot still be on the step.",
+  "mini_vllm/layers/attention.py:337-343 rows is None -> k_mirror[:batch, :max_len] is zero-copy; :353 k_b = k.transpose(1, 2) is what leaves the SDPA operand strided (L stride 1024, H stride 128, D stride 1), the only layout slack left.",
+  "mini_vllm/layers/attention.py:184-193 _gather_cached is unreachable on the b8 eager decode path now; per CLOSED_DOORS #8 (gate 102835) it is also not a defect when reached, so it is not re-proposed here.",
+  "mini_vllm/engine/model_runner.py:297-327 mirror plan: stride=160 (:62), rows=min(16, 314572800//36700160)=8, so gate b8's 8 sequences x 129..143 tokens fit entirely - the mirror being 100% live in the measurement is the designed behaviour, not luck.",
+  "mini_vllm/engine/model_runner.py:427 _rebuild_mirror_row reads the paged cache; that is why the paged half of the KV write cannot be dropped even though gate b8 never reads it during eager decode.",
+  "docs/CLOSED_DOORS.md already closes contiguous SDPA operand copies and the mirror read path; probe_layout.py shows the operand-copy door is worse than closed on this torch build - contiguous operands are 14x slower per layer (2.2275 vs 0.1562 ms)."
+ ],
+ "patch_sketch": null,
+ "red_first": "Nothing to make red: this lane proposes no edit, so no failing test can precede it. The nearest testable claim - 'a layout or deferral lever is worth more than ~1 ms/step' - was falsified by measurement before any patch existed: probe_layout.py's torch.equal controls are all true (the head-major variant is bit-identical) yet it saves 0.65-0.95 ms/step, and probe_store_split.py's no_paged run reproduced the baseline tokens exactly while running 2.6 ms/step slower. A red-first test would have to assert on the gate perf_index, which no repo file may change.",
+ "transcribed": false
+}

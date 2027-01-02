@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-080336-agent1",
+ "cycle": "080336",
+ "filed_at": "2026-12-29T08:27:03+08:00",
+ "proposals": [
+  {
+   "binds": 342,
+   "breaks": 1,
+   "detail": "本轮实测 342 份决定记录的 filed 名单与提案归档的 id 完全同一组（同集合同重数）、342 份里 341 份次序相同，只有 171344 把自己的第五条挪到了末尾（归档只追加，按 id 在案）；旁边的臂读名单的成员、长度、去重，但没有一条读次序",
+   "filed_at": "2026-12-29T08:27:03+08:00",
+   "filed_clock": "08:27:03",
+   "id": "080336-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "342 份同组 id 里 341 份保序、1 份（171344）挪位，只需一张 1 行的在案表，而“决定按车道交件次序列名单”这层没有臂读着",
+   "rel": "proposals_decision.json 的 filed 次序 -> proposals.json 的 proposals[].id 次序",
+   "title": "决定记录里的 filed 名单保持各车道交件的先后次序",
+   "why": "只读决定记录的人靠这个次序重建车道；被打乱的名单让人看见车道以它没交过的顺序到场，被批准的 id 也落在一条没交它的车道上。"
+  },
+  {
+   "binds": 532,
+   "breaks": 7,
+   "detail": "本轮实测 532 份 pytest 记录的 command 里点着 /tmp/scope<六位>.txt，7 份目录名带 -rN 后缀的是复跑目录（写的是基轮 id），把后缀剥掉后 532 份 0 破，但 5960/23395/30480 三条既有臂已读着 command 与被引 scope",
+   "filed_at": "2026-12-29T08:27:03+08:00",
+   "filed_clock": "08:27:03",
+   "id": "080336-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "剥掉 -rN 后缀后 532 份 0 破，但 command 对它引的 scope 已由既有三条臂读着",
+   "rel": "pytest.json 的 command 里的 /tmp/scope<rid>.txt -> 本轮 id",
+   "title": "套件命令点的是本轮自己的切片清单",
+   "why": "点错清单，记录的计数就来自另一片无人能重建的切片。"
+  },
+  {
+   "binds": 275,
+   "breaks": 0,
+   "detail": "本轮实测 275 份提案的 filed_at 都不晚于判它的 decided_at（0 破），但被“封面戳不早于车道戳”“封面戳不晚于决定戳”两条既有臂夹着，三者齐备时不可能单独破",
+   "filed_at": "2026-12-29T08:27:03+08:00",
+   "filed_clock": "08:27:03",
+   "id": "080336-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "275 份 0 破，但被两条既有臂夹着，单独读不出一条新关系",
+   "rel": "proposals.json 的 proposals[].filed_at -> proposals_decision.json 的 decided_at",
+   "title": "每条提案都写在判它的那纸决定之前",
+   "why": "决定不可能判一条还不存在的提案。"
+  },
+  {
+   "binds": 133,
+   "breaks": 7,
+   "detail": "本轮实测 133 份 pytest 记录的 scope 句子带数字，7 份写的是本轮自己的 files 而不是 baseline.files（两种写法跨了时代），且与 20210 的臂读的写法相左",
+   "filed_at": "2026-12-29T08:27:03+08:00",
+   "filed_clock": "08:27:03",
+   "id": "080336-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "133 份里 7 份写法不同（写本轮 files），要一张 7 行的在案表",
+   "rel": "pytest.json 的 scope 句子里的数字 -> baseline.files",
+   "title": "scope 句子里点的文件数就是它的基线切片",
+   "why": "那句话是唯一用散文说明“重跑了哪一片”的地方。"
+  },
+  {
+   "binds": 341,
+   "breaks": 1,
+   "detail": "本轮实测 341 份 pytest 记录的 baseline.files 不大于自己的 files，1 份（000755，超时轮换了更窄的切片）反着，要一张 1 行的在案表",
+   "filed_at": "2026-12-29T08:27:03+08:00",
+   "filed_clock": "08:27:03",
+   "id": "080336-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "341 份里 1 份（000755 超时轮）files 比 baseline.files 还小，要一张 1 行的在案表",
+   "rel": "pytest.json 的 baseline.files -> 同一个文件的 files",
+   "title": "套件不会比自己认的基线还小",
+   "why": "基线是“我之前的切片”，本轮不可能跑得比它还少。"
+  }
+ ],
+ "run_id": "080336"
+}

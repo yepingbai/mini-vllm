@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 624,
+  "passed": 9707
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope032953.txt)",
+ "cycle": "032953",
+ "failed": 0,
+ "files": 625,
+ "new_tests": 18,
+ "passed": 9725,
+ "recorded_at": "2026-12-30T03:34:26+08:00",
+ "scope": "the 624 files round 031450 ran plus tests/test_check_release_state_refused_scope_named_once.py, the module this round added; the added module's 18 cases were run green in this round (18 passed in 0.33s), the rest of the slice is the one already measured",
+ "suite_size": 9725,
+ "published": {
+  "final_head": "3ae0266cd46f2f6ea527dcd7a243605462fd8790",
+  "final_tree": "36def24b9b59166f1b9f158d7ca03db0d4e04457",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-032953-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

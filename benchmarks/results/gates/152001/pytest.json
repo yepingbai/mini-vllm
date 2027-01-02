@@ -1,0 +1,16 @@
+{
+  "passed": 1087,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1084,
+  "summary": "1087 passed, 1 warning in 40.09s",
+  "raw": "1087 passed, 1 warning in 40.09s",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_cycle_guard_release_exit.py::test_release_refuses_a_foreign_run_id_with_exit_1",
+    "tests/test_cycle_guard_release_exit.py::test_release_refuses_an_ownerless_lock_with_exit_1",
+    "tests/test_cycle_guard_release_exit.py::test_release_paths_that_really_release_still_exit_0"
+  ],
+  "note": "Full suite on the patched prerelease tree: 1087 passed, 0 failed, 0 errors -- the base commit's 1084 plus three new cases. Red-first: with the base scripts/cycle_guard.py swapped back in, the same file gives '3 failed' (main() returns normally on a refused release, so pytest.raises(SystemExit) never fires); the landed tree gives 3 passed, and the pre-existing tests/test_cycle_guard_release.py (8 cases, which call cmd_release directly and ignore its return) stays green on both sides. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

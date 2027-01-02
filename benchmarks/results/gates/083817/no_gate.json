@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "083817-record-template",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d8b65b0f",
+ "branch": "bench-dev-improved-083817-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/083817.json",
+  "benchmarks/results/gates/083817/no_gate.json",
+  "benchmarks/results/gates/083817/pytest.json",
+  "benchmarks/results/gates/083817/proposals_decision.json",
+  ".orchestrator/proposals/083817/"
+ ],
+ "cycle": "083817",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: §10's review-record template must be a record the validator accepts). §10 showed a JSON record carrying only `decision` and `perf_index` from `scripts/check_evidence.py`'s `REQUIRED` set (`:74-75`: cycle, kind, reason, decision, perf_index, changed_files, timed_path_untouched, test_suite), so anything copied from it fails A3-required. The section now names REQUIRED as the authority, lists the five keys the old template lacked, and shows a conformant accepted record (`kind: \"gate\"`, since the example is a merge), plus the pytest.json requirement (A7) and the changed_files declaration (A53). No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "record-template",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/083817/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD §10 is the standard's only statement of what one cycle's review record looks like, and the JSON it printed was not a record the validator accepts: `scripts/check_evidence.py:74-75` defines `REQUIRED = (\"cycle\", \"kind\", \"reason\", \"decision\", \"perf_index\", \"changed_files\", \"timed_path_untouched\", \"test_suite\")`, and the template had only `decision` and `perf_index` of those eight. A cycle that copies it therefore fails `A3-required` on the other five, which is precisely the class of defect this lane exists to catch: the doc tells the reader to emit a shape no checker ever re-resolves. §10 now says the field list is the script's `REQUIRED`, names the five keys the old template was missing, keeps the example as an accepted merge but gives it `kind: \"gate\"` so it matches the artifact filename, adds `reason`, `changed_files`, `timed_path_untouched`, `test_suite` and the `cycle` identity, and records the two neighbouring rules the last round ran into — a gate dir must ship `pytest.json` (A7) and `changed_files` must declare it (A53). The A3/A7 emitters are named by check id rather than by line because their coordinates were not re-read this round. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/083817/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat d8b65b0f..HEAD lists docs/RELEASE_STANDARD.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

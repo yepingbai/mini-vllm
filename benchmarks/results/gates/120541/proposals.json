@@ -1,0 +1,32 @@
+{
+  "run_id": "120541",
+  "agent": "agent1",
+  "base_sha": "9fadb997d5ef8c0f1a74b08da75717c293194f84",
+  "proposals": [
+    {
+      "id": "120541-reader-baseline-ancestor",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle's baseline must be a commit its candidate builds on",
+      "why": "the ratio divides candidate by baseline, but no arm asks git whether the baseline is reachable from the candidate; a release could divide a tree by a baseline from an unrelated branch",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_baseline_is_a_commit_its_candidate_builds_on.py"
+      ]
+    },
+    {
+      "id": "120541-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "120541-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

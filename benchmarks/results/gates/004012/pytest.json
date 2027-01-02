@@ -1,0 +1,36 @@
+{
+ "passed": 5368,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "5368 passed, 1 xfailed, 1 warning in 1579.92s (0:26:19)",
+ "summary": "5368 passed, 1 xfailed, 1 warning in 1579.92s (0:26:19)",
+ "command": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider   (cwd = repo root, exit 0)",
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "green": true,
+ "baseline_run": {
+  "when": "the prerelease tree this round branched from (494ceb45), i.e. the archive as the previous cycle left it. Re-collected in a throwaway worktree at that commit before this round's two new tests existed: `pytest --collect-only` read 5367 tests, which is what README.md advertises (525 test_*.py / 5,367 用例). The branch tree the previous cycle ran its own suite on read 5371 because 4 of gate 233808's tests never reached prerelease",
+  "raw": "5367 tests collected in 14.17s   (throwaway worktree at 494ceb45)",
+  "passed": 5366,
+  "collected": 5367,
+  "failed": 0
+ },
+ "delta_vs_baseline": {
+  "passed": 2,
+  "failed": 0,
+  "explanation": "the 2 new tests in the EXISTING module tests/test_prelease_stamp_regenerated_artifacts.py (7 -> 9): test_a_later_publish_does_not_withdraw_paths_it_no_longer_sees and test_the_return_value_counts_only_newly_declared_paths. No module was added, so README's file count stays 525 and only the case count moves (5,367 -> 5,369); the two docstring bullets that stated the old replace semantics were corrected in the same commit so they cannot contradict the code"
+ },
+ "marker_note": "run with benchmarks/results/gates/004012/in_flight.json live (the repository's own A15 sentinel), which check_evidence.py honours exactly while no ledger row claims the cycle: the unfinished directory is skipped as WARN A15-inflight-skip rather than judged. The marker carries no pid on purpose -- a self-stamped pid reads stale as soon as the writer exits -- so only its created_at age against the declared ttl_s=7200 governs. It is deleted in the commit that records the row.",
+ "published": {
+  "final_head": "d060b02478f8516d59468212183f354e01d597ea",
+  "final_tree": "17f8fdd6872e5f7676990e478abde52ead75b93b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-004012-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

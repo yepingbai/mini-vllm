@@ -1,0 +1,48 @@
+{
+ "cycle": "021335",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-021335-agent1",
+ "base_sha": "c0fae92",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the perf_index a ledger row records must equal the perf_index in the artifact it cites",
+ "one_variable": "whether the perf_index a ledger row records equals the perf_index in the gate artifact that row cites, with null and a number treated as different claims -- five tests covering agreement, a rounded value, a number beside an unmeasured artifact, a row citing nothing and a row whose artifact is gone, no measurement.",
+ "reason": "whether the perf_index a ledger row records equals the perf_index in the gate artifact that row cites -- five tests covering agreement, a rounded value, a number beside an unmeasured artifact, a row citing nothing and a row whose artifact is gone. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "021335-ledger-perf-index"
+  ],
+  "approved": "021335-ledger-perf-index",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/021335/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_perf_index.py",
+  "benchmarks/results/gates/021335/proposals_decision.json",
+  "benchmarks/results/gates/021335/pytest.json",
+  "benchmarks/results/gates/021335/no_gate.json",
+  ".orchestrator/proposals/021335/",
+  "benchmarks/ledger/021335.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/021335/pytest.json",
+  "baseline": 1663,
+  "passed": 1668,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1668 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-021335-agent1 with the ledger-perf-index arm in place (1668 = 1663 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/021335/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: perf_index is the archive's headline number -- the trend lines, the version snapshots and the cumulative multiplier all read it off the ledger row -- and no arm ever compared a row with the artifact it cites. A10 binds the citation to a file that exists, A13 to a bundle that owns it, A19 to the files the cycle declares; the number itself was read by nothing. The arm compares them, treating null and a number as different claims. Read back against the archive after publish, at 451 rows: 390 rows resolved to an artifact, 390 headline values compared, 389 matched, 1 advisory disagreement (234625 records perf_index None while its artifact states 1.0). Also measured and rejected this cycle: the timed_path_untouched flag (95 artifacts state it true beside a timed-looking path, but their own proofs argue case-by-case why the gate never enters the touched branch -- 001511 shows the pinned block count means the changed branch is unreachable, 022241 shows the touched file is the harness and not the timed code -- so a path-prefix rule would accuse the archive's most careful proofs); and the test_suite.artifact declaration (5 of 214 artifacts name a pytest.json they do not list in changed_files, and three of those declare the directory). changed-files 313 artifacts / 2380 paths / 2338 present; suite-arithmetic 239 artifacts / 458 values / 453 matched; registry-projection 1355/1355. check_evidence RESULT: PASS, 0 errors, 69 warnings (68 before this arm; the new one is 234625). Honest boundary: the arm proves the row and the artifact agree, not that either measured correctly -- a fabricated pair that agrees still passes, and it says nothing about the artifact's baseline/candidate blocks, which A13 binds only to the bundle's file list. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

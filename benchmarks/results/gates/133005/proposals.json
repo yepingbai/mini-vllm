@@ -1,0 +1,26 @@
+{
+ "filed": [
+  "laneA-133005-prefill-admission-headroom",
+  "laneB-133005-blocktable-immutable",
+  "laneC-133005-plan-cache-hit-identity-validation",
+  "laneD-133005-mirror-not-in-kv-budget",
+  "laneE-133005-top-p-row-gate",
+  "laneF-133005-a243-recompute-timed-path-intersection",
+  "laneG-133005-min-tokens-ban-row-attribution",
+  "laneH-133005-g5-signoff-binding"
+ ],
+ "required": 8,
+ "approved": "laneH-133005-g5-signoff-binding",
+ "lane_verdicts": {
+  "laneA-133005-prefill-admission-headroom": "REJECTED_QUEUED",
+  "laneB-133005-blocktable-immutable": "REJECTED_QUEUED",
+  "laneC-133005-plan-cache-hit-identity-validation": "REJECTED_QUEUED",
+  "laneD-133005-mirror-not-in-kv-budget": "REJECTED_QUEUED",
+  "laneE-133005-top-p-row-gate": "REJECTED_QUEUED",
+  "laneF-133005-a243-recompute-timed-path-intersection": "REJECTED_QUEUED",
+  "laneG-133005-min-tokens-ban-row-attribution": "REJECTED_QUEUED",
+  "laneH-133005-g5-signoff-binding": "APPROVED"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/133005",
+ "note": "八份提案原文各自保留在 `dsh_output/133005/lane{A..H}/proposal.json`（13:35–13:43，八份全到），filed 列的是 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（见 `proposals_decision.json` 的 `rejection_reasons` 与各 lane 的 proposal.json）。"
+}

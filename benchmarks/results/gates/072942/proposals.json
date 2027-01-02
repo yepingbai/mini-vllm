@@ -1,0 +1,60 @@
+{
+  "run_id": "072942",
+  "cycle": "072942",
+  "branch": "bench-dev-improved-072942-agent1",
+  "base_sha": "b896f8867958b37779eb5286272434bb462729ed",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "8 个只读 lane 在同一消息里全部派发，8/8 都在时限内返回结构化 JSON（无缺勤）。A/B/C/D/E 五条是算术封闭的「无法构造变量」：量到的上限全部远低于 1.03，其中两条（D 的 1.0201、B 的 1.0064）还落在 A/A 零假设带 0.9694-1.0290 之内。这不是没看，是看了之后封死：A 的整条 scheduler+postprocess 全删只有 1.000233，B 的合法 attention/KV 全删 1.0064（连正确性一起删 1.0228），C 的 LM-head 面板缓存 1.000061，D 的「分配全部免费」不可实现上限 1.0201，E 的整条采样+反分词 1.00362。F/G/H 三条都是真缺陷、都可施工：F 的 A22 fail-open（A22 声明了 -unreadable 却只动计数器，截断 dashboard.json 与「没有盘板」在输出上完全不可区分，且既有测试把 fail-open 钉住）、G 的 A26 同族 fail-open（截断 ledger-index.json 与缺 runs 键都报 PASS），H 的发布器先写后拒（--commit 的 sweep 拒绝在 published 戳/vNNN 冻结/registry/trend/dashboard 之后，实测 EXIT=3 但 pytest.json sha 已变、:1798 还打印「commit : 已提交」）。一轮只落一个变量，TL 判定 APPROVED:p-072942-lane-f：A22 是这一族里编号最小、比对面最大（6103 个值）、且已有测试把错误行为钉死的那条。",
+  "lanes": [
+    {
+      "id": "p-072942-lane-a",
+      "role": "scheduling/batching",
+      "verdict": "closed",
+      "finding": "scheduler + postprocess 实测 0.0327 ms/步（b1）、0.0552（b8）、0.0596（prefill_512），整条 lane 全删的上限 perf_index = 1.000233；要从这里凑出 1.03 需要再快 437×（b8 口径）到 2170×（b1 口径）。附带的 scheduler.py:179 `scheduler has nothing to run` 只有越界直调才可达，是无测试的防御性分支，不是热路径成本。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-b",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "b8 每层 attention+KV 实测约 237 us（SDPA 168.5 + paged 两次 index_copy_ 30.4 + 镜像两次 index_copy_ 27.1 + 零拷贝 view 10.9），16 层 = 6.63 ms/步 = 步时的 6.5%；把合法部分（view + 两次 store + 剩余 paged 拷贝）全部删除的上限 index = 1.0064，连正确性一起删的非法上限也只有 1.0228，仍低于 1.03。b1 该 lane 占 3.0%，prefill 里 SDPA 占 16.3%。同时把上一轮携带的 -1 空洞缺陷说清：_gather_cached(k,[2,-1,3],length=9) 实测返回 8 行 [2,2,2,2,3,3,3,3]——少一行且错位，不是「读第 0 块」而是「静默丢洞」；引擎当前不产生洞（model_runner.py:469 补洞、block_manager.py:177/215），属潜伏缺陷。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-c",
+      "role": "linear/GEMM",
+      "verdict": "closed",
+      "finding": "LM head 的 _panel_plan 缓存（embed_head.py:72 唯一不传 cache 的调用点）实测 7.134 us/次 -> 0.314 us/次，每步省 6.82 us = index 1.000061，且改的是计时路径（embed_head.py 在 TIMED 内）；要从这里到 1.03 需要再快 518×。同一条 lane 里 linear.py:109 的面板缓存键 (weight.data_ptr(), bias is None) 不含 shape/stride，构造出两例静默的错形状复用（正确性缺陷，strict xfail 钉在 tests/test_linear_panel_plan_cache.py:152-176），补 shape+stride 的代价实测 +0.52 us/次查找 = +59 us/步（0.1%），属正确性修复、非性能项。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-d",
+      "role": "memory/capacity",
+      "verdict": "closed",
+      "finding": "torch.profiler(profile_memory) 复测修正了普查高估 45%：b8 decode 每步 1847 次分配 / 63.19 MiB（普查 2922 次 / 113.9 MiB），b1 1704 次 / 6.20 MiB，prefill_512 1739 次 / 2982 MiB；b8 主分配点在 ATen kernel 内部的临时量（aten::mul 16.7 MiB/478 次、aten::empty 15.4 MiB/209、aten::bmm 15.1 MiB/113、aten::pow 4.4 MiB/113、aten::add 3.1 MiB/225、aten::cat 2.6 MiB/56），prefill 是 mul 1068 MiB、mm 672 MiB、pow 282 MiB、add 197 MiB（逐元素临时量占 52%）。Python 侧显式 torch.empty/zeros/clone 为 0 次，缓冲区复用已到顶。按 70 GB/s 全价折算上限：b8 r<=1.0088、b1 r<=1.0012、prefill r<=1.0511；即便「分配全部免费」（不可实现，输出张量本身必需）product<=1.0614 -> index<=1.0201，仍 <1.03 且落在 A/A 零假设带内。附带一条真实容量缺陷（不是性能项）：model_runner.py:410 `if len(seqs) > self.mirror_seqs: return` 使 mirror_seqs=8，linear.py:38 _BMM_PANELS=8 与 linear.py:99 `0 < x.size(0) <= _BMM_PANELS` 使面板快路径在 M=9 时整体退出——同构 128-token prompt 实测 k=8 102.7 ms/步 -> k=9 228.5 ms/步（2.22×），关镜像对照（MINI_VLLM_KV_MIRROR_MB=0）117.0 -> 235.0（2.01×），故仅「掉出面板路径」就约 +101%，而文档记为约 -10%（低报一个数量级），镜像在 <=8 区间只值 14%；即 max_num_seqs=16 配置下快路径实际容量只有 8 条序列。gate 无 >8 用例，因此不可由 perf_index 体现。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-e",
+      "role": "decode/sampling",
+      "verdict": "closed",
+      "finding": "采样+反分词整条 lane 实测 0.59 ms/步（b1，占 0.68%）、0.84 ms/步（b8，占 0.35%），其中 sampler 的 argmax 单独就占 202 us（b1）/255 us（b8）；整条 lane 全删上限 index = 1.00362。另核到反分词在 bench_gate.run_case 内是 0 次调用（benchmarks/bench_gate.py:143,150,159 只有 add_request 与 engine.step），所以这部分连零点几都算不上。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-f",
+      "role": "methodology",
+      "verdict": "defect",
+      "finding": "A22 check_dashboard_projection（check_evidence.py:2605）在 docstring :2623 声明了 A22-dashboard-unreadable，却能发它的四条分支全都只 `projection_counts[3] += 1` 然后 return/continue，没有一次 add()：:2657（dashboard.json 解析不了）、:2660（盘板不是 dict）、:2665（cycles 不是 list）、:2679（某行不是 dict）。实测把真实 dashboard.json 截断一半后 counts=[0,0,0,1]、findings=0，屏幕上打的是 `dashboard-projection: 0 board(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable`，而 RESULT 由 rep 推出，照常 PASS——与「这台机器上从来没有盘板」的输出逐字不可区分。既有测试 tests/test_check_evidence_dashboard_projection.py:145-149 断言的正是 `rep == []`，即 fail-open 被钉住。修法：四条分支各自 add(...) A22-dashboard-unreadable 并写明读不懂在哪一层（解析/不是对象/没有 cycles 序列/第几行不是对象），docstring 补上「读不懂是 finding 而不是 skip，只有盘板不存在才静默返回」。全仓扫描同一形状的臂还有 20 条（A22/A24-A35/A38/A39/A87/A88/A90/A91/A94）。红先实测 4 failed / 7 passed（基线），修后 11 passed。"
+    },
+    {
+      "id": "p-072942-lane-g",
+      "role": "correctness/tests",
+      "verdict": "defect",
+      "finding": "A26 check_ledger_index（check_evidence.py:3017）与 F 同族：docstring :3033 声明 A26-ledger-index-unreadable，静默分支在 :3050-3051、:3053-3054、:3077-3078。实测把 ledger-index.json 截断、以及删掉 runs 键，两次都是 findings=0、`1 unreadable`、RESULT: PASS；既有测试 tests/test_check_evidence_ledger_index.py:100-105 断言 `rep == []`、counts == [1,0,0,1]，同样把 fail-open 钉住。另测到系统性盲区：check_arm_id_emission 自报比对 0 条臂（counts=[304,305,304,0]），所以这一整族声明了却从不 emit 的臂，在元审计里也是隐形的。与 F 同一文件、同一变量族，一轮只落一个，本轮让位给编号更小、比对面更大的 A22。"
+    },
+    {
+      "id": "p-072942-lane-h",
+      "role": "release engineering",
+      "verdict": "defect",
+      "finding": "prelease_publish.py 先写后拒：`--commit` 的 commit-sweep 拒绝在 :1826-1835，而 0g 的 published 戳（:1652）、vNNN 冻结（:1676）、gate_registry.write_registry（:1709）、make_trend.py（:1721）、dashboard（:1736）全在它之前。在仓外副本 /data/home/lucasbai/lane-h-scratch 复现：放一个未跟踪的 benchmarks/foreign_source.py 后跑 `--commit`，EXIT=3，但 pytest.json 的 sha 已从 6272f860… 变成 4ea6ec52…，stamp 在拒绝之前就打印；跑完整管线 `--run-id 235754 --commit` 同样 EXIT=3，而 PERF_TREND.md / dashboard.json / index.html 都已被重写，:1798 还打印 `commit : 已提交`。同一形状的孪生缺陷在 stale/unfrozen 拒绝（:1800-1822）：删掉 versions/v001,v002 后 EXIT=1，但戳、冻结与 5 个 dashboard 文件已写。修法不是「纯搬移」那么便宜：tests/test_prelease_refusal_before_commit.py:145 用源码顺序钉住 `refusal < source.index(\"if args.commit:\")`，搬移会让它变红；把锚点改到 `git(\"add\", \"-A\", \"benchmarks\")` 后 61 条测试全绿。真缺陷、可施工，本轮让位。"
+    }
+  ]
+}

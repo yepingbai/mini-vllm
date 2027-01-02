@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "214859-p1",
+  "title": "提案记录点的分支就是台账行记的分支"
+ },
+ "approved_proposal": "214859-p1",
+ "base_sha": "789a4f25f27d6321a23f2986ad369568d1e06e56",
+ "branch": "bench-dev-improved-214859-agent1",
+ "cycle": "214859",
+ "decided_at": "2027-01-01T21:50:37+08:00",
+ "filed": [
+  "214859-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

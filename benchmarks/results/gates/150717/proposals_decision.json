@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "150717",
+  "id": "preempt-shared-blocks",
+  "note": "文档记录：抢占的回收量按私有块算——共享块只减 ref 不还池（第 91 步 preemptions 3→5、空闲块 0→0）；被抢请求 re-prefill 命中 64 个 token、只重算 1 个；跑完池子干净、索引 7 条；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

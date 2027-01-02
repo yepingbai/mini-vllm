@@ -1,0 +1,23 @@
+{
+  "id": "085005-y8",
+  "lane": "y8-a56-landed-placeholder",
+  "verdict": "REJECTED (historical, immutable)",
+  "hypothesis": "A56's 69 findings are mostly rows that recorded `landed.commit` as `PENDING` or as an abbreviation; the placeholder is the historical defect the arm exists to name.",
+  "single_variable": "Whether A56 accepts a placeholder as a resolution.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "n/a -- accepting a placeholder would delete the signal.",
+  "risk": "High: the arm's whole point is that a reader cannot open `PENDING`.",
+  "test_plan": "Not proposed.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "findings": 69
+  },
+  "evidence": [
+    "scan of 084039 tree: 69 A56 findings, 'PENDING' and abbreviations"
+  ],
+  "patch_sketch": "n/a.",
+  "red_first": "n/a.",
+  "transcribed": false
+}

@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "211650-p1",
+  "title": "臂索引的行号就是那条臂开始的那一行"
+ },
+ "approved_proposal": "211650-p1",
+ "base_sha": "d3397d01d050df7a31d9c0f579805fa8b8e95c0d",
+ "branch": "bench-dev-improved-211650-agent1",
+ "cycle": "211650",
+ "decided_at": "2027-01-01T21:17:49+08:00",
+ "filed": [
+  "211650-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

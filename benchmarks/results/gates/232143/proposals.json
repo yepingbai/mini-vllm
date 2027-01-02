@@ -1,0 +1,50 @@
+{
+ "run_id": "232143",
+ "cycle": "232143",
+ "branch": "bench-dev-improved-232143-agent1",
+ "filed_at": "2026-12-23T23:24:31+08:00",
+ "proposals": [
+  {
+   "id": "232143-p1",
+   "lane": "tooling",
+   "title": "页面上每个线程扫描行，必须是它代表的那几条 trace 的平均（吞吐按 token/秒，不是各 trace 速率的平均）",
+   "relation": "RESULTS.md §4 每行 (threads,batch) -> 该格全部 raw trace 的 ttft_p50_ms/itl_p50_ms/cpu_util 均值，且 tok/s = Σ(n_requests*output_len)/Σ(wall_s)",
+   "measured": {
+    "binds": 6,
+    "breaks": 0,
+    "rows": 6,
+    "traces": 12
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T23:24:31+08:00"
+  },
+  {
+   "id": "232143-p2",
+   "lane": "tooling",
+   "title": "页面吞吐列是各 rep 速率的算术平均",
+   "relation": "page out_tok_s -> mean(raw out_tok_s) per (threads,batch)",
+   "measured": {
+    "binds": 6,
+    "breaks": 1,
+    "row": "(32,1) 7.300 vs 2.155"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T23:24:31+08:00"
+  },
+  {
+   "id": "232143-p3",
+   "lane": "tooling",
+   "title": "页面 CPU 利用率列等于 线程数/逻辑核数",
+   "relation": "page cpu_util -> threads/32",
+   "measured": {
+    "binds": 6,
+    "breaks": 4
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T23:24:31+08:00"
+  }
+ ]
+}

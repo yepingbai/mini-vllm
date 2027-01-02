@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "抢占的触发条件是合取：池子满（free==0）**且**有一条序列正跨 32-token 块边界（真正的谓词是 block_manager.py:191-198 的 _needs_new_block，不是 can_allocate）；prefill 侧 scheduler.py:78-86 只 break 不抢占，所以 16 条 2048 token（1024 块 = 4 倍池）这个看起来更狠的形状一次都压不出抢占——只准入 4 条、它们在 max_model_len 处按 length 结束（scheduler.py:176-177），另外 12 条饿死，preemptions 停在 0。选 L∈[481,512] 且 L+max_tokens>512 后：3 波 + 密集(max_tokens=40) + 搅动(max_tokens=128, 768 步) 共 9 次 preempt（3/2/4），min free 全部到 0，66/66 条输出与 solo 逐 token 相同（含全部 9 个被抢占实例），5/5 次排空 free 回满 256、kv_cache_usage 0.0，RSS 平台期 4692.3 MB（三波极差 0.0）与 4729.0 MB（搅动末 13 个采样极差 0.0）——RELEASE_STANDARD:405 的『无抢占异常』第一次在门禁形状上有真实抢占做支撑；前缀缓存关着使 hash/evict 那一半（block_manager.py:77/:100）完全惰性，仍未测",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "approved",
+  "id": "preemption-path-accounting"
+ },
+ {
+  "agent": "w2",
+  "claim": "引擎严格两相、从不混批（scheduler.py:105-106 一旦接纳 prefill 就立即返回）：把一条满 2048 token 的 prefill 插进稳态 B=8 会让 8 条 decode 整整停一步，实测 31754-51329 ms，而收敛后的 decode 步是 196-296 ms，即 162-174 倍 ITL 尾部；预算 512 时是 4 个无 decode 的 tick 共 85909 ms，停顿后恢复 479.3 → 200.7 → 195.7 ms。只能靠调度策略（decode 优先/单步 prefill 上限）动，属关闭档",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "prefill-insertion-itl-k1"
+ },
+ {
+  "agent": "w3",
+  "claim": "Linear 在 8 线程 fp32 下已到带宽顶：每步唯一权重 2383937536 B，70.5 GB/s 的流式上限下地板 33.81 ms；§7.204 的 55.71 ms = 42.79 GB/s = 上限的 60.7%，其中 lm_head 10.63 ms = 58.54 GB/s = 83%（探针 M=1 67.9 GB/s = 96.3%，只剩 1.80 ms），28 层 43.68 ms = 40.33 GB/s = 57.2%，名义余量 13.0 ms 但要求 8-25 MB 的 bmm 从 40 跑到 70.5 GB/s；panel 策略已最优（C=8 在 M=1 最好，合并单 GEMM 差 3.7 倍），622 MB 的 head 上做连续 B 物化反而从 67.9 掉到 51.7 GB/s。现实可得 ≤3 ms（≤5%），不建议再开 Linear 周期",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "linear-bandwidth-ceiling-k3"
+ },
+ {
+  "agent": "w4",
+  "claim": "§7.207 caveat 4 的『RSS 信道被分配器吸收』给出了数：同形状同契约只改 exec 时的 MALLOC_TRIM_THRESHOLD_，默认臂第 3 轮起稳在 4729.4/4729.5 MB（复现 §7.207 的 4729.8 到 0.4 MB），而任何显式设置该变量的臂都稳在 4658.5 MB（同样第 3 轮），平行位移 -71.0 MB = 71 倍 D_min；两次默认 A/A 只差 0.3-0.6 MB，所以 71.0 MB 是读差的约 120 倍，且不随取值走（0/131072/33554432 的第 1 轮排空 RSS 是 3790.4/3790.7/3790.5 MB，散 0.31 MB = A/A 量级），有效变量是 init 时那次 mallopt 本身。结论：D_min=1 MB 只对『分配器环境固定且被记录』成立，环境不固定时同样 r≤2·D/T 的 24 h 界从 0.08 松到 5.92 MB/h",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "allocator-trim-rss-channel-k4"
+ },
+ {
+  "agent": "w5",
+  "claim": "temp=1.0 且 top_k=50/top_p=0.9 时裁剪值 16.5 ms = 101.3 ms 步长的 16.3%（三条路径给 11.6-18.4 ms 带），其中 top_p 的排序单独 16.3 ms、top_k 边际 0.22 ms；API 默认档两个守卫分别 0.078/0.025 ms 即裁剪 0%，所以 §7.200 归档的『采样器 32.3%』必须加 top_p<1.0 限定；sort→topk 替代实测已死（1.20 倍），sampler.py:154 的 isfinite 守卫 0.688 ms（0.68%，其中 93% 是 host 同步）换成 probs.sum(-1).gt(0).all() 只要 0.084 ms，是抖动源不是杠杆",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "sampler-topktopp-temp1-nucleus-k5"
+ },
+ {
+  "agent": "w6",
+  "claim": "验收统计量是『跨轮池化中位数再开立方』而不是『每轮比值的立方根的中位数』：74 份 comparison.json 里 72 份有四轮（288 轮），68/68 次原始重放逐位一致；换成分轮 geomean 会翻转 3/72 个跨阈判定（111224 1.0316→1.0245、170725 1.0278→1.0311、210135 1.0311→1.0096），净翻转恰好 1 个结论（170725 变 accepted）；一致性规则的 median-vs-geomean 在 1.0 上翻 6 个周期。作为通过率修复被否（+3% 真效应通过率 0.597→0.607，在 18 次同 sha A/A 上是 0.637→0.599 反向），唯一稳健收益是零变化时的误收从 0.181 降到 0.094",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "estimator-flip-census-k6"
+ },
+ {
+  "agent": "w7",
+  "claim": "_CONTEXT 进程级单例的跨引擎污染机制已取证：确定性注入让 A 的 get_context() 从 lens=[7] slot=[6] 变成 lens=[10] slot=[9]，输出 token 从 [63,38,100,39] 变成 [63,60,34,120]（3/4 错且不抛异常）；真实并发 6/12 次引擎运行发散（attention.py:76 的 index_copy_ 长度不匹配、attention.py:296 的 NoneType），串行对照 0/12、单引擎 0/2。但它解释不了 test_batched_requests_match_individual_runs（单线程单 LLM、finally 里 shutdown、无 xdist），属 P1 真实缺陷，修法是 contextvars 或显式传每步上下文或按 runner 加锁——改 mini_vllm/ 不在本轮许可范围",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "context-singleton-cross-engine-k7"
+ },
+ {
+  "agent": "w8",
+  "claim": "v001-v011 的 286/286 条快照一致、0 处不符（11 个 perf_index 精确相等、99 个 case 字段、11 个 perf_index==geomean 且最大差 0.0、11 份 ledger.jsonl 与引用行逐字节相同、99/99 个 metrics.csv 单元、11/11 个 cv_max 可复算）；但 candidate.b8_tok_s 这个字段在 1037 行 ledger 与 11 份 manifest 里都是 0 次，真实路径是 manifest.cases.decode_b8.candidate 对 ledger.metrics.decode_b8.candidate.primary_tok_s；已发布的 cv_max 只算主指标，8/11 份低于全指标最大值（v011 7.58 对 7.86）；v002/011820 是 12.80% CV 被接受且 sentinel 只有散文（config=null、rounds=null）",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane",
+  "id": "release-version-snapshot-k8"
+ }
+]

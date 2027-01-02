@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "cycle": "115119",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:115119-c7",
+ "approved": {
+  "id": "115119-c7",
+  "approval": "APPROVED:115119-c7",
+  "why": "The only filing this round with measured damage on a shipped path and a two-line fix in one file. `_submit` bills `requests` at admission, `_process` bills tokens only in its normal-completion branch, and `_finish` -- the abort/error retirement path -- computes a correct `UsageInfo`, ships it to the client and drops it. Measured on HEAD with the worker gated so the abort lands between real steps: `stats()` reports requests 1, prompt_tokens 0, generation_tokens 0 while that sequence held 3 prompt tokens and ended with `finish_reason='abort'`, so `GET /metrics` under-reports every aborted request for the life of the process while the client is told the truth. The fix is two increments in `_finish`, next to the usage it already computed, and it is red-first (`1 failed, 1 passed` -> `2 passed`). `async_engine.py` is not on the timed path at all (`grep -c AsyncLLMEngine benchmarks/bench_gate.py` is 0; bench_gate.py:66 imports only `LLMEngine`), so the round is honest parity, not a throughput claim.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/async_engine.py",
+    "tests/test_async_usage_totals_on_abort.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "115119-c1",
+   "why": "NO-PROPOSAL: the scheduler is 0.030-0.048% of a b8 step. Measured step_ms 97.05 / 116.72 / 164.23 against schedule_ms 0.0180 / 0.0174 / 0.0190 and postprocess_ms 0.0288 / 0.0266 / 0.0303, so a scheduler that cost exactly zero buys ratio 1.0003-1.0005 against a single-case bar of 1.0927 -- the required 8.9 ms off the frozen step is ~180x the entire 0.049 ms of schedule+postprocess work. The gate cases also exercise no scheduling decision (0 preemptions, 0 chunk splits), and a preemption-heavy sweep over 6 invariant families found 0 violations, so there is nothing here to file."
+  },
+  {
+   "id": "115119-c2",
+   "why": "NO-PROPOSAL: the prior b8 numbers reproduce (step 100.59 ms, store_kvcache 5.02 ms, decode SDPA 7.08 ms, 0 `_gather_cached` / 0 `_cache_view`), but the framing was wrong: b1 -- which owns the read path when prefix cache is on -- is already zero-copy at gate geometry, and b8 only looks gather-free because batch>1 never takes the `_cache_view` branch. Every remaining bit-exact lever is under the bar: a free b8 KV write is index 1.0172, a free decode SDPA 1.0246, both free 1.0437; the only implementable one (a memoised row-offset `_gather_cached`, 87.5 -> 45.0 us per call) scored 1.0375 median on b1 pairs -> index 1.0124 and is dead code at gate geometry, inside the +-4-6% single-round error."
+  },
+  {
+   "id": "115119-c3",
+   "why": "NO-PROPOSAL: both halves of the remaining bit-identical surface are refuted by measurement. The 622 MB head at rows==1 runs 21.474 ms on 4 panels and 14.393 / 14.348 on 8 / 16 (p16 == p8, so the row gate's 8-vs-16 choice is worth 0.045 ms), against a 12.072 ms same-bytes read wall: the whole remaining distance is 2.32 ms, index <= 1.0125. The b8 weight stream is not a layout problem either -- shipped 95.763 ms / 18.4 GB/s, p32 93.137, p2 94.855, flat within +-3% against a 34.186 ms wall, with transposed GEMM 2.4x and plain `F.linear` 2.2x worse. The cause is arithmetic intensity (the same 0.6223 GB head runs 43.2 GB/s at M=1 and 18.4 at M=8), and closing that needs K reassociation, which the release standard bans."
+  },
+  {
+   "id": "115119-c4",
+   "why": "NO-PROPOSAL: the whole memory lane is 54.3 us of a 125.14 ms decode_b1 step (0.043%), 91.8 us of a 134.98 ms decode_b8 step (0.068%) and 491 us of a 3116 ms prefill step (0.016%), so a zero-cost allocator yields index 1.000424 -- 24x under the bar. The one real finding (per-request allocator work is O(pool): `free_block_ids.remove()` at block_manager.py:175 and the full scan in `_handoff_hash` at :94, 0.42 ms at the gate's 256-block pool) is <=0.5 ms per request at gate geometry, i.e. a latency problem, not a tok/s one; the capacity side is clean (0 violations of 6 families, free==total at every quiescent checkpoint)."
+  },
+  {
+   "id": "115119-c5",
+   "why": "filed, not this round: the sampler can emit a token id outside the model's own vocabulary (267 ids in [151669, 151936) that the tokenizer cannot name and the prompt path refuses), which is a real shipped-path defect -- but reaching it needs temperature sampling with a wide tail (20000 draws at T=1e4 emitted 37 such ids; at T=1 it is 2.7e-4 of the mass and 0/20000 draws, and greedy never gets there), and the fix is a slice plus a Config field plus plumbing across three files. This round already has a one-file, two-line invariant on the table; two variables in one commit is what the protocol forbids. It stays first in the queue."
+  },
+  {
+   "id": "115119-c6",
+   "why": "filed, not this round: the published gate power table is a hand-copied second source of a deterministic artifact and 2 of its 14 numeric cells are wrong at HEAD (the 1.000 row prints 0.003/0.000; the artifact holds 0.0186/0.003, and the printed 0.003 is the artifact's *8-round* cell), with 4 more wrong cells if the two live docs that print 0.185/0.59 are counted. A real red on today's data, but it is doc-plus-checker work and the frame widening (which copies to correct) is itself a second variable; it stays filed with the correction measured cell by cell."
+  },
+  {
+   "id": "115119-c8",
+   "why": "filed, not this round: A119 reads one of the two places README states the suite size, so `README.md:284` (509 modules / 5,253 cases) is unpoliced and has drifted from a tree holding 517 test modules / 5,310 collected cases. Extending the same arm to the `个 test_*.py` / `个用例` sentence is 0 -> 1 WARN today and 1 -> 0 after the sync, but this round already moves README for the collected count and adds an arm's worth of test surface in a different file. Filed with the counters measured."
+  }
+ ],
+ "one_variable": "whether the engine's own token totals are billed on the retirement path too -- `_finish` computes the terminal `UsageInfo` it hands the client, so it must move `prompt_tokens`/`generation_tokens` by the same amount -- or, like HEAD, bill only `_process`'s normal-completion branch and drop the usage it just computed, so every aborted request is counted in `requests` and in the client's `usage` while contributing 0 tokens to `stats()` and `GET /metrics` for the life of the process.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. Four lanes refuted their candidates with numbers (c1-c4), three filed debt this round could not carry (c5/c6/c8) and one was approved (c7)."
+}

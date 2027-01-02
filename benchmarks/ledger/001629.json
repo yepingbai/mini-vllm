@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "001629",
+  "cycle": "001629",
+  "created_at": "2026-12-23T00:17:31+08:00",
+  "branch": "bench-dev-improved-001629-agent1",
+  "proposal_id": "001629-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:001629-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "timed path 已测穷，本轮按 no_gate 工具轮只加一条只读读取臂，不做 perf 主张",
+  "notes": "no_gate 工具轮。新臂 _pytest_scope_names_its_own_round_unbound：pytest.json 引的 scope 文件名必须带本轮 run_id（216 份绑定，2 个「没东西可跑」轮次复用 PYTEST_SCOPE_GRANDFATHERED，breaks 0）。切片 312 → 313 个文件，4916 + 17 = 4933。下一轮 runbook 后记见 ## 8.041。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/001629/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "3fefa5f6614717ed40878d26629b0e70ce163892",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_scope_names_its_own_round.py",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/001629/proposals.json",
+    "benchmarks/results/gates/001629/proposals_decision.json",
+    "benchmarks/results/gates/001629/no_gate.json",
+    "benchmarks/results/gates/001629/pytest.json",
+    "benchmarks/ledger/001629.json"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "001629-p1",
+    "filed": [
+      "001629-p1",
+      "001629-p2",
+      "001629-p3"
+    ],
+    "record": "benchmarks/results/gates/001629/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 313,
+    "passed": 4933,
+    "failed": 0
+  }
+}

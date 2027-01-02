@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "180002",
+  "created_at": "2026-11-30T18:05:31+0800",
+  "branch": "bench-dev-improved-180002-agent1",
+  "proposal_id": "lin-180002",
+  "agent": "agent1",
+  "tl_approval": "lin-180002",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "loader phase-1 validation iterated arrived (checkpoint side), so a fused projection receiving zero shards never entered the check: it fell through to the missing-parameter warning and kept torch.empty NaN garbage while the docstring promised refusal; validation now walks the model's fused params; no perf claim, no gate burned",
+  "notes": "Landed 6578ac2 (single-parent, file checkout from dbaee07 on bench-dev-improved-180002-agent1). Diff: mini_vllm/utils/loader.py (validation rewritten + docstring), tests/test_loader_shard_integrity.py (+1 test, unknown-key test repaired), README.md + docs/TEAM_PROTOCOL.md (447 tests). Bite: revert only loader.py -> 1 failed / 4 passed (test_zero_fused_shards_is_refused_not_warned), log shows 'checkpoint left 1 parameter(s) at their initialized value: mlp.gate_up_proj.weight' i.e. the exact bug; restored 5 passed. Suite 447 passed / 11.2 s at loadavg 1.62. Gate-inert by construction: load_model's only caller is model_runner.py:81 in worker construction, no file under layers/ scheduler block_manager or the decode steps changed; gate_shape.md records the proof. NOTE test_unknown_key_is_skipped_with_a_warning had encoded the leniency (checkpoint containing only an unknown tensor), now supplies the two shards it needs. RESIDUAL: a fused param planned to a non-existent target would still AttributeError in phase 2 rather than being named, and the plain route is unreachable for fused owners by construction (_plan_one raises first). Eight lanes this round: lin (approved, this), corr-180002 post-shutdown generate() hang (bare pre-check insufficient, needs _raise_if_closed + post-enqueue re-check popping _requests), rel-180002 prelease_publish must own gate_registry.{json,md} (the gap that reddened the suite in 175001), mem-180002 mirror row budget must take the same 0.5*MemAvailable cap as the KV pool (0.5+0.5<=1, gate-inert no-op: rows stays 8, 293,601,280 B), attn-180002 dense mirror row compaction (0 on gate, <=2.5% on non-gate staggered b8 at L=144), samp-180002 OpenAI seed accepted then silently discarded (judged in a 7-vs-1 sweep of the sampling/detokenizer/stop/rep-penalty candidates), mth-180002 gate estimand change replayed from the archive: A/A null sd is 2.60% not 26.0pp for pooled medians and 1.90% not 19.0pp for per-round geomean (the quoted magnitude was a 10x unit error), residual +0.50% harness bias leaves false-accept at 9.4% even after the change, so it stays a governance proposal with its own re-declared A/A set; sched-180002 proved the queued stale-preemption bug is a false positive (preemption always frees >=1 block, the only reachable state is a genuinely too-small pool) and closed the scheduler perf avenue at <=3-5 ms total. No gate: perf is closed for this round.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/180002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

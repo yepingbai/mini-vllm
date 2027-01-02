@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "11 个版本快照每个恰好 6 个文件，总字节从 38906 涨到 961032（近 25 倍），而 dashboard.html 从 30117 涨到 891611（近 30 倍）并占 v011 的 92%",
+  "id": "version-snapshot-six-files-dashboard-growth",
+  "measured": "v001 38906/dashboard 30117/77%；v003 80865/69827/86%；v007 169825/153736/90%；v009 675917/624329/92%；v011 961032/891611/92%；6 文件名固定为 dashboard.html、ledger.jsonl、trend.json、manifest.json、metrics.csv、README.md",
+  "variable": "无（文件记录轮，未构建性能变量）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "ledger.jsonl 几乎不涨，是账本切片而非全量",
+  "id": "version-snapshot-six-files-dashboard-growth-w2",
+  "measured": "5841 到 10218，峰值 13780（v008）",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "metrics.csv 11 个版本恒为 263 或 264 字节",
+  "id": "version-snapshot-six-files-dashboard-growth-w3",
+  "measured": "v001 263、v003 264、v011 264",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "manifest.json 到 v011 反而比 v001 小",
+  "id": "version-snapshot-six-files-dashboard-growth-w4",
+  "measured": "v001 1148、区间 1131 到 1267、v011 1131",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "trend.json 是第二个会长的文件",
+  "id": "version-snapshot-six-files-dashboard-growth-w5",
+  "measured": "314 到 56428",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "去掉页面后 v011 只剩七万字节上下，与 v003 全量相当",
+  "id": "version-snapshot-six-files-dashboard-growth-w6",
+  "measured": "961032 减 891611 得 69421；v003 全量 80865",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "体积增长未解析到页面内部结构",
+  "id": "version-snapshot-six-files-dashboard-growth-w7",
+  "measured": "仅文件字节统计",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "体积与成绩无关：v009 到 v010 只多 12205 字节",
+  "id": "version-snapshot-six-files-dashboard-growth-w8",
+  "measured": "v010 688122 减 v009 675917",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

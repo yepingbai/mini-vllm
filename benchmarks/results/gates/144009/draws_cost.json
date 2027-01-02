@@ -1,0 +1,298 @@
+{
+ "clear_rates": {
+  "all_fields": 0.4545,
+  "decision_fields": 0.8182
+ },
+ "note": "expected_draws counts CV-refused draws as spent; p_pass is the probability the pooled statistic of m draws clears the bar, conditional on all m draws having cleared CV",
+ "rows": [
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 9.23,
+   "expected_minutes": 30.8,
+   "m": 1,
+   "p_pass": 0.2383
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 28.02,
+   "expected_minutes": 93.4,
+   "m": 2,
+   "p_pass": 0.1571
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 60.65,
+   "expected_minutes": 202.2,
+   "m": 3,
+   "p_pass": 0.1088
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 113.86,
+   "expected_minutes": 379.5,
+   "m": 4,
+   "p_pass": 0.0773
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 4.4,
+   "expected_minutes": 14.7,
+   "m": 1,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 8.8,
+   "expected_minutes": 29.3,
+   "m": 2,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 13.2,
+   "expected_minutes": 44.0,
+   "m": 3,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 17.6,
+   "expected_minutes": 58.7,
+   "m": 4,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 4.4,
+   "expected_minutes": 14.7,
+   "m": 1,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 8.8,
+   "expected_minutes": 29.3,
+   "m": 2,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 13.2,
+   "expected_minutes": 44.0,
+   "m": 3,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.02,
+   "expected_draws": 17.6,
+   "expected_minutes": 58.7,
+   "m": 4,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 2.89,
+   "expected_minutes": 9.6,
+   "m": 1,
+   "p_pass": 0.7617
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 5.22,
+   "expected_minutes": 17.4,
+   "m": 2,
+   "p_pass": 0.8429
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 7.41,
+   "expected_minutes": 24.7,
+   "m": 3,
+   "p_pass": 0.8912
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "all_fields",
+   "effect": 0.03,
+   "expected_draws": 9.54,
+   "expected_minutes": 31.8,
+   "m": 4,
+   "p_pass": 0.9227
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 5.13,
+   "expected_minutes": 17.1,
+   "m": 1,
+   "p_pass": 0.2383
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 15.56,
+   "expected_minutes": 51.9,
+   "m": 2,
+   "p_pass": 0.1571
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 33.69,
+   "expected_minutes": 112.3,
+   "m": 3,
+   "p_pass": 0.1088
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 63.25,
+   "expected_minutes": 210.8,
+   "m": 4,
+   "p_pass": 0.0773
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 2.44,
+   "expected_minutes": 8.1,
+   "m": 1,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 4.89,
+   "expected_minutes": 16.3,
+   "m": 2,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 7.33,
+   "expected_minutes": 24.4,
+   "m": 3,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.03,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 9.78,
+   "expected_minutes": 32.6,
+   "m": 4,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 2.44,
+   "expected_minutes": 8.1,
+   "m": 1,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 4.89,
+   "expected_minutes": 16.3,
+   "m": 2,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 7.33,
+   "expected_minutes": 24.4,
+   "m": 3,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.02,
+   "expected_draws": 9.78,
+   "expected_minutes": 32.6,
+   "m": 4,
+   "p_pass": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 1.6,
+   "expected_minutes": 5.3,
+   "m": 1,
+   "p_pass": 0.7617
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 2.9,
+   "expected_minutes": 9.7,
+   "m": 2,
+   "p_pass": 0.8429
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 4.11,
+   "expected_minutes": 13.7,
+   "m": 3,
+   "p_pass": 0.8912
+  },
+  {
+   "bar": 1.02,
+   "cv_rule": "decision_fields",
+   "effect": 0.03,
+   "expected_draws": 5.3,
+   "expected_minutes": 17.7,
+   "m": 4,
+   "p_pass": 0.9227
+  }
+ ],
+ "sigma_pct": 1.405
+}

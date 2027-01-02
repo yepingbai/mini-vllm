@@ -1,0 +1,60 @@
+{
+ "run_id": "051007-r2",
+ "cycle": "051007-r2",
+ "branch": "bench-dev-improved-051007-r2-agent1",
+ "base_sha": "9a9e136ef25dede2ed0942ae28829367904613be",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "8 个只读 lane 在同一消息里全部派发，8/8 都在时限内返回结构化 JSON（本轮无缺勤）。A/B/C/D/E 五条是算术封闭的「无法构造变量」（量到上限低于零假设带，不是没看）；F 与 G 撞在同一个缺陷上（check_evidence.py:2558 那一行，修法一致），只批 G 因为它额外给出测试翻转；H 是真缺陷、可施工、有红先证据，但改的是发布器写序，本轮让位给更窄的一条。一轮只落一个变量。",
+ "lanes": [
+  {
+   "id": "p-051007-r2-lane-a",
+   "role": "scheduling/batching",
+   "verdict": "closed",
+   "finding": "本 lane 自有时间实测 0.1176 ms/步(b1)、0.1785 ms/步(b8)、0.4303 ms(prefill_512)，占 63.15/96.64/876.6 ms 的 0.19%/0.18%/0.05%；整条删掉上限 perf_index ≤ 1.001402（把邻近 prepare 全额记进来 1.002006）。一个 1.03 需要 2.724 ms(b1)/4.169 ms(b8)，差 23.2 倍。无可构造变量。附带记录一处无测试的可达分支：mini_vllm/engine/scheduler.py:179 的 `scheduler has nothing to run`。"
+  },
+  {
+   "id": "p-051007-r2-lane-b",
+   "role": "attention/KV",
+   "verdict": "closed",
+   "finding": "b8 密排镜像已合并（attention.py:326-339），一层里只剩零拷贝 view 16.1 us + SDPA 184.6 us + 两次 index_copy_ 18.9+18.9 us = 238.5 us/层 = 6.68 ms/步（96.6-99.7 ms 的 6.9%）。全删（会破坏正确性）才 1.0743 → index 1.0242；只删合法部分（view+两次 store，1.51 ms）= 1.0159 → 1.0053。prefill 侧 SDPA 已默认走 CPU flash kernel（强制 FLASH_ATTENTION 输出逐位相同），手写 math-bmm 慢 1.40×。lane 封闭。"
+  },
+  {
+   "id": "p-051007-r2-lane-c",
+   "role": "linear/GEMM",
+   "verdict": "closed",
+   "finding": "b1 每步流 2.3839 GB，即便按安静主机 70.3 GB/s 读墙也只要 33.91 ms，对今天 39.1 ms ⇒ r_b1 ≤ 1.0891 ⇒ index ≤ 1.0289，正好在 A/A 零假设带上沿 1.0290 之下；今天同机 torch.sum 1.76 GB 只有 57.6 GB/s（loadavg 8.31），低于门禁 62 GB/s 的在位流，即在位余量为负。b8 要 1.03 需 4.32 ms = GEMM 71.55 ms 的 6.0% = 141.9 GFLOP/s = 实测 M=8 sgemm 平台 139.2 的 1.019×，那是 kernel 问题不是分块/shape 问题。三条具名候选实测 0.00%/+2.56%、结构上不可能（跨层合组）、已做完（融合）。"
+  },
+  {
+   "id": "p-051007-r2-lane-d",
+   "role": "memory/allocation",
+   "verdict": "closed",
+   "finding": "torch.profiler(profile_memory=True) 真引擎 census：b8 decode 每步 2,922 次分配 / 113.9 MiB、b1 2,385 / 6.87 MiB、prefill_512 2,677 / 4,777 MiB，零 torch.zeros、零惰性分配。扣掉已定价的 panel 重排（15.87 MB）后剩 ~82 MiB/步 = 70.3 GB/s 下 1.23 ms ⇒ r_b8 ≤ 1.0129，三例合成 index ≤ 1.0055。附带记录离门禁即崩的悬崖：第 9 条常驻序列让 plan_kv_mirror 拒给镜像（model_runner.py:410）且 M=9 > _BMM_PANELS=8，约 −10%。"
+  },
+  {
+   "id": "p-051007-r2-lane-e",
+   "role": "sampling/tokenizer",
+   "verdict": "closed",
+   "finding": "LM head 输出 151936 宽，无法收窄；fused panel argmax 省 0.281 ms(b1)/1.15 ms(b8)（无损）⇒ 1.00264-1.00561；SamplingParams 记账 0.034/0.062 ms ⇒ 1.00041。整条 lane 与 1.03 差两个数量级。"
+  },
+  {
+   "id": "p-051007-r2-lane-f",
+   "role": "benchmark methodology",
+   "verdict": "defect",
+   "finding": "A21 (check_dashboard_kpi) 声明了两个 code 但只有 drift 能进报告：check_evidence.py:2558 的 guard 只 kpi_counts[3] += 1 然后 continue，没有 add()。删掉一个 KPI 格子严格优于伪造一个（伪造是 ERROR，截断是静默 PASS）。同族还有 16 条臂（A21 A22 A24-A35 A38 A39）在 docstring 声明 -unreadable 却从不 emit。修法与 lane G 相同；它附带要求改 :31774 的汇总标签，复核后不成立（那行属于 A210 的 vkpi_counts），故不落。"
+  },
+  {
+   "id": "p-051007-r2-lane-g",
+   "role": "correctness/tests",
+   "verdict": "defect",
+   "finding": "同一行、同一修法，并给出测试翻转：把 guard 的静默 continue 换成 add(rep, name, \"ERROR\", \"A21-kpi-unreadable\", ...)，把 tests/test_check_evidence_dashboard_kpi.py:157 的 `assert rep == []` 翻成钉 level/code/page 与两个计数，并补一条 manifest 太薄（可绑定值 < 4）的测试覆盖同一 guard 的另一半。归档上惰性（11 板 66 格全可读，0 unreadable），所以 no_gate 轮次可落。"
+  },
+  {
+   "id": "p-051007-r2-lane-h",
+   "role": "release engineering",
+   "verdict": "defect",
+   "finding": "`--commit` 的 commit-sweep 拒绝发生在所有写之后：commit_sweep_violations 的拒绝在 prelease_publish.py:1826，而 0g 的 published 戳 :1651、vNNN 冻结 :1676、registry :1709、trend :1721、dashboard :1736 都在它之前。红先已实测：未打补丁的树 rc 仍 3，但 recorder 显示 ('STAMP_WRITE','999001') 与 ('py','scripts/version_snapshot.py','--latest') 都在拒绝之前发生。修法是纯搬移（移到 0h :1643 之后、0g 之前，保留 if args.commit: 与 exit 3），DERIVED_ROOTS/DERIVED_FILES (:1385-1386) 保证两侧判定等价。"
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "run_id": "153702",
+ "round": "how large is the receipt-less population, and is it a defect",
+ "proposals": [
+  {
+   "id": "receiptcensus",
+   "kind": "construction",
+   "title": "measure the artifacts that name an approved id and carry no receipt",
+   "claim": "197 gate artifacts have a decision file naming an approved id and none of the four receipt fields; they span 000053 to 235003, all carry cycle/pytest.json/reason, and their approved_proposal is a prose sentence -- their schema has no receipt slot, so absence must not be judged.",
+   "scope": ["scripts/check_release_state.py", "tests/test_check_release_state_artifact_approval_binding.py"],
+   "owner": "agent1",
+   "status": "approved"
+  }
+ ],
+ "note": "153702 answers the question 144950 and 151303 both left open by name ('195 artifacts'). The answer turned out to be 197 and to be a schema fact, not a defect, which is why the round ships a census and two pins instead of a rule."
+}

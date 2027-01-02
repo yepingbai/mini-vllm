@@ -1,0 +1,84 @@
+{
+  "run_id": "040751",
+  "base_sha": "336ddc07",
+  "branch": "bench-dev-improved-040751-agent1",
+  "agent": "agent1",
+  "one_variable": "a sixteenth reader arm: a row's token_agreement must equal the ratio of the exact and total counts it states. No timed file is read or written.",
+  "proposals": [
+    {
+      "id": "proposal-agreement-ratio",
+      "claim": "a row's token_agreement equals the ratio of its case counts",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_agreement_ratio.py",
+          "benchmarks/results/gates/040751/proposals.json",
+          "benchmarks/results/gates/040751/proposals_decision.json",
+          "benchmarks/results/gates/040751/no_gate.json",
+          "benchmarks/results/gates/040751/pytest.json",
+          "benchmarks/ledger/040751.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "measurement": {
+        "rows_with_all_three_numbers": 126,
+        "disagreements": 0
+      },
+      "decision": "approved",
+      "landed": {
+        "commit": "a7bdd1b1",
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_agreement_ratio.py",
+          "benchmarks/results/gates/040751/proposals.json",
+          "benchmarks/results/gates/040751/proposals_decision.json",
+          "benchmarks/results/gates/040751/no_gate.json",
+          "benchmarks/results/gates/040751/pytest.json",
+          "benchmarks/ledger/040751.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "why": "the fraction is only bound to the passing verdict, so a partial run can state unanimity with every field reading fine alone"
+    },
+    {
+      "id": "v1",
+      "claim": "judge that passed equals exact==total",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 124,
+        "disagree": 0,
+        "why": "already true everywhere, and it restates the passing side the existing arm already binds"
+      }
+    },
+    {
+      "id": "v2",
+      "claim": "judge that total equals the twelve golden cases",
+      "outcome": "rejected",
+      "measured": {
+        "rows_with_total": 129,
+        "total_12": 129,
+        "disagree": 0,
+        "why": "binds a constant rather than the row's own record; a count of the golden set is not the round's arithmetic"
+      }
+    },
+    {
+      "id": "v3",
+      "claim": "judge that accuracy.model_sha256 equals the top-level model sha256",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 65,
+        "disagree": 0,
+        "rows_carrying_only_one": 11,
+        "why": "already true where both are written, and the two fields are filled by different steps, so requiring both would judge coverage rather than arithmetic"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

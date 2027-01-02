@@ -1,0 +1,25 @@
+{
+ "id": "075828-y8",
+ "lane": "y8-unbacked-decimals",
+ "verdict": "DEFERRED (backlog, documented)",
+ "hypothesis": "A183 quotes 13 long decimals in docs/CYCLE_RUNBOOK.md that the archive does not carry (0.99929297, 0.99950004, 0.0078125, 1.116071, 0.0883883461356163 x2, 08.107461996, 3600.000032186508, 0.0011115074157714844, 0.0003783702850341797, 0.0005862712860107422, 1.0526315789, 1.000047803). Measured this round by replaying A183's own predicate over the archive: the count is 13 at base and 13 after the 071101 append, so the section did not add one.",
+ "single_variable": "Would be: round or drop those 13 numbers (one section at a time). Not this round.",
+ "files": [
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "expected_effect": "A183's count would fall from 13 to 0; the finding is advisory, so this buys readability, not correctness.",
+ "risk": "Low, but it rewrites historical prose and needs one section per round.",
+ "test_plan": "Replay A183's predicate (archive float set + 0.5*10^-digits tolerance) before and after each section.",
+ "ceiling_estimate": "perf_index_max 1.000 (docs only).",
+ "measurements": {
+  "base": 13,
+  "after_071101_append": 13
+ },
+ "evidence": [
+  "scripts/check_evidence.py:17040-17112",
+  "scripts/check_evidence.py:17114 `_a183_decimals`"
+ ],
+ "patch_sketch": "round each quoted decimal to <=3 fractional digits or cite the artifact instead.",
+ "red_first": "Not applicable (advisory finding, measured by replay).",
+ "transcribed": false
+}

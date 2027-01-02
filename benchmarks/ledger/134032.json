@@ -1,0 +1,73 @@
+{
+ "schema_version": 1,
+ "run_id": "134032",
+ "created_at": "2026-12-19T13:46:17+0800",
+ "branch": "bench-dev-improved-134032-agent1",
+ "proposal_id": "g0spec",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:g0spec",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s: G0_scope was the last gate bit on the release path with no reader; the verifier now replays record_ledger.approval_format_error against each accepted row's own proposal_id, grandfathering the 3 pre-contract rows by run_id",
+ "notes": "tooling round, no gate. Construction commit 8aaf6d82 at 13:41:07, inside the box (start 13:40:31, T+6 13:46:31). Closes the series opened in 130444. Scope extension: tests/test_release_state.py's shared ACCEPTED fixture gained tl_approval because it was a row the writer would refuse; the approved module gained a 14th case pinning that fixture against approval_format_error.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/134032/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "134032",
+ "base_sha": "4b8281c921ae96b3c0883f9ef82227f690db2955",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_approval_binding.py",
+  "tests/test_release_state.py",
+  "benchmarks/ledger/134032.json",
+  "benchmarks/results/gates/134032/no_gate.json",
+  "benchmarks/results/gates/134032/proposals.json",
+  "benchmarks/results/gates/134032/proposals_decision.json",
+  "benchmarks/results/gates/134032/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "the release verifier now replays a row's tl_approval against that row's own proposal_id via record_ledger.approval_format_error; no threshold, no golden case, no gate semantic, no benchmark load",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/134032/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider <37 files>",
+  "passed": 485,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 471
+ }
+}

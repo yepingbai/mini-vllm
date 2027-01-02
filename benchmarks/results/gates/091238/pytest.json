@@ -1,0 +1,26 @@
+{
+  "run_id": "091238",
+  "scope_file": "/tmp/scope091238.txt",
+  "files": 268,
+  "command": "python -m pytest -q -p no:cacheprovider @/tmp/scope091238.txt",
+  "baseline": {
+    "files": 267,
+    "passed": 4210
+  },
+  "predicted": {
+    "passed": 4226
+  },
+  "passed": 4226,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "4210 + 16 = 4226; the new module is the 268th file",
+  "published": {
+    "final_head": "d192a6af4a884327856b196726ef4237179dbf47",
+    "final_tree": "782c0bacecfcdfbc8cd9c2b71c406b12b0b4bb4b",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-091238-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

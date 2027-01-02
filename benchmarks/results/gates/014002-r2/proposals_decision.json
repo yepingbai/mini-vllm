@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "014002-r2",
+  "id": "runbook-citation-census",
+  "note": "写 §7.184：runbook 456 处引用的解析、越界、别名与覆盖率普查"
+ },
+ "filed": [
+  "runbook-citation-census",
+  "runbook-citation-census-w2",
+  "runbook-citation-census-w3",
+  "runbook-citation-census-w4",
+  "runbook-citation-census-w5",
+  "runbook-citation-census-w6",
+  "runbook-citation-census-w7",
+  "runbook-citation-census-w8"
+ ],
+ "record": "benchmarks/results/gates/014002-r2/proposals.json",
+ "refuted": [
+  "runbook-citation-census-w2",
+  "runbook-citation-census-w3",
+  "runbook-citation-census-w4",
+  "runbook-citation-census-w5",
+  "runbook-citation-census-w6",
+  "runbook-citation-census-w7",
+  "runbook-citation-census-w8"
+ ]
+}

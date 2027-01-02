@@ -1,0 +1,27 @@
+{
+  "run_id": "103158",
+  "scope_file": "/tmp/scope103158.txt",
+  "files": 114,
+  "command": "python -m pytest -q $(cat /tmp/scope103158.txt)",
+  "baseline": {
+    "passed": 1592,
+    "failed": 0
+  },
+  "predicted": {
+    "passed": 1606,
+    "failed": 4
+  },
+  "passed": 1606,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; post-publish the same scope is fully green at 1606",
+  "published": {
+    "final_head": "8943510137794dc712b657bbad38a8bd99f9dbc7",
+    "final_tree": "74496e0dabcb1b5508b7277906aaa269fa86440a",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-103158-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

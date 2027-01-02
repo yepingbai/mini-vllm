@@ -1,0 +1,137 @@
+{
+  "cycle": "151625",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-151625-agent1",
+  "base_sha": "29bbbfde6e44f3aa43de955a94e8999c8f886a65",
+  "head_sha": "7fb498d6926d5db3164cb9a375c814cbf8d75eab",
+  "approved_proposal": "verification-151625",
+  "tl_approval": "APPROVED:verification-151625",
+  "tl_verdict": ".orchestrator/tl/151625.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.36798849153291,
+  "b8_basis": "unchanged; no timing was run this cycle. The reference is cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799). The round cannot move it: the diff is read-only validator code (scripts/check_evidence.py, +155/-3) plus tests (tests/test_check_evidence_ledger.py, +250). The measured path is LLMEngine.step(); benchmarks/bench_gate.py times it in-process and imports only torch/transformers and mini_vllm.LLMEngine/SamplingParams at :63-66, so it can never import the validator, and nothing under mini_vllm/ was touched.",
+  "one_variable": "Whether an accepted ledger row and the gate artifact that row itself cites still say the same thing. A11 re-derives perf_index from the row's OWN stored samples, so it proves self-consistency and nothing more: editing a stored vector and rewriting perf_index to whatever the edited medians now produce replays exactly and stays green. A12 reads the one in-archive document the row claims to have copied (read one more existing JSON per accepted row; no new measurement, threshold, artifact or write) and compares it leaf-for-leaf: kind, config, rounds, metrics, failure_reasons, candidate, baseline, provenance (recursive), model.path/sha256, accuracy{passed,exact,total,token_agreement}, perf_index. A disagreement is an ERROR (exit 1); a present-but-empty artifact is A12-artifact-unreadable rather than a silent pass; A10 keeps jurisdiction over undeclared/outside/missing citations, so one defect is never double-reported. Tolerances are A11's own: perf_index 1e-9 relative / 1e-12 absolute, copied floats 1e-12 relative.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --numstat 29bbbfd..7fb498d` is exactly scripts/check_evidence.py (155 added, 3 removed) and tests/test_check_evidence_ledger.py (250 added, 0 removed). No mini_vllm/**, benchmark harness, golden file or threshold appears.",
+    "`git diff 29bbbfd..7fb498d -- mini_vllm/ benchmarks/golden/ benchmarks/bench_gate.py benchmarks/check_accuracy.py scripts/run_gate.py | wc -l` -> 0.",
+    "The measured path is LLMEngine.step(); benchmarks/bench_gate.py:63-66 imports only torch/transformers and mini_vllm.LLMEngine/SamplingParams, so no gate case, accuracy run or benchmark can import scripts/check_evidence.py.",
+    "The validator only opens existing documents with `json.load`; the only new output is one `bind:` report line. No benchmark, run_gate.py or check_accuracy.py invocation was made this cycle."
+  ],
+  "defect_provenance": {
+    "symptom": "A11's replay is a closed loop over one document: it proves a row is arithmetically self-consistent, not that the gate measured what the row records. A row that is edited together with a rewritten perf_index is green, and on 172002 the coherent forgery even silences that row's own A11 advisory.",
+    "reproduction": "Reproduced independently by the TL on a /tmp copy of the archive, not on the repo: scale all 8 metrics.decode_b8.candidate.primary_tok_s_values of benchmarks/ledger/172002.json by 1.1 (77.8315577513354 -> 85.61471352646895) and set perf_index to the value the edited medians produce (1.043554161820279 -> 1.0772402106488101). The base validator (git show 29bbbfd:scripts/check_evidence.py) emits NO line at all for 172002 on the tampered copy, while it emits its A11-accepted-within-null WARN on the untouched copy: the forgery buys silence. The patched validator on the same tampered copy: `bind: 1 accepted row(s) re-read ..., 1 disagreement(s), 0 unreadable`, `A12-row-vs-artifact` naming 9 fields (`metrics.decode_b8.candidate.primary_tok_s_values[0]: row 85.61471352646895 vs artifact 77.8315577513354`), `ERRORS: 1 (0 baselined, 1 new)`, RESULT: FAIL, exit 1; the untouched copy stays `0 disagreement(s)` / `ERRORS: 0` / `WARNINGS: 16` / PASS / exit 0.",
+    "severity": "The row multiplies the release chain, so a forged accepted row is undetected (it passes every validator), unrecoverable (ledger rows are immutable and nothing re-derives them later) and self-propagating (cumulative product, registry, trend and dashboard are all derived from it). It is not reachable on the ordinary path - it requires someone to edit the archive - which is why it ranks below a live request-path defect, but the damage class is the archive's own record, the one thing the release standard asks the evidence chain to protect.",
+    "coverage_limit": "Only 1 of the 8 accepted rows is bindable today: 172002 cites benchmarks/results/gates/172002/comparison.json, which still resolves, while the 7 legacy v001-v007 rows name no gate_artifact or cite dirs that are gone (A10 already reports those as WARN). A12 therefore buys coherence between two in-archive documents, not provenance: a forger who rewrites the row and its artifact together still passes, nothing hashes the artifact (provenance.gate_script_sha256 covers run_gate.py only), and the 1e-12 relative slack is invisible. This limit is written into the code comment at scripts/check_evidence.py:61-68 and asserted by tests/test_check_evidence_ledger.py test_coverage_is_one_of_eight_accepted_rows."
+  },
+  "correctness_evidence": {
+    "coherent_forgery": "T1: the 1.1-scaled, perf_index-rewritten row above -> ERROR A12-row-vs-artifact (9 fields, both values shown), exit 1. Baseline parity: on base the same input produces no finding for 172002 at all.",
+    "artifact_only_tamper": "T2: edit only benchmarks/results/gates/172002/comparison.json's perf_index -> ERROR `perf_index: row 1.043554161820279 vs artifact 1.0772402106488101`, exit 1.",
+    "fail_closed": "T3: artifact `{}` or `[]` -> A12-artifact-unreadable (`bind: 0 ..., 1 unreadable`), exit 1, so an emptied witness cannot downgrade the check to a pass; one element removed from a stored vector -> `metrics.decode_b8.candidate.primary_tok_s_values: row has 8 entries, artifact has 7`.",
+    "disjointness": "T5: a row with no gate_artifact, a citation outside ARTIFACT_ROOTS, or a deleted cited dir yields NO A12 finding - A10-artifact-undeclared / A10-artifact-outside / A10-artifact-missing still own each case (erasing gates/172002/ reports only A10-artifact-missing); a rejected row is out of scope. One defect can never be reported twice.",
+    "false_positive_guards": "T4: a faithful copied row binds with no finding and two runs are byte-identical; perf_index differing by 1e-10 passes while 1e-6 fails; a stored sample differing by 1e-13 passes while 1e-5 fails.",
+    "a11_untouched": "The A11 block is byte-identical to base in the diff (no hunk inside check_ledger_replay's arithmetic), A11_ENFORCE_FROM stays None, and the three advisory WARNs (042006, 081008, 172002) keep their exact text and order.",
+    "intact_archive_invariant": "Real repo at head: `scanned 114`, `ledger: 161 row(s) read, 102 gate_artifact(s) declared, 100 inside the archive`, `bind: 1 accepted row(s) re-read against their cited artifact, 0 disagreement(s), 0 unreadable`, `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 16`, RESULT: PASS, exit 0. Removing the single new `bind:` line from the output makes it byte-identical to the base run (diff empty).",
+    "red_before": "Pristine detached worktree of base 29bbbfd with only the new test file copied in: 9 failed / 22 passed in 4.06s. The 9 failures are exactly the A12 defect tests (coherent forgery, artifact-only edit, emptied artifact, truncated witness, stale foreign witness, both tolerance pairs, the real-archive bind and the bind-line report); the 3 guard tests (faithful-row stability, A10 disjointness, coverage count) pass on base as intended because they assert unchanged behaviour. Full suite in that red state: 943 passed / 9 failed. Patched: 31 passed in 4.45s."
+  },
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "passed": 952,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 940,
+    "new_tests": 12,
+    "log": "benchmarks/results/gates/151625/pytest.log"
+  },
+  "flake_note": "No failure observed in any run this cycle: three full-suite runs on the patched tree (952 passed each) and one on the pristine base (940 passed). The unreproduced async-gate flake recorded in cycle 150015 did not recur.",
+  "main_touched": false,
+  "changed_files": [
+    "benchmarks/ledger/151625.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/151625/no_gate.json",
+    "benchmarks/results/gates/151625/pytest.json",
+    "benchmarks/results/gates/151625/pytest.log",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger.py"
+  ],
+  "proposals": [
+    {
+      "proposal_id": "verification-151625",
+      "agent": "verification",
+      "rank": 1,
+      "decision": "approved",
+      "summary": "A12 binds each accepted row to the gate artifact it cites; closes A11's self-replay blind spot, fail-closed on an emptied witness, disjoint from A10, intact archive byte-identical at 0 errors / 16 WARNs."
+    },
+    {
+      "proposal_id": "as-151625",
+      "agent": "api-server",
+      "rank": 2,
+      "decision": "deferred",
+      "summary": "A prompt that tokenizes to zero tokens is admitted and the streaming surface returns HTTP 200 + engine_error frame + [DONE] while stream=false returns 400; real defect, one POST away, but the client gets a typed error and nothing bricks, so it sits below A12 on the irreversibility rule. Leads the next cycle; no gate needed."
+    },
+    {
+      "proposal_id": "mc-151625",
+      "agent": "memory-capacity",
+      "rank": 3,
+      "decision": "rejected",
+      "summary": "Clamp the KV-mirror budget to a quarter of the post-pool headroom; proved byte-identical at the gate's 256-block pool (293,601,280 B), so exactly 1.000 and gate-inert."
+    },
+    {
+      "proposal_id": "rt-151625",
+      "agent": "runtime-threads",
+      "rank": 4,
+      "decision": "rejected",
+      "summary": "Fold the tightest cgroup v1 memory headroom into available_memory_bytes(); a real defect on v1/hybrid hosts, unobservable here (no v1 hierarchy) and unreachable from the timed path."
+    },
+    {
+      "proposal_id": "decode-sampling-151625",
+      "agent": "decode-sampling",
+      "rank": 5,
+      "decision": "rejected",
+      "summary": "Pin the 14-aten-op greedy decode budget and the 1e-5 predicate with batch-composition invariance and in-run mutants; its own lane envelope is 1.004357, within 0.009% of the 1.004452 ceiling."
+    },
+    {
+      "proposal_id": "ak-151625",
+      "agent": "attn-kv",
+      "rank": 6,
+      "decision": "rejected",
+      "summary": "Retirement memo: the paged scatter cannot be skipped safely (six fallback paths incl. prefix-cache reuse); the b8-only half is 1.00918, deleting every decode KV write is 1.02952, still under 1.0300."
+    },
+    {
+      "proposal_id": "gemm-linear-151625",
+      "agent": "gemm-linear",
+      "rank": 7,
+      "decision": "rejected",
+      "summary": "Registry row for the step-level byte budget: 2.3839 GB/step, 67.3 vs 67.5 GB/s wall, 0.1050 ms residual = 1.000922, envelope <=1.022546 at every recorded corner; also bans transcribing the 2.62x-too-large 261.2 ms table."
+    },
+    {
+      "proposal_id": "pfs-151625",
+      "agent": "prefill-sched",
+      "rank": 8,
+      "decision": "rejected",
+      "summary": "Registry row for the prefill bookkeeping lane: 0.045226% against the 8.485834% a 1.03 needs (187.6x short), deleting all schedule()+postprocess() caps at 1.00557, outer bound 1.02862."
+    }
+  ],
+  "deferred_findings": [
+    "as-151625 (rank 2, leads the next cycle): a zero-token prompt is admitted and the streaming surface answers HTTP 200 plus an engine_error frame and a terminal [DONE], while the identical payload with stream=false returns 400 invalid_request_error. Two-line pre-flight refusal reusing the engine's own message plus tests; gate-inert (benchmarks/bench_gate.py never imports mini_vllm.server).",
+    "decode-sampling-151625 (rank 5): the 14-aten-op decode pin (9 lift_fresh + 1 to.dtype + 3 predicate + 1 argmax, corrected anchors) with batch-composition invariance; next in line after as-151625.",
+    "mc-151625 and rt-151625 (ranks 3-4): two memory-oracle robustness fixes that are both proved no-ops at the gate's pinned 256 blocks. They should be merged into one reviewed diff when picked, so the gate's own allocation is guarded by one change rather than two.",
+    "gemm-linear-151625 and pfs-151625 (ranks 7-8): they collide on docs/CLOSED_DOORS.md row #15. Exactly one bookkeeping row per cycle; next cycle gl takes #15 (its byte budget is cited by other lanes and bans the stale 261.2 ms table) and pfs renumbers to #16.",
+    "The audit chain now has two layers (A11 self-replay, A12 artifact binding) but only 1 of 8 accepted rows is witnessed. Nothing yet hashes an artifact, so a row and its artifact rewritten together still pass; that is the honest boundary of this change."
+  ],
+  "reason": "No perf claim; the cycle was spent on the archive's own record, which is what the release standard asks the evidence chain to protect. A11 replays an accepted row against itself, so a coherent forgery - edit a stored sample and rewrite perf_index to match - passes today and, on 172002, even silences its own advisory. A12 opens the one independent in-archive witness the row itself cites and compares it leaf-for-leaf, fails closed on an emptied witness, leaves A10's jurisdiction intact, and keeps the intact archive at exit 0 / 0 errors / 16 byte-identical WARNs. No gate was run because no proposal requested one and none could pass one: every candidate this round was a read-only validator change, an HTTP-surface refusal, an init-time memory-oracle no-op, a test-only pin, a retirement memo or registry prose - so a 4-round gate could only sample the 0.97-1.03 A/A null band.",
+  "notes": "940 -> 952 tests (+12: 9 red on base, 3 green-on-base guards), full suite green in three consecutive runs, red-before proved on a pristine base worktree; timed path byte-identical (empty diff on mini_vllm/, benchmarks/golden, bench_gate.py, check_accuracy.py, run_gate.py); no gate burned. Independent TL reproduction of the forgery was done on a /tmp copy of the archive, never on the repo's own ledger. A12's first live check of the archive finds the one cited row consistent and reports 0 disagreements, so the change is a tripwire that is quiet on today's honest history.",
+  "recorded_at": "2026-12-01T15:33:18+08:00"
+}

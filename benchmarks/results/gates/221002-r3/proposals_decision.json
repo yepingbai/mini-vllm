@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "221002-r3",
+  "id": "sequence-state-snapshot",
+  "note": "release-safety 记录：Sequence 的几何冻结、pickle 状态与 token id 校验实测"
+ },
+ "filed": [
+  "sequence-state-snapshot",
+  "sequence-state-snapshot-w2",
+  "sequence-state-snapshot-w3",
+  "sequence-state-snapshot-w4",
+  "sequence-state-snapshot-w5",
+  "sequence-state-snapshot-w6",
+  "sequence-state-snapshot-w7",
+  "sequence-state-snapshot-w8"
+ ],
+ "record": "benchmarks/results/gates/221002-r3/proposals.json",
+ "refuted": [
+  "sequence-state-snapshot-w2",
+  "sequence-state-snapshot-w3",
+  "sequence-state-snapshot-w4",
+  "sequence-state-snapshot-w5",
+  "sequence-state-snapshot-w6",
+  "sequence-state-snapshot-w7",
+  "sequence-state-snapshot-w8"
+ ]
+}

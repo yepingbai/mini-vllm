@@ -1,0 +1,93 @@
+{
+ "schema_version": 1,
+ "cycle": "052240",
+ "kind": "proposals",
+ "dispatched": 8,
+ "submitted": 8,
+ "filed": 3,
+ "admitted": 0,
+ "approved": 0,
+ "note": "Eight read-only lanes dispatched in one message and all eight returned a JSON proposal record. Three filed an admissible single-variable candidate (052240-l1 pad12, 052240-l3 padded stride, 052240-l6 KV gather index_select); none was approved because the cycle hit its construction timebox before any commit (see no_gate.json).",
+ "proposals": [
+  {
+   "agent": "lane_p1",
+   "worker": "l1padfine",
+   "task": "fine/per-matrix row-stride pad sweep at M=8 over the real 2.27 GiB stream",
+   "claim": "no filing",
+   "verdict": "ADMISSIBLE",
+   "filed_id": "052240-l1",
+   "confidence": "medium",
+   "record": "benchmarks/results/gates/052240/lane_p1.json"
+  },
+  {
+   "agent": "lane_p2",
+   "worker": "l2b1pad",
+   "task": "rows==1 behaviour of the padded panel path and whether any pad can supply the missing b1 half",
+   "claim": "no filing",
+   "verdict": "NO_ADMISSIBLE",
+   "filed_id": null,
+   "confidence": "medium",
+   "record": "benchmarks/results/gates/052240/lane_p2.json"
+  },
+  {
+   "agent": "lane_p3",
+   "worker": "l3aliasmap",
+   "task": "complete aliasing map of the timed decode step and rank the bytes left on the table",
+   "claim": "no filing",
+   "verdict": "ADMISSIBLE",
+   "filed_id": "052240-l3",
+   "confidence": "medium",
+   "record": "benchmarks/results/gates/052240/lane_p3.json"
+  },
+  {
+   "agent": "lane_p4",
+   "worker": "l4copycost",
+   "task": "is the one-time padded-copy build inside the timed window, and how many steps are actually timed",
+   "claim": "no filing",
+   "verdict": "NO_ADMISSIBLE",
+   "filed_id": null,
+   "confidence": "high",
+   "record": "benchmarks/results/gates/052240/lane_p4.json"
+  },
+  {
+   "agent": "lane_p5",
+   "worker": "l5headonly",
+   "task": "best possible lm_head-only pad configuration, independently and more finely than 050019",
+   "claim": "no filing",
+   "verdict": "NO_ADMISSIBLE",
+   "filed_id": null,
+   "confidence": "high",
+   "record": "benchmarks/results/gates/052240/lane_p5.json"
+  },
+  {
+   "agent": "lane_p6",
+   "worker": "l6b1rest",
+   "task": "attack the b1 non-linear and dispatch lines (113 RMSNorm 4.94 ms, 28 RoPE 2.48 ms, SILU 0.74 ms, 3.38 ms unaccounted)",
+   "claim": "no filing",
+   "verdict": "ADMISSIBLE",
+   "filed_id": "052240-l6",
+   "confidence": "medium",
+   "record": "benchmarks/results/gates/052240/lane_p6.json"
+  },
+  {
+   "agent": "lane_p7",
+   "worker": "l7qaudit",
+   "task": "refs, archive consistency and box audit",
+   "claim": "no filing",
+   "verdict": "NO_ADMISSIBLE",
+   "filed_id": null,
+   "confidence": "high",
+   "record": "benchmarks/results/gates/052240/lane_p7.json"
+  },
+  {
+   "agent": "lane_p8",
+   "worker": "l8qplan",
+   "task": "admissible candidate space and re-filing ruling",
+   "claim": "no filing",
+   "verdict": "NO_ADMISSIBLE",
+   "filed_id": null,
+   "confidence": "high",
+   "record": "benchmarks/results/gates/052240/lane_p8.json"
+  }
+ ]
+}

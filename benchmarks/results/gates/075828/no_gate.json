@@ -1,0 +1,91 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "075828",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-075828-agent1",
+ "base_sha": "cb4df567f365a921bc6aa217c54c2ec2b3bf2bcb",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the approved variable is test-only (one anchor in one assertion), so there is no performance variable to gate: perf_index stays 1.0 by assumption, not by measurement, and no timing byte was touched. What the round buys is that \"pytest green\" becomes readable again -- the file tests/test_prelease_g4_refusal_precedes_freeze.py had been red on every run since b3ccafa4 rewrote `if args.commit:` as `if args.commit and not args.check:`, which retired a literal the assertion still indexed. Red first: 1 failed, 2 passed (ValueError at :114). After the one-anchor edit: 3 passed, and the whole 19-file prelease batch is 192 passed. Seven other lanes are filed with numbers and deferred: y2 (test-only precision, 8 -> 10 cases), y3 (six present-tense live counts in RELEASE_STANDARD.md), y4 (A113 full-path widening, 434 -> 505 claims, 0 new findings), y5 (a recorded sha must be an ancestor of the publish ref; `ffdb12ef` is not), y6 (README 5253 vs 5265 plus the A119 delta-1 arm), y7 (B8 median 80.152 tok/s, +1.76%, inside the null band), y8 (13 unbacked long decimals on one page, advisory). Crossing 1.03 still needs a structural change, and the fast lane (quantisation, bf16) is pinned shut by RELEASE_STANDARD.md:108's token-identical fp32 greedy.",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:075828-y1",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "075828-y1",
+ "approved_proposal": "075828-y1",
+ "one_variable": "The anchor of one assertion: `source.index(\"if args.commit:\")` becomes `source.index('git(\"add\", \"-A\", \"benchmarks\")')`, with the ordering claims against the stamp and the freeze untouched.",
+ "proposals": {
+  "filed": [
+   "075828-y1",
+   "075828-y2",
+   "075828-y3",
+   "075828-y4",
+   "075828-y5",
+   "075828-y6",
+   "075828-y7",
+   "075828-y8"
+  ],
+  "approved": "075828-y1",
+  "record": "benchmarks/results/gates/075828/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption: the edit is test-only, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/075828/timed_path_proof.json",
+ "changed_files": [
+  "tests/test_prelease_g4_refusal_precedes_freeze.py",
+  "benchmarks/results/gates/075828/pytest.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/075828/pytest.json",
+  "passed": 192,
+  "failed": 0,
+  "suite": [
+   "tests/test_prelease_check.py",
+   "tests/test_prelease_freeze_violation.py",
+   "tests/test_prelease_g4_refusal_precedes_freeze.py",
+   "tests/test_prelease_index_non_object.py",
+   "tests/test_prelease_manifest_preflight.py",
+   "tests/test_prelease_masked_json_corrupt.py",
+   "tests/test_prelease_pin_preflight_precedes_freeze.py",
+   "tests/test_prelease_proposal_binding.py",
+   "tests/test_prelease_publish_commit_scope.py",
+   "tests/test_prelease_publish_freeze.py",
+   "tests/test_prelease_publish_push_guard.py",
+   "tests/test_prelease_publish_run_tree.py",
+   "tests/test_prelease_refusal_before_commit.py",
+   "tests/test_prelease_stamp_atomic_write.py",
+   "tests/test_prelease_text_fidelity.py",
+   "tests/test_prelease_trend_check.py",
+   "tests/test_prelease_unrecorded_gate_dir.py",
+   "tests/test_prelease_unstable_pin_preflight.py",
+   "tests/test_prelease_version_gate.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "Test-only round: no gate, no accuracy run, B8 reused from v011."
+}

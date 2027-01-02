@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "cycle": "085743",
+ "timed_path_untouched": true,
+ "timed_tuple": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+ "changed_paths": [],
+ "changed_paths_vs_timed_tuple": [],
+ "authored_plus_regenerated": [
+  "benchmarks/ledger/085743.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/085743/no_gate.json",
+  "benchmarks/results/gates/085743/proposals.json",
+  "benchmarks/results/gates/085743/proposals_decision.json",
+  "benchmarks/results/gates/085743/pytest.json",
+  "benchmarks/results/gates/085743/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_doc_cli_flags.py"
+ ],
+ "authored_plus_regenerated_vs_timed_tuple": [],
+ "repo_timed_tuple": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "repo_timed_tuple_source": "benchmarks/results/gates/075006/nonperf_landing_inventory.py:17",
+ "changed_paths_vs_repo_timed_tuple": [],
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha_frozen": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "guard_check": "sha256 与冻结值逐字节相同；`benchmarks/bench_gate.py` 本轮没有任何进出（施工提交只碰 3 个文件，见 numstat）。",
+ "import_check": "批准物是一条 WARN 文案与它的测试；`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 本轮零改动，`python -c 'import mini_vllm'` 与改动前一致（全绿套件里已覆盖）。",
+ "numstat": {
+  "docs/CYCLE_RUNBOOK.md": {
+   "insertions": 96,
+   "deletions": 0
+  },
+  "scripts/check_evidence.py": {
+   "insertions": 7,
+   "deletions": 4
+  },
+  "tests/test_check_evidence_doc_cli_flags.py": {
+   "insertions": 14,
+   "deletions": 4
+  }
+ },
+ "files_changed": 3,
+ "insertions": 117,
+ "deletions": 8,
+ "evidence_repair": [
+  "docs/CYCLE_RUNBOOK.md:37394 (§7.368.L M2 numstat) -> corrected in §7.369.F",
+  "docs/CYCLE_RUNBOOK.md:37397 (§7.368.L release_state citation) -> corrected in §7.369.F"
+ ],
+ "evidence_repair_note": "两处更正是 append-only：§7.368.L 的历史行不动，更正文落在本轮 §7.369.F。",
+ "b1": null,
+ "b1_clock": null,
+ "b1_note": "本轮不跑门禁（批准物不在 TIMED 集合内），所以没有 B1 计时。",
+ "gate_would_be_blind": "本轮改动只在 `scripts/check_evidence.py`（一条 WARN 的 f-string）、`tests/test_check_evidence_doc_cli_flags.py` 与 `docs/CYCLE_RUNBOOK.md`，与两个 timed tuple 的交集都是空数组，所以就算起门禁也测不到本轮任何一行：没有构建性能变量，`perf_index` 只能写占位的 1.0。",
+ "numstat_basis": "base `46a0ab17`..`9dc14f5c` 的两处提交合计：施工 `9a265d70`（A198 文案 + 测试 + §7.369 初稿）与紧跟的 `9dc14f5c`（§7.369 定稿：删掉本节自己照抄的三行可执行命令、补 docflag 读数说明）。第二处只改 `docs/CYCLE_RUNBOOK.md` 散文，不碰任何测试或 timed 路径。"
+}

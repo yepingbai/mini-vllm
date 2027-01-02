@@ -1,0 +1,31 @@
+{
+ "id": "031135-p5",
+ "lane": "sampling/detokenizer/stopping",
+ "hypothesis": "The lane is empty. Re-auditing every timing-bearing site on the sampler path against the landed guards (sampler.py:144 .float(), :156-164 ban index_put, :166 greedy all() short-circuit, :51 repetition-penalty identity all(), model_runner.py:597-600 the four _to_device row builds) leaves no removable block that is not itself a pinned contract, so the maximum defensible gain is the whole lane residue, already recorded at index 1.00032. The request-contract surface this lane owns (stop/stop_token_ids validation, n-candidate seeds, prompt normalisation, detokenizer finalize/stream trimming) has no defect an existing test pins: git status empty, and none of the 44 lane test files carry an xfail/skip.",
+ "single_variable": "none. Only two surviving micro-sites, each under 8 us/step and contract-bearing: sampler.py:51 (repetition-penalty identity all(), which makes penalty<1 a boost rather than a silent no-op) and sampler.py:166 (greedy all() short-circuit, which keeps greedy rows off softmax/multinomial and makes top_k/top_p ignored at temperature 0).",
+ "files": [
+  "mini_vllm/layers/sampler.py:51,144,156,166",
+  "mini_vllm/engine/model_runner.py:597,638",
+  "mini_vllm/sampling_params.py:106",
+  "mini_vllm/utils/detokenizer.py:216",
+  "mini_vllm/server/api_server.py:98,449",
+  "docs/CYCLE_RUNBOOK.md:44696"
+ ],
+ "expected_effect": "No measurable change. The lane's entire timed footprint (row construction, greedy short-circuit, argmax+tolist, plus off-path detokenizer/validation) is 34.5 us = index 1.00032; 34.5 us is 0.034% of a 101.3 ms b8 step, so removing 100% cannot reach the 9.27% a single-case win needs.",
+ "perf_index_max": 1.00032,
+ "below_bar": true,
+ "ceiling_basis": "Hard ceiling from the archived record of this exact lane (025057-p5): 34.5 us total, of which 26.8 us is the already-counted 4 tensor builds (18.5 us b1 / 20.7 us b8) + greedy all() (9.1 us); the residue is the 4.6/7.7 us identity guards. Two previously proposed reductions are refuted and not re-proposed: the duplicated .float() (an identity for fp32 logits, also the documented out-of-place requirement at :152-154) and the duplicate-argmax idea. 1.092727 bar vs 1.00032: 9.2 index points short with zero remaining implementable mass.",
+ "measurements": [
+  "34.5 us = whole lane total, index 1.00032 - docs/CYCLE_RUNBOOK.md:44696",
+  "26.8 us already attributed = 4 tensor builds (18.5/20.7 us) + greedy all() (9.1 us)",
+  "4.6 us (b1) / 7.7 us (b8) = only residue, contract-bearing identity guards - sampler.py:51 and :166",
+  "101.3 ms = one decode_b8 step, so 34.5 us is 0.034% of a step - docs/CLOSED_DOORS.md:26",
+  "1.092727 = single-case bar (1.03^3), consistent with benchmarks/results/versions/v010/dashboard.html:218",
+  "508 = files in tests/; zero xfail/skip in test_sampler*/test_detokenizer*/test_api_server*/test_sampling*; git status --porcelain empty",
+  "contract sites read and already pinned: sampling_params.py:106-211, api_server.py:98-136 (_refuse_unreachable_stop_ids), api_server.py:449-460 (_candidate_params seed+j), detokenizer.py:216-285 (finalize trim gated on reason)"
+ ],
+ "risk": "No code change proposed. Removing sampler.py:51 silently turns repetition_penalty<1 into a no-op; removing :166 forces greedy rows through softmax+multinomial, changing tokens. The only way the lane could matter is moving the sampler off the timed step loop, which is another lane's variable.",
+ "test_plan": "No gate. Falsification is offline and cheap: microbenchmark the two identity guards with the deferred probes (.orchestrator/deferred/110939/ds-110939-sampler-tail-probe.py, .orchestrator/deferred/105920/probe_sampler.py); arithmetic 34.5 us / 101.3 ms keeps the index at <=1.0002 on that case; for the contract half the honest closing test is a green run of the seven suites that pin every refusal this lane owns.",
+ "agent": "r5-031135",
+ "transcribed": true
+}

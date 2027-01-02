@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-054001-r2-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T05:42:09+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/054001-r2/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：05:40:01 取锁，05:42:00 提交 `667c665ad`，按 `--mine --unread` 挖 `lane_p<N>.json` 的 `accuracy_risk`（30 份写了它，检查器全文 0 处读它），加第 601 条臂 `_a_lane_the_tl_approved_declares_no_accuracy_risk_unbound`（lane 的 `tl_decision` 以 approved/accepted 开头、`accuracy_risk` 是字符串时，后者必须以 none/low/no accuracy risk/zero 开头；档案里带 `none; no engine, kernel, sampler or golden byte moves.` 这类注解，按开头词归并；实测 30 条 lane，其中 5 条被批的全部声明无害风险，破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（600→601 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 636 文件 9923 用例（上一轮 635/9905 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "054001-r2-p1",
+ "proposals_record": "benchmarks/results/gates/054001-r2/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined accuracy_risk, which 30 lane_p<N>.json files state and no line of the checker reads. A lane writes accuracy_risk, what its change could do to the tokens, beside tl_decision, what the TL did with it; approving a lane whose own filing says the change can move greedy tokens is a decision arguing against itself, and the two fields never meet in the checker. The archive annotates the risk after the first word, so the arm reads the opening words: none, low, no accuracy risk, zero. What holds: an approved lane's own risk declaration is benign. The round lands arm 601, _a_lane_the_tl_approved_declares_no_accuracy_risk_unbound, measured on the archive: 30 lanes state both, 5 of them approved and all 5 benign, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "054001-r2",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 0e0e44d32 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:054001-r2-p1",
+ "tl_signoff": "REJECTED"
+}

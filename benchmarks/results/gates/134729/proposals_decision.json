@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "cycle": "134729",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:134729-c8",
+ "approved": {
+  "id": "134729-c8",
+  "approval": "APPROVED:134729-c8",
+  "landed": null,
+  "why": "The queue head, and the only filing whose red state is a silent no-op rather than a wrong number. Measured on HEAD: A17 in check_evidence.py:2110, record_ledger.py:384 and prelease_publish.py:596 all read `(decision.get('approved') or {}).get('id') if isinstance(...,dict) else None`, so the witness pair ledger/214357.json vs gates/214357/proposals_decision.json ({approved: null, approved_proposal: '214357-mem-mirror-budget-charge'}) binds nothing: 586 of 1321 archived rows are bindable, 234 of the rest carry an id-shaped string key that three readers throw away. Red shown first outside the repo: 6 failed, 5 passed on HEAD scripts, including the writer CLI printing `wrote .../out/900010.json` and exiting 0 while DID NOT RAISE SystemExit -- a refusal path that cannot fire is worse than a wrong refusal. Green 11 passed; blast radius measured on the real archive ([1321,586,586,0] -> [1321,820,820,0], +234 bound, 0 unbound, 0 findings) and on the whole tree (PASS/exit 0/574 warnings both sides, one differing counter line). I deferred this exact item last round (132408-c8) because it touched three scripts with three inline patches; that objection is now gone -- c8 puts the rule in one new scripts/approval_binding.py and each call site becomes a one-line swap, with the `<cycle>-` prefix rail keeping the 66 prose sentences and 3 other-cycle records unbound. Cost is 4 files plus the A119 README counts it priced explicitly (5322->5333, 520->521)."
+ },
+ "rejected": [
+  {
+   "id": "134729-c1",
+   "why": "no proposal: schedule+postprocess deleted outright is 51.3 us of a 100.96 ms b8 step = perf_index 1.00034 against a 1.0927 single-case bar; 3% needs 3.03 ms = 59x that budget. The new channel tested (native-FIFO block IDs, slot max 1318, vs maximal-scatter, slot max 8191) is 1,835,008 B/step = 0.076% of the 2.4 GB weight stream => <=1.00025 even at a free write; completions bit-identical 9/9. Mechanism: at batch>1 with a live mirror the decode read is k_mirror[:batch, :max_len], a zero-copy view that never consults block_tables (448/448 stores mirrored, 0 _gather_cached, 0 _cache_view, 0 preemptions)."
+  },
+  {
+   "id": "134729-c2",
+   "why": "no proposal: folding the 2 q heads into the query length instead of enable_gqa is slower and not token-identical, so it cannot land at all; the lane's 13.39 ms recoverable time sits on top of a 250.2 MiB/step read that the step cannot avoid, byte wall 5.70 ms, index floor 1.02617."
+  },
+  {
+   "id": "134729-c3",
+   "why": "no proposal: both mechanisms under the 1.0239 linear ceiling were refuted bit-exactly -- 4 sequential torch.mm is 0.44x (rows=1) and 0.48x (rows=8) of the shipped bmm with torch.equal True, and forced 2 MiB THP on the real 622 MB head (AnonHugePages 2048->63488 kB, only 10% of it backable on this host) moved the same-byte torch.sum 11.28->11.27 ms = 1.0005. Ceiling reproduces a third time at index 1.0234 (r_b1 1.0674, r_b8 1.0000, r_pre 1.00434) against a 1.0423 MDE; b8 alone is FLOP-floor-bound so max r_b8 is 1.0220, and the two floors that would sum to 1.0325 are opposite settings of the same knob = two variables."
+  },
+  {
+   "id": "134729-c4",
+   "why": "no proposal: the 56 int32->int64 index casts cost 0.196 ms/step, index <=1.00179, and the hoist it would need has no device copy to hoist -- bench_gate.py:221 pins device='cpu', so the cast is not sitting on a transfer boundary."
+  },
+  {
+   "id": "134729-c5",
+   "why": "no proposal, and it closes a claim of mine: the 11.77 ms sampler figure is a UNIT error, not a scope difference -- it is the whole decode_b8 case's sampler aggregate over 16 sampler calls (1 prefill + 15 decode) reported as one step. Measured Sampler.forward 0.6605 ms/call (0.432 ms standalone), logits->token span model_runner.py:861-874 0.8467 ms/step, whole non-model host tail <=1.0585 ms/step, so the recorded sampler budget 1.0021 stands and my runbook 7.490 prediction F.5 mechanism was wrong while its conclusion was right."
+  },
+  {
+   "id": "134729-c6",
+   "why": "deferred, first in the docs queue for the third time: RELEASE_STANDARD.md:211 prints `| 1.000(A/A) | 0.003 | 0.000 |` where gates/065005/gate_resolution.json:35-36 gives 0.0186 / 0.003, so the 4-round null false-accept rate a reviewer reads is 6.2x low and the 8-round cell has no source at all (0.000 appears nowhere; 12 of the 14 cells already agree at 3dp, 2 mismatch). It is byte-verifiable and I want it landed -- but it corrects a number without narrowing a guard, A183's 6+-decimal token cannot see a 3dp cell so recurrence is not prevented, and TEAM_PROTOCOL.md:213-214 puts the file in the TL protection zone, so it needs its own single-file docs commit rather than riding a code round."
+  },
+  {
+   "id": "134729-c7",
+   "why": "runner-up, and close: one expression (`size = len(rows)` -> `size = len({role for _n, role in rows})`) closes a real blind spot -- A109 validates the index column 1..N and every stated roster size, but binds the captured role name to `_`, so a roster with 8 rows naming 7 distinct roles is green today (0 findings) while all three docs claim 8 specialists; red 1 failed, 8 passed, patched 9 passed, counts [4,4,0] -> [4,0,4]. Not approved for two reasons, both about this round: its `files` omits the A119 README test-count bump that this same expression's new test forces (5322 -> 5323), which is exactly the accounting error that cost 132408 a re-amend; and its blast radius is 4 WARN findings on one synthetic roster versus c8's 234 real archived rows. It goes second in the correctness queue with the patch already spelled out."
+  }
+ ],
+ "one_variable": "whether the approval id behind a landed row is read by one shared resolver that accepts the string-key `approved_proposal` when the object key names no id (and only when it is shaped `<cycle>-...`, so 69 prose-era rows stay unbound) or, like HEAD, by three separate readers that drop every non-object key before comparing -- so 234 archived rows cite an approval that nothing binds and the writer's refusal path silently returns None",
+ "note": "c8 approved: it is the queue head deferred last round for touching three scripts, and the objection is removed because the rule now lives in one shared resolver with three one-line call sites; +234 archived rows become bindable with 0 findings and 0 unbound, measured on the real 1321-row archive, and the red state is a refusal path that silently exits 0. c7 is the close runner-up (one expression, but its files list omits the A119 count bump this round just paid for), c6 stays first in the docs queue for the third filing (byte-verifiable but does not narrow a guard, and the file is in the TL protection zone). Five lanes closed themselves with a number; no perf door was opened and no gate is run this round."
+}

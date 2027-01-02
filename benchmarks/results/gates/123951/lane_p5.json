@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 5,
+ "role": "sampling-accuracy",
+ "verdict": "PROPOSED",
+ "proposal_id": "123951-r5",
+ "perf_index_upper_bound": 1.0,
+ "title": "A329-accuracy-certificate-identity: the commit a row records is not the commit its certificate states",
+ "hypothesis": "A row keeps the commit it was measured at under accuracy.git_commit, and its gates/<run_id>/accuracy.json stamps the commit its own run started from. A60 asks only whether that file exists and A62 compares only mode/exact/total against it, so a certificate written by a later run in the same directory satisfies both arms while certifying a different measurement.",
+ "evidence": "Census on this base: 81 rows carry both a recorded accuracy.git_commit and a certificate that states one; 6 of those shas are 7-character abbreviations of the other side; 3 name a commit the file does not -- 231304 (row d08285e8..., certificate 70d98807...), 211737 (row 46d8eb2..., certificate 1e326299...), 210328 (row 8e5d115513397583db78cd28890a85c43e12aa8d, certificate 0807135b17cd189d187c97131362c92dfdc807bc). In each of those three gate dirs the certificate is written after the comparison it was copied from, i.e. the file that 'backs' the 12/12 belongs to the next run.",
+ "why": "Proposed: the relation is structural (two recorded commits, no prose), the surface is off the timed path (scripts/check_evidence.py is imported only after decide() at scripts/run_gate.py:228 and is not a GATE_TIMED_ROOTS member), the population is 81 real pairs rather than a mostly-empty directory set, and no grandfather list is needed because a null or non-string on either side is skipped and an abbreviation in either direction is admitted.",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_certificate_identity.py",
+  "README.md"
+ ],
+ "expected_effect": "no perf effect; 3 new WARN lines (599 -> 602), ERRORS stays 0, RESULT stays PASS.",
+ "accuracy_risk": "none -- a reader of ledger rows and gate artifacts, never a producer, and it never runs inside a gate.",
+ "risk": "an abbreviation that is a prefix of the wrong sha would be admitted; the counts expose how many abbreviations were admitted so the risk is auditable.",
+ "test_plan": "red-first against base (10 cases, all AttributeError), then the 50-file audit suite (476 passed).",
+ "rollback": "revert the arm; the three findings are advisory WARN lines in a row that cannot be edited anyway.",
+ "estimated_minutes": 35,
+ "tl_decision": "approved"
+}

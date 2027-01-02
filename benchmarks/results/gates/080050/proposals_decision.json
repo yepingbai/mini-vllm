@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "080050",
+  "id": "ledger-commit-traceability",
+  "note": "871 of 906 ledger ids appear in at least one prerelease commit message (805 in the subject), 35 appear in none although all 35 have a gate dir, and the release(<id>) prefix covers 16 distinct rows across 17 commits with 073001 filed twice"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "6974fe2e83bb5768223ca331020ac1bb223e2706",
+ "branch": "bench-dev-improved-080050-agent1",
+ "cycle": "080050",
+ "decision": "rejected",
+ "filed": [
+  "ledger-commit-traceability",
+  "ledger-commit-traceability-w2",
+  "ledger-commit-traceability-w3",
+  "ledger-commit-traceability-w4",
+  "ledger-commit-traceability-w5",
+  "ledger-commit-traceability-w6",
+  "ledger-commit-traceability-w7",
+  "ledger-commit-traceability-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/080050/proposals.json",
+ "run_id": "080050"
+}

@@ -1,0 +1,112 @@
+{
+ "kind": "gate",
+ "schema_version": 2,
+ "cycle": "085813",
+ "run_id": "085813",
+ "base_sha": "0b044b51e5bb9c123949d1bacc549ccabdb2a4e6",
+ "branch": "bench-dev-improved-085813-agent1",
+ "commit": "adb329f",
+ "approved_proposal": "kv-pool-prefault-at-alloc",
+ "decision": "rejected",
+ "ledger_decision": "rejected",
+ "perf_index": 1.000682358623734,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=1.001<1.03",
+  "rounds_not_consistent:1.015,1.003,0.996,0.992"
+ ],
+ "reason": "Honest rejection: perf_index 1.0007, with the mechanism reproducing exactly where it was predicted (prefill_512 ttft 1353.9 -> 1334.4 ms = +1.47%, matching the 28,672 first-touch faults removed) and nowhere else (decode_b8 81.79 -> 81.67 tok/s = -0.14%, decode_b1 16.90 -> 16.71 = -1.10%). A prefill-only 1.5% is one third of an index point, 2x below the 3.0% bar, and rounds decayed monotonically 1.0146/1.0033/0.9964/0.9919 so the last two rounds are below 1.0. The change is behaviour-preserving and cheap (accuracy exact 12/12) but it is not a bar-clearing lever: the KV pool's first-touch cost is real yet confined to one of three cases.",
+ "one_variable": "Where the KV pool's first-touch page faults happen: lazily on whichever scored step first writes each 4 KiB page (control) versus eagerly, one element per page, immediately after allocate_kv_cache (treatment). Same allocation, same bytes, same dtype, same block count, same read/write values; only the timing of the mapping's first writes moves.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "The edit adds no work to any decode or prefill step: it inserts a strided touch of the freshly allocated pool inside allocate_kv_cache, before the gate's warmup and before any timing starts. Nothing on the forward path, the scheduler, the sampler or the KV store is modified, and the gate's accuracy arm is exact 12/12 on the release golden (sha 654aaf2a...), so decode semantics are unchanged token for token.",
+ "perf": {
+  "perf_index": 1.000682358623734,
+  "decode_b8": {
+   "baseline_tok_s": 81.7882120948043,
+   "candidate_tok_s": 81.67266878617626,
+   "ratio": 0.9985872865334909,
+   "cv_baseline": 0.012390629259953424,
+   "cv_candidate": 0.009362966948167194,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.897501939790388,
+   "candidate_tok_s": 16.71144997395268,
+   "ratio": 0.9889893804125217,
+   "cv_baseline": 0.03580282928841824,
+   "cv_candidate": 0.0401333341271141,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_ms": 1353.9345311000943,
+   "candidate_ttft_ms": 1334.4017257913947,
+   "ratio": 1.0146378747352978,
+   "cv_baseline": 0.011633361652045359,
+   "cv_candidate": 0.010610136366636443,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   [
+    1,
+    "baseline-first",
+    1.0146290976530603
+   ],
+   [
+    2,
+    "baseline-first",
+    1.0033140185248055
+   ],
+   [
+    3,
+    "candidate-first",
+    0.9963779029945475
+   ],
+   [
+    4,
+    "candidate-first",
+    0.9918797990359652
+   ]
+  ],
+  "median_round": 0.9963779029945475
+ },
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "token_agreement": 1.0
+ },
+ "pytest": {
+  "passed": 981,
+  "baseline_passed": 981,
+  "failed": 8,
+  "delta": 0,
+  "summary": "981 passed, 8 failed, 1 warning in 35.58s",
+  "note": "All 8 failures pre-exist on unpatched prerelease HEAD 0b044b5 (verified by stashing the candidate change and re-running the same 4 files: 8 failed / 69 passed). They are archive-count fixtures that cycle 082254's acceptance made stale (8->9 accepted rows, cumulative 2.112->2.213, next version v009->v010) plus the check_evidence bind/bundle counts. This cycle adds no new red and fixes none: repairing them is a separate housekeeping change, not this cycle's one variable."
+ },
+ "loadavg": {
+  "gate_snapshot": [
+   6.72265625,
+   6.724609375,
+   11.05859375
+  ]
+ },
+ "duration_s": 231.31861448846757,
+ "errata": [
+  "prerelease HEAD 0b044b5 is red: 8 archive-count tests fail on the unpatched base because cycle 082254's publish updated docs/ledger to 9 accepted rows, 2.213x cumulative and v009 while the fixtures still assert 8 / 2.112 / v009. Any merge inherits this; it needs its own housekeeping round.",
+  "The lane's own A/B overestimated the prefill win at 4.8% (1352 -> 1288 ms median) because it ran under foreign load; the gate, with 8 samples per side and a quiet box, puts it at 1.47%. Fault counts were bit-stable in both harnesses, which is why the mechanism was right and the magnitude was not.",
+  "decode_b1 regressed 1.10% in this gate. Pre-faulting raises RSS at build from 2.9 to 4.8 GB; the most plausible reading is that the larger resident set perturbs page/THP locality for the decoder, but this gate cannot separate that from noise on one cycle's 8 samples per side."
+ ],
+ "changed_files": [
+  "mini_vllm/engine/model_runner.py"
+ ],
+ "test_suite": {
+  "result": "981 passed, 8 failed, 1 warning in 35.58s",
+  "passed": 981,
+  "failed": 8,
+  "errors": 0,
+  "baseline": 981,
+  "delta": 0,
+  "note": "8 failures are pre-existing on unpatched HEAD 0b044b5 (archive-count fixtures stale after cycle 082254 was accepted: 8->9 accepted rows, 2.112->2.213 cumulative, v009->v010); verified red with the candidate change stashed"
+ }
+}

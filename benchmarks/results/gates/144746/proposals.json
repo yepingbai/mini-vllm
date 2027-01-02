@@ -1,0 +1,89 @@
+{
+  "approved": [
+    "144746-docs-perf-abs-axis-label"
+  ],
+  "counts": {
+    "approved": 1,
+    "filed": 8,
+    "rejected": 7,
+    "viable_but_unapproved": 4
+  },
+  "created_at": "2026-12-16T14:54:18+08:00",
+  "filed": [
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p7-corr.json",
+      "lane": "corr",
+      "proposal_id": "144746-corr-abort-lifecycle-noop",
+      "title": "Abort/step lifecycle: abort-after-finish and stop-string abort are idempotent; no public-API state mutation found (negative result)",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed viable:false within the box: abort-after-finish and stop-string abort are structurally idempotent, so there is no public-API state mutation to fix. abort_request only scans waiting and running (llm_engine.py:130-137) and postprocess has already removed the sequence, so aborting a finished request finds nothing; a stop-string abort leaves no live state either because finish_reason is never set on a running request and the async facade gates on output.finished (async_engine.py:459-475, api_server.py:775). Recorded as a complete negative deliverable -- the lane was told viable:false counts -- and it keeps the next round from re-walking the abort lifecycle."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p8-docs.json",
+      "lane": "p8-docs",
+      "proposal_id": "144746-docs-perf-abs-axis-label",
+      "title": "perf_abs.svg y-axis says \"output tok/s\" while make_trend.throughput() plots decode_tok_s: fix the one label, regenerate the SVG, pin the ylabel in the existing trend test",
+      "verdict": "APPROVED",
+      "viable": true,
+      "why": "Approved and built: the shipped figure contradicted its own writer. make_trend.throughput() plots decode_tok_s (its docstring calls out_tok_s a legacy fallback for records with no decode window) and 360/360 ledger throughput cells carry decode_tok_s, yet the one call site writing benchmarks/results/figs/perf_abs.svg passed ylabel='output tok/s' -- the key the writer rejects -- under a title that already said 'Absolute decode throughput'. The harm is the reader's and it is arithmetic: ledger 010008 records decode_b8 38.6998/37.4654 but out_tok_s 21.6291/20.9769, so the axis invited the 21.629 reading against the drawn 38.700 (38.6998/21.6291 = 1.789, a 78.9% gap) and turned that artifact's recorded 0.968 B8 regression into an apparent 1.732x win. Fixed with one label plus a regenerated SVG in the same commit, pinned by extending tests/test_bench_trend_throughput_key.py, which already owned this contract and its two-key 010008 fixture. Red first: 1 failed / 4 passed, then 5 passed; neighbourhood 89 passed. Regeneration blast radius measured, not assumed: PERF_TREND.md and figs/perf_trend.svg are byte-identical after `python benchmarks/make_trend.py`, and `prelease_publish.py --check` exits 0, so the trio is fresh. Perf effect is zero by construction -- perf_index comes from scripts/run_gate.py:418 over gate artifacts and make_trend is a read-only ledger renderer, so no gate window was spent and none is claimed."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p2-kv.json",
+      "lane": "attention-kv",
+      "proposal_id": "144746-kv-mirror-filled-overstates-abandoned-plan",
+      "title": "plan_kv_mirror advances _mirror_filled for rows it then abandons, so the next batch reads never-written mirror slots",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "The most serious finding of the round and the one to land first next window, but it is a correctness fix with no perf claim and no measured repro yet. plan_kv_mirror advances _mirror_filled/_mirror_row_of/_mirror_row_seq/_mirror_last_use INSIDE the seq loop but publishes _mirror_plan only at the end, so either in-loop return (end > stride, row is None) abandons the step after recording filled[row] = end for sequences never written to the mirror; the next successful plan then sees filled[row] == start, skips _rebuild_mirror_row, and attention reads K/V slots that were never written -- a silent fp32 greedy divergence that depends only on batch composition (RELEASE_STANDARD.md:108). Reachability from shipped defaults is argued, not measured: CPU makes enforce_eager true (model_runner.py:76) so the mirror is live, MIRROR_MAX_LEN_DEFAULT = 160 caps stride (:62) so any request crossing 160 tokens in a >=2-seq decode hits end > stride, and b1 decode returns early (len(seqs) < 2) so the corrupting read needs the batch to stay >=2 after the long request leaves. The lane says so itself: a code-path proof, not a measurement, with a deterministic A-solo vs A-concurrent test plan plus a MINI_VLLM_KV_MIRROR_MB=0 cross-check. Not approved because the round's one variable went to a unit whose red state was already on disk, and because a silent-divergence fix deserves its own window with the repro written first."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p3-linear.json",
+      "lane": "linear",
+      "proposal_id": "144746-linear-panel-expand-buffer",
+      "title": "Decode panel path: no bit-exact simplification left (expand copy is not a cost, cached input buffer is 3-9% slower, all shape branches are step-invariant)",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed viable:false with the measurement that kills it: the hypothesis was that torch.bmm(x.expand(n_panels,-1,-1), weight_panels) pays a hidden C x activation copy (~262 KB/call, ~44 MB/step at b8) removable bit-exactly, but a persistent scratch buffer measures 3.4-8.5% SLOWER per call at 8 rows on real Qwen3-0.6B shapes (qkv 0.379->0.392 ms, gate_up 0.604->0.615, o_proj 0.204->0.219, down 0.272->0.295), so the expand operand is already cheap and the idea's ceiling is 0.0%, not 1%. Both variants are torch.equal to F.linear and F.linear is 1.9-2.6x slower here, i.e. the panel branch already sits on the correct side for rows in {1,8}. The shape-branch audit is the reusable residue: all Qwen3 linears are bias-free (qwen3.py:52,90,91), the head is 155.6M >= the 64M threshold with 151936%4 == 0, rows 1/8 vs prefill split exactly as designed and every branch is step-invariant, and the rows==1 pad branch (linear.py:121-125) is dead code (dead => free). Only leftover: ParallelLMHead.forward (embed_head.py:79) calls _linear without _linear_cache, re-planning each step -- a zero-copy view+transpose worth <0.01% of a 94-128 ms step, not worth a window."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p4-mem.json",
+      "lane": "mem",
+      "proposal_id": "144746-mem-kv-block-accounting-invariant-probe",
+      "title": "No observable KV block-pool accounting defect: 12,000-step randomized abort/preempt/prefix-share invariant probe is clean, and the pool geometry is built after auto-sizing",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed viable:false, and a clean negative is the deliverable: a randomized invariant probe over Scheduler+BlockManager (stub config block_size 8, 32 blocks, prefix caching on, prompts 8-64 tokens) ran 300 trials x up to 40 steps = 12,000 steps mixing 15% abort, 15% preempt and 70% schedule+postprocess with 0 violations. Five per-step invariants held: no duplicate free id; free/used disjoint; union == all 32 blocks (no leak, no double-allocate); ref_count>0 iff in used_block_ids; every block_table entry and hash_to_block_id key valid -- plus popleft() never hit an empty deque, so can_allocate's cached-block discount never over-admits against allocate(). Capacity cannot disagree with the pool by construction: llm_engine.py:59 builds the runner first (auto-sizing num_kvcache_blocks in place and sizing torch.empty dim 2 from it), then :60 builds BlockManager(config.num_kvcache_blocks) with the same number. The one real accounting disagreement it found (the async facade's _finish never refreshing stats after abort) is already queued as 141730-p7-corr-finish-stale-gauges, so it is not refilable. Not covered and stated as risk: real-forward buffer reuse (input_ids/slot_mapping/zero-padded block_tables) and the HTTP layer, one seed only, so a rarer interleaving could still exist."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p6-meth.json",
+      "lane": "methodology",
+      "proposal_id": "144746-meth-readme-loc-count",
+      "title": "README:6 understates engine+tests size 15.7x (5.2k vs measured 81567 lines / 536 .py); restate with the definition inline plus a recomputing test",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Refiled from 142900 and still real: README.md:6 claims '代码约 5.2k 行（含测试）' while `git ls-files 'mini_vllm/*.py' 'tests/*.py'` measures 536 files / 81567 lines (15.69x off), and all tracked .py is 678 files / 139526 lines. Zero perf value. Its audit analysis is the part worth keeping: the checker DOES open the root README (A117 scripts/check_evidence.py:29193, A118 :29333, A119 :29418) but no arm parses the LOC sentence, so the fix is WARNINGS-neutral -- the shape is '~8.2万行' with the command and scope inline plus a tests/test_readme_loc_count.py patterned on test_check_evidence_readme_test_count.py. Shipped the window before last as a truth repair instead of a perf claim, and the round's one variable went to the figure defect whose consequence is on disk in ledger 010008. README.md:363's 8.2x belongs to the separately queued 141730-p8 and is excluded here."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p5-samp.json",
+      "lane": "samp",
+      "proposal_id": "144746-samp-logprobs-typed-400",
+      "title": "Refuse logprobs/top_logprobs with a typed 400 instead of answering 200 with \"logprobs\": null (deferral is a stale TODO: branch bench-dev-improved-050157-agent1 already shipped and tested exactly this)",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Filed viable:true and it overturns a recorded deferral, but it does not fit this window and it needs a pin flipped. The lane found a shipped sibling: commit 623f98f5 (cycle 050157, branch bench-dev-improved-050157-agent1) already refused logprobs/top_logprobs/echo with a typed 400 (api_server.py +51, protocol.py +7, a new 214-line test, README +4), and `git merge-base --is-ancestor 623f98f5 HEAD` says NOT an ancestor while its orphaned .pyc is still in tests/__pycache__ with the source gone. So CLOSED_DOORS.md:383's '本轮明确不碰' was scoped to that cycle's echo unit, not a ruling that the refusal is wrong, and CYCLE_RUNBOOK.md:43615 already calls response_format '留给它自己的裁决'. The work is precise: declare logprobs/top_logprobs as Any = None (not int|None, or logprobs: true becomes a 422 instead of our 400; tool_choice: Any at protocol.py:99 is the precedent), call _refuse_unsupported_logprobs as the first statement of both handlers (beside :641-643 and :821-822), and flip tests/test_api_server_echo_refused.py:95 (plus its :94 docstring clause and the CLOSED_DOORS line citing :94) from 200+null to the typed 400; the legacy-completions logprobs: 0 vs chat logprobs: false asymmetry is why the helper is not shareable. Not approved this round because it is the fourth request-contract refusal in a row, it breaks a green pin by design, and the round's one variable went to a red state that was already recorded on disk. response_format stays out of it: zero hits in .py on this tree, and it is the weaker silent-error case. Queue it as its own window with the pin flip as the red test."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-144746/proposals/p1-sched.json",
+      "lane": "scheduling/batching",
+      "proposal_id": "144746-sched-preemptions-lifetime-counter",
+      "title": "summary.csv `preemptions` reports Scheduler.num_preemptions, an engine-lifetime counter with no per-run reset, so one bench point's rows inherit the count of every earlier rep and point run on the same engine (S8 b32=2 on top of b8=1)",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Real and measured, but it cannot move the bar and it is a report-surface fix: Scheduler.num_preemptions has one init write of 0 (scheduler.py:37) and one += 1 (:227), LLMEngine.generate never resets it and stats() is a pure read (llm_engine.py:140), while bench_cpu._point reuses ONE engine per scenario block across every rep and point (scenario_capacity:928-933), so summary.csv's preemptions is an engine-lifetime count rather than the point's -- the lane committed the evidence on disk: S8_B8_L512..._r0.jsonl says 1 and the next point of the same sweep S8_B32_L512..._r0.jsonl says 2 because it includes b8's. make_report.py:758 renders it as 抢占 and :979 prescribes a re-run that cannot work on a reused engine. perf_index movement is 0.000 (run_gate times wall clock; this value only reaches reports). Queued, not dismissed: snapshot stats()['preemptions'] before/after drive(...) and report the delta -- explicitly NOT by resetting the counter, which would break tests/test_benchmarks.py:498 and tests/test_scheduler.py:387. Its negative half was clean: no computed-but-unused scheduler state, no double-entry in preempt/abort/_requeue_unaccounted, and the one seq holding KV while in waiting (chunked-prefill head) is consistent at :116-126."
+    }
+  ],
+  "note": "All eight lanes filed inside the 3.5-minute box, and three of them filed viable:false as an explicit deliverable (panel expand buffer, KV block accounting, abort lifecycle) -- that is the 142900 lesson applied: a measured ceiling is worth more than a stalled lane. The one approval went to the only filed unit whose red state was already on disk in a shipped artifact: the absolute-throughput figure's y-axis names out_tok_s while the code plots decode_tok_s.",
+  "run_id": "144746",
+  "schema_version": 1
+}

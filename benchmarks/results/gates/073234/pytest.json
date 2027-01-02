@@ -1,0 +1,27 @@
+{
+ "run_id": "073234",
+ "scope_file": "/tmp/scope073234.txt",
+ "files": 104,
+ "command": "python -m pytest -q $(cat /tmp/scope073234.txt)",
+ "baseline": {
+  "passed": 1452,
+  "failed": 0
+ },
+ "predicted": {
+  "passed": 1466,
+  "failed": 4
+ },
+ "passed": 1466,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; the run measured 1461 passed / 5 failed, the fifth being this row's own pytest.json before it existed; post-publish the same scope is fully green at 1466",
+ "published": {
+  "final_head": "442e50b33d83a964fb908586accd44308047911b",
+  "final_tree": "b2dad57912ab6ba536417a866c4efdd2c61602fe",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-073234-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

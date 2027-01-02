@@ -1,0 +1,26 @@
+{
+ "run_id": "073615",
+ "scope_file": "/tmp/scope073615.txt",
+ "files": 265,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope073615.txt)",
+ "baseline": {
+  "files": 264,
+  "passed": 4162
+ },
+ "predicted": {
+  "passed": 4178
+ },
+ "passed": 4178,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "264 files carried by cycle 071859 plus the new arm's module (16 cases): 4162 + 16 = 4178",
+ "published": {
+  "final_head": "3bd6f279883064b9354d7ebbcff05c9fcac13979",
+  "final_tree": "8388c44ae57897f573480edaa5ab6d5d7d0fb3b8",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "base_sha": "0f2f60dc604b50a85547efb308c83795702d5b03",
+ "branch": "bench-dev-improved-111048-agent1",
+ "changed_files": [
+  "benchmarks/ledger/111048.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/111048/no_gate.json",
+  "benchmarks/results/gates/111048/proposals.json",
+  "benchmarks/results/gates/111048/proposals_decision.json",
+  "benchmarks/results/gates/111048/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_slice_cites_round_size.py"
+ ],
+ "cycle": "111048",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "切片自述里引的那一轮，跑的就是它说的那个文件数",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a slice sentence can cite a previous round by a suite size that round never ran, because the arms read the count against this round's own files and baseline, read the scope file path and the command that read it, and read the sentence against the module this round added, but none opens the round the sentence names, so the citation the sentence makes is taken on trust",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "111048-p1",
+  "filed": [
+   "111048-p1",
+   "111048-p2",
+   "111048-p3",
+   "111048-p4",
+   "111048-p5"
+  ],
+  "record": "benchmarks/results/gates/111048/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 11:12:41 (a slice sentence cites a round by the suite size that round actually ran: 15 citations compared, the one off-size citation 020536 in the recorded set) and the construction commit landed at 11:12:50, inside the T+6 box from the 11:10:48 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "15 份按名字引前一轮的切片自述里，引的都是那一轮真跑的规模（111048，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/111048/pytest.json",
+  "failed": 0,
+  "files": 595,
+  "passed": 9184
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

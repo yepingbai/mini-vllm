@@ -1,0 +1,31 @@
+{
+ "approved_proposal": "173004-k1-carry-readme-count",
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "2da88326a13561a42ed2ab6bc8f032e2721b7156",
+ "branch": "bench-dev-improved-173004-r2-agent1",
+ "changed_file_sha256": {
+  "README.md": "391a985afb4d5c5b9db61e0eeed9efe085e60153ad9f0c0d3a5131ee13682f61"
+ },
+ "changed_files": [
+  "README.md"
+ ],
+ "created_at": "2026-12-16T17:35:30+08:00",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Accounting: changed_file_sha256 lists the single authored file (README.md). benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and the two registries are rewritten by scripts/prelease_publish.py AFTER this file is written and must never appear here. Recorded in the 153804..172004-r2 no_gate shape (schema_version 1, no cycle key, no test_suite key, no pytest.json) -- no test was added; the count was established with a read-only collect, not by editing a test. perf_index is null because nothing was measured (A243 skips a null index). The doc quartet still runs because a published page changed. Lane k2 (prefill) filed no proposal inside the window, so this round has no perf verdict to report from it; the prefill case remains the only gate case whose shape-level arithmetic has not been written down since the last close.",
+ "one_variable": "One prose claim: how big the test suite is. README.md:284's `共 504 个` became `tests/ 下共 502 个 `test_*.py`、5,219 个用例`. Both new figures are measured (502 by directory count, 5,219 by `pytest -q --collect-only`), no other README line changed, and the `15-90 秒` wall-time claim in the same sentence is untouched because it needs a full-suite run that does not fit the window.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "173004-k1-carry-readme-count",
+ "proposals_record": "benchmarks/results/gates/173004-r2/proposals.json",
+ "reason": "no_gate: stale-count truth repair in the project README, zero tok/s. `README.md:284` closed the test section with `共 504 个`, and 504 is not a quantity the tree has: `tests/` holds 505 .py files (502 `test_*.py` + `conftest.py` + `__init__.py` + `tiny_model.py`), so 504 = 505 - `__init__.py`, while the suite collects **5,219**, which the same page already advertises at `:252` (`5219 个测试`) and A119 (`scripts/check_evidence.py:29396`, regex `(\\d[\\d,]*)\\s*个测试`, compared for equality against `pytest -q --collect-only`) guards there. The reason :284 escaped the audit is mechanical: A119's match needs the `个测试` suffix, so a bare `共 504 个` is invisible to it -- the same suffix-conditioned blindness that let BENCHMARK.md:132's stale 2.43 GB survive. Measured this round, without a full suite run: `python -m pytest -q --collect-only` -> `5219 tests collected in 2.30s` (8.7 s wall, read-only). Lane k1 independently confirmed 5,219 is the current total rather than a stale one -- it is the number round 160535 recorded from the same collect when `:252` was repaired from 4489, and the 5,113 quoted in `benchmarks/ledger/171004.json:26` is older prose; the recorded progression 5072 -> 5113 -> 5115 -> 5146 -> 5219 is monotone. The sentence now reads `tests/ 下共 502 个 `test_*.py`、5,219 个用例`, stating both true quantities so a reader can see where 504 came from, and it avoids the `个测试` phrase so A119 keeps exactly one match (lane k1 verified no other arm reads a count out of README: A117 reads table rows, A118 command lines, A183 long decimals, A13/A40/A263 the version READMEs). Deliberately left alone and queued: the same sentence's `pytest -q 整套视主机负载约 15-90 秒` against recorded 1,285.65-1,313.61 s -- repairing it honestly needs a full suite run of ~21 minutes, which cannot fit a 6-minute construction budget, and it is a different claim (wall time, not suite size).",
+ "run_id": "173004-r2",
+ "timed_path_proof": "The only authored file is README.md, which is not in GATE_TIMED_ROOTS (scripts/check_evidence.py:24675-24676) nor MEASUREMENT_ONLY_FILES (:24684); nothing under mini_vllm/ or benchmarks/bench_gate.py reads it, and no threshold, golden case, scenario definition or measurement口径 changed -- one prose sentence in the test section.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:173004-k1-carry-readme-count",
+ "tl_record": ".orchestrator/tl/173004-r2.json",
+ "tl_signoff": "APPROVED"
+}

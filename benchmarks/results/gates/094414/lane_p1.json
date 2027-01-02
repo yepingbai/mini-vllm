@@ -1,0 +1,34 @@
+{
+  "id": "094414-y1",
+  "lane": "y1-one-porcelain-reader",
+  "verdict": "PROPOSABLE",
+  "hypothesis": "`git()` returns stripped stdout, so the first `git status --porcelain` line loses its leading space (` M path` becomes `M path`) and any reader slicing `line[3:]` drops it. The publisher had two such readers, so the hazard was structural rather than local: last round the projection stamp lost `GATE_REGISTRY.md` (the first line) and reported 8 where the tree had 9.",
+  "single_variable": "Who reads `git status --porcelain` inside the publisher: each consumer slicing the `XY <path>` layout on its own, or one reader every consumer shares that repairs the first line `git()` stripped.",
+  "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_status_entries.py",
+    "README.md"
+  ],
+  "expected_effect": "One reader owns the layout, so a stripped first line cannot silently become a skipped path in either direction the publisher asks the question: which projections it rendered, and whether `--commit` would sweep a file it does not own.",
+  "risk": "Low: the repair fires only on the shape `status char, space, path char`, so a genuinely staged `M  path` is untouched; `DERIVED_ROOTS` still decides what a publish commit may contain, and 89 related prelease cases pass beside the 6 new ones.",
+  "test_plan": "Six cases: a stripped first line keeps its path; a genuinely staged entry is not mangled; renames yield both sides and quoted paths are unquoted; empty/short/junk lines are ignored; `commit_sweep_violations` refuses the first foreign file; rendered paths stay allowed.",
+  "ceiling_estimate": "perf_index_max 1.000 (publisher only).",
+  "measurements": {
+    "new_cases": 6,
+    "related_cases": 89,
+    "readme_count_before": 5288,
+    "readme_count_after": 5294,
+    "declared_paths": 18,
+    "projections_left_to_the_stamp": 9,
+    "readers_replaced": 2
+  },
+  "evidence": [
+    "scripts/prelease_publish.py:139 (git() strips its stdout)",
+    "scripts/prelease_publish.py:1495 (commit_sweep_violations, the unobserved half)",
+    "benchmarks/results/gates/093047/no_gate.json (the stamp that reported 8 of 9)",
+    "docs/CYCLE_RUNBOOK.md 7.478.C (the first half observed live)"
+  ],
+  "patch_sketch": "Add `status_entries(porcelain)`; `_dirty_paths` becomes a thin alias and `commit_sweep_violations` becomes a set comprehension over it filtered by `is_derived_artifact`.",
+  "red_first": "At the previous release commit (`f661a5e5`, a `git worktree` with the new test file copied in): `5 failed, 1 passed in 0.50s`. Four are AttributeError because `status_entries` did not exist; the fifth is the behavioural one -- `commit_sweep_violations` returned `[]` for a porcelain whose first line is `benchmarks/make_trend.py`, i.e. the sweep really would have adopted that file. The single pass is the DERIVED_ROOTS case, which is `[]` on both sides.",
+  "transcribed": false
+}

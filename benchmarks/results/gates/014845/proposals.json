@@ -1,0 +1,53 @@
+{
+ "run_id": "014845",
+ "cycle": "014845",
+ "branch": "bench-dev-improved-014845-agent1",
+ "filed_at": "2026-12-24T01:52:47",
+ "proposals": [
+  {
+   "id": "014845-p1",
+   "lane": "release",
+   "title": "关闭表引用的每条证据，都要按表自己写的读法在 archive 里找得到",
+   "relation": "docs/CLOSED_DOORS.md 的图例（`115006` 指 gates/115006/no_gate.json，其余 id 指 ledger/<id>.json）-> 证据列里每个反引号引用",
+   "measured": {
+    "binds": 24,
+    "breaks": 0,
+    "rows": 16,
+    "legend_overrides": 1,
+    "gate_spellings": 4,
+    "ledger_ids": 19
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T01:52:47"
+  },
+  {
+   "id": "014845-p2",
+   "lane": "methodology",
+   "title": "整张关闭表的每个 6 位数字都当作运行 id 去解析",
+   "relation": "CLOSED_DOORS.md 全文的 \\b\\d{6}\\b -> ledger/<id>.json",
+   "measured": {
+    "binds": 37,
+    "breaks": 2,
+    "detail": "004306、008059 是 ceiling 里的十进制小数（1.004306、1.008059），不是运行 id"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T01:52:47"
+  },
+  {
+   "id": "014845-p3",
+   "lane": "release",
+   "title": "每个关闭门的 ceiling 都必须写成一个 ≤1.03 的 index",
+   "relation": "CLOSED_DOORS.md 的 ceiling 列 -> 一个 ≤1.03 的数值",
+   "measured": {
+    "binds": 16,
+    "breaks": 5,
+    "detail": "第 2 行是 ~1.01–1.02* 区间、第 6 行「无 index 价值」、第 8 行「≤2.6%；0 ms」、第 13 行「0.0 ms」、第 16 行「0.9206 实测」"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T01:52:47"
+  }
+ ]
+}

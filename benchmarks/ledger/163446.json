@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "163446",
+  "created_at": "2026-12-01T17:06:55+0800",
+  "branch": "bench-dev-improved-163446-agent1",
+  "proposal_id": "gemm-linear-163446",
+  "agent": "gemm-linear",
+  "tl_approval": "APPROVED:gemm-linear-163446",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No-gate round: the approved change is a strict cost on one timed window, not a lever. perf_index = 0.999997235957 (r_b1 = r_b8 = 1.0, r_pre = 0.999991707894 from the measured 11.001 us of a 1326.6724301502109 ms window), which is 9.273% short of the 1.092727 product the 1.03 bar requires and roughly 1.2e4x inside the A/A half-width 0.029785 (n=4 null band 0.9694504025481641-1.0290213670611388), so no pairing could resolve it and the gate was not run. The round is priced as risk retired per line: it closes an undetected, unrecoverable and self-propagating engine wedge (measured pool drain running 1->512, free 511->0 in 1.49 s from one bad id plus a retry loop) with 8 lines of fail-closed admission code, and the cost is charged in full rather than hidden.",
+  "notes": "Full suite 989 passed / 0 failed / 0 errors / 0 skipped in 33.68 s on branch bench-dev-improved-163446-agent1 at 4f84fcd. Accuracy 12/12 carries and no accuracy sweep was run -- the guard cannot change any emitted token id because it only refuses ids the embedding table cannot address. main was not touched (main == origin/main == 882232a); the branch is kept on failure. TL acted as PM with the ranking recorded in .orchestrator/tl/163446.json (8 proposals received, 8 expected, 1 approved). One variable held: only llm_engine.py's admission guard and its test file changed.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/163446/no_gate.json",
+  "perf_index": 0.999997235957,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,62 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file.",
+ "b8_tok_s": 82.34,
+ "base_sha": "c1563c7",
+ "branch": "bench-dev-improved-135001-r2-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_STEP_PROFILE_2026.md",
+  "benchmarks/results/gates/135001-r2/step_profile.py",
+  "benchmarks/results/gates/135001-r2/step_profile.json",
+  "benchmarks/results/gates/135001-r2/pytest.json",
+  "benchmarks/results/gates/135001-r2/no_gate.json",
+  "benchmarks/ledger/135001-r2.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "135001-r2",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: torch.profiler on the shipped decode_b8/prefill_512 in a separate process; profile shares are scale-free, absolute ms carry profiler overhead and are not used as a denominator. No code change; main untouched; branch kept.",
+ "one_variable": "in-situ op attribution of the shipped b8 decode step (torch.profiler), looking for a non-GEMM block the 071007 breakdown had never recorded.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate to gate. With the environment doors closed (gc, pinning, spin-wait, allocator), the only unexamined question was whether the current code has a non-GEMM block the 071007 in-situ attribution never recorded. It does not: profiling the shipped decode_b8 gives aten::mm 49.5%, aten::bmm 30.6%, SDPA 6.1%, mul 2.4%, index_copy_ (KV store) 2.2%, copy_ 1.2%, silu 1.0%, everything else under 1% -- i.e. linear + LM head panel + attention at 86.2% against 071007's 83.7% with the same operator families and no new block. prefill_512 is 73.2% mm / 12.0% SDPA with bmm at 1.4%, matching the #12 accounting. So the closed-door ceilings #1 (attention/KV mirror 1.0278), #5 (LM head panel 1.0085-1.0147), #12 (prefill non-GEMM 1.0280*) and #16 (16 threads for GEMM only 0.9206) all still stand on the shipped binary, and there is no new lever to build. No engine file, threshold, golden case or measurement rule changed; run_gate never started.",
+ "step_profile": {
+  "decode_b8_shares": {
+   "_scaled_dot_product_flash_attention_for_cpu": 0.061,
+   "aten::bmm": 0.306,
+   "aten::copy_": 0.012,
+   "aten::index_copy_": 0.022,
+   "aten::mm": 0.495,
+   "aten::mul": 0.024,
+   "aten::silu": 0.01
+  },
+  "doc": "docs/ANALYSIS_STEP_PROFILE_2026.md",
+  "geam_and_attention_total": 0.862,
+  "prefill_512_shares": {
+   "_scaled_dot_product_flash_attention_for_cpu": 0.12,
+   "aten::bmm": 0.014,
+   "aten::mm": 0.732
+  },
+  "script": "benchmarks/results/gates/135001-r2/step_profile.py",
+  "verdict": "current attribution matches 071007 (83.7% GEMM+attention) with no new non-GEMM block, so every closed-door ceiling still stands"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/135001-r2/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-135001-r2-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/ANALYSIS_STEP_PROFILE_2026.md, benchmarks/results/gates/135001-r2/ and the regenerated derived artifacts. Nothing under mini_vllm/ or benchmarks/golden/ is touched and run_gate was never started; the probe imports the shipped engine in a separate process and only reads wall-clock/op times.",
+ "timed_path_untouched": true
+}

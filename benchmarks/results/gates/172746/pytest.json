@@ -1,0 +1,14 @@
+{
+ "command": "python -m pytest -q",
+ "passed": 1010,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "1010 passed, 1 warning in 34.82s",
+ "base_passed": 989,
+ "new_tests": 21,
+ "new_test_file": "tests/test_llm_engine_token_id_types.py (21 collected)",
+ "red_before": "tests/test_llm_engine_token_id_types.py against the base llm_engine.py (git show HEAD:...): 12 failed, 9 passed in 0.98 s. On the patched tree: 21 passed in 0.63 s.",
+ "flake_note": "Green twice on the patched tree (new file 21 passed 0.63 s; full suite 1010 passed 34.82 s, exit 0). One pre-existing warning only.",
+ "note": "No accuracy sweep and no gate were run: the approved change is an admission-boundary type check that cannot move any timed decode window, and it is priced below the noise floor (see no_gate.json)."
+}

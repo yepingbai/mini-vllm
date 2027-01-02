@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "133734-p5",
+    "landed": {
+      "commit": "e8684f7d16093c84e10924270a06c40c00f1eb1c",
+      "files": [
+        "benchmarks/ledger/133734.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/133734/no_gate.json",
+        "benchmarks/results/gates/133734/proposals.json",
+        "benchmarks/results/gates/133734/proposals_decision.json",
+        "benchmarks/results/gates/133734/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_reject_twice.py"
+      ]
+    },
+    "title": "同一份决策，不会把一条提案否两次"
+  },
+  "approved_proposal": "133734-p5",
+  "base_sha": "e9720de4853cf0b938d5f8edf3ff9a094d118b47",
+  "branch": "bench-dev-improved-133734-agent1",
+  "cycle": "133734",
+  "decided_at": "2026-12-26T13:40:27+08:00",
+  "filed": [
+    "133734-p1",
+    "133734-p2",
+    "133734-p3",
+    "133734-p4",
+    "133734-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "133734-p1",
+      "reason": "1419 份 no_gate 里 5 份的 test_suite.passed 与 pytest.json 的 passed 不等"
+    },
+    {
+      "id": "133734-p2",
+      "reason": "1763 行台账里 5 行的 gate_artifact 父目录不是 run_id"
+    },
+    {
+      "id": "133734-p3",
+      "reason": "98 份里 0 破，但 no_gate 一侧的 approved_proposal 是散文句子，只对一半档案成立"
+    },
+    {
+      "id": "133734-p4",
+      "reason": "544 份里 0 破，但已有 lane_count 臂覆盖，不重复立臂"
+    }
+  ],
+  "run_id": "133734",
+  "tl_approval": "APPROVED:133734-p5",
+  "tl_signoff": "REJECTED"
+}

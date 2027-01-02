@@ -1,0 +1,67 @@
+{
+ "cycle": "044001",
+ "kind": "instrument_probe",
+ "question": "Which component owns the 50.8 ms batch-1 decode step, measured without a profiler?",
+ "method": "ablate_b1.py: warm 4-token generate, then a 16-token b1 generate, replacing one component with a zero tensor of the same shape (compute_logits for the LM head; F.scaled_dot_product_attention for attention). Each condition is a fresh process; llm.trace supplies step_ms.",
+ "conditions": [
+  {
+   "tag": "base",
+   "median_step_ms": 50.8,
+   "min": 49.7,
+   "max": 52.6,
+   "decode_tok_s": 18.38,
+   "loadavg": [
+    "6.60",
+    "4.77",
+    "4.99"
+   ]
+  },
+  {
+   "tag": "head-off",
+   "median_step_ms": 41.3,
+   "min": 39.4,
+   "max": 43.2,
+   "decode_tok_s": 22.54,
+   "loadavg": [
+    "7.48",
+    "5.01",
+    "5.07"
+   ]
+  },
+  {
+   "tag": "attn-off",
+   "median_step_ms": 42.6,
+   "min": 41.4,
+   "max": 44.4,
+   "decode_tok_s": 21.74,
+   "loadavg": [
+    "7.61",
+    "5.14",
+    "5.11"
+   ]
+  },
+  {
+   "tag": "both-off",
+   "median_step_ms": 37.4,
+   "min": 36.1,
+   "max": 38.5,
+   "decode_tok_s": 24.95,
+   "loadavg": [
+    "7.95",
+    "5.29",
+    "5.16"
+   ]
+  }
+ ],
+ "deltas_ms": {
+  "head": 9.5,
+  "attention": 8.2,
+  "both": 13.4,
+  "sub_additive_by": 4.3
+ },
+ "roofline": "fp32 weights are 2.38 GB and every b1 step streams all of them: 2.38 GB / 50.8 ms = 46.9 GB/s. The head is 0.622 GB and its isolated delta of 9.5 ms implies 65.5 GB/s; with head and attention both removed, 37.4 ms remains for 1.76 GB = 47.1 GB/s. Both components therefore sit at or above the same bandwidth wall, i.e. the b1 step is DRAM-bound end to end and there is no large host-side pool to reclaim.",
+ "caveats": [
+  "The ablation deltas are upper bounds, not exact costs: they are sub-additive by 4.3 ms, and the attn-off delta (8.2 ms) is far larger than the measured SDPA math itself (0.67 ms/step, see attn_b1_micro.json), so replacing SDPA with zeros also relieves allocator/L2 pressure that the real path pays for. Read the deltas as 'this much of the step depends on that component being executed', not as per-kernel times.",
+  "Single host, one process per condition, ~2 min apart; loadavg drifted from 6.60 to 7.95 across the four runs, which is the same co-tenant drift 043003 characterised and is why the absolute level here (50.8) is only comparable to the quiet control, not to the gate's 63-65."
+ ]
+}

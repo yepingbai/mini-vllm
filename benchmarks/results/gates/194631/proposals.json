@@ -1,0 +1,82 @@
+{
+  "branch": "bench-dev-improved-194631-agent1",
+  "cycle": "194631",
+  "filed_at": "2026-12-25T19:50:00+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T19:50:00+08:00",
+      "id": "194631-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "perf_index 既是门禁的判据也是 b8 与 b8_baseline 的比值，两处若对不上，同一份记录就把自己的结论悬空了。",
+      "title": "gate.json 的 perf_index 等于 b8_tok_s 除以 b8_baseline_tok_s",
+      "relation": "gates/*/gate.json 的 perf_index -> b8_tok_s / b8_baseline_tok_s",
+      "measured": {
+        "binds": 16,
+        "breaks": 16,
+        "detail": "16 份同时写了三者的记录里，没有一份的 perf_index 等于两者之商（多在千分之几到百分之几之间偏移），比值另有一层口径，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:50:00+08:00",
+      "id": "194631-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "门禁的精度块写着自己跑了几例、对上几例，两个数不等就是这一轮没跑满精度门槛。",
+      "title": "gate.json 的 accuracy.exact 等于 accuracy.total",
+      "relation": "gates/*/gate.json 的 accuracy.exact -> accuracy.total",
+      "measured": {
+        "binds": 32,
+        "breaks": 0,
+        "detail": "32 份 0 破，但 accuracy 一族已有四条臂（pass 与块内一致、失败不得报满、passing 必须满 token 一致、用例清单长度），重复"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:50:00+08:00",
+      "id": "194631-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "精度门槛是 12 例，块里写 11 或 24 就是把门槛悄悄挪了。",
+      "title": "gate.json 的 accuracy.total 等于 12",
+      "relation": "gates/*/gate.json 的 accuracy.total -> 12",
+      "measured": {
+        "binds": 32,
+        "breaks": 0,
+        "detail": "32 份都是 12，但这个数就是标准里的常数，臂等于把标准抄一遍，且与既有 accuracy 一族重叠"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:50:00+08:00",
+      "id": "194631-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "one_variable 标记这一轮只改一个变量，若不是布尔值，这个标记就读不出来。",
+      "title": "proposal 的 one_variable 是布尔值",
+      "relation": "gates/*/proposals.json 的 one_variable -> bool",
+      "measured": {
+        "binds": 438,
+        "breaks": 350,
+        "detail": "350 份把 one_variable 写成字符串描述，形状不统一，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T19:50:00+08:00",
+      "id": "194631-p5",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "hypothesis 是一条可证伪的断言；空着等于这一轮没有可检验的主张，八条 lane 写同一句则是一个发现被登记了八次。",
+      "title": "lane 的 hypothesis 是自己的断言，且同一轮内不重复",
+      "relation": "gates/*/lane_*.json 的 hypothesis -> 非空字符串 与 同轮其它 hypothesis",
+      "measured": {
+        "binds": 529,
+        "breaks": 0,
+        "detail": "529 份写了 hypothesis 的全部非空；登记两条以上断言的 66 轮没有一轮重复同一句。这个键此前没有任何臂读过（它只出现在按 lane 拆开的旧记录里）"
+      }
+    }
+  ]
+}

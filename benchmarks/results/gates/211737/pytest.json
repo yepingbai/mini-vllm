@@ -1,0 +1,7 @@
+{
+  "passed": 993,
+  "failed": 0,
+  "raw": "993 passed, 1 warning in 41.34s",
+  "baseline": 989,
+  "note": "full suite on branch bench-dev-improved-211737-agent1 after hoisting prelease_publish.py's ledger-history preflight above every writer; 4 new tests in tests/test_prelease_publish_order.py (4 tests, new file), no existing assertion changed. On the unpatched script the same file is 2 failed / 2 passed: the two failing tests assert (a) that a rewritten tracked ledger row refuses BEFORE any writer subprocess starts and (b) that the refusal says nothing was written - both false on base because the refusal was step 5, after versions/vNNN was frozen and registry/trend/figs/dashboards were rewritten. The 989 baseline is the same tree with only the script reverted."
+}

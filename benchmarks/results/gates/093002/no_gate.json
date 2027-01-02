@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "093002-index-manifest-quote",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "68ed8b56",
+ "branch": "bench-dev-improved-093002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/093002/proposals_decision.json",
+  "benchmarks/results/gates/093002/pytest.json",
+  "benchmarks/results/gates/093002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_manifest_quote.py",
+  "README.md",
+  ".orchestrator/proposals/093002/",
+  "benchmarks/ledger/093002.json"
+ ],
+ "cycle": "093002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "The index is the table a reader and the dashboard browse and each row is a copy of a manifest; A126 multiplies the manifests' own chain and A13 binds a manifest to its ledger row, so nothing re-read the copy. 11 rows, 154 fields compared, 0 drift.",
+ "one_variable": "one variable: the version index must quote the snapshot it points at. A180 compares each row of benchmarks/results/versions/index.json with versions/vNNN/manifest.json on perf_index, cumulative, run_id, candidate_sha, proposal_id, decision and per-case baseline/candidate/ratio. Rows without a snapshot or without a field are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "093002-index-manifest-quote",
+  "filed": [
+   "093002-index-manifest-quote"
+  ],
+  "record": "benchmarks/results/gates/093002/proposals_decision.json"
+ },
+ "reason": "one variable: the version index must quote the snapshot it points at. A180 compares each row of benchmarks/results/versions/index.json with versions/vNNN/manifest.json on perf_index, cumulative, run_id, candidate_sha, proposal_id, decision and per-case baseline/candidate/ratio. Rows without a snapshot or without a field are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/093002/pytest.json",
+  "baseline": 2721,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A180 (the version index must quote the snapshot it points at); the rest of the archive is unchanged.",
+  "passed": 2733,
+  "raw": "2733 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_index_manifest_quote.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

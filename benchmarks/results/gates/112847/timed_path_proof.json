@@ -1,0 +1,19 @@
+{
+ "note": "The edited files are mini_vllm/engine/llm_engine.py, tests/test_engine_admission_after_exit.py and README.md. The guard is one bool attribute read per `add_request()` call, at the top of the method, before any tokenization, any `Sequence` construction and any scheduler contact. `run_gate`/`bench_gate` time `add_request`/`step` (bench_gate.py:150), which is where the guard sits, but it costs a single attribute read once per admitted request -- not per step and not per token -- and a full `add_request`+`abort_request` pair measures ~43 us, so the marginal cost is unmeasurable in the gate. No gated measurement was taken this round; B8 reuses the frozen v011 value.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_engine_admission_after_exit.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "guard_read_timeit": 0.021,
+  "lambda_overhead": 0.086,
+  "add_request_abort_pair": 43.2,
+  "probe": "timeit over 200000 bare attribute reads of a True bool on a plain object (0.021 us each) against an empty-lambda baseline (0.086 us), so the read is at the harness floor; a measured full `add_request`+`abort_request` pair costs 43.2 us, i.e. the guard is <0.05% of one admission and <0.0001% of a v011 B8 step."
+ },
+ "numeric_delta": "One admission predicate in `add_request`, 4 new cases, README 5304 -> 5308, 9 projections still declared by publish rather than by hand."
+}

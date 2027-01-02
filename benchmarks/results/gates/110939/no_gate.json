@@ -1,0 +1,132 @@
+{
+ "cycle": "110939",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-110939-agent1",
+ "base_sha": "c8dd839",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == c8dd839bfe7734a3992af86d0f9ff7b372d13018; main stayed at 882232a. The dev branch was cut from that tip.",
+ "approved_proposal": "gemm-linear-110939-loader-duplicate-key",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether one destination parameter slot may be written twice during a single load_model() call. The loader now keeps a per-slot record keyed (data_ptr, shard_id) and refuses a checkpoint key that appears in two shard files with different values; the shape rule, dtype policy, shard narrowing, tied-alias rule and numeric path are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff c8dd839 --stat: mini_vllm/utils/loader.py +34/-1, tests/test_loader_duplicate_key.py +132 new. attention.py, sampler.py, scheduler.py, model_runner.py, platform.py, api_server.py and the timed loop in benchmarks/bench_gate.py have empty diffs.",
+  "load_model runs once in ModelRunner.__init__ (model_runner.py:81), before any request is admitted and outside the timed loop; the added slot bookkeeping is one dict insert per parameter name, once per load.",
+  "the gate was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar is untouched and re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0"
+ ],
+ "reason": "mini_vllm/utils/loader.py recorded 'this destination storage has already been filled' as a dict keyed on param.data_ptr(), and additionally gated the conflict check on owner != param_name. That pair of conditions covers exactly one aliasing shape -- two parameter NAMES aliasing one storage inside the model (the 104950 tied-alias case) -- and misses the other: one checkpoint KEY appearing in two shard files of the same checkpoint. Measured on pristine c8dd839 with a real two-shard safetensors pair that repeats model.layers.0.mlp.down_proj.weight with the second copy equal to the first plus 9.0: load_model returns normally (exit 0) and the loaded model holds the SECOND shard's tensor, maxdiff 0.0 against shard 2 and 9.0 against shard 1 -- the first tensor is silently discarded. Nothing in the loader, the model, the accuracy path or the HTTP surface compares the two, and both files are legitimate members of the checkpoint, so there is no shape, dtype, missing-key or key-count signal to trip: every token produced afterwards comes from weights the artifact did not unambiguously specify, and a finetune warm-started from them inherits the corruption. That is undetected + self-propagating + unrecoverable, the worst class in the release standard. After the patch the same checkpoint exits 1 with ValueError naming BOTH shard files, the key, the parameter, and the mismatch magnitude; a legitimate multi-shard checkpoint (including a packed qkv_proj split across files) still loads with every parameter bit-equal to its source, and an equal-value duplicate remains idempotent and loads.",
+ "defect_provenance": [
+  "mini_vllm/utils/loader.py: `filled` is keyed on param.data_ptr() only, so a second shard's write into a storage that is legitimately filled by a DIFFERENT checkpoint name in the same shard is indistinguishable from a legitimate fill",
+  "mini_vllm/utils/loader.py: the second-write guard is additionally conditioned on `owner != param_name`, which is false only for the tied-alias shape; a duplicate key across shards has owner == param_name and is therefore never examined",
+  "safetensors file order decides the winner, and the loser is dropped with exit 0 and no warning",
+  "nothing else in the tree tracks which checkpoint FILE satisfied a destination slot, so there is no second chance to notice the ambiguity"
+ ],
+ "correctness_evidence": {
+  "bite": "Real two-shard checkpoint under /tmp, measured on pristine c8dd839: load_model returns normally, maxdiff vs shard2 = 0.0, maxdiff vs shard1 = 9.0 (the later file wins silently). New tests on a clean base worktree: 2 failed, 3 passed (both refusal tests 'DID NOT RAISE ValueError').",
+  "no_false_positive": "Patched: the same checkpoint exits 1 with ValueError naming both shard files, the key, the parameter and 'mismatch at the largest element: 9'. A legitimate multi-shard checkpoint, including packed qkv_proj split across two files, loads with every parameter bit-equal to source; an equal-value duplicate still loads (idempotent, by design); real Qwen3-0.6B still loads and the accuracy set is 12/12 exact.",
+  "tests_added": "tests/test_loader_duplicate_key.py (+132, 5 tests): refusal names both files/the key/the magnitude; equal-value duplicate loads; legitimate multi-shard loads bit-equal; packed-qkv split across files loads; single-file load unchanged. Isolated 5 passed; together with the 104950 tied-alias pins, 7 passed in 0.30 s.",
+  "residual": "An equal-value duplicate across shards still loads (idempotent, and refusing it would break legitimate re-sharded exports). The record is per load_model() call, and aliasing shapes other than one-slot-per-(data_ptr, shard) are not modelled."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "1 failed, 891 passed, 1 warning in 24.44s",
+  "passed": 891,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 886,
+  "delta": 5,
+  "flake_note": "tests/test_models.py::test_llama_batched_generation_is_consistent, the known load/order-dependent flake; passes isolated (1 passed, 0.42 s) and fails identically on pristine c8dd839 (886 passed + same failure). It pins num_kvcache_blocks=64 so the loader's duplicate-key branch never runs for it."
+ },
+ "proposals": [
+  {
+   "id": "gemm-linear-110939-loader-duplicate-key",
+   "lane": "gemm-linear",
+   "title": "Loader: one destination slot may be written only once (duplicate key across shard files refused)",
+   "verdict": "approved",
+   "gist": "Measured RED on c8dd839: a real two-shard checkpoint that repeats one key with a +9.0 difference LOADS with exit 0 and the second shard silently wins (maxdiff 0.0 vs shard2, 9.0 vs shard1). Patched: exit 1, ValueError naming both files, the key and the magnitude; legitimate multi-shard and packed-qkv loads bit-equal; equal duplicates still idempotent. Hardens the 104950 tied-alias record instead of replacing it, so both aliasing shapes are now covered."
+  },
+  {
+   "id": "runtime-threads-110939-dead-cuda-branch",
+   "lane": "runtime-threads",
+   "title": "available_memory_bytes(): make the CUDA branch reachable, keyed on the device actually in use",
+   "verdict": "rejected",
+   "gist": "Solid and honest: is_cuda(None) is str(None).startswith('cuda') -> False on every host, so the GPU probe is unreachable; on a faked CUDA host base returns 51000377344 (host RAM) instead of 3 GiB free VRAM. But its only production caller sits in the else of if is_cuda(self.device), so no live deployment mis-sizes today -- a latent broken contract, not a measured win. It also fixes a real flake it found in the previous round's own tests (two live /proc/meminfo reads); that part should land on its own. Ranked next."
+  },
+  {
+   "id": "attn-kv-110939-b1-fragmented-table-gather",
+   "lane": "attn-kv",
+   "title": "B=1 decode pays 28 full-context gathers per step because _cache_view never hits on a fragmented block table",
+   "verdict": "rejected",
+   "gist": "The first credible perf lever in ten rounds: _cache_view hits 0/1764 at B=1 (the gate's decode_b1 table [0,1,2,5,6] has a gap), so 28 gather calls/step = 5494-5552 us = 6.4-6.9% of a decode step. The experiment removes 91.6% of it (5494 -> 461 us/step, accuracy 12/12) but breaks preemption (3 failed vs 1 baseline) because filled[row] is stale after blocks are rewritten -- a red suite cannot merge, and the safe version needs mirror invalidation as its own variable. Next perf cycle's target."
+  },
+  {
+   "id": "prefill-sched-110939-bounded-prefill",
+   "lane": "prefill-sched",
+   "title": "Bound consecutive prefill-only steps so chunked prefill cannot freeze resident decode",
+   "verdict": "rejected",
+   "gist": "Re-proven on the new base: 28 consecutive prefill-only steps with the resident frozen vs 1 patched, gate-plan sha byte-identical in both prefix-cache modes, total steps 92 = 92 (pure ITL reordering, 1.88x on the long prompt's prefill completion). A real liveness violation whose damage is observable latency."
+  },
+  {
+   "id": "verification-110939-ledger-provenance-guard",
+   "lane": "verification",
+   "title": "Ledger provenance guard: audit every ledger row against its own gate artifact",
+   "verdict": "rejected",
+   "gist": "Correct on the new 148-row ledger including the no_gate row 105920 (exempt because it makes no accuracy claim, verified by anti-check). 40 historical contradictions on 35 rows, 0 new; would have refused accepted head 172002; tamper demo flips exit 0 -> 1; clean future rows pass. Report-surface damage, deferred behind first-order correctness."
+  },
+  {
+   "id": "memory-capacity-110939-config-clamp-warn",
+   "lane": "memory-capacity",
+   "title": "Name the clamp: Config warns with both numbers when max_model_len exceeds max_position_embeddings",
+   "verdict": "rejected",
+   "gist": "Red/green re-proven (40960 -> 256 with 0 warnings base, exactly 1 warning naming both patched, shipped 0.6B unchanged, sizing-neutrality 182 blocks both sides via the cgroup seam). Observability. Its KV measurement is the more interesting artifact: the default CPU pool is 436 blocks = exactly 2 full-length sequences while max_num_seqs defaults to 512."
+  },
+  {
+   "id": "api-server-110939-detokenize-bound",
+   "lane": "api-server",
+   "title": "/v1/detokenize: apply the [0, vocab) bound and 400 contract /v1/completions already enforces",
+   "verdict": "rejected",
+   "gist": "Third re-pin, now with a wider baseline: 13 other out-of-range /v1/completions parameters already return shaped 400s, so detokenize is the last disagreeing route (base [-1] -> 500 + traceback, [128]/[1e9] -> 200 with the id dropped; patched all 400 naming the range, valid/empty byte-identical)."
+  },
+  {
+   "id": "decode-sampling-110939-sampler-tail-share",
+   "lane": "decode-sampling",
+   "title": "Measurement: sampler tail and detokenizer are both under 0.3% of a timed step",
+   "verdict": "rejected",
+   "gist": "Measured non-lever: sampler 271.7/278.8 us per step (0.24-0.29%), flat in B; detokenizer already incremental (19.1 us/update, 52,309 tok/s ceiling vs ~79 achieved). The one real cost, 13 full [B,151936] materialisations = 70.5 MB/step, is on the temperature>0 path that bench_gate.run_case never builds."
+  }
+ ],
+ "deferred_findings": [
+  "runtime-threads: dead CUDA branch -- patch .orchestrator/deferred/110939/rt-110939-dead-cuda-branch.patch (+145/-8, 5 files, sha256 fc570857...), red 5 failed -> green 12 passed; includes a fix for the test_platform_cgroup double-read flake. Ranked-next.",
+  "attn-kv: B=1 _cache_view misses 100% of steps on a fragmented block table (0/1764 hits), 28 gathers/step = 6.4-6.9% of a step, 91.6% removable but preemption invalidation is a required second variable; experiment .orchestrator/deferred/110939/ak-110939-b1-fragmented-table-gather.patch DO NOT APPLY.",
+  "verification: ledger provenance guard (40 historical contradictions / 35 of 148 rows, 0 new) .orchestrator/deferred/110939/vf-110939-ledger-provenance-guard.patch; plus the discovered 71.2455 carried-anchor anomaly in 6 rows (200001, 201005, 203001, 204001, 205057, 210002) -- those rows carry 172002's BASELINE b8 instead of the 79.2357 candidate level.",
+  "prefill-sched: bounded prefill-only streak (28 -> 1 step, gate plan byte-identical in both prefix-cache modes); patch .orchestrator/deferred/110939/pfs-110939-bounded-prefill-streak.patch (+117).",
+  "memory-capacity: clamp warning .orchestrator/deferred/110939/mc-110939-config-clamp-warn.patch (+25, sha256 ccb8b9f2...); plus ranked finding that the KV-cache RuntimeError does not name the byte budget, bytes/block, or the largest max_model_len that fits.",
+  "api-server: detokenize bound .orchestrator/deferred/110939/as-110939-detokenize-vocab-bound.patch (+52); measured anomaly left unpatched: Pydantic lax bool->int admits max_tokens/min_tokens/n = true (200) where SamplingParams._require_int refuses bools.",
+  "decode-sampling: no lever on the timed path; a temperature>0 perf case would expose 13 full [B,151936] materialisations (70.5 MB/step) in _apply_top_p/_apply_top_k.",
+  "test hygiene: tests/test_platform_cgroup.py compares available_memory_bytes() against a SECOND live /proc/meminfo read, so it flips ~40% of runs under load on pristine c8dd839; pin one snapshot (runtime-threads' patch does) before adding more live-host assertions."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: silent-wrong-model correctness variable only, no timing burned. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_duplicate_key.py",
+  "benchmarks/results/gates/110939/no_gate.json",
+  "benchmarks/results/gates/110939/pytest.json",
+  "benchmarks/results/gates/110939/accuracy.json",
+  "benchmarks/ledger/110939.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

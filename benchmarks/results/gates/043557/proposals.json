@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-043557-agent1",
+ "cycle": "043557",
+ "filed_at": "2026-12-30T04:36:38+08:00",
+ "proposals": [
+  {
+   "binds": 36,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 逐层往下找真正没被任何臂读过的字段，取 no_gate.json 的 test_suite.tree_clean_when_run 与 test_suite.head（检查器里一行都没有）加第 594 条臂 `_a_suite_that_says_the_tree_was_clean_names_the_commit_unbound`：旗必须是 bool，为 true 时 head 必须是 40 位小写十六进制提交 sha；实测 36 份回执都写这条旗、36 份都带 40 位 head，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 593→594 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T04:36:38+08:00",
+   "filed_clock": "04:36:38",
+   "id": "043557-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "no_gate.json 的 test_suite.tree_clean_when_run 为 true -> 同处 test_suite.head 是否是 40 位提交 sha",
+   "title": "第 594 条臂：说跑测时树是干净的那份回执，得点名是哪个提交（043557，只读）",
+   "why": "说树是干净的却不点名提交，这份套件结果认证的状态就无法被指名。"
+  }
+ ],
+ "run_id": "043557"
+}

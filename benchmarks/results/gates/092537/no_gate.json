@@ -1,0 +1,58 @@
+{
+  "base_sha": "84bf5e32c924de8a0dc4200b20af0458caa0853c",
+  "branch": "bench-dev-improved-092537-agent1",
+  "changed_files": [
+    "benchmarks/ledger/092537.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/092537/no_gate.json",
+    "benchmarks/results/gates/092537/proposals.json",
+    "benchmarks/results/gates/092537/proposals_decision.json",
+    "benchmarks/results/gates/092537/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_pin.py"
+  ],
+  "cycle": "092537",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 613 条臂：线程放置探针的 pinned 就是文件名声明的钉核状态（092537，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement probe's pinned flag against the pin state its file name claims -- a record that contradicts its own file's name is a break -- so a probe can no longer misreport whether its threads were pinned",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "092537-p1",
+    "filed": [
+      "092537-p1"
+    ],
+    "record": "benchmarks/results/gates/092537/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe is filed under a name that states whether its threads were pinned -- ..._pinned.json or ..._unpinned.json -- and each record inside repeats that state as pinned; the flag is the file name's claim, and a record marked pinned in a file called unpinned tells a reader the run held its threads when the file says it let them drift, while the name and the flag each read fine alone. The round lands arm 613, _a_placement_probe_keeps_the_pin_state_its_file_names_unbound, measured on the archive: 32 probes state a flag in a file named for a pin state and all 32 agree, 0 breaks, no grandfather set. Arms 610-612 read the same records' distinct_cpus, threads_seen and movement; this one reads the pin state, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 613 条臂：线程放置探针的 pinned 就是文件名声明的钉核状态（092537，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/092537/pytest.json",
+    "failed": 0,
+    "files": 648,
+    "passed": 10149
+  },
+  "timed_path_proof": "`git diff --stat` against base 84bf5e32c lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

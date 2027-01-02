@@ -1,0 +1,35 @@
+{
+  "cycle": "044443",
+  "run_id": "044443",
+  "kind": "no_gate",
+  "reason": "no perf claim: one read-only reader arm (the release chain's dates must rise with its ranks), timed path untouched; decision timeout (pre-publish slice red)",
+  "decision": "rejected",
+  "perf_index": null,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_chain_is_dated_in_rank_order.py",
+    "benchmarks/results/gates/044443/proposals.json",
+    "benchmarks/results/gates/044443/proposals_decision.json",
+    "benchmarks/results/gates/044443/no_gate.json",
+    "benchmarks/results/gates/044443/pytest.json",
+    "benchmarks/ledger/044443.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "passed": 2493,
+    "failed": 3,
+    "artifact": "benchmarks/results/gates/044443/pytest.json"
+  },
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "timeout": true
+}

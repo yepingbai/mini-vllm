@@ -1,0 +1,36 @@
+{
+ "passed": 106,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "106 passed, 1 warning in 6.87s",
+ "summary": "106 passed, 1 warning in 6.87s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_async_usage_totals_on_abort.py tests/test_async_engine.py tests/test_async_engine_shutdown_window.py tests/test_async_request_id_window.py tests/test_api_server_gather_abort.py tests/test_api_server_stream_usage_null.py tests/test_engine_e2e.py tests/test_engine_admission_after_exit.py tests/test_benchmarks.py",
+ "suite": [
+  "tests/test_async_usage_totals_on_abort.py",
+  "tests/test_async_engine.py",
+  "tests/test_async_engine_shutdown_window.py",
+  "tests/test_async_request_id_window.py",
+  "tests/test_api_server_gather_abort.py",
+  "tests/test_api_server_stream_usage_null.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_engine_admission_after_exit.py",
+  "tests/test_benchmarks.py"
+ ],
+ "collected_repo_wide": 5310,
+ "red_first": {
+  "base": "1f5bb4422a3b2ef9474ac33789334b5b9802036b",
+  "run": "the new test file copied into the clean base worktree and nothing else: `1 failed, 1 passed in 0.84s`. The red is behavioural -- `AssertionError: stats() prompt_tokens=0 but the request consumed 3 prompt tokens` -- not an import or helper error; the second case (a clean completion is billed exactly once) passes on HEAD and is the no-double-count control.",
+  "after": "new file on the patched tree: `2 passed in 0.32s`; the nine-file set in `command` above: `106 passed, 1 warning in 6.87s`.",
+  "why_it_mattered": "`_submit` bills `requests` at admission and `_process` bills tokens only on normal completion, so an aborted request was counted as a request, told its client what it consumed, and contributed 0 tokens to `stats()` / `GET /metrics` -- permanently."
+ },
+ "note": "`-p no:cacheprovider` used. The whole suite (~24 minutes on this host) was not run this round; the nine files above cover every AsyncLLMEngine surface plus the HTTP abort/usage endpoints and `tests/test_benchmarks.py`. Collected count moved 5308 -> 5310, so README.md:252 was bumped in the same commit (A119 exact equality).",
+ "published": {
+  "final_head": "c1a7d9d943959d793bd10e4f82d3c5312b7144e4",
+  "final_tree": "08a281804e6e0ef4fca5adbac2d4b10dcf4015cc",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-115119-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

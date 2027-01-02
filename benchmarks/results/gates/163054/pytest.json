@@ -1,0 +1,9 @@
+{
+  "command": "python -m pytest -q",
+  "elapsed_s": 52.0,
+  "failed": 0,
+  "note": "full suite green on branch bench-dev-improved-163054-agent1 with the readable-evidence predicate in scripts/gate_registry.py and four new tests in tests/test_gate_registry.py; 1317 baseline + 4 new tests, no engine file touched",
+  "passed": 1321,
+  "run_id": "163054",
+  "summary": "1321 passed, 1 warning"
+}

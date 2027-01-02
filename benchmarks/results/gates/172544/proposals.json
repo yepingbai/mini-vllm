@@ -1,0 +1,59 @@
+{
+ "run_id": "172544",
+ "agent": "agent1",
+ "base_sha": "b740ade3b7947e9fe4245573349e8ea1885ddfcd",
+ "proposals": [
+  {
+   "id": "gate-argv-model-172544",
+   "lane": "read-only-checker",
+   "claim": "a gate's recorded command names the checkpoint it timed",
+   "measured": {
+    "gates_naming_model_on_the_command_line": 63,
+    "agreements_with_the_model_field": 63,
+    "disagreements": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_argv_model.py"
+   ],
+   "note": "no timed file is written; the arm reads provenance.argv --model and compares it with comparison.json model"
+  },
+  {
+   "id": "landed-files-equal-proposal-files-172544",
+   "lane": "read-only-checker",
+   "claim": "the files a decision says landed are the files the approved proposal listed",
+   "measured": {
+    "pairs": 33,
+    "mismatches": 0
+   },
+   "outcome": "rejected",
+   "why": "landed.files is written by the same writer step from the proposal entry, so the pair is one value copied twice rather than two independent records of the round",
+   "files": []
+  },
+  {
+   "id": "proposal-base-sha-equals-row-base-sha-172544",
+   "lane": "read-only-checker",
+   "claim": "a proposals file and its ledger row agree on the round's base sha",
+   "measured": {
+    "pairs": 36,
+    "mismatches": 0
+   },
+   "outcome": "rejected",
+   "why": "the row's base_sha is filled from the same git rev-parse the proposals file records during enrichment; both name one value, not two measurements",
+   "files": []
+  },
+  {
+   "id": "accuracy-started-before-comparison-172544",
+   "lane": "read-only-checker",
+   "claim": "a gate's accuracy run starts after its comparison file is written",
+   "measured": {
+    "paired_gates": 72,
+    "violations": 0
+   },
+   "outcome": "rejected",
+   "why": "the ordering is the writer's emission order (comparison.json first, accuracy block after), not a fact about the measurement",
+   "files": []
+  }
+ ]
+}

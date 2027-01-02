@@ -1,0 +1,61 @@
+{
+ "base_sha": "3a1701a5c32c1fb7aa919d6258c2c571b042b221",
+ "branch": "bench-dev-improved-032610-agent1",
+ "changed_files": [
+  "benchmarks/ledger/032610.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/032610/no_gate.json",
+  "benchmarks/results/gates/032610/proposals.json",
+  "benchmarks/results/gates/032610/proposals_decision.json",
+  "benchmarks/results/gates/032610/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_case_both_sides.py"
+ ],
+ "cycle": "032610",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "门禁的每个 case 块都量了基线与候选两侧",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate must measure both sides of every case it files: the block under metrics.<case> in gates/<run>/comparison.json must hold a baseline object and a candidate object, so a block that measured only one side still archives as an ordinary case -- its ratio is absent, the trend lines it up beside gates that measured both, and a reader who takes the missing side for a value nobody needed cannot reproduce the gate",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "032610-p5",
+  "filed": [
+   "032610-p1",
+   "032610-p2",
+   "032610-p3",
+   "032610-p4",
+   "032610-p5"
+  ],
+  "record": "benchmarks/results/gates/032610/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a gate measures both sides of every case it files -- 222 case blocks, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "74 份门禁的 222 个 case 块都量了两侧：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/032610/pytest.json",
+  "failed": 0,
+  "files": 513,
+  "passed": 7904
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

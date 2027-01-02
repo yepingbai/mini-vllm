@@ -1,0 +1,32 @@
+{
+ "run_id": "140640",
+ "agent": "agent1",
+ "base_sha": "a2b25f8415698a1c8b6998e200cabe10f59b5839",
+ "proposals": [
+  {
+   "id": "140640-reader-accuracy-recompute",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "an accuracy verdict must recompute from its own tokens",
+   "why": "every reader of accuracy trusts the published numbers; none recomputes exact, first_mismatch, total, token_agreement or passed from the expected/actual token lists in the same file, so an artifact could report 12/12 while carrying a mismatch",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_verdict_is_recomputable.py"
+   ]
+  },
+  {
+   "id": "140640-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "140640-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

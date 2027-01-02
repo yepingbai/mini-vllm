@@ -1,0 +1,69 @@
+{
+ "cycle": "194006",
+ "kind": "no_gate",
+ "reason": "single variable was evidence integrity: two documentation claims and one prior cycle's evidence prose were factually wrong and are corrected here, plus the KV-mirror allocation test that had been queued for several cycles as the pure-test supplement. Nothing on any timed path changed, so there is nothing to measure and the gate was not run -- a gate on a docs/test-only diff would sample the A/A null (2.6 pp pooled sd, 17.4% false-accept at 1.03) and could only manufacture a win. perf-194006 independently confirmed no hot-path file changed: git diff --name-only d10c6ce..17ff4d9 shows only detokenizer.py and tests.",
+ "approved_proposal": "docs-194006",
+ "supplement_proposal": "mem-194006",
+ "changed_files": [
+  "README.md",
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/192001/no_gate.json",
+  "benchmarks/results/gates/192001/gate_shape.md",
+  "tests/test_kv_mirror_alloc.py",
+  "benchmarks/results/gates/194006/"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": {
+  "landed_change": "README.md prose, CLOSED_DOORS.md row 14, two evidence files for cycle 192001, and one new test file",
+  "hot_path_files_changed": [],
+  "proof": [
+   "git diff --name-only lists no file under mini_vllm/",
+   "the new test exercises allocate_kv_mirror's shape arithmetic with torch.empty intercepted, so it allocates nothing and runs in 0.05 s",
+   "scripts/run_gate.py, benchmarks/bench_gate.py and benchmarks/check_accuracy.py are unmodified"
+  ]
+ },
+ "corrections": [
+  {
+   "site": "README.md:17",
+   "defect": "claimed the config-stage check enforces the KV-fit property and that the property holds regardless of num_kvcache_blocks. config.py:96 only fires for 0 < blocks < min, and both the -1 default and an explicit 0 bypass it.",
+   "fix": "names the unconditional re-check at model_runner.py:222 after auto-sizing as the real guarantee, keeps the add_request len(prompt) >= max_model_len bound as the separate, independent protection",
+   "review_note": "my first draft of this fix was REFUTED by corr-194006: it said the property was guaranteed by the add_request prompt bound and was independent of num_kvcache_blocks, which is false because decode may grow to exactly max_model_len and therefore needs ceil(max_model_len/block_size) blocks. The wording that landed is the corrected second draft."
+  },
+  {
+   "site": "docs/CLOSED_DOORS.md row 14",
+   "defect": "(a) bar requirement stated as b1*b8 >= 1.0927, i.e. 1.03^3 with the prefill term dropped; the correct figure is 1.03^3/1.0001 = 1.0926. (b) a single unlabelled b1 ratio 1.037 against a 61.95 ms step, though the three measured deltas are 1.77/2.80/3.28 ms. (c) 'T=128/512 bit-identical' contradicted the same row's 'prefill pinned at 1.0001', and bit-exactness probes only cover T=1/2/8. (d) '472 tests green' did not say 468 baseline + 4 candidate pins.",
+   "fix": "states the exact requirement 1.0926, the three-round ratio range with the formula step/(step-delta), rewords prefill 1.0001 as timing noise rather than a bit-identity claim, and separates the 468 baseline from the 472 candidate-applied count",
+   "sharpened_conclusion": "using per-round b8 ratios too, the most favourable round reaches b1*b8 = 1.0915, short of 1.0926 by 0.1%, and index 1.017-1.030 < 1.03. The row is sub-bar on every reading, and on both defensible step denominators (61.95 ms this round vs 63.4455 ms per reopen rule #2)."
+  },
+  {
+   "site": "benchmarks/results/gates/192001/{no_gate.json,gate_shape.md}",
+   "defect": "reason prose said '14 fewer dispatches per layer, 392/step' while the structured field records -13 and -364; ratio 1.037 and requirement 1.0927 repeated the row-14 defects",
+   "fix": "prose corrected to the measured 13/364 and to the three-round ratio range and requirement 1.0926"
+  }
+ ],
+ "review_outcome": "corr-194006 refuted one of the two proposed fixes outright (README, first draft) and confirmed all five row-14 defects; docs-194006 confirmed 5/5 row-14 defects; gov-194006 established that reopen rule #2's normalizer is ambiguous in practice and that same-run baselining means absolute tok/s never enters the accept decision. Corrections were applied only after independent verification.",
+ "supplement": {
+  "file": "tests/test_kv_mirror_alloc.py",
+  "pins": [
+   "allocate_kv_mirror clamps rows to min(config.max_num_seqs, budget_bytes//(stride*per_token)): a 4096 MiB budget requests exactly (2,28,32,160,16,128) because max_num_seqs=32 clamps the 58 rows that fit",
+   "a 70 MiB budget (1 row) returns before torch.empty, 140 MiB (2 rows) allocates (2,28,2,160,16,128)"
+  ],
+  "bites": [
+   "delete the min(max_num_seqs, ...) clamp -> AssertionError: got (2,28,58,...) == (2,28,32,...)",
+   "if rows < 2 -> if rows < 1 -> AssertionError: a one-row mirror must not be allocated, got (2,28,1,...) == []"
+  ],
+  "allocation_proof": "recorded shapes 4096->(2,28,32,160,16,128), 70->[], 71->[], 140->(2,28,2,160,16,128); peak RSS 347 MiB vs 2.19 GiB a real torch.empty would commit",
+  "coverage_gap_closed": "tests/test_kv_mirror.py only tested the planner/consumer side; allocate_kv_mirror (sole caller model_runner.py:247) had zero test references"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "result": "477 passed, 1 warning in 14.76s",
+  "baseline": "475 after cycle 193007; +2 KV-mirror pins"
+ },
+ "perf_index": 1.0,
+ "decision": "rejected",
+ "accuracy": null,
+ "accuracy_note": "no sampling, tokenizer or numerics change",
+ "passed": false,
+ "generated_at": "2026-11-30T19:43:50"
+}

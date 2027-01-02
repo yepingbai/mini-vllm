@@ -1,0 +1,43 @@
+{
+ "cycle": "015003",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-015003-agent1",
+ "base_sha": "e4d2710",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed nothing at all.",
+ "approved_proposal": "",
+ "one_variable": "none built: the T+6 min rule fired while candidate bindings were still being measured against the archive",
+ "reason": "Rule 7 fired: by T+6 min no construction commit existed, so construction stopped and no lane was charged. Five candidate release-safety bindings were measured against the archive: an artifact's changed_files must list the proposals.record it names (64 claims, 0 contradictions) and the test_suite.artifact it names (1 legacy miss), the evidence file a registry row names must state the same decision (328 claims, 4 immutable contradictions), the timed_path_untouched flag against changed_files (81 immutable contradictions, WARN-only), the registry's evidence content (A49 binds presence only), and the registry status column (writer's classifier, no witness). None was both defect-free and substantial enough for a lane, and the timebox expired before one could be built. No engine, gate, threshold or golden case changed; run_gate never started; the idea is recorded in .orchestrator/proposals/015003/agent1.json and not rejected on merit.",
+ "proposals": {
+  "filed": [],
+  "approved": "",
+  "approved_round": "",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": ".orchestrator/proposals/015003/agent1.json"
+ },
+ "changed_files": [
+  "benchmarks/results/gates/015003/no_gate.json",
+  "benchmarks/ledger/015003.json",
+  ".orchestrator/proposals/015003/"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "No file was modified this cycle beyond the ledger row and this artifact; no timed path was touched and run_gate was never started.",
+ "notes": "Timeout cycle: no construction, no version, branch kept, main untouched. Lane search recorded in the proposal file; the two bindings that survived measurement are listed there with their archive counts so the next cycle can build one without re-measuring.",
+ "test_suite": {
+  "passed": 1658,
+  "failed": 0,
+  "baseline": 1658,
+  "raw": "1658 passed, 1 warning in 62s",
+  "artifact": "benchmarks/results/gates/015003/pytest.json",
+  "note": "Full suite on the branch tree, which is e4d2710 with no edit; equals the base count."
+ }
+}

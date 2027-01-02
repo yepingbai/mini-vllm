@@ -1,0 +1,25 @@
+{
+ "id": "143347-r4",
+ "lane": "attention-launch-bound",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "yes",
+ "measurements": {
+  "kv_mb_per_step": 36.93,
+  "attn_residual_ms": [
+   7.977,
+   8.06
+  ],
+  "attn_gb_per_s": 4.62,
+  "share_of_step": 0.13,
+  "index_if_zero": 1.0855
+ },
+ "bound": "Decode moves 36.93 MB of KV per step (8192 B/token/layer x 160 tokens x 28 layers) and the attention residual is 7.977-8.06 ms, i.e. 4.62 GB/s = 13% of the step: the segment is launch-bound, not byte-bound, so there is nothing to stream faster. Deleting the whole segment is 1.0855, under the 1.0927 bar.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Settles the byte question r1 could not: with bytes fixed by the layout (r5 of 140945 showed no padding, no tail slots), attention's 8 ms is kernel-launch and gather latency. This is the third independent confirmation that the decode step's non-weight time is dispatch, not bandwidth.",
+ "evidence": [
+  "mini_vllm/layers/attention.py:340",
+  "mini_vllm/layers/attention.py:350",
+  "mini_vllm/config.py:45"
+ ]
+}

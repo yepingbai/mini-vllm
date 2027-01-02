@@ -1,0 +1,56 @@
+{
+  "base_sha": "5e0d7b39ec3b29713e8191c17c720b5f68862ea7",
+  "branch": "bench-dev-improved-120812-agent1",
+  "changed_files": [
+    "benchmarks/ledger/120812.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/120812/no_gate.json",
+    "benchmarks/results/gates/120812/proposals.json",
+    "benchmarks/results/gates/120812/proposals_decision.json",
+    "benchmarks/results/gates/120812/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_verdict_reasons_beside_measurement.py"
+  ],
+  "cycle": "120812",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂读门禁对自己的说法与它旁边那次测量的失败理由是否同一份清单：24 对全同（只读，120812）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm comparing a gate's own failure_reasons with the list its comparison files; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "120812-p1",
+    "filed": [
+      "120812-p1"
+    ],
+    "record": "benchmarks/results/gates/120812/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: gates/<run>/gate.json files the failure reasons the round ended on, and comparison.json beside it files its own list -- the arms beside this one read one list for its shape and the arm that puts the verdict against the measurement reads only perf_index and passed, so nothing read the two lists against each other. The round lands arm 700, _a_gate_verdict_reasons_are_the_measurements_unbound: 24 archived rounds file both lists and every pair is the same list in the same order, 0 breaks. No gate was burned: the branch keeps its construction and the suite records the standing counts plus this round's module",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 12:08:12. construction was committed at 12:09:05, inside the T+6 box 12:14:12 -- T+0:53 -- and the round carries no perf claim and burned no gate.",
+  "runbook_heading": "门禁对自己的说法必须给出它测量给出的那些理由（只读，120812）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/120812/pytest.json",
+    "failed": 0,
+    "files": 735,
+    "passed": 11650
+  },
+  "timed_path_proof": "`git diff --stat` against base 5e0d7b39e lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

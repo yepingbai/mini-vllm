@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-190211-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-28T19:24:02+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/190211/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "proposals_decision.json 的 filed_clocks 每格必须是 HH:MM:SS 或 {path, mtime} 对象（47 份 376 格 0 破；null/空串表示没交，不判）；同轮否掉 baseline.files < files（321 份 10 破）、new_tests > 0（500 份 59 破）、approved_proposal == approved.id（181 份 1 破）；本轮为只读工具轮，计时路径未动，未跑门禁；",
+ "perf_index": null,
+ "proposal_id": "190211-p4",
+ "proposals_record": "benchmarks/results/gates/190211/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a lane filed clock is a time of day, 47 decisions, 376 entries, 0 breaks) plus 15 tests, green at 19:02:41 and committed at 19:02:45 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made",
+ "rounds": null,
+ "run_id": "190211",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:190211-p4",
+ "tl_signoff": "REJECTED"
+}

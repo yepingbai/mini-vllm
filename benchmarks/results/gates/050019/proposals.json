@@ -1,0 +1,93 @@
+{
+ "schema_version": 1,
+ "cycle": "050019",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "dispatched_in_one_message": true,
+ "dispatched": 8,
+ "submitted": 8,
+ "admitted": 1,
+ "lanes": [
+  {
+   "id": "050019-l1",
+   "role": "panel-count-arbitration",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "panel count 8 vs 16 is flat on the real per-layer shapes at M=8 (33-43 GB/s, per-layer sum 1.604 ms @P8 vs 1.721 @P16), bit-exact but null",
+   "evidence": "lane_p1.json"
+  },
+  {
+   "id": "050019-l2",
+   "role": "padded-panel-stride",
+   "admissible": true,
+   "filed": true,
+   "approved": true,
+   "verdict": "ADMISSIBLE",
+   "title": "row/panel stride K -> K+8 floats via a one-time padded copy breaks the 4 KiB column aliasing; bit-exact, b8 only",
+   "evidence": "lane_p2.json"
+  },
+  {
+   "id": "050019-l3",
+   "role": "a-batch-stride",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the shared-A bmm batch stride is not a real cost: replicated A, contiguous A and K+8-padded A are all within 1.18%",
+   "evidence": "lane_p3.json"
+  },
+  {
+   "id": "050019-l4",
+   "role": "cross-layer-stack",
+   "admissible": true,
+   "filed": true,
+   "approved": false,
+   "verdict": "ADMISSIBLE",
+   "title": "stack 28 layers x 8 panels into one bmm of batch 224; bit-exact at b8 on all 2,752,512 elements, but not implementable because layers are sequential",
+   "evidence": "lane_p4.json"
+  },
+  {
+   "id": "050019-l5",
+   "role": "cpu-dispatch-audit",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "EPYC 7K62 has AVX2 only (no AVX-512/AMX); MKL already dispatches SGEMM_BATCH at 8 threads, and every bit-exact alternative is slower",
+   "evidence": "lane_p5.json"
+  },
+  {
+   "id": "050019-l6",
+   "role": "b1-prefill-ceiling",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the b1 ceiling is the whole attention+KV block (12.03 ms of 69.99), whose only bit-exact deletable part is a 0.17 ms mirror write; no admissible >=4.405 ms single variable",
+   "evidence": "lane_p6.json"
+  },
+  {
+   "id": "050019-l7",
+   "role": "anchor-audit-parity",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "anchors reproduce to the digit, working tree clean at base e30fc44e, no pytest/run_gate/subagent activity, box quiesced for the gate",
+   "evidence": "lane_p7.json"
+  },
+  {
+   "id": "050019-l8",
+   "role": "doorway-plan",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "all four classical candidates are closed in CLOSED_DOORS.md; codified admissibility for a new filing (bit-exact, b1 >= 0.98, >= 8.62 ms deleted, existing gate + 49-module suite)",
+   "evidence": "lane_p8.json"
+  }
+ ],
+ "note": "Approval bar: one single-file mini_vllm/ change, verifiable by existing tests, >=3% expected on decode_b8 or decode_b1."
+}

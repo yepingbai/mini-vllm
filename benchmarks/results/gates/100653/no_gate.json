@@ -1,0 +1,55 @@
+{
+  "base_sha": "0518ba80f2e6a8c64b599fc74afd9c4878ae52f4",
+  "branch": "bench-dev-improved-100653-agent1",
+  "changed_files": [
+    "benchmarks/ledger/100653.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/100653/no_gate.json",
+    "benchmarks/results/gates/100653/proposals.json",
+    "benchmarks/results/gates/100653/proposals_decision.json",
+    "benchmarks/results/gates/100653/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "100653",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gist": "门禁比较产物的 case 比值要等于它自己报的两侧速率之比，按 timeout 记（100653，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "no variable landed: the candidate was one read-only checker arm holding a comparison's numeric case ratio to candidate.primary_tok_s over baseline.primary_tok_s within a relative 1e-9, measured clean on 148 of 222 cases, and it was discarded when the timebox ran out before the construction commit",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "100653-p1",
+    "filed": [
+      "100653-p1"
+    ],
+    "record": "benchmarks/results/gates/100653/proposals_decision.json"
+  },
+  "reason": "construction was stopped by the timebox and nothing landed: the candidate was one read-only checker arm holding a comparison's case ratio to the two rates that same case reports. A comparison files, per case, the measured rate of both sides and the ratio it read between them, and the ratio is what a reviewer decides on -- it is compared with min_perf_index and with the per-case floors -- so a ratio that does not follow from the two rates the same case files decides on a number the comparison never took, while both rates read fine alone. The arm was written and probed inside the box and came back clean over the archive: 74 comparisons file 222 cases, 148 of them (decode_b8 and decode_b1) file a numeric ratio with numeric rates on both sides, all 148 follow candidate over baseline within a relative 1e-9, 0 breaks, no grandfather set; the other 74 cases (prefill_512) file a null ratio and are skipped. It would have stayed in the comparison family arm 652 opened, one case inside where 652-656 read the file's frame. But the index regeneration, the test module and this round's runbook section were still unwritten when the T+6 box passed, so construction was stopped and the arm was reverted rather than carried past the box. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "门禁比较产物的 case 比值要等于它自己报的两侧速率之比，按 timeout 记（100653，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/100653/pytest.json",
+    "failed": 0,
+    "files": 691,
+    "passed": 10881
+  },
+  "timed_path_proof": "`git diff --stat` against base 0518ba80f lists only docs/CYCLE_RUNBOOK.md, this round's own artifacts and the boards publish regenerates: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

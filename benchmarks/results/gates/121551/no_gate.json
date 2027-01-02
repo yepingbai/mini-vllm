@@ -1,0 +1,25 @@
+{
+  "kind": "no_gate",
+  "run_id": "121551",
+  "decision": "rejected",
+  "perf_index": null,
+  "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+  "one_variable": "a forty-second reader arm: every relative path a gate's pytest.json says it ran is still on the tree. No timed file is read or written.",
+  "timed_path_untouched": true,
+  "cases": {},
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "candidates_measured_and_refused": [
+    "a no_gate round recording the suite it ran (32 published directories have no pytest.json)",
+    "a pytest.json scope_file naming its own run id (105130 and 112445 reused the previous scope on purpose)",
+    "the dashboard/live-cycles.html shell (already bound by A25/A26)"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 748,
+  "passed": 11896
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope214859.txt)",
+ "cycle": "214859",
+ "failed": 0,
+ "files": 748,
+ "new_tests": 0,
+ "passed": 11896,
+ "recorded_at": "2027-01-01T21:50:37+08:00",
+ "scope": "the same 748 files and 11896 cases round 211650 measured, including tests/test_check_release_state_arm_index_line.py whose 19 cases now carry the arm this round landed in place of the withdrawn one: no file was added or removed and no case was added, so the standing 748/11896 counts hold",
+ "suite_size": 11896,
+ "published": {
+  "final_head": "cd78d952b0106550032e5c369db824a6e827e969",
+  "final_tree": "d3e6e2d582d0f4fe73542c9cbd384afacafa1e4f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-214859-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

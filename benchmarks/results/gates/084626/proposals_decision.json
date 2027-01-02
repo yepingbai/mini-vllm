@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "084626-unpack-arity",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "5699cd3d",
+ "branch": "bench-dev-improved-084626-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_unpack_arity.py",
+  "benchmarks/ledger/084626.json",
+  "benchmarks/results/gates/084626/no_gate.json",
+  "benchmarks/results/gates/084626/proposals_decision.json",
+  "benchmarks/results/gates/084626/pytest.json"
+ ],
+ "cycle": "084626",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A302, which binds an unpacking target to the literal it is given -- the width the target list states against the width the tuple/list beside it carries, for both an assignment and each row of a literal for-table -- so an edited row can no longer raise ValueError at import time; 338 unpacks are filled by their literal today and no timed path is touched",
+ "one_variable": "unpack-arity",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/084626/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/084626/pytest.json",
+  "baseline": 4321,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A302",
+  "passed": true,
+  "raw": "4335 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 5699cd3d..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,11 @@
+{
+  "lane": "l2pad12b1",
+  "role": "measurement",
+  "admissible": false,
+  "confidence": "medium",
+  "finding": "b1 does not hold its floor under pad 12. 8 alternating paired blocks (16 steps each, first 4 dropped): medians 80.96 vs 81.31 ms, ratio 0.996 speed (median-of-medians), per-pair time ratios [0.844,0.948,0.998,1.016,1.035,1.036,1.080,1.140] -> median 1.025 in time (0.975 speed) and ratio-of-mins 0.954 speed. Two of three estimators say the pad costs 2-5% at b1, none says it is faster. A/A null over the same block structure 0.945 under a sibling lane at ~746% CPU, so the lane only bounds the effect to +/-5%; mechanism is plausible (4144 B is not 64 B aligned, so most output rows lose cache-line alignment, which the b8 kernel tolerates and the b1 GEMV-ish path does not).",
+  "proposal": "055236-l2",
+  "run_id": "055236",
+  "cycle": "055236",
+  "recorded_at": "2026-12-19T06:11:08+08:00"
+}

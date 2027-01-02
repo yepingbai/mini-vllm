@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "173001-r2",
+  "created_at": "2026-12-03T17:31:38+0800",
+  "branch": "bench-dev-improved-173001-r2-agent1",
+  "proposal_id": "173001-cvmax",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:173001-cvmax",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "The frozen bundle's CV ceiling was the one copied scalar A13 never re-read, so a rewritten cv_max survived every verdict although it is the number that refuses a draw; A13 now re-derives it from the row at the writer's 2dp resolution and all 11 bundles match.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/173001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

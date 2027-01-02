@@ -1,0 +1,37 @@
+{
+ "cycle": "230430",
+ "run_id": "230430",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (a gate's first-token series must hold one value per repetition it states), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_series_is_one_value_per_repetition.py",
+  "benchmarks/results/gates/230430/proposals.json",
+  "benchmarks/results/gates/230430/proposals_decision.json",
+  "benchmarks/results/gates/230430/no_gate.json",
+  "benchmarks/results/gates/230430/pytest.json",
+  "benchmarks/ledger/230430.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 3729,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/230430/pytest.json"
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

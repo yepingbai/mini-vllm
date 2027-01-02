@@ -1,0 +1,51 @@
+{
+ "cycle": "063015",
+ "question": "b1 decode is 62 GB/s on the streamed weights and pays 16.9 ms of small-op overhead: is either reachable?",
+ "verdict": "neither. Weights sit at 88% of the measured 70 GB/s streaming ceiling, and the small-op class costs ~6 us per torch dispatch in situ (2800 dispatches/step), so no single-variable source change reaches perf_index 1.03.",
+ "bandwidth_ceiling": {
+  "stream_read_1.76GB_gb_s": 69.7,
+  "head_622MB_panel8_gb_s": 69.4,
+  "head_622MB_F_linear_gb_s": 18.1,
+  "layer_weight_25MB_fits_L3_gb_s": 273.5,
+  "note": "per-layer 25 MB 'GB/s' above DRAM speed is L3 residency; a b1 step streams 2.38 GB of weights, far past L3, so the in-situ rate is the DRAM one.",
+  "in_situ_linear_gb_s": 62,
+  "in_situ_head_gb_s": 58,
+  "in_situ_pct_of_ceiling": {
+   "linears": 88.2,
+   "head": 82.5
+  }
+ },
+ "dispatch_cost": {
+  "isolated_mul_1x1024_us": 2.6,
+  "insitu_mul_1x1024_us": 9.7,
+  "insitu_empty_like_us": 4.0,
+  "insitu_rmsnorm_forward_us": 36.7,
+  "insitu_rmsnorm_dispatches": 6,
+  "us_per_insitu_dispatch": 6.1,
+  "tiny_after_big_op_us": 3.7,
+  "note": "not a thread-wake artefact: a tiny op right after a 0.09 ms 8-thread bmm still costs 3.7 us. The 3-4x in-situ penalty is allocator + co-tenant contention, uniform across the step.",
+  "small_op_class_ms": 16.9,
+  "implied_dispatches_per_step": 2816
+ },
+ "variants_tried": {
+  "baseline_step_ms": 55.92,
+  "baseline_recheck_step_ms": 55.27,
+  "rmsnorm_F_rms_norm_step_ms": 55.75,
+  "rope_no_cat_step_ms": 56.38,
+  "both_step_ms": 55.61,
+  "reading": "F.rms_norm saves 0.5 ms (4.84->4.33 for 113 calls = 4.4 us/call) and the cat-free rope loses 0.4 ms; both inside the 0.65 ms run-to-run spread. Op rewriting is exhausted."
+ },
+ "arithmetic": {
+  "b1_step_ms": 55.9,
+  "weight_streaming_floor_ms": 39.0,
+  "small_op_overhead_ms": 16.9,
+  "b1_needed_for_perf_index_1.03": 51.16,
+  "saving_needed_ms": 4.74,
+  "share_of_small_op_class_needed": 28.1,
+  "best_single_legit_lever": "collapse RMSNorm from 6 dispatches to 2 (2.9 ms)",
+  "perf_index_if_norm_lever": 1.0179,
+  "perf_index_if_norm_plus_rope": 1.0277,
+  "perf_index_if_all_small_ops_vanish": 1.1275,
+  "conclusion": "even a two-variable round that removes 4.4 of the 16.9 ms lands at 1.028 < 1.03. Only eliminating essentially the whole small-op class (needs graph fusion, not eager edits) or a threshold recalibration can pass."
+ }
+}

@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "063134",
+ "cycle": "063134",
+ "created_at": "2026-12-22T06:33:09+08:00",
+ "branch": "bench-dev-improved-063134-agent1",
+ "proposal_id": "063134-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:063134-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "perf route measured exhausted: this round files one read-only verifier arm (ledger gates must be the standard seven checks) and makes no performance claim",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/063134/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "25723cf3a10ff50c683addc70e38062020caebcb",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_flags_name_the_standard_checks.py",
+  "benchmarks/results/gates/063134/proposals.json",
+  "benchmarks/results/gates/063134/proposals_decision.json",
+  "benchmarks/results/gates/063134/no_gate.json",
+  "benchmarks/results/gates/063134/pytest.json",
+  "benchmarks/ledger/063134.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+ "test_suite": {
+  "files": 262,
+  "passed": 4128,
+  "failed": 0
+ },
+ "passed": false,
+ "proposals": {
+  "approved": 1,
+  "filed": 3,
+  "record": "benchmarks/results/gates/063134/proposals.json"
+ }
+}

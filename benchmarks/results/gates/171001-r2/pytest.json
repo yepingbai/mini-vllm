@@ -1,0 +1,13 @@
+{
+ "passed": 1938,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1927,
+ "raw": "1938 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_versions_index.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-171001-r2-agent1: 1938 = 1927 baseline (A77-A86 included) + 11 new tests for the versions-index arm."
+}

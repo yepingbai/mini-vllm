@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "192438-p5",
+    "landed": {
+      "commit": "ebee4d7bb",
+      "files": [
+        "benchmarks/ledger/192438.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/192438/no_gate.json",
+        "benchmarks/results/gates/192438/proposals.json",
+        "benchmarks/results/gates/192438/proposals_decision.json",
+        "benchmarks/results/gates/192438/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_why.py"
+      ]
+    },
+    "title": "提案的 why 是自己的一句理由，不是标题、也不是同轮别处的回声"
+  },
+  "approved_proposal": "192438-p5",
+  "base_sha": "48f9be016f3cff8e549aab731fbe493547652fd7",
+  "branch": "bench-dev-improved-192438-agent1",
+  "cycle": "192438",
+  "decided_at": "2026-12-25T19:28:10+08:00",
+  "filed": [
+    "192438-p1",
+    "192438-p2",
+    "192438-p3",
+    "192438-p4",
+    "192438-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "192438-p1",
+      "reason": "1 份例外：两个记法不同步本身可疑，但也可能是记法差异，有例外就不判"
+    },
+    {
+      "id": "192438-p2",
+      "reason": "389 份自由文本失败原因，口径过宽"
+    },
+    {
+      "id": "192438-p3",
+      "reason": "488 份老记录 filed/approved 各写一套，历史噪音太大"
+    },
+    {
+      "id": "192438-p4",
+      "reason": "304 份 0 破但每族只有几十份，太薄"
+    }
+  ],
+  "run_id": "192438",
+  "tl_approval": "APPROVED:192438-p5",
+  "tl_signoff": "REJECTED"
+}

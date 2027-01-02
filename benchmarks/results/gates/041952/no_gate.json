@@ -1,0 +1,86 @@
+{
+ "cycle": "041952",
+ "run_id": "041952",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-041952-agent1",
+ "base_sha": "40e110c87617f79355f6a471531bb9a7ca955b47",
+ "approved_proposal": "p-041952-lane-h",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+ "one_variable": "WHERE the release publisher asks whether the run it is publishing is itself a G4 violation, not what it asks: `registry_blocks_publish(args.run_id, registry)` was evaluated only at step 2 (prelease_publish.py:1784, refusing at :1798), i.e. after 0g stamped `published` into gates/<run>/pytest.json (:1632), after step 1 ran `version_snapshot.py --latest` (:1656), which publishes an immutable vNNN by os.rename (version_snapshot.py:785), and after the registry files (:1689), the trend (:1701) and the dashboard (:1716) were rewritten -- although 0d had already built the same registry in memory at :1513. The one variable this round is moving that same call into the 0d preflight block (0d-quater, between 0d-ter and 0d-bis), evaluated on the registry 0d already built, so the refusal lands before the first write. The predicate, its message and step 2's call are byte-identical; step 2 is kept as the backstop for a registry 0d could not parse (`{}` carries no `violations`). The same relocation closes a second hole it had: `--no-registry` builds no registry at all, so step 2 evaluated the predicate on `{}` -- and `registry_blocks_publish` returns False for `{}` (:387) -- which made the refusal unreachable on exactly the shapes that stamp and freeze. No timing path, threshold, gate config or printed number changes: mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched, so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+ "reason": "No perf lane constructed a single variable above the 1.03 bar this round; all eight lanes returned (8/8, unlike 031039's 7/8) and four of them closed arithmetically. Lane A measured its whole share at 3.4 us/step (b1) and 16.3 us/step (b8) = 0.005%/0.017% of the step, so deleting the lane caps the index at 1.00007 (1.00108 even charging prepare_decode's 0.082 ms to it). Lane B found the b8 dense attention mirror already merged in the tree (attention.py:326-339, model_runner.py:406-456) and measured per-layer block reads at 200.7 us = 5.62 ms/step rather than the 12.83 ms gather path, so 1.0278 is already banked and its remaining blocks cap at 1.0012-1.0159. Lane D re-priced the only forced copy (linear.py:119: 15.87 MB/step at b8, 1.98 MB at b1, 0 B at prefill_512) at a 1.0014-1.0078 ceiling and verified its two candidate defects are not defects. Lane E measured greedy's whole forward at 0.2224 ms (rows=1) / 0.2379 ms (rows=8), 100% of it a bare logits.argmax, capping the lane at 1.002054. The three real defects (C, F, G) are correctness and methodology fixes that change no timed path and each need their own round. Burning a gate on any of the perf lanes would only add a row the ledger cannot certify.",
+ "changed_files": [
+  "benchmarks/ledger/041952.json",
+  "benchmarks/results/gates/041952/no_gate.json",
+  "benchmarks/results/gates/041952/proposals.json",
+  "benchmarks/results/gates/041952/proposals_decision.json",
+  "benchmarks/results/gates/041952/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_g4_refusal_precedes_freeze.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 40e110c8 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+  "The authored change is scripts/prelease_publish.py (+24 lines, the 0d-quater block plus one backstop comment), tests/test_prelease_g4_refusal_precedes_freeze.py (new, 3 tests), docs/CYCLE_RUNBOOK.md §7.388 and this run's own artifacts -- all outside the TIMED set. `git diff --stat 40e110c8` reports 2 files and 158 insertions, 0 deletions.",
+  "scripts/prelease_publish.py is invoked by the cycle after the gate, never by the gate: scripts/run_gate.py imports nothing from it, and no microbenchmark ran while it was edited (the full suite ran single-track with no gate subagents alive).",
+  "No gate was run this round, so no microbenchmark or subagent overlapped a gate."
+ ],
+ "defect_provenance": [
+  "The G4 refusal was placed at step 2 by construction: `blocked = registry_blocks_publish(args.run_id, registry)` at scripts/prelease_publish.py:1784 with `if stale or blocked: return 1` at :1798, downstream of 0g's `stamp_run_tree(args.run_id)` (:1632) and of step 1's `py(\"scripts/version_snapshot.py\", \"--latest\")` (:1656).",
+  "That freeze is irreversible: scripts/version_snapshot.py:785 publishes versions/vNNN with os.rename from a staging dir, so the number is consumed before the refusal can print, and the orphan bundle is then swept by the next cycle's `git add -A benchmarks`.",
+  "0d built the very same registry 873 lines earlier (:1513) and had already spent it on the vNNN-target check (`violation_before_freeze`), so the later evaluation bought no new information -- only the wrong side of the writes.",
+  "`--no-registry` was a hole in this one specifically: step 2 assigns `registry` only inside `if not args.no_registry:` (:1676-1690), so that shape hands the predicate `{}`, and :387 answers False for `{}`. 0d's own comment already states the rule this violates: `--no-registry` skips the artifacts, not the invariant they record.",
+  "Neighbouring halves already handled and therefore not re-proposed: 021359/§7.387 relocated the pin half; the `stale`/`unfrozen` half cannot be pure-relocated (it is computed from the render); cycle_guard's resolve_run_id already consults archive_taken; record_ledger's citation identity is covered."
+ ],
+ "correctness_evidence": {
+  "bite": "A publish whose ledger row is itself a G4 violation now refuses before 0g stamps pytest.json, before step 1 hands out an immutable vNNN, and before the registry is rewritten -- and the `--no-registry` shape, which previously could never refuse at all, now refuses too. Measured on the final source shape: mutate the shipped guard to `if False:` and exactly the two intended tests go red while the positive control stays green.",
+  "before_after": "Before: a violating run on the default shape stamped the gate record, froze a vNNN, rewrote the registry/trend/dashboard and only then exited 1; on `--no-registry` it exited 0 and committed, because the predicate was handed `{}`. After: the same predicate runs in 0d on the registry already in memory -- 0 extra `build_registry()` calls, the cost is one list membership test -- and no write happens on the refusal path.",
+  "positive_control": "On today's archive `gate_registry.build_registry()` reports 1217 entries and `invariant.violations == []`, so the new block is not always-on: `prelease_publish.py --check` still exits 0 with `changed: no (artifacts already current)`. The third new test drives a clean run end to end and asserts the stamp is still reached and add/commit/push still happen.",
+  "red_control": "Mutation on the shipped shape -- `if registry_blocks_publish(args.run_id, preflight):` replaced by `if False:` -- gives `2 failed, 1 passed`: test_a_no_registry_run_cannot_escape_the_refusal and test_the_refusal_lands_before_the_stamp_and_the_freeze go red, test_a_clean_run_still_stamps_and_commits stays green. Restored: 3 passed, and the whole prelease subset 188 passed in 32.62s.",
+  "red_first": "Measured, not assumed: with `scripts/prelease_publish.py` restored to its base 40e110c8 content in a detached worktree at /tmp/base041952 and the new test file copied in, `python3 -m pytest -q tests/test_prelease_g4_refusal_precedes_freeze.py` gives `2 failed, 1 passed` in 1.04s -- the --no-registry escape (rc 0 where the test demands 1) and the source-order pin. The one that passes on base is the positive control, which by design does not depend on the fix; the red proof is two tests, not three.",
+  "scope_of_change": "scripts/prelease_publish.py (+24 lines: the 0d-quater block and one backstop comment at step 2), one new test file (3 tests), docs/CYCLE_RUNBOOK.md §7.388. mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py untouched; no proposal asked for a gate; main untouched.",
+  "why_unconditional_this_time": "§7.387 had to scope its pin check to the committed archive because the pin compares a repo literal (`MEASURED_UNSTABLE`), which any tmp_path fixture legitimately derives differently -- the unscoped version burned 8 tests. This predicate is not that: it answers only 'does this registry name args.run_id as a violation', so a fixture must write that run_id into `violations` while expecting a publish to be affected. No fixture does; the whole prelease subset (19 files, 188 tests) stayed green unscoped.",
+  "why_not_lane_g": "Lane G's A23 fail-open is real and was re-verified this round with exact lines: check_evidence.py:29296-29298 and :29309-29312 only bump `trend_counts[3]` and return, the slug `A23-trend-report-unreadable` appears only in the docstring at :29248 and is never emitted, and RESULT derives from `rep` alone (:31876-31883), so the live run prints `0 report(s) considered ... 1 unreadable` with `RESULT: PASS`. Fixing it means emitting findings at both guards, which turns the archive honestly red until the root fix (make_trend.py:198 escaping `|` but not newlines) lands, and tests/test_check_evidence_trend_report.py:158-165 pins the fail-open as correct -- a round of its own.",
+  "why_not_lane_c": "Also real, also deferred: the panel-plan cache key (weight.data_ptr(), bias is None) at mini_vllm/layers/linear.py:109-113 is not shape-complete, and `wide(4096,8)` followed by `narrow(0,0,1024)` silently returns (1,4096); the repo already pins it with a strict xfail at tests/test_linear_panel_plan_cache.py:152-176. The one-line guard costs +21 ns/call = 2.35 us/step (index 0.999988) and the 3-tuple version +27.7 us/step: correctness work, not a perf row.",
+  "why_not_lane_f": "A84 (check_evidence.py:8777, call site :30142) validates only block['draws'], so aa_calibration/summary.json still says n=4, mean 1.012612, sd 1.2139%, all_inside_frozen_bounds: true while the tree holds 15 post-freeze same-sha draws (recomputed n=15, mean 1.002031, sd 1.4280%, bounds FALSE because 111224 = 1.031644 > 1.029021). The proposed WARN-only A318 arm derives the census recursively; it is a methodology change with its own blast radius, so it is deferred."
+ },
+ "test_suite": {
+  "result": "4976 passed, 1 xfailed, 1 warning",
+  "failed": 0,
+  "errors": 0,
+  "command": "python3 -m pytest -q",
+  "duration_s": 1226.11,
+  "artifact": "benchmarks/results/gates/041952/pytest.json",
+  "note": "4973 on the base tree + 3 new = 4976. Started on the code-only tree (tree 74ee5983 at base 40e110c8) with the gate dir parked at /data/home/lucasbai/dsh_output/041952/parked_gates_r1/; the §7.388 docs edits had already landed before the run, so the four doc-reading files were re-run afterwards only because the ledger row and the nine regenerated projections land after it.",
+  "doc_tests_rerun": "89 passed in 171.86s (0:02:51) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after prelease_publish.py regenerated the nine projections. No pre-publish attempt was needed this round: the projections were regenerated first (2.7 s), so the doc tests never saw a stale dashboard."
+ },
+ "proposals": {
+  "approved": "p-041952-lane-h",
+  "filed": [
+   "p-041952-lane-a",
+   "p-041952-lane-b",
+   "p-041952-lane-c",
+   "p-041952-lane-d",
+   "p-041952-lane-e",
+   "p-041952-lane-f",
+   "p-041952-lane-g",
+   "p-041952-lane-h"
+  ],
+  "record": "benchmarks/results/gates/041952/proposals_decision.json"
+ },
+ "deferred_findings": [
+  "Lane G (A23 fail-open): check_trend_report verifies 0 rows and 0 cells and says so only through a silent counter while printing RESULT: PASS; check_evidence.py:29296-29298 and :29309-29312 are the two guards, `A23-trend-report-unreadable` is promised in the docstring :29248 and never emitted, and tests/test_check_evidence_trend_report.py:158-165 pins the fail-open.",
+  "Lane F (A84 post-freeze draws): check_post_freeze_append (check_evidence.py:8777, call site :30142) reads only block['draws'], so aa_calibration/summary.json reports n=4 / mean 1.012612 / bounds true while the tree holds 15 same-sha post-freeze draws (n=15, mean 1.002031, sd 1.4280%, bounds FALSE: 111224 = 1.031644 > 1.029021). Census settled: 18 = 14 ledger rows + 4 envelopes; 19 adds gates/073009/aa/comparison.json (run_id 073009-aa, 0.9949494040688022, no ledger row); 20 is the pre-dedup artifact count (gates/105009 == aa_calibration/gate_aa105009 byte-identical).",
+  "Lane C (panel-plan cache key lacks shape): mini_vllm/layers/linear.py:109-113 keys the panel plan on (data_ptr, bias is None); a narrower view of a wide weight silently returns a wider out_features. Already xfailed at tests/test_linear_panel_plan_cache.py:152-176. The fix is ~2.35 us/step (index 0.999988), so a correctness round, not a perf round.",
+  "Lane A (evidence correction): no variable exists; its whole share is 3.4 us/step (b1) / 16.3 us/step (b8), and even a whole-lane deletion caps the index at 1.00007.",
+  "Lane B (already banked): the b8 dense attention mirror is merged (attention.py:326-339, model_runner.py:406-456); per-layer block reads are 200.7 us = 5.62 ms/step, so 1.0278 cannot be counted twice. attention.py:343's clamp_ alias stays deferred per ledger 143901 (producers emit int32).",
+  "Lane D (irreducible copy): linear.py:119's b8 panel re-layout is 15.87 MB/step = the only forced copy; lane ceiling 1.0014-1.0078. The two candidate defects (clamp_ alias, mirror row lifetime) were checked and are not defects.",
+  "Lane E (structural inertness): greedy forward is 0.2224 ms (rows=1) / 0.2379 ms (rows=8), 100% bare logits.argmax; whole-lane deletion caps at 1.002054. Only leftover is the dead SamplingParams.max_stop_len field."
+ ],
+ "main_touched": false,
+ "failure_reasons": []
+}

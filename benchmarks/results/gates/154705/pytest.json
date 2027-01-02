@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "cycle": "154705",
+ "passed": 4597,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4597 passed, 1 warning in 1120.85s (0:18:40)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/154705/suite/pytest_full_b1.log 2>&1  （不传 `--timeout`：该 pytest 不支持，传了 exit 4；也绝不接 `| tail`）",
+ "head": "c9ffb07eb18bb174cfea5f3dc5e99e6a03a39ccd",
+ "run_head": "c9ffb07eb18bb174cfea5f3dc5e99e6a03a39ccd",
+ "note": "实测（本轮唯一一遍全量）：`4597 passed, 1 warning in 1120.85s (0:18:40)`，末行 `EXIT=0`。跑在**干净的 B1 树**上（`c9ffb07e`，`git status --porcelain` 0 行；`gates/154705/` 在跑之前**不存在** —— §7.318.J6 的教训：半成品门禁目录会被 `tests/test_check_evidence*.py` 的「真实归档」用例扫到）。4597 = 上一轮 4593 + 本轮新增的 4 例（`tests/test_chain_note_count.py`）；另外 3 个测试文件只改 docstring / 假签名，条数不变。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_one_run": "本轮没有废跑：门禁目录在跑之前不存在（上一轮踩过，见 §7.318.J6），所以第一遍就是有效遍。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在 105523 的第一遍里红过一次，之后未复现；本轮没碰到。"
+ },
+ "published": {
+  "final_head": "d7781722340b1be943b200809bdd9f3db6ee8677",
+  "final_tree": "375557ac52272eed4fd22dd1753bee978f435e98",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

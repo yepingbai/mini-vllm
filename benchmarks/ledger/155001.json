@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "155001",
+  "created_at": "2026-12-04T15:50:55+0800",
+  "branch": "bench-dev-improved-155001-agent1",
+  "proposal_id": "155001-sample-count",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:155001-sample-count",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "a row's published sample count must be the number of samples it keeps; 528 vectors, 528 counts, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040",
+  "notes": "release-safety lane (1 filed, deviation from 8). 88 rows advertise samples beside their primary_tok_s_values; every count equals the length of the vector it describes, 0 drift. samples is what every consumer reads as the draw size and what --min-samples was set against, while A76 only compares the length with the design and skips rows without one. Suite 1860 = 1851 baseline (A77/A78 included) + 9 new tests. Post-publish the archive holds 481 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/155001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

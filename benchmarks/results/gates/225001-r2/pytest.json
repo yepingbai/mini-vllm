@@ -1,0 +1,13 @@
+{
+ "baseline": 2184,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_b8_provenance.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-225001-r2-agent1: 2192 = 2184 baseline (A77-A120 included) + 8 new tests for the B8-provenance arm.",
+ "passed": 2192,
+ "raw": "2192 passed, 1 warning",
+ "skipped": 0
+}

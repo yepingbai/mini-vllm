@@ -1,0 +1,114 @@
+{
+ "id": "151224-l8",
+ "lane": "b1-anchor-provenance",
+ "kind": "no_admissible",
+ "hypothesis": "The frozen b1 divisor (63.4455 ms/step) and the parked worktree debts are internally consistent with the shipped tree, so a b1 lever measured today is comparable to the anchor.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "ledger_rows": 1343,
+  "registry_entries": 1343,
+  "void_green_squares": 23,
+  "check_evidence": {
+   "verdict": "PASS",
+   "errors": 0,
+   "warnings": 608
+  },
+  "anchor_b1_ms_per_step": 63.4455,
+  "anchor_b8_tok_s": 78.7643590802359,
+  "commits_between_last_accepted_and_head": 41,
+  "files_touched_in_mini_vllm": 15,
+  "insertions": 1004,
+  "deletions": 99,
+  "last_accepted_candidate": "324e09d6",
+  "parked": {
+   "123951": {
+    "tip": "81493983a60cc16575a2e32155f81ec2bb5b460d",
+    "ancestor_of_prerelease": false
+   },
+   "101334": {
+    "tip": "88722ee59549d2b5cc84150e2ab0d0626db01c7f",
+    "ancestor_of_prerelease": false
+   }
+  },
+  "closed_doors_b1_ceilings": {
+   "5": [
+    1.0085,
+    1.0147
+   ],
+   "7": 1.024,
+   "8": 0.026,
+   "11": [
+    1.0015,
+    1.0045
+   ],
+   "14": 1.025,
+   "15": "inside noise"
+  }
+ },
+ "risk": "The b1 path measured this round is NOT the path 63.4455 ms measured: 41 commits touching 15 files in mini_vllm/ separate the last accepted candidate from HEAD, so a b1 lever priced against that divisor is anchored to a tree it does not run on.",
+ "test_plan": "Before the next b1-only claim, re-derive the b1 anchor from a gate run at HEAD rather than from the 120804 baseline arm.",
+ "measurements": {
+  "archive": {
+   "ledger_rows": 1343,
+   "registry_entries": 1343,
+   "void_green_squares": 23,
+   "check_evidence_verdict": "PASS",
+   "check_evidence_errors": 0,
+   "check_evidence_warnings": 608
+  },
+  "anchor": {
+   "b1_ms_per_step": 63.4455,
+   "b8_tok_s": 78.7643590802359,
+   "gloss_15_99_tok_s_is_a_different_run": true,
+   "gloss_run_ms": 62.54,
+   "gloss_distance_pct": 1.44
+  },
+  "drift": {
+   "last_accepted_candidate": "324e09d6",
+   "commits_to_head": 41,
+   "files_touched": 15,
+   "insertions": 1004,
+   "deletions": 99
+  },
+  "parked_debts": {
+   "123951": {
+    "tip": "81493983a60cc16575a2e32155f81ec2bb5b460d",
+    "ancestor": false
+   },
+   "101334": {
+    "tip": "88722ee59549d2b5cc84150e2ab0d0626db01c7f",
+    "ancestor": false
+   }
+  },
+  "closed_doors_b1_ceilings": {
+   "5": [
+    1.0085,
+    1.0147
+   ],
+   "7": 1.024,
+   "8": 0.026,
+   "11": [
+    1.0015,
+    1.0045
+   ],
+   "14": 1.025,
+   "15": "inside noise"
+  }
+ },
+ "bound": "The archive is internally consistent and the anchor is externally stale. Counts agree exactly - 1343 ledger rows, 1343 registry entries, 23 void green squares, check_evidence PASS with 0 errors and 608 warnings - and both parked debts are confirmed non-ancestors (123951 at 81493983, 101334 at 88722ee5), so neither can be recovered by a merge. But 41 commits touching 15 files of mini_vllm/ (+1004/-99) separate the last accepted candidate 324e09d6 from HEAD, so the tree this round measured is not the tree 63.4455 ms was measured on: the anchor is provenance, not a divisor, and every b1-adjacent closed door is already under the bar anyway (#5 1.0085-1.0147, #7 1.024, #8 <=2.6%, #11 1.0015-1.0045, #14 ~1.025 de-biased, #15 inside noise).",
+ "verdict": "no_admissible",
+ "note": "Read-only. Records the round's fourth provenance correction: the 63.4455 ms divisor is the BASELINE arm of gate 120804 (ledger 123839, a rejected A/A round), while the '15.99 tok/s' gloss printed beside it comes from a different run (091641's baseline, 15.989748 tok/s = 62.540 ms/step, 1.44% away) - a mixed pair that must not be quoted as one measurement. Warning count is 608, not the 607 carried in earlier notes. No repo file was modified.",
+ "evidence": [
+  "benchmarks/ledger/123839.json",
+  "benchmarks/ledger/091641.json",
+  "benchmarks/results/versions/index.json",
+  "docs/RELEASE_STANDARD.md:103-108",
+  "docs/RELEASE_STANDARD.md:129",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}

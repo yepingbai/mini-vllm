@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "054810",
+    "id": "stop-string-cut-semantics",
+    "note": "文档记录：重叠 stop 不改变切点只改变流式延迟（取最早位置而非最长匹配）；过短 stop 立刻吞掉全文；min_tokens 把切点推到窗口之后、窗口≥生成长度时字符串 stop 失效；空串被静默滤除；id 路径与字符串路径的尾部空格与 reason 不一致"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

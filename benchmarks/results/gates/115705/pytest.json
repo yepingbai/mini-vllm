@@ -1,0 +1,17 @@
+{
+  "kind": "pytest",
+  "cycle": "115705",
+  "branch": "bench-dev-improved-115705-agent1",
+  "command": "python -m pytest -q",
+  "passed": 1028,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 37.62,
+  "result": "1028 passed, 1 warning in 37.62s",
+  "baseline": 996,
+  "new_tests": [
+    "tests/test_run_gate_in_flight.py (+5 A2 host-scoping pins)"
+  ],
+  "note": "Landed tree db8a0e6 + this cycle's diff. Red-first: with scripts/run_gate.py and scripts/check_evidence.py stashed, 4 of the 5 new pins fail (the fifth guards the legacy host-less rule and passes by design)."
+}

@@ -1,0 +1,84 @@
+{
+ "run_id": "020726",
+ "cycle": "020726",
+ "branch": "bench-dev-improved-020726-agent1",
+ "base_sha": "05930a3fa269f8a304e968893b23137f52a3b194",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals. Four lanes closed on their own arithmetic (host path index 1.00034, attention 1.0085-1.0150 against a 63.7 GB/s read wall, linear product <= 1.0003 for the code half, memory 1.0077 / 1.0197-1.0199 ceiling, sampling 1.00021), one filed the cycle's best defect (`bench_cpu` R=2 reps are not independent and the published row is a max-of-two chimera) and abstained because its landing unit is a two-hunk change plus a quiet-host re-baseline, one filed a real constructor silent-drop defect that was approved and then withdrawn before construction because its fix edits an engine file and this round's no_gate proof form cannot license that, one filed a prose-only docs-truth patch, and one filed the approved proposal: A83 now derives each calibration run's commit pair from the run's own comparison.json. TL approved exactly one.",
+ "lanes": [
+  {
+   "id": "020726-l1-sched-hostpath-floor",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The gate exercises the host path once per step and once per token: the block table is an 8x5 int32 tensor, `_needs_new_block` is one comparison and `--no-prefix-cache` short-circuits `can_allocate`/`hash_blocks`, so the whole schedulable surface is the per-step Python path this project already priced.",
+   "arithmetic": "Whole-path ceiling index 1.00034 (worst case 1.00051 / 1.00031 / 1.00021 for b1 / b8 / prefill), three orders of magnitude below the 1.0927 single-case product the bar needs; the biggest hoistable item -- rebuilding the decode block-table tensor at `model_runner.py:570` into `:488-491` -- is 8 us/step at b1 and 14 us/step at b8.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "020726-l2-attn-strided-operands",
+   "role": "attention/KV (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The b8 SDPA operands are transposed strided views (`attention.py:348-349`, `:243-245`, `:305-307`), and a premade contiguous copy removes that stride cost bit-exactly.",
+   "arithmetic": "3.844 -> 3.204 ms with the copy premade outside the step, but the kernel is already at the read wall: `torch.sum` over the same 264 MB takes 4.147 ms against the kernel's 63.7 GB/s, and paying `.contiguous()` inside the step is a net loss at 4.787 ms. Best reachable index 1.0085-1.0150, inside the A/A envelope and below the 1.0423 four-round MDE.",
+   "recommendation": "abstain; the premade-copy route needs a layout change upstream (a producer that emits contiguous KV), which is door #1's territory."
+  },
+  {
+   "id": "020726-l3-linear-doc-truth",
+   "role": "linear/GEMM (read-only)",
+   "verdict": "viable-not-selected",
+   "viable": true,
+   "finding": "The remaining code costs are re-plan and reshape overhead, and the lane's other proposal is prose: `linear.py:40-43` states the 4-vs-8 panel ordering is shape-independent when rows==1 reverses it (4 panels 11.63-11.93 ms / 52.4-53.5 GB/s against 8 panels 9.58-9.63 ms / 64.6-65.0 GB/s), `:101-105` justifies the `data_ptr` cache with a tied-head rebind that does not exist (`models/qwen3.py:170` rebinds at `__init__` only, and `embed_head.py:72` passes no cache so the head re-plans every step at 7.36 us), `:82-83` quotes stale figures against the in-situ 16.47/13.05 ms, and `:84-94` documents a batch-1 pad branch that is dead for Qwen3-0.6B.",
+   "arithmetic": "Part (b): 4.03/6.36 us of reshape plus 7.36 us of re-plan per step -> product <= 1.0003. Part (a) is zero tok/s by construction (prose and comments only, with AST and diff-inertness proofs).",
+   "recommendation": "not selected this round: a documentation-truth patch is worth landing but it cannot be the round's single variable while a replay that protects a shipped reading is on the table; queued as the next zero-tok/s round."
+  },
+  {
+   "id": "020726-l4-copy-allocation-ceiling",
+   "role": "memory/allocation (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The allocation half is the only unexplored piece left in this lane; every copy byte was priced in 011755 and the one removable duplicate is a 16 MB/step b8 re-layout.",
+   "arithmetic": "Allocation is bounded at 0.90 ms (b1) / 0.88 ms (b8) -> index 1.0077, and the whole copy+allocation class reproduces the 1.0197-1.0199 ceiling even at a pessimistic 15 GB/s, so both are inside the A/A envelope.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "020726-l5-sampling-record-correction",
+   "role": "sampling/tokenizer (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The gate path's sampling work is one `Sampler.forward` call per step, and the lane also corrects the carried attribution: on the gate path `Sampler.forward` is 0.2241 ms while argmax alone is 0.2244 ms, so the 'sampler 0.357 / argmax 0.217' split recorded earlier over-attributes ~0.13 ms to code that never executes.",
+   "arithmetic": "~0.029 ms of bit-exact content -> index 1.00021; argmax is 11x off its floor (numpy 0.0212 ms) but that route is a closed door, and the bar would need the entire tail many times over.",
+   "recommendation": "abstain; record the corrected attribution for the next lane that quotes the sampler cost."
+  },
+  {
+   "id": "020726-l6-bench-rep-independence",
+   "role": "benchmark methodology (read-only)",
+   "verdict": "measurement-only",
+   "viable": true,
+   "finding": "`bench_cpu` publishes numbers no single run produced: `build_prompts()` runs once per point outside the rep loop, one engine serves every rep, and `Ctx.enable_prefix_caching` defaults True with no CLI opt-out, so rep 1 hits a warm prefix cache; `median_row` at `:634` then takes `values[len//2]`, which at the shipped `--reps 2` is the maximum. The published row therefore splices rep 0's cold latency with rep 1's warm throughput -- S3/B1/L2048 prefill forward_ms 3999.54 -> 289.08 over n_tokens 1536 -> 32 at identical 32-step decode, S2/B16 2513.17 -> 1004.50 -- and 14 of the 20 data rows in `summary.csv` are exactly that per-column maximum, 11 of them failing `out_tok_s == n_requests*output_len/wall_s` at 2% (worst 47.1%).",
+   "arithmetic": "Zero tok/s by construction; the gate chain is insulated (`bench_gate.py:210` uses `statistics.median` and `run_gate.py:475` passes `--no-prefix-cache`, so v001-v011 and the 78.76 tok/s b8 series cannot move). Published numbers would move a lot: S2/B16 42.28 -> 37.32, S1/B8/T8 32.54 -> 26.40, S3/B1/L2048 4.04 -> 2.75 tok/s under the rep-0 reading.",
+   "recommendation": "deferred again, not refused: the landing unit is two co-dependent hunks (fresh prompts plus a fresh cache-off engine per rep, and a true even-n median) plus a new raw->summary arm and a full re-baseline of summary.csv, RESULTS.md, raw/, env.json, hw.json, figs/, README and BENCHMARK.md on a quiet host. Next in the queue for a round that owns the host."
+  },
+  {
+   "id": "020726-l7-engine-kwargs-silent-filter",
+   "role": "correctness/tests (read-only)",
+   "verdict": "withdrawn-before-construction",
+   "viable": true,
+   "finding": "`LLMEngine.__init__` builds `config_fields` from `fields(Config)` and forwards only the surviving kwargs, so an unknown keyword produces a fully functional but differently-configured engine with no exception (`mini_vllm/engine/llm_engine.py:35-37`); `trace` is an explicit parameter, not a Config field. An AST scan of every `*.py` in tree found 83 call sites, 0 non-Config literals and 26 `**spread` sites that resolve Config-only, so a strict guard has no in-tree blast radius; the residual exposure is five frozen probe artifacts under `gates/{050006,051007,052002,054006}` that forward `json.loads(sys.argv[1])` (never re-run, and referenced by tests only in prose).",
+   "arithmetic": "No throughput variable: the check runs once per engine build before the first tensor op, so r = 1.0000 for all three cases and the index is the 1.0 sentinel.",
+   "recommendation": "WITHDRAWN, not rejected on merit. It was approved first and stood down before writing anything: a no_gate row's licence is `timed_path_untouched: true` with `git diff --stat` over `mini_vllm/` printing nothing, and this fix necessarily edits `mini_vllm/engine/llm_engine.py`, so the round cannot publish an honest proof for it. It needs a round that runs a gate or that owns a new proof form; first in the correctness queue."
+  },
+  {
+   "id": "020726-l8-aa-calibration-same-sha-replay",
+   "role": "release/evidence (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "The per-run `sha` and `same_sha` in `gates/aa_calibration/summary.json` are the only statement of which commits each calibration run compared, and no arm replayed them: A83 covered every other replayable field of the file and A84 covers `post_freeze_same_sha`, but nothing tied the summary's pair to the `baseline.sha` / `candidate.sha` recorded in the run's own comparison.json.",
+   "arithmetic": "Index exactly 1.000 and 0 new audit rows: all 8 identities reproduce on today's tree (four runs, `same_sha` true in all four, 0 pairs differing), so the reading (517 warnings / 0 errors) must not move; the summary line's identity count goes 59 -> 67, the only intended difference.",
+   "recommendation": "APPROVED: the only proposal this round that turns an asserted commit pair into a replayed one, opens at 0 findings, and cannot move a measured number or the audit reading."
+  }
+ ]
+}

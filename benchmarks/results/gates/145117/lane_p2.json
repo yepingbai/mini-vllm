@@ -1,0 +1,40 @@
+{
+ "id": "145117-g2",
+ "lane": "contention-tax",
+ "kind": "no_admissible",
+ "hypothesis": "The 4.4 ms gap between the archived quiet-window b8 step (101.57 ms) and today's loaded-window 105.95 ms is a multiplicative peer-lane contention tax.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": "None on the engine: a calibration of the denominator, not a code change.",
+ "risk": "A 7-spinner proxy steals cycles but not DRAM bandwidth, so it understates a genuinely memory-bound peer set.",
+ "test_plan": "Drive benchmarks/bench_gate.py --serve with interleaved A/B/C arms (no load / 7 spinners / 56 spinners) and report min-of-pairs ratios.",
+ "measurements": {
+  "status": "arms not captured; no tax factor asserted",
+  "logical_cpus": 32,
+  "os_cpu_count": 32,
+  "affinity_count": 32,
+  "cgroup_cpu_quota": "none",
+  "torch_threads_after_bench_gate_set": 8,
+  "torch_interop_after_bench_gate_set": 1,
+  "loadavg_at_sample": "0.73-1.63 one-minute, ~2.0 five-minute",
+  "cpu_pressure": "some avg10=0.00, full avg10=0.00",
+  "archived_quiet_step_ms": 101.568782,
+  "today_loaded_step_ms": 105.95,
+  "delta_ms": 4.381218,
+  "delta_fraction": 0.04312
+ },
+ "bound": "What is measured and safe to say: the host offers 32 logical CPUs with no cgroup quota, and the gate itself pins 8 intra-op / 1 inter-op torch threads (bench_gate.py:298-299), so one b8 arm occupies at most 8 of 32 cores and an eight-lane round is 2x oversubscribed on cores while leaving DRAM as the contested resource. At sampling time loadavg was ~1-2 and /proc/pressure/cpu reported some=0.00/full=0.00, i.e. peers were not starving cores, so the 4.4 ms cannot be attributed to CPU contention by this lane. Because the A/B arms were not captured, the tax is unpriced and no multiplicative factor is claimed.",
+ "verdict": "no_admissible",
+ "note": "The instrument works but its data does not exist; the run was interrupted before any arm was recorded and no number is invented here. The one rule that survives without the arms is a rule about units: a loaded-window millisecond is not a quiet-window millisecond, so a future lane must re-run a quiet A arm in the same process as the measured arm and report the ratio, never subtract a fixed offset. Today's 105.95 ms must therefore be read as 'same instrument, unknown load', and 101.57 ms remains the only quiet-window anchor.",
+ "evidence": [
+  "benchmarks/bench_gate.py:42",
+  "benchmarks/bench_gate.py:55-58",
+  "benchmarks/bench_gate.py:298-301",
+  "benchmarks/results/gates/143347/lane_p1.json:8",
+  "benchmarks/results/gates/044216/lane_p3.json:39"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}

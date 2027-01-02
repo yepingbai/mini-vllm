@@ -1,0 +1,23 @@
+{
+  "kind": "pytest",
+  "cycle": "080544",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_gate_registry.py tests/test_check_evidence_doc_line_citations.py tests/test_check_evidence_doc_quoted_decimals.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_doc_cycle_id.py tests/test_check_evidence_doc_gate_ids.py",
+  "passed": 74,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "collected": 74,
+  "result": "74 passed",
+  "g1_earned": false,
+  "note": "Docs-only round: no engine file changed and no gate ran, so no suite run is owed and none is claimed as G1. These six files are the ones that judge the artifact this round edits (the MEASURED_UNSTABLE pin in tests/test_gate_registry.py and the doc-citation/quoted-decimal arms over docs/). The full suite is 5367 tests in 525 files and needs ~1599 s, above the 1250 s G1 ceiling.",
+  "published": {
+    "final_head": "22b8a943a3eee315564f5417a38ef23a252e269e",
+    "final_tree": "8461e2fa00203fed4550d3039c3b0a02808d3882",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-080544-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

@@ -1,0 +1,33 @@
+{
+ "run_id": "160105",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:signoffreceipt",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "approved": {
+  "id": "signoffreceipt",
+  "landed": {
+   "commit": "fd4e68c1"
+  }
+ },
+ "rejected": [],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  },
+  {
+   "id": "signoff-verdict",
+   "reason": "the same slot also holds 31 bare APPROVED and 84 bare REJECTED signoffs against the record's own decision field, plus one blank and one 'agent1 (TL)'; whether a signoff may contradict its cycle's verdict is a separate variable -- deferred by name"
+  },
+  {
+   "id": "decision-self-receipt",
+   "reason": "proposals_decision.json carries its own tl_approval on 78 rows and nothing compares it with the approved.id beside it; the only anomaly (080544, APPROVED:c7docs with approved null) needs an anchor decision first -- deferred by name"
+  }
+ ],
+ "one_variable": "the artifact tl_signoff receipt is read: 350 SIGNED:<x> values bind against two anchors (own run id 299, approved proposal 45), 6 foreign run ids grandfathered by value, 0 new reds",
+ "gate": null,
+ "protocol_note": "Tooling round by construction: no engine file, no gate file, no golden case, nothing to time. Construction fd4e68c1 at 16:02:27 inside the box (start 16:01:05, T+6 16:07:05). No perf claim, so no gate run."
+}

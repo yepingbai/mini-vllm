@@ -1,0 +1,37 @@
+{
+ "cycle": "181001-r3",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-181001-r3-agent1",
+ "base_sha": "c389350",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the version catalogue must be dated after the newest version it lists",
+ "one_variable": "whether benchmarks/results/versions/index.json's own updated_at still covers the newest version it lists: the arm takes the newest entry created_at, parses both stamps, and requires updated_at >= created_at (equality allowed, an unparseable or absent stamp is advisory); 11 dated versions, 1 clock compared, 0 drift; 5 tests; no measurement",
+ "reason": "whether benchmarks/results/versions/index.json's own updated_at still covers the newest version it lists: the arm takes the newest entry created_at, parses both stamps, and requires updated_at >= created_at (equality allowed, an unparseable or absent stamp is advisory); 11 dated versions, 1 clock compared, 0 drift; 5 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_catalogue_clock.py",
+  "benchmarks/results/gates/181001-r3/proposals_decision.json",
+  "benchmarks/results/gates/181001-r3/pytest.json",
+  "benchmarks/results/gates/181001-r3/no_gate.json",
+  ".orchestrator/proposals/181001-r3/",
+  "benchmarks/ledger/181001-r3.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/181001-r3/pytest.json",
+  "baseline": 1980,
+  "passed": 1985,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1985 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-181001-r3-agent1 with the catalogue-clock arm in place (1985 = 1980 baseline, which already carries A77-A92, + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. versions/index.json was read, never written by the arm.",
+ "note": "release-safety lane: the catalogue is dated within/after its newest entry -- 0 drift."
+}

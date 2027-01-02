@@ -1,0 +1,24 @@
+{
+  "id": "091920-y8",
+  "lane": "y8-a113-field-coverage",
+  "verdict": "BLOCKED (needs a counter-example convention)",
+  "hypothesis": "A113 parses only `b8_basis`; 146 citations live in 15 other prose fields, and the eight missing ones are all false positives (six deliberate counter-examples, two timestamps now handled by the whole-token rule).",
+  "single_variable": "Which fields A113 parses for existence claims.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "Provenance claims outside `b8_basis` become checkable.",
+  "risk": "Medium-high: widening without a counter-example convention reports six fabricated ids as defects.",
+  "test_plan": "Not proposed: the convention is a prerequisite.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "citations_outside_b8_basis": 146,
+    "false_positives": 8
+  },
+  "evidence": [
+    "083433 y8 measurement"
+  ],
+  "patch_sketch": "n/a (blocked).",
+  "red_first": "n/a (blocked).",
+  "transcribed": false
+}

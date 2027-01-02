@@ -1,0 +1,198 @@
+{
+  "lane": "q1clock",
+  "admissible": false,
+  "question": "Decompose the decode_b8 step clock in situ, and test whether 7.522.2's segment map is missing a block large enough to pay 8.6 ms.",
+  "measured_total_ms": 99.459,
+  "measurement_frame": {
+    "head": "2b6f5c7d / branch bench-dev-improved-065557-agent1, tree clean before and after, no file edit, no git write, no server",
+    "engine": "LLMEngine(Qwen3-0.6B fp32, device=cpu, enforce_eager=True, kvcache_block_size=32, num_kvcache_blocks=128, max_num_seqs=32, max_num_batched_tokens=4096, enable_prefix_caching=False, seed=0), torch 2.15.0+cpu, torch.set_num_threads(8)",
+    "workload": "batch 8, prompt 16 tokens, greedy + ignore_eos, 20 warmup decode steps dropped, 40 measured decode steps, ctx_len 76 for every row (uniform), dense KV mirror live",
+    "method": "in-process wall-clock hooks only (monkeypatched module globals / class forwards): _linear tagged by weight shape, RMSNorm.forward, SiluAndMul, RotaryEmbedding, store_kvcache + _store_kvcache_torch + _store_kvcache_mirror, _naive_decode, _sdpa, VocabParallelEmbedding, Sampler, ModelRunner.plan_kv_mirror/prepare_*/run_model/call; cross-checked against torch.profiler (CPU, 6 decode steps) and the engine trace hook",
+    "step_stats_ms": {
+      "mean": 99.459,
+      "median": 98.874,
+      "min": 96.086,
+      "cv": 0.0211,
+      "archive_filed": 96.97,
+      "host_scale_vs_archive": 1.0257
+    },
+    "one_process_at_a_time": true
+  },
+  "segments": [
+    {
+      "name": "gemm_gate_up_proj_[6144,1024]",
+      "ms": 21.419,
+      "pct": 21.5
+    },
+    {
+      "name": "gemm_lm_head_[151936,1024]",
+      "ms": 17.261,
+      "pct": 17.4
+    },
+    {
+      "name": "gemm_qkv_proj_[4096,1024]",
+      "ms": 14.528,
+      "pct": 14.6
+    },
+    {
+      "name": "gemm_down_proj_[1024,3072]",
+      "ms": 9.806,
+      "pct": 9.9
+    },
+    {
+      "name": "gemm_o_proj_[1024,2048]",
+      "ms": 7.244,
+      "pct": 7.3
+    },
+    {
+      "name": "attn_sdpa_28x[b8,h16/8,L76,d128]",
+      "ms": 4.039,
+      "pct": 4.1
+    },
+    {
+      "name": "rmsnorm_hidden_residual_56x[8,1024]",
+      "ms": 3.882,
+      "pct": 3.9
+    },
+    {
+      "name": "rope_28x",
+      "ms": 3.563,
+      "pct": 3.6
+    },
+    {
+      "name": "qk_norm_56x[8,h,128]",
+      "ms": 2.842,
+      "pct": 2.9
+    },
+    {
+      "name": "kv_store_paged_index_copy_56x",
+      "ms": 2.718,
+      "pct": 2.7
+    },
+    {
+      "name": "kv_store_dense_mirror_index_copy_56x",
+      "ms": 2.056,
+      "pct": 2.1
+    },
+    {
+      "name": "silu_and_mul_28x[8,3072]",
+      "ms": 2.018,
+      "pct": 2.0
+    },
+    {
+      "name": "attn_gather_view_28x(residual after sdpa)",
+      "ms": 0.996,
+      "pct": 1.0
+    },
+    {
+      "name": "sampler_greedy_argmax+ban/penalty_guards",
+      "ms": 0.605,
+      "pct": 0.6
+    },
+    {
+      "name": "python_prepare_decode+sample+seeds+bans+mirror_plan",
+      "ms": 0.209,
+      "pct": 0.2
+    },
+    {
+      "name": "scheduler_schedule+postprocess",
+      "ms": 0.045,
+      "pct": 0.0
+    },
+    {
+      "name": "embed_tokens_1x",
+      "ms": 0.032,
+      "pct": 0.0
+    },
+    {
+      "name": "UNACCOUNTED_dispatch_views_alloc_python_glue",
+      "ms": 6.196,
+      "pct": 6.2
+    }
+  ],
+  "archive_claims_vs_measured": {
+    "gemm_window": {
+      "archive_ms": 61.05,
+      "measured_ms": 70.258,
+      "measured_bmm_only_profiler_ms": 67.584,
+      "delta_ms": 9.208,
+      "delta_pct": 15.08,
+      "delta_ms_scale_normalized": 7.45,
+      "note": "113 aten::bmm calls/step (28 layers x 4 linears + 1 head). _linear wall 70.26 ms includes the [C,rows,panels]->[rows,out] transpose+reshape copy; bmm self time alone 67.58 ms. Filed rate is not contradicted: 9.535 GFLOP/step (qkv 1.879 + o 0.939 + gate_up 2.819 + down 1.409 + head 2.489) / 67.58 ms = 141.1 GFLOP/s, at or just above the filed 139.2 GFLOP/s M=8 ceiling. But 61.05 ms x 139.2 GFLOP/s = 8.498 GFLOP, so the filed window omits ~1.04 GFLOP ~= 7.3 ms of real GEMM: the head's 2.489 GFLOP is not reconcilable with 61.05 ms at 139.2 GFLOP/s."
+    },
+    "attention_block": {
+      "archive_ms": 12.6,
+      "measured_ms": 10.02,
+      "delta_ms": -2.58,
+      "delta_pct": -20.5,
+      "components": {
+        "sdpa": 4.039,
+        "gather_view_residual": 0.996,
+        "kv_store_paged": 2.718,
+        "kv_store_mirror": 2.056
+      },
+      "note": "The 12.6 ms bucket is ~2.6 ms too big and is not itemized: 4.77 ms of it is the KV scatter, 4.04 ms SDPA, 1.00 ms gather/view. 12.6 is consistent with a gather-path (mirror-off) measurement, not the shipped mirror-on path."
+    },
+    "elementwise_block": {
+      "archive_ms": 15.8,
+      "measured_ms": 12.303,
+      "delta_ms": -3.5,
+      "delta_pct": -22.2,
+      "components": {
+        "rmsnorm_hidden": 3.882,
+        "qk_norm": 2.842,
+        "rope": 3.563,
+        "silu": 2.018
+      },
+      "note": "113 norm calls at 59 us each in-engine; isolated same-op microbench on the same shapes is 42.9 us ([8,1024] residual+rmsnorm) and 45.9 us at 1 thread -> dispatch-bound, NOT thread-pool-wakeup-bound, and already near its floor."
+    },
+    "tail": {
+      "archive_ms": 8.62,
+      "measured_ms": 7.086,
+      "delta_ms": -1.53,
+      "components": {
+        "sampler": 0.605,
+        "python_prepare": 0.209,
+        "sched+post": 0.045,
+        "dispatch_views_alloc_glue": 6.196
+      },
+      "note": "The residue is real but it is 6.2 ms of metadata/allocator/python glue, not a hidden kernel: profiler self-times sum to 92.883 ms = 93.4% of the step, and the 1240 as_strided + 253 view + 338 transpose + 393 slice + 141 reshape (2.68 ms) plus empty/empty_strided (0.67 ms) live exactly there."
+    },
+    "total_step": {
+      "archive_ms": 96.97,
+      "measured_ms": 99.459,
+      "delta_ms": 2.49,
+      "delta_pct": 2.57,
+      "note": "host state only (loadavg 3-6, co-tenant lanes); every per-segment delta is also given scale-normalized (x1.0257) so the 10-15% GEMM gap is not confused with the 2.6% host offset."
+    }
+  },
+  "unaccounted_ms": 6.196,
+  "biggest_new_opportunity": {
+    "name": "decode_b8_kv_scatter",
+    "ms": 4.774,
+    "components_ms": {
+      "paged_index_copy": 2.718,
+      "dense_mirror_index_copy": 2.056
+    },
+    "mechanism": "Every layer writes the freshly computed K and V twice: 2 index_copy_ into the 16.8 MB paged cache and 2 more into the 140 MB [28,8,160,8,128] dense mirror -- four calls per layer, each preceded by a fresh .view(-1,H,D) and an int32->int64 slot conversion. Profiler self time 3.73 ms for 112 calls = 33 us each; in-engine wall 73-99 us per call; the same op hot in isolation on the real shapes is 10.1/11.7 us. The gap is cold-destination-line cost: 112 scattered 4 KB writes over two cold buffers, so every call pays new TLB/L2 misses and TensorIterator cost is amortized over 8192 elements.",
+    "single_variable": "Fuse the four per-layer scatters into one: concatenate k|v on the head axis and write paged+mirror from a single index_copy_ pair per layer, flat views and long slots hoisted out of the layer loop",
+    "bit_exact": "yes by construction (identical bytes to identical slots, no arithmetic, no reduction reordered); NOT verified end-to-end in this lane because it needs the built change",
+    "expected_perf_index": "ceiling = isolated form 112 x ~11 us = 1.31 ms -> best case ~3.4 ms saved on b8 = r_b8 1.035 -> perf_index = r_b8^(1/3) ~= 1.011; realistic 1.5-2.5 ms -> 1.005-1.008. Below the 8.6 ms bar by 5-7 ms and below the 1.0423 MDE."
+  },
+  "null_band": {
+    "method": "same-process paired A/A2 in one run: mirror-on A 101.174 ms median, mirror disabled B 111.001, mirror re-enabled A2 104.617, 12 warm steps each",
+    "a2_over_a": 1.034,
+    "b_over_a": 1.0971,
+    "interpretation": "drift/null band +-3.4%; the 10-22% segment deviations from the archive survive it, the 1-2 ms ones do not, and the +2.57% total-vs-archive is host state, not a regression"
+  },
+  "new_positive_datum": "At decode_b8 the shipped dense KV mirror is worth 9.7% (B/A 1.0971 against a 1.034 null): attn_core 4.73 ms with the mirror vs 10.38 ms without (gather residual 1.00 vs 7.22 ms). 7.522.1 priced the gather only at b1. The mirror's 2.06 ms write is repaid ~2.5x by the read it removes -- do not propose removing it.",
+  "falsified_subclaim": "'every legal remainder <= 4.22 ms' is not an inventory statement that holds for blocks: the KV scatter is a 4.77 ms block larger than any remainder in that list. Its legal (isolated-floor) remainder is ~1.3 ms, which does sit inside 4.22, so the closure survives -- but 7.522.2's inventory should carry the KV-scatter line.",
+  "thread_hypothesis": "killed with a number: elementwise/qk-norm cost is identical at 1 and 8 threads (43-46 us/call both ways), so OMP_WAIT_POLICY/KMP_BLOCKTIME has no target here; the 12.3 ms elementwise block is dispatch-bound and already at its floor.",
+  "confidence": "high on the census (blocks sum to 93.8% of the step, cross-checked by profiler self-time); high on the GEMM-window understatement (70.26 ms wall and 67.58 ms bmm self both > 61.05); medium on the KV-scatter size (33 us profiler and 11 us isolated floor solid, fused form unmeasured); low on any claim finer than ~1.5 ms at this host load",
+  "notes": [
+    "Nothing new exists that is large enough to matter. The archive map is not missing a big schedulable block; it is missing a 4.77 ms KV-scatter line, mis-sizing the GEMM window low by 9.2 ms (+15%) and the tail high by 5.0 ms, and labelling 6.2 ms of dispatch/allocator/python glue as schedulable remainder.",
+    "Every correction points the same way: 7.522.2's conclusion (b8 is closed by arithmetic) is under-stated, not over-stated, at this HEAD. The pool that would have to give up 8.6 ms is 67.6-70.3 ms at 141.1 GFLOP/s -- already at/above the filed 139.2 GFLOP/s M=8 ceiling on 9.535 GFLOP/step, so the required 156.3 GFLOP/s is further away than filed.",
+    "Scratch scripts at /tmp/q1clock/clock2.py (census + profiler), clock4.py (paired mirror A/B/A2 + microbench); no process survives, repo clean at 2b6f5c7d."
+  ],
+  "run_id": "065557"
+}

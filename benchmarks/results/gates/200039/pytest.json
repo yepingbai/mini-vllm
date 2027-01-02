@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 539,
+  "passed": 8294
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope200039.txt)",
+ "cycle": "200039",
+ "failed": 0,
+ "files": 540,
+ "new_tests": 15,
+ "passed": 8309,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "f77c653ffc6e3ce5d0fae70671c2518e9f1ae614",
+  "final_tree": "194a4fde70de750ed96b9fc343777d15c7e03e84",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-200039-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-27T20:16:17+08:00",
+ "scope": "the 539 files the previous round ran plus tests/test_check_release_state_lane_question.py",
+ "suite_size": 8309
+}

@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "030149-p4",
+  "landed": {
+   "commit": "12616e3734a9482b660f5e4fdbe41cffc7b26da6",
+   "files": [
+    "benchmarks/ledger/030149.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/030149/no_gate.json",
+    "benchmarks/results/gates/030149/proposals.json",
+    "benchmarks/results/gates/030149/proposals_decision.json",
+    "benchmarks/results/gates/030149/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_base_sha.py"
+   ]
+  },
+  "title": "57 份 lane 报的基线全都是本轮自己写的：0 破"
+ },
+ "approved_proposal": "030149-p4",
+ "base_sha": "376ad328f77c2531fa2d65d3a5bb21236cc2e49b",
+ "branch": "bench-dev-improved-030149-agent1",
+ "cycle": "030149",
+ "decided_at": "2026-12-28T03:21:15+08:00",
+ "filed": [
+  "030149-p1",
+  "030149-p2",
+  "030149-p3",
+  "030149-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "030149-p1",
+   "reason": "18 份里 18 份只把 admissible 打 false，filed_reason/why/reason 三个字段都没字：不可受理不一定留理由"
+  },
+  {
+   "id": "030149-p2",
+   "reason": "56 份里 6 份的 kind 是读队列的人现起的名字（docs-audit、governance、rails 等）：这一栏本来就是自由词，不是固定的几个枚举值"
+  },
+  {
+   "id": "030149-p3",
+   "reason": "54 份里 52 份的 filed 是 false：lane 先报名、后面才入档，false 是常态而不是缺口"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

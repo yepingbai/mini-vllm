@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "430 份 test_*.py 共 62603 行，其中 301 份、39604 行（63.3%）在测证据检查器",
+  "id": "test-suite-weight-evidence-checker",
+  "measured": "作为 §7.135 主表与结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "引擎模块只有 42 份用例 6967 行，占 11.1%",
+  "id": "test-suite-weight-evidence-checker-w2",
+  "measured": "作为 §7.135 引擎行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "只有 38 份（8.8%）import torch，29 份用 tiny_model，17 份提到真权重",
+  "id": "test-suite-weight-evidence-checker-w3",
+  "measured": "作为 §7.135 运行形态段",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "357 份（83.0%）用 tmp_path，27 份起子进程，48 份用 monkeypatch",
+  "id": "test-suite-weight-evidence-checker-w4",
+  "measured": "作为 §7.135 形态对照",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "单文件中位 127 行，最长 1196 行的 test_check_evidence_ledger.py，最短 53 行",
+  "id": "test-suite-weight-evidence-checker-w5",
+  "measured": "作为 §7.135 体量段",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "脚本/发布链 31 份 6382 行占 10.2%，server/CLI 6 份 1464 行占 2.3%",
+  "id": "test-suite-weight-evidence-checker-w6",
+  "measured": "作为 §7.135 分组行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "采样参数 11 份 1319 行占 2.1%",
+  "id": "test-suite-weight-evidence-checker-w7",
+  "measured": "作为 §7.135 最小分组",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "只有 2 份（0.5%）用 skipif",
+  "id": "test-suite-weight-evidence-checker-w8",
+  "measured": "作为 §7.135 形态对照",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.135 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "cycle": "094414",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-094414-agent1",
+  "base_sha": "f661a5e56433aac4c7a3ddc64f70d18d0e91d852",
+  "lane_count": 8,
+  "filed": [
+    "094414-y1",
+    "094414-y2",
+    "094414-y3",
+    "094414-y4",
+    "094414-y5",
+    "094414-y6",
+    "094414-y7",
+    "094414-y8"
+  ],
+  "approved": "094414-y1",
+  "record": "benchmarks/results/gates/094414/proposals_decision.json"
+}

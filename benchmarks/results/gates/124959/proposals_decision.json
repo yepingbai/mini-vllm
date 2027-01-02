@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "124959",
+  "run_id": "124959",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-124959-agent1",
+  "base_sha": "8b7ccf3bca77f53ad33775f5681c87770b05304d",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "approved_proposal": "laneF-124959-a161-unparseable-stamp-absent-vs-junk",
+  "one_variable": "`scripts/check_evidence.py` 的 A161 里，把 `_a161_when` 的单值读取换成三态读取（absent / unparseable / ok），并让 unparseable 走一条 WARN 发现（锚在出错的那个键上）；absent 仍按今天的方式跳过。门的判据、其他 arm 一律不动。",
+  "main_touched": false,
+  "failure_reasons": [
+    "no_timed_path_change: builds one three-state reader, one WARN shape and one counter inside scripts/check_evidence.py's A161, plus tests/test_check_evidence_gate_clock_order.py; the intersection with the timed tuples is empty (timed_path_proof)",
+    "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction",
+    "the approved defect is an evidence arm's reader, not a kernel: it changes which archived clocks can leave the denominator, and moves exactly zero tok/s"
+  ],
+  "lane_verdicts": {
+    "laneA-124959-prefill-streak-predicate-newcomer": "REJECTED_QUEUED",
+    "laneB-124959-kv-read-coverage-guard": "REJECTED_QUEUED",
+    "laneC-124959-head-4panel-mod8-guard": "REJECTED_QUEUED",
+    "laneD-124959-float64-string-spelling": "REJECTED_QUEUED",
+    "laneE-124959-topp-one-mixed-batch": "REJECTED_QUEUED",
+    "laneF-124959-a161-unparseable-stamp-absent-vs-junk": "APPROVED",
+    "laneG-124959-kvcache-zero-blocks-autosize": "REJECTED_QUEUED",
+    "laneH-124959-final-head-ancestry": "REJECTED_QUEUED"
+  },
+  "decided_at": "2026-12-13T13:02:19+08:00",
+  "decided_clock": "13:02:19",
+  "decided_at_note": "`tl/decision.json`、`.orchestrator/tl/124959.json`、`.orchestrator/proposals/124959/*` 与八份 lane 提案的 mtime 都是 `13:02:19`（同一进程写），第一次改仓内文件在其后。所以本轮 `code_existed_at_decision_time` 是 `false`、`decision_precedes_b1` 是 `true`，与 121713 相反且是实测。",
+  "approved": {
+    "id": "laneF-124959-a161-unparseable-stamp-absent-vs-junk",
+    "title": "A161 把「没有戳」和「戳读不动」折成同一个 None：坏时间戳不只不被报告，还从分母里消失",
+    "kind": "evidence-arm reader semantics (non-TIMED)",
+    "verdict_reason": "唯一一个「状态真的可能发生、发生时被静默吞掉、而且能被一行手改制造出来」的缺陷：absent 与 unparseable 共用一个 None，坏戳也因此离开 `clock_counts[1]`（自报覆盖率的分母），而 docstring 指向一个不存在的「其它 arm」。普查 69 件工件、134 条主张、0 漂移、0 坏戳，所以新 WARN 在档案上 一发不响；载体非 TIMED，红→绿在 tmp_path 里逐条可演（现有那条 `..._is_skipped` 正好断言今天的沉默）。"
+  },
+  "lane_count": 8,
+  "code_existed_at_decision_time": false,
+  "decision_precedes_b1": true,
+  "code_existed_at_decision_time_note": "如实的 false：纸面（八份提案 + TL 裁决 + 提案索引）mtime 全为 `13:02:19`，M1 施工提交在其后。",
+  "decision_precedes_b1_note": "如实的 true：裁决 `13:02:19` 早于第一笔施工提交（见 `run_head`）。"
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "200002-r2",
+  "id": "cli-surface-defaults-and-seed-domain",
+  "note": "release-safety 记录：CLI 参数面与默认值/seed 定义域实测"
+ },
+ "filed": [
+  "cli-surface-defaults-and-seed-domain",
+  "cli-surface-defaults-and-seed-domain-w2",
+  "cli-surface-defaults-and-seed-domain-w3",
+  "cli-surface-defaults-and-seed-domain-w4",
+  "cli-surface-defaults-and-seed-domain-w5",
+  "cli-surface-defaults-and-seed-domain-w6",
+  "cli-surface-defaults-and-seed-domain-w7",
+  "cli-surface-defaults-and-seed-domain-w8"
+ ],
+ "record": "benchmarks/results/gates/200002-r2/proposals.json",
+ "refuted": [
+  "cli-surface-defaults-and-seed-domain-w2",
+  "cli-surface-defaults-and-seed-domain-w3",
+  "cli-surface-defaults-and-seed-domain-w4",
+  "cli-surface-defaults-and-seed-domain-w5",
+  "cli-surface-defaults-and-seed-domain-w6",
+  "cli-surface-defaults-and-seed-domain-w7",
+  "cli-surface-defaults-and-seed-domain-w8"
+ ]
+}

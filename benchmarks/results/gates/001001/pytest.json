@@ -1,0 +1,11 @@
+{
+ "baseline": 2240,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [],
+ "note": "full suite on branch bench-dev-improved-001001-agent1: 2240 = 2240 baseline + 0 new tests (construction timed out).",
+ "passed": 2240,
+ "raw": "2240 passed, 1 warning",
+ "skipped": 0
+}

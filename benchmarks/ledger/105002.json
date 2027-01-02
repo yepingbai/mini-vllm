@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "105002",
+  "created_at": "2026-12-03T10:54:47+0800",
+  "branch": "bench-dev-improved-105002-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "8 份提案 7 份明确 none：w1 调度块只占 step 0.015%、w2 建议的 SDPA 就是已发布代码、w3 新测的 panel 输出装配≤1.8% 且只能走已关闭的 #14/#15、w4 的 flush_denormal 上限 ≤1.01、w5 采样尾 0.504 ms、w6 指出 bar 已在仪器检测限上（MDE90 3.16%）、w7 证明 FTZ 在 12/12 贪心路径上是 no-op、w8 的 provenance.sides 只记账不提判定。按协议只批准 1 个且必须是性能变量，故不施工。TL 用这一轮做了决定性的一件事：不重写判据，import run_gate.decide() 把 62 份归档 comparison.json 用各自的 config 重放，V0 与记录 60/62 一致，然后只通过参数关掉规则族：V0 接受 4、CV 只记账 10、再去地板 17、只看 bar 18——104001 的字符串级反事实（4→10）在真判据下成立。但同一份重放否证了 104001 的『CV 边际保护为 0』：corr(pi,max_cv)=+0.36，过 bar 的 18 次平均 CV 0.086 对44 次不过 bar 者 0.060，而空分布带内（0.95-1.035）corr=−0.11；把抽样按来源分开后，过 bar 的高 pi 集中在CV 0.094 的 prefill-widen 重抽族（其余 0.057），而那一族已由 095007（同补丁 12 次重抽、2 次接受）与in-situ 0.9206 双重否定。所以救回 6 次的算术没错，但『零成本』错了：那 6 次来自一个已知不可复现的时段，CV 恰好把它标了出来。结论：要动的是 bar 的可达性（已挂起的 PROPOSAL_GATE_CALIBRATION），不是 CV。只钉数、不改判定；未合并、无新版本（v011）。",
+  "notes": "只读轮：8 份提案 7 份 none，未施工。judge_replay.py 用真 decide() 重放 62 次归档门禁：V0=4、CV 只记账=10、再去地板=17、只看 bar=18；并否证了 104001 的『CV 保护为 0』（过 bar 者 CV 0.086 vs 不过 0.060，高 pi 集中在 CV 0.094 的 widen 重抽族）。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/105002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": false,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

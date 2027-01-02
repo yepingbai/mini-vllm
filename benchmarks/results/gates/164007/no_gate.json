@@ -1,0 +1,95 @@
+{
+ "run_id": "164007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-164007-agent1",
+ "base_sha": "2ec6973b06685663688f8c24edb534aff43a831f",
+ "release_commit": "7d60feef6705435272f2a02a241d024ba9f89f5a",
+ "generated_at": "2026-11-30T16:43:05+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (request-lifecycle correctness landing, no gate burned)",
+ "reason": "This cycle closes the one window the fa08052 disconnect fix left open: the loop thread had to reach into worker-owned bookkeeping, so an abort message landing between the worker's last _drain_control and _submit's guard still admitted a Sequence for a request whose client was gone -- and on a busy engine that Sequence was batched and decoded for a step before the next drain caught it. No gate: the async facade is not on the gate's path at all (benchmarks/bench_gate.py imports and measures the synchronous LLMEngine), the model, KV layout, scheduler and sampler are byte-identical to base, and the added work on the request path is one bool store per finished request plus one bool read per admission. Loadavg was 8.6 at cycle start, the quietest of this session, but nothing perf-relevant was proposed: the only perf lever on record that clears the bar is the dense KV mirror, and it still needs a bounded-memory design.",
+ "approved": "corr-164007-async-pre-admission-guard",
+ "supplement": "the four Event-gated tests in tests/test_async_engine.py ship with the approved change; no separate pure-test supplement was spent this round",
+ "gate_inert_proof": {
+  "claim": "The landing cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "benchmarks/bench_gate.py builds a synchronous LLMEngine (line 219) and imports only LLMEngine/SamplingParams; AsyncLLMEngine is instantiated nowhere under benchmarks/ (only mini_vllm/server/cli.py:87 and tests). The changed module is therefore never imported in a gate process.",
+   "No file under mini_vllm/layers, mini_vllm/models, mini_vllm/attention, mini_vllm/scheduler, mini_vllm/sampling or mini_vllm/engine/model_runner changes; weights, kernels, block tables and sampling math are identical to base.",
+   "In the sync engine the new code does not exist on any path: `cancelled` is only written by the async generator's finally, which the sync engine never runs.",
+   "Cost inside the async facade: one attribute store per finished request plus one attribute read per admission, no allocation, no lock, no new thread or timer.",
+   "Verified after landing on prerelease tip 7d60fee: pytest -q gives 435 passed / 0 failed in 13.12 s at loadavg 8-12, and the four new tests run in about 1 s."
+  ],
+  "measured_cost": "Zero in-gate: the changed module is not imported by the gate harness."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/async_engine.py: generate()'s finally (loop thread) and _submit (worker thread), at HEAD landing lines 181-194 and 255-261",
+  "what": "After the fa08052 fix the loop thread no longer pops _requests, so a decoding disconnect is aborted correctly. But the abort is delivered through a queue: it is drained at the top of the worker loop, before _drain_requests. If the client leaves after that drain and before _submit's `if state.finished: return`, the state is still un-finished, so a Sequence is admitted for a request whose consumer is gone.",
+  "impact": "Measured at HEAD, not theorised: with _submit gated, the abandoned request is admitted (stats()['requests'] 1 on an idle engine, 2 on a busy one), and on the busy engine it is batched and decoded one step before the next drain aborts it. It does not leak -- blocks return to 64/64 and both maps end empty -- so the residue is a transient wrong admission plus a wasted decode step, not the original run-to-max_tokens strand (that was the 25-28 extra tokens fa08052 fixed). The ownership rule was still split across two threads, which is the defect class, not the token count.",
+  "repro": "Gate engine._submit for the victim id with a threading.Event, start generate(), cancel the consuming task while the worker is inside the gate, then release and wait for the next _drain_control pass. At HEAD the admission count is 1 (idle) / 2 (busy); with the patch it is 0 / 1 and the victim never gets a Sequence.",
+  "fix": "Three lines of state and one guard: _ActiveRequest.cancelled, set unconditionally in generate()'s finally (a normally-finished request has already been submitted, so the flag is never read), and `if state.cancelled: self._finish(state, 'abort'); return` in _submit directly after the finished guard. _finish already ends in the pre-existing aborted-before-admission branch, so no new emit path is created. Deliberately NOT included: the larger deferred recipe's _abort_request reverse scan, which is measured non-load-bearing once the loop-thread pop is gone and would introduce a request_id-reuse hazard.",
+  "hard_part": "The window is a race by construction, yet it is deterministic to test: gating _submit (never sleeping) makes the two pre-admission tests fail 2/9 at HEAD and pass 11/11 with the patch, because the test controls when the gate opens relative to the drain. The subtle part of the test harness is clearing the drain-probe event AFTER generate()'s finally has queued the abort, otherwise an earlier drain pass satisfies the wait and the test flakes -- found and fixed while validating."
+ },
+ "bite": {
+  "method": "Revert only mini_vllm/engine/async_engine.py with the four new tests kept, then restore.",
+  "result": "Pre-fix: 2 failed / 9 passed in 1.19 s, the failures being 'the abandoned request was admitted anyway (1 admissions)' and '(2 admissions)'. Post-fix: 11 passed in 0.98 s. Full suite on the landed tip: 435 passed, 0 failed, 13.12 s."
+ },
+ "methodology_alarm": {
+  "headline": "The A/A null band recorded in the docs is wrong by roughly an order of magnitude, and the gate currently cannot certify a 3% effect at any sample count it uses.",
+  "measurement": "The late meth-162157 lane ran a true A/A (baseline sha == candidate sha == e3538fd, clean tree) at n=12 paired ABBA rounds, 24 samples per side, at loadavg 9.7-19.8 -- one fifth of the load at which the 0.97-1.03 band was recorded. perf_index per round: mean 1.0756, sd 25.6pp, min 0.779, max 1.585. decode_b8 mean 1.137 (sd 0.652, range 0.724-3.172), decode_b1 1.309 (sd 0.872, 0.882-4.013), prefill_512 0.980 (sd 0.211, 0.388-1.218). Pooled single-draw index 1.0523 with per-case CV 0.18-0.32, so all 12 CV checks fail.",
+  "implication": "A quieter host did not tighten the null, it widened it: sd is 14.7x the recorded 1.75pp and the mean 1.0523 already exceeds the recorded maximum 1.0290. Co-tenant preemption tails are the mechanism, and they are not removed by load average. At sd 25.6pp, distinguishing 1.03 from 1.00 needs on the order of hundreds of paired rounds, not 4.",
+  "second_alarm": "G4-FLOOR-1 re-verified line by line at HEAD: cv() returns None below 2 samples (run_gate.py:113-118), a null rep is skipped (:168-171), a single-sample median still enters perf_index (:143), and a None CV is never checked (:205-207). A single stalled sample was demonstrated to produce perf_index 1.58 with failure_reasons [].",
+  "action": "Both fixes are governance (they change what acceptance means), so they must travel as their own TL-protected proposals under TEAM_PROTOCOL.md:195 / RELEASE_STANDARD.md. A lane is drafting the minimal decide()-only patch (fail non-sentinel cases when samples < min_samples, and when a required CV is None) plus its tests; it is not blended into this landing.",
+  "honest_consequence": "Until the sample-count contract and the bar are settled, no future cycle should claim a 1.03 result from --rounds 4, and this cycle does not."
+ },
+ "proposal_lanes": {
+  "corr-164007": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "loop thread only flags (cancelled), _submit closes the bookkeeping instead of admitting",
+   "effort": "7 lines of source, 4 tests",
+   "gate_inert": true,
+   "note": "Lane's evidence chain, independently produced on the real facade and real scheduler with a tiny model (no sleeps, worker frozen by Event): the original strand is already fixed in-tree (async_engine.py byte-identical since fa08052), a disconnect while decoding now aborts the right id and returns all blocks 3/3, but the pre-_submit window still admits (1 idle / 2 busy) and on a busy engine decodes the victim once. Determinism: 10/10 runs fail at HEAD, 20/20 pass patched. It also correctly argued the larger deferred recipe's reverse scan is non-load-bearing and would add a request_id-reuse hazard, which is why this landing is 7 lines instead of 40."
+  },
+  "lin-164007": "RUNNING at landing time: bounded dense KV mirror implementation (top perf lead, needs memory arithmetic + bit-exact fallback design)",
+  "attn-164007": "RUNNING at landing time: read-side prefill window pin (replaces the KV-content oracle, which is blind to read-side mutants)",
+  "meth-164007": "RUNNING at landing time: minimal decide()-only patch closing G4-FLOOR-1 + the None-CV hole, as its own proposal",
+  "sched-164007": "RUNNING at landing time: re-verify the two scheduler pins at 2ec6973",
+  "samp-164007": "RUNNING at landing time: detokenizer supersequence contract doc + invariant test",
+  "mem-164007": "RUNNING at landing time: num_kvcache_blocks < -1 ValueError + a judgement on the silent Config clamps",
+  "doc-164007": "RUNNING at landing time: README test-inventory pin + verified stale-reference table"
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs).",
+  "composition": "Best-end composition of the two surviving bit-exact levers is perf_index 1.0295; single-variable maximum anywhere is 1.0141-1.0145.",
+  "open_door": "lin-162157's late engine-level A/B claims 1.1205 (CI 1.111-1.130), bit-exact, above the 1.0927 single-case bar (index ~1.0387); attn-162157 measured the same mirror at the op level as 0.66x end to end, so the two disagree on composition and must be reconciled. The blocker is memory (~3.7 GB of dense buffers at max_model_len 2048, and prefill_512 needs >= 528 positions), so the design must be a bounded mirror with gather fallback.",
+  "b1_bandwidth": "closed: lin-163001 verified the 2.3842 GB volume exactly and found no stream headroom over 39.7 GB/s at loadavg 14.7-49, with per-op b1 linear already at 92% of wall, so max r_b1 is 1.03-1.04.",
+  "conclusion": "No admissible bit-exact single variable clears 1.03 in the shipped gate, and the gate's own null now says 1.03 is not certifiable at 4 rounds. 39th consecutive rejected cycle since v007; this one spent its slot on a client-disconnect admission window and makes no timing claim."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 431 -> 435, and the '~10 s' wall-clock claim replaced by a 15-90 s range (the old figure is 3-7x optimistic under load).",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 435 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 163001 时点整套 431 条 -> 164007 时点整套 435 条."
+  ]
+ },
+ "deferred_candidates": {
+  "gate sample-count contract (G4-FLOOR-1 + None CV)": "TOP GOVERNANCE PRIORITY and now urgent: the null sd is 25.6pp, not 1.75pp. Minimal decide()-only patch drafted by a lane; needs its own bar proposal (TL-protected).",
+  "dense KV mirror, bounded with fallback": "TOP PERF PRIORITY. 1.1205 bit-exact is the only on-record measurement above the bar; reconcile against the 0.66x op-level result and solve the ~3.7 GB buffer at max_model_len 2048.",
+  "attn read-side prefill window pin": "the content oracle re-derives the gather itself and is blind to read-side mutants; a 4-test window pin killed 3/4 mutants it misses.",
+  "sched min_tokens ordering pin": "two verified pins (length-guard order, min_tokens delaying stop_token_ids), 26 lines, model-free, ~6 s.",
+  "prelease_publish DASHBOARD_FILES mutant": "dropping index.html keeps all 6 --check tests green; test-only pin.",
+  "samp detokenizer supersequence contract": "document the invariant + pin it; merge/delete rewrites are synthetic-only for the shipped tokenizer, so no holdback.",
+  "doc README test inventory pin": "9-of-35 list is unpinnable by hand; add tests/test_docs_test_list.py.",
+  "mem num_kvcache_blocks < -1": "only -1/0 documented yet -5 silently auto-sizes; Config also silently clamps max_num_batched_tokens and max_model_len.",
+  "lin linear.py:41-42 panel figures": "comment-only; still quotes the rejected 8-panel numbers.",
+  "doc runbook P7 + stale reference table": "CLOSED_DOORS:84 -> model_runner.py:315, TEAM_PROTOCOL:157 -> run_gate.py:199-207, README:17 overbroad.",
+  "gate-inert landing path": "still defined nowhere; record_ledger.py:100,109 enforces it and RELEASE_STANDARD.md:344-364 contradicts it (TL-protected)."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/164007/pytest.json (435 passed, 4 new tests, bite 2 failed / 9 passed)",
+  "benchmarks/results/gates/164007/no_gate.json (this file)",
+  "benchmarks/ledger/164007.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

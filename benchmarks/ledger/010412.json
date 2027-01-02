@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-010412-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T01:05:46+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/010412/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a doc must not quote a growing count that contradicts the artifact it defers to). CLOSED_DOORS.md's G4-E1 bullet said the only citable green points are 24 measured_clean. Verified against benchmarks/results/GATE_REGISTRY.md 汇总: ledger 条目总数 769, measured_clean 59, measured_unstable 29, recorded_true_unmeasured 23, not_assessed 658 (59+29+23+658 = 769), 有 metrics 88, 改变判定 0, true→false 0. gate_registry.json independently gives 59 rows with status measured_clean. No bucket equals 24. The bullet now points at the 汇总 row instead of a frozen number and says it only grows. The neighbouring 23 is correct and test-pinned (tests/test_gate_registry.py:199-200). No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "010412-measured-clean-count",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. The G4-E1 bullet defers to the generated table benchmarks/results/GATE_REGISTRY.md and then quotes '可引用的绿点只有 24 条 measured_clean'. That table's 汇总 row now prints 59 for measured_clean, and gate_registry.json contains 59 such rows out of 769 entries, so the sentence contradicts the authority it names in the same breath. measured_clean is monotone: every newly measured clean entry grows it, so no frozen number can stay true. The bullet now defers to the 汇总 row, notes the 24 was the value at writing time and that the row only grows. The adjacent 23 (recorded_true_unmeasured) is unchanged and still correct: it is frozen by construction and pinned by tests/test_gate_registry.py. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "010412",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:214238-bucket-completeness",
+  "tl_signoff": "agent1 (TL)"
+}

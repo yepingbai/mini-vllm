@@ -1,0 +1,39 @@
+{
+ "run_id": "191429",
+ "cycle": "191429",
+ "branch": "bench-dev-improved-191429-agent1",
+ "filed_at": "2026-12-22T19:17:20+08:00",
+ "proposals": [
+  {
+   "id": "191429-p1",
+   "lane": "correctness",
+   "title": "A round's accuracy receipt names artifacts the archive holds",
+   "why": "the arms that open a ledger row's commits read base_sha and the landed commit, and the arm that reads a golden digest reads it from comparison.json; a row's own accuracy block was never compared with the tree, so its 12/12 can certify a commit this clone cannot open or a golden set whose bytes have changed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_receipt_names_artifacts_the_archive_holds.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "191429-p2",
+   "lane": "performance",
+   "title": "Cache the rotary cos/sin table across decode steps",
+   "why": "one table build per generation instead of one per step",
+   "files": [
+    "mini_vllm/layers/rotary.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "191429-p3",
+   "lane": "correctness",
+   "title": "Require the ledger row's notes to name the arm it armed",
+   "why": "a note that does not name the arm cannot be followed back to the code",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

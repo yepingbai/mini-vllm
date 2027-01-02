@@ -1,0 +1,9 @@
+{
+ "note": "本轮改的是 `mini_vllm/layers/sampler.py` 的 greedy 路径，它在计时路径上并**每一步都执行**：`argmax(dim=-1)` 换成 `max(dim=-1)` 是同一次全张量归约（多返回一个 values 张量，省掉原先归约之外的无），新增的 `bool(broken.any())` 守卫在门禁形状上恒为 False（每行都有有限最大值），所以计时路径上多出来的是 t 一次归约 + 一次 host 同步，属于持平到微回归（<0.05%），不是收益。因此本行不声称计时路径未动，也没有跑门禁：没有可报的计时结论，perf_index 记 1.0 表示「未测量、按持平记账」，B8 复用 v011 的冻结值 78.7643590802359 tok/s（源行 benchmarks/ledger/033005.json 的 candidate decode_b8）",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "mini_vllm/layers/sampler.py"
+ ]
+}

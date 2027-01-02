@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "184226",
+ "created_at": "2026-12-21T18:43:11+0800",
+ "branch": "bench-dev-improved-184226-agent1",
+ "proposal_id": "184226-reader-both-sides-same-population",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:184226-reader-both-sides-same-population",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (both sides of a gate case must be summarized over the same repetitions), timed path untouched",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/184226/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "c38ce0f3b1163639e5c0e062ca23a35160eed354",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_case_measures_both_sides_the_same_number_of_times.py",
+  "benchmarks/results/gates/184226/proposals.json",
+  "benchmarks/results/gates/184226/proposals_decision.json",
+  "benchmarks/results/gates/184226/no_gate.json",
+  "benchmarks/results/gates/184226/pytest.json",
+  "benchmarks/ledger/184226.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "a hundred-and-fifty-third reader arm: the baseline and candidate samples counts of a gate case must be equal (74 gates, 222 cases, 0 diffs). No timed file is read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/184226/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope184226.txt)",
+  "passed": 3469,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 3368,
+   "failed": 0
+  }
+ },
+ "cycle": "184226"
+}

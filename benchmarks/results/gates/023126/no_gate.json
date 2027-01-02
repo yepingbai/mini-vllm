@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "023126-inconclusive-artifact-coverage",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "67520f14",
+ "branch": "bench-dev-improved-023126-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/023126.json",
+  "benchmarks/results/gates/023126/no_gate.json",
+  "benchmarks/results/gates/023126/proposals_decision.json",
+  "benchmarks/results/gates/023126/pytest.json",
+  ".orchestrator/proposals/023126/"
+ ],
+ "cycle": "023126",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: an absence claim must distinguish 'no artifact' from 'artifact without the field the checker reads'). RELEASE_STANDARD.md §6.1 lumped all six remaining `inconclusive` rows together as '没有产物可对'. Ledger check: 9 inconclusive rows total; 000002/234625/235159 already listed as artifact-rejected; of the other six, 010008/015004/023005/025005 have gate_artifact null, while 022341 and 023149 cite gates/<run>/comparison.json, which exists but has no `decision` key -- A52 reads art.get(\"decision\") at check_evidence.py:5504 and skips at :5505 when either side is not a string. Sentence now splits the six and cites the guard. A52 still says nothing about them (ERRORS 0 / WARNINGS 389). No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "inconclusive-artifact-coverage",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/023126/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §6.1 explained the ledger/artifact verdict vocabulary and then said the remaining six `inconclusive` rows (010008, 015004, 022341, 023005, 023149, 025005) '没有产物可对，因此 A52 对它们无话可说'. That blanket is wrong for two of them: enumerating the ledger gives 9 inconclusive rows, 3 already listed as artifact-stated `rejected` (000002, 234625, 235159), and of the remaining six only four carry `gate_artifact: null` (010008, 015004, 023005, 025005) -- 022341 and 023149 both cite `benchmarks/results/gates/<run>/comparison.json`, which exists (perf_index 0.9950 and 0.9891, `passed: false`, accuracy.json beside it). What makes A52 silent for those two is the missing `decision` key: the arm reads `stated = art.get(\"decision\")` at scripts/check_evidence.py:5504 and returns at :5505 when either side is not a string. The sentence now splits the six into four-without-a-citation and two-without-a-decision-field, and cites that guard. A52 really is silent for all six (current run: ERRORS 0, WARNINGS 389), so the paragraph's conclusion stands; only its stated reason was imprecise. Rows are immutable and untouched. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/023126/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 67520f14..HEAD lists docs/RELEASE_STANDARD.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

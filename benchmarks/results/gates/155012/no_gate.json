@@ -1,0 +1,110 @@
+{
+  "cycle": "155012",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-155012-agent1",
+  "base_sha": "cc43457",
+  "approved_proposal": "rel-154122 (carried from the 154122 release lane, where it was produced and deferred; re-verified in-repo this cycle rather than trusted): scripts/record_ledger.py tests_passed() inferred a green G1 square from `failed == 0` alone, so a zero-collection pytest.json (`{\"passed\": 0, \"failed\": 0}`, the payload pytest leaves for exit 5 or an all-skipped run) recorded gates.G1_tests: true while the bare `{\"passed\": 0}` shape correctly recorded None",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in how the ledger adjudicates G1: whether a unit-test payload that measured no test at all can be recorded as a passing suite. `tests_passed` returned `failed == 0` whenever both counts were ints, so `{\"passed\": 0, \"failed\": 0}` -- pytest's summary when it collects or runs zero tests (exit code 5, or a fully skipped run) -- became a green square, was copied verbatim into the frozen versions/vNNN ledger.jsonl of an accepted cycle, and nothing downstream could catch it: check_evidence.py's E0-E4 arms only require an int `passed`, a matching prose count and failed/errors == 0. The same tree already refuses this reading one gate over -- accuracy_gate demands `0 < total == exact` because a total of 0 certifies nothing. The fix keeps the tri-state: a red count is False, a measured count is True, and a count of zero measured is None (*not assessed*, not a measured failure), which the accepted-path guard already treats as legal while refusing an explicit False.",
+  "changed_files": [
+    "scripts/record_ledger.py",
+    "tests/test_ledger_g1_zero_collection.py",
+    "benchmarks/results/gates/155012/no_gate.json",
+    "benchmarks/results/gates/155012/pytest.json",
+    "benchmarks/ledger/155012.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 8d0271b (cherry-picked to prerelease as e7d412f) touches two files: scripts/record_ledger.py and the new tests/test_ledger_g1_zero_collection.py.",
+    "record_ledger.py is the offline ledger writer: it is not imported by mini_vllm, not by benchmarks/bench_gate.py, and not by scripts/run_gate.py. Nothing in the decode loop, the scheduler, the sampler, the attention path or the measurement harness can observe it.",
+    "`git diff cc43457 HEAD -- mini_vllm/ benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no engine source, no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "byte-neutral on the real archive, measured this cycle: the patch changes only the zero-measured shape. 0 of the 204 archived pytest.json payloads under benchmarks/results/gates/ carry passed <= 0, so no historical row re-judges; `prelease_publish.py --check` still exits 0 with the same derived artifacts."
+  ],
+  "reason": "An evidence-gate correctness landing, so the 1.03 bar is not in play and no gate was burned. The defect: `tests_passed({\"passed\": 0, \"failed\": 0})` returned True, so a worktree whose pytest collected nothing -- a broken conftest, a deleted test path, `-k` matching nothing, exit code 5 -- recorded gates.G1_tests: true, and record_ledger's accepted-path guard (`if accepted and gates[\"G1_tests\"] is False`) could not refuse it because the square was green. Measured end to end: a synthetic gates/900001 with a passing comparison and a 0/0 pytest.json recorded an immutable green G1 row. check_evidence E0-E4 never objects, since they only require an int passed count. The bare `{\"passed\": 0}` shape was already None, so the same measured fact had two verdicts and the green one won. Fix: `if failed: return False`, else `True if passed > 0 else None` -- the tri-state stays (None means *nothing measured*, not *failed*), and `accuracy_gate`'s `0 < total == exact` is the sibling precedent. Proven red first in-repo: tests/test_ledger_g1_zero_collection.py on the unpatched tree is 4 failed / 8 passed (both zero-measured cases, the skipped-suite case, and the 0/0 parametrisation); with the patch, 12 passed. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "tests/test_ledger_g1_zero_collection.py drives the real scripts/record_ledger.py CLI over a synthetic gates/900001/{comparison.json,pytest.json} in tmp_path, the same harness tests/test_ledger_g1_gate.py already uses, and asserts on the recorded row rather than on prose. Cases: (1) 0/0 with `summary: no tests ran` records exit 0 and a row whose G1_tests is not True; (2) an all-skipped `{\"passed\": 0, \"failed\": 0, \"skipped\": 12}` likewise records a non-green square; (3) a parametrisation over the count shapes -- (671,0)->True, (671,0,errors 0)->True, (0,1)->False, (3,0)->True, (0,0)->None, (0,)->None, (None,skipped)->None, True->True, False->False -- pins that the fix is 'at least one measured test', not 'always unassessed' and not 'always refuse'.",
+    "red_first": "`python3 -m pytest /data/home/lucasbai/dsh_output/155012/test_ledger_g1_zero_collection.py -q` against the unpatched scripts/record_ledger.py: 4 failed, 8 passed. The four: test_zero_measured_counts_are_not_a_green_square, test_zero_measured_counts_are_not_recorded_as_a_green_gate, test_a_fully_skipped_suite_is_not_green_either, and test_real_counts_still_answer_both_ways[payload4-None] (`assert True is None`). With the patch, the same 12 cases are 12 passed, and tests/test_ledger_g1_gate.py stays 15 passed (27 passed over both files).",
+    "positive_control": "the parametrisation's (671,0), (671,0,errors 0) and (3,0) cases pass on the base file too, and tests/test_ledger_g1_gate.py's pinned `{\"passed\": 0}` -> None case is unchanged, so the fix cannot be satisfied by making G1 unknown everywhere. tests/test_ledger_g1_gate.py::test_...green-gate case still records True for a real measured suite.",
+    "adjacent_regression": "record_ledger's accepted-path guard is exercised in both directions by the new file: a 0/0 payload on an `accepted` decision now records (G1 None is legal, as documented) while a `{\"passed\": 0, \"failed\": 1}` payload still raises SystemExit. Full suite on the patched prerelease tree: 1107 passed, 1 warning in 40.88s."
+  },
+  "rule7_note": "T0 15:50:12, T+6 = 15:56:12. The construction commit 8d0271b was made at 15:55:17 = T+5:05, inside the box, and cherry-picked to prerelease as e7d412f immediately after. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried rel-154122: it was already measured, its patch applied cleanly to cc43457, and its red/green was re-derived this cycle. One 155012 lane proposal (l155012, the rope-scaling silence) landed on disk after the box closed and independently restates the l154122 finding; it is deferred with the rest, not constructed.",
+  "proposals": [
+    {
+      "id": "rel-154122",
+      "lane": "release (carried from 154122, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "record_ledger.tests_passed() read a green G1 from `failed == 0` alone, so a zero-collection pytest.json fabricated a passing unit-test square that was frozen into accepted versions/vNNN ledgers. Now zero measured is None (not assessed), a red count is False, a measured count is True.",
+      "red_count": 4
+    },
+    {
+      "id": "l155012",
+      "lane": "linear / quantisation / weight loading",
+      "verdict": "rejected (deferred; arrived after the T+6 box, same defect family as the carried l154122 proposal)",
+      "gist": "models/qwen3.py:54-55 plucks only rope_theta out of rope_scaling and discards rope_type/factor/low-high-freq factors, so a llama3/linear/yarn checkpoint is built with an unscaled table (torch.equal -> True against the default table) while transformers' own Qwen3RotaryEmbedding differs by up to 1.385 in cos. Proposed fix: refuse a declared non-default scaling type at construction, allow None and 'default'.",
+      "red_count": 5
+    },
+    {
+      "id": "l154122",
+      "lane": "linear/loader (landed in the 154122 proposal dir, same rope defect as l155012)",
+      "verdict": "rejected (deferred)",
+      "gist": "Independent statement of the same rope_scaling silence, with the extra observation that get_rope's lru_cache key (head_size, rotary_dim, max_position, base) has no slot for a scaling dict, so a future real implementation must widen the key first.",
+      "red_count": 5
+    },
+    {
+      "id": "mem154122",
+      "lane": "memory",
+      "verdict": "rejected (deferred)",
+      "gist": "platform.available_memory_bytes() guards its torch.cuda.mem_get_info() branch with the no-argument is_cuda(), which is `str(None).startswith('cuda')` -> always False, so on a CUDA host the probe returns host RAM instead of device free bytes. Latent: the only caller is the CPU branch of allocate_kv_cache.",
+      "red_count": 1
+    },
+    {
+      "id": "akv-154122",
+      "lane": "attention/kv",
+      "verdict": "rejected (deferred; evidence-only pin, no source change)",
+      "gist": "_naive_prefill's chunked-prefill causal mask is executed but not asserted at layer level: mutating `<=` to `<` survives all 15 fast attention/KV tests and is caught only by the end-to-end HF-reference test. Proposes one ~0.05 s pin file, green on the tree and red under the mutant.",
+      "red_count": 0
+    }
+  ],
+  "deferred_findings": [
+    "rope_scaling silence (l155012 + l154122, 5 red): models/qwen3.py:54-55 keeps only rope_theta; a llama3/linear/yarn/dynamic checkpoint is silently served with an unscaled table. Fix is a construction-time refusal of a declared non-default type; note get_rope's lru_cache key has no slot for a scaling dict.",
+    "mem154122 (1 red): platform.is_cuda() with no argument is always False, so available_memory_bytes()'s CUDA branch is unreachable; the probe should resolve the default device.",
+    "akv-154122 (evidence): layer-level pin for the chunked-prefill causal mask; the `<=`->`<` mutant currently survives every fast attention/KV test.",
+    "k153001 (ready, 4 red): /v1/detokenize is the only id-consuming route with no admission check, so -1 and 10**18 answer 500 (OverflowError from the Rust backend) and an out-of-vocabulary id mid-list answers 200 with a silently shortened string. Bound must be len(tokenizer), not config.vocab_size.",
+    "s153001 (ready, 2 red): BlockManager._allocate_block retracts hash_to_block_id[block.hash] for a recycled block that owns the hash without checking another live block with the same content, so two identical-prefix requests admitted before either is hashed leave one live block unindexed; can_allocate then returns 0 while a valid block sits in the pool. Fix is a hash_owners set plus a handoff; fuzzed over 400 seeds, hit in 17.",
+    "m153001 (ready, 3 red): allocate_kv_cache binds a per-layer view to whatever modules expose k_cache/v_cache and never compares that count with hf_config.num_hidden_layers (model_runner.py:273-283), so a tree with fewer attention modules starts up, allocates the full pool, passes warmup and dies at the first decode; the same unguarded counter binds the dense mirror at :316-330.",
+    "a153001: _cache_view never checks coverage (len(ids) == num_blocks and first + num_blocks <= k_cache.size(0)); the shipped pin tests/test_attention_kv.py:35 is itself a 4-block table holding 130 tokens.",
+    "meth-153001: make_live_cycles.py finalize() re-derives accepted with a lax JS predicate and overwrites a Python-supplied accepted:false; the dashboard.json fallback rows carry no gates/accuracy/cases, so the fix must carry the canonical verdict.",
+    "l153001: loader._admit refusals are not atomic across parameters.",
+    "c153001: tensor_parallel_size is never checked against the loaded head geometry.",
+    "akv-152001: the KV pool is allocated with torch.empty (model_runner.py:266), so NaN garbage can poison ragged decode.",
+    "sched-152001: the decode pass never charges num_batched_tokens.",
+    "l152001: the float8 branch passes a non-float dtype guard.",
+    "c152001: LLMEngine.__init__ silently drops unknown kwargs.",
+    "mem-152001: an explicit CPU pool budget is not bounded above.",
+    "samp-152001: a chat-template failure is swallowed.",
+    "k151114: chat `tools` are dropped from the templated prompt.",
+    "t151114: accepted_cycle never compares perf_index against the bar.",
+    "r151114: the publish path writes the version freeze before the G4 invariant refusal.",
+    "s151114: silent prefill clamp in config.py:64-66.",
+    "c151114: Sequence pickle round-trip drops fields.",
+    "a151114: empty block_table mirror row.",
+    "l151114: dotless owner lookup.",
+    "c154122: Config.device is unvalidated and a bad device poisons torch.get_default_dtype() process-wide.",
+    "k154122: an eos-less tokenizer leaves config.eos = None and prepare_bans raises TypeError, stranding a sequence and latching is_fatal().",
+    "corr/meth minors: script shebangs, ChatMessage.text(); --sentinel-cases ordering, RELEASE_STANDARD.md:175 median wording."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1107,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/155012/pytest.json",
+    "result": "1107 passed, 1 warning in 40.88s",
+    "note": "full suite on the patched prerelease tree: `python3 -m pytest -x -q` -> 1107 passed, 0 failed. That is the base commit's 1095 plus the twelve new cases in tests/test_ledger_g1_zero_collection.py; no existing test needed a fixture change."
+  }
+}

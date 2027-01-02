@@ -1,0 +1,50 @@
+{
+  "run_id": "183229",
+  "round": "a decision could approve an id no lane ever proposed",
+  "proposals": [
+    {
+      "id": "decision-membership",
+      "kind": "construction",
+      "title": "hold a decision to the proposals its own file lists",
+      "claim": "proposals_decision.json names what it approved and rejected by id; proposals.json in the same directory lists what was proposed. No arm read them together, so a decision could name an approval that never existed -- the one write that turns a read-only lane's silence into a landed round. Measured: 65 directories give their proposals ids and every named id is a member (one decision names no approved member).",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_membership.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "prose-membership",
+      "kind": "construction",
+      "title": "also judge the prose-schema proposal files",
+      "claim": "A decision should name a lane the file mentions, prose or not.",
+      "status": "rejected",
+      "reason": "144 directories keep the proposal file as prose; the decision names an id the file never spells, and matching ids against prose is a wording rule the archive has already shown to be unjudgeable."
+    },
+    {
+      "id": "require-ids",
+      "kind": "construction",
+      "title": "require every proposal entry to carry an id",
+      "claim": "Without ids the file cannot be bound to a decision.",
+      "status": "rejected",
+      "reason": "those 144 files are published and their rounds are closed; demanding ids reds them for a shape the writer never used, which is editing evidence to fit a parser."
+    },
+    {
+      "id": "approved-proposal-equals-id",
+      "kind": "construction",
+      "title": "require the artifact's approved_proposal to equal the decision's approved id",
+      "claim": "Both name the one approved proposal, so the strings should match.",
+      "status": "rejected",
+      "reason": "measured 158 disagreements: older artifacts write the proposal's title, or the whole proposal object, into approved_proposal. That is a field that changed meaning over the archive's life, not a lie about which proposal landed."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

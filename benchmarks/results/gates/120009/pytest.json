@@ -1,0 +1,11 @@
+{
+  "baseline": 1295,
+  "collected": 1295,
+  "command": "python -m pytest -q",
+  "exit": 0,
+  "failed": 0,
+  "note": "Cycle 120009 is a desk audit with no source change, so the suite is the same 1295 tests as the base tree 442b0cd (no test file touched). One earlier run in this directory reported 9 failures, all of them check_evidence's own A3/A4/A5/A7 complaints about this run directory while no_gate.json existed before pytest.json; no product test failed, and the green run recorded here is with both artifacts in place.",
+  "passed": 1295,
+  "run_id": "120009",
+  "summary": "48.63s"
+}

@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "155724-p4",
+  "landed": {
+   "commit": "2b58fc53092228105df6bd08968ab287cfb6743e",
+   "files": [
+    "benchmarks/ledger/155724.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/155724/no_gate.json",
+    "benchmarks/results/gates/155724/proposals.json",
+    "benchmarks/results/gates/155724/proposals_decision.json",
+    "benchmarks/results/gates/155724/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_known_flake_citation.py"
+   ]
+  },
+  "title": "40 份 pytest.json 说某条红是已知偶发时必须点名那条测试（155724，只读）"
+ },
+ "approved_proposal": "155724-p4",
+ "base_sha": "c9c2abd4ae320d30be44228051d0e3a5f4efa71b",
+ "branch": "bench-dev-improved-155724-agent1",
+ "cycle": "155724",
+ "decided_at": "2026-12-28T16:19:06+08:00",
+ "filed": [
+  "155724-p1",
+  "155724-p2",
+  "155724-p3",
+  "155724-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "155724-p1",
+   "reason": "317 份里 10 份的 baseline.files 等于 files，按\"每一轮都得比基线多跑至少一个文件\"判会判破 10 份"
+  },
+  {
+   "id": "155724-p2",
+   "reason": "496 份里 59 份 new_tests 是 0，按\"每一轮都得带新用例\"判会判破 59 份"
+  },
+  {
+   "id": "155724-p3",
+   "reason": "176 份里 1 份的 approved_proposal 是一整块字典而不是 id，按\"approved_proposal 就是 approved.id\"判会判破 1 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

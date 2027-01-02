@@ -1,0 +1,98 @@
+{
+ "schema_version": 2,
+ "cycle": "220932",
+ "run_id": "220932",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-220932-agent1",
+ "base_sha": "5d69e8799cccc3901ed1c9062ccb155f5062e36a",
+ "candidate_sha": "7e155f2",
+ "approved_proposal": "e220932",
+ "tl_approval": "APPROVED:e220932",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed this round and the gate was deliberately not run: the change is inert at the gate geometry (see inert_at_gate_geometry), so a gate would have measured the same engine and only re-spent ~6 min of the cycle's budget.",
+ "one_variable": "whether a stop string that begins inside the min_tokens protected window and ends after it is honoured. IncrementalDetokenizer._first_stop searched for each stop with text.find(s, floor), and floor is an upper bound on where a stop may END, not on where it may begin, so a stop straddling the floor was never found and the request streamed the stop string verbatim instead of finishing. Patched: the scan starts len(s)-1 characters before the floor (min(positions) unchanged), so a match that ends at or before the floor (p <= floor-len(s)) is still suppressed and a one-character stop is byte-identically unchanged.",
+ "inert_at_gate_geometry": {
+  "argument": "With min_tokens=0 -- which the gate, benchmarks/bench_gate.py and the accuracy harness all use, none of them ever setting min_tokens -- _floor() is forced to 0: _floor_prefix = decode(token_ids[:0]).rstrip(...) = \"\", so limit=min(len(\"\"), len(text))=0 and the while loop never runs, leaving floor=0. Then max(0, 0 - len(s) + 1) == 0 for every non-empty stop string, and the patched scan is the identical call text.find(s, 0). No timed or correctness path the gate exercises can reach a non-zero floor.",
+  "checks": [
+   "grep -rn min_tokens benchmarks/ scripts/run_gate.py mini_vllm/entrypoints  # only benchmarks/results/gates/190244/repro_floor_overshoot.py mentions it; no bench or server path sets it",
+   "sed -n 88,120p mini_vllm/utils/detokenizer.py  # _floor_prefix is built from token_ids[: self.min_tokens]; at min_tokens=0 it is the empty string and floor stays 0"
+  ]
+ },
+ "changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_stop_string_straddle_floor.py",
+  "benchmarks/results/gates/220932/no_gate.json",
+  "benchmarks/results/gates/220932/accuracy.json",
+  "benchmarks/results/gates/220932/pytest.json",
+  "benchmarks/ledger/220932.json"
+ ],
+ "candidate_changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_stop_string_straddle_floor.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 5d69e87..7e155f2  # 2 files, +59/-1; mini_vllm/utils/detokenizer.py (+12/-1 docstring+scan) and tests/test_detokenizer_stop_string_straddle_floor.py (+47)",
+  "git diff 5d69e87..7e155f2 -- mini_vllm/  # the only engine change is _first_stop's start offset and its docstring; no timed kernel, projection, attention or sampler path is touched",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/220932/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid_token_ids=0"
+ ],
+ "reason": "A stop string that straddles the min_tokens protected window was silently missed and streamed to the client. Reproduced on the unpatched tree with a two-piece tokenizer: with stop=[\"bc\"], min_tokens=1 and the pieces [\"ab\",\"cd\"], the floor is 2, text.find(\"bc\", 2) == -1, so the request runs to length instead of stopping -- 884/920 straddling cases missed in probe mode A and 503/997 in mode B (1387/1917 combined), all 1387 recovered and 0 still missed after the patch, with 6635 non-straddling cases byte-identical. The straddle test is red on the base commit and green on the candidate, and the 8 existing detokenizer test files stay green (55 passed). The fix is provably inert at the gate geometry (min_tokens=0 => floor=0 => the same text.find(s, 0) call), so no timing claim is made and perf_index is recorded at parity; the code stays on the cycle branch because the release standard has no merge path for a round that claims no perf_index.",
+ "defect_provenance": "Found by the e220932 lane while auditing the detokenizer for the min_tokens stop search; out of scope there and filed as this cycle's single approved variable. The sibling defect at mini_vllm/utils/detokenizer.py:270 (the finalize half of the same search, `else 0`) is still pinned by tests/test_detokenizer_min_tokens_stop_string.py:112 and is carried, not fixed here.",
+ "correctness_evidence": {
+  "red_on_base": "tests/test_detokenizer_stop_string_straddle_floor.py::test_a_stop_that_straddles_the_floor_is_honoured -- 1 failed / 2 passed at 5d69e87",
+  "green_on_candidate": "3 passed at 7e155f2",
+  "sibling_suites": "python -m pytest -q tests/test_detokenizer*.py  # 55 passed",
+  "probe": "/data/home/lucasbai/dsh_output/probe-220932-e/ (mode A 884/920 and mode B 503/997 straddles missed on base; 1387/1917 recovered, 0 missed, 6635 non-straddling unchanged)",
+  "known_follow_ups": [
+   "the finalize half at mini_vllm/utils/detokenizer.py:270 (`else 0`) is the same bug on the tail path and stays pinned by tests/test_detokenizer_min_tokens_stop_string.py:112",
+   "earliest-match-wins shortens 530/1917 probed completions, and _emit can retract text already streamed to the client -- accepted here because the alternative is streaming a stop string verbatim, but worth a client-visible note"
+  ]
+ },
+ "test_suite": {
+  "passed": 1294,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1294 passed, 1 warning in 45.04s",
+  "artifact": "benchmarks/results/gates/220932/pytest.json",
+  "note": "1291 passed on the published prerelease at v010; the candidate adds 3 tests (tests/test_detokenizer_stop_string_straddle_floor.py), so the expected total is 1294."
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/220932/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "passed": true
+ },
+ "proposals": {
+  "received": 8,
+  "approved": [
+   "e220932"
+  ],
+  "abstained": [
+   "a220932",
+   "b220932",
+   "c220932",
+   "d220932"
+  ],
+  "deferred": [
+   "f220932",
+   "g220932",
+   "h220932"
+  ]
+ },
+ "deferred_findings": [
+  "f220932: _require_full_shard (mini_vllm/layers/linear.py Row:228-230, Column:158-160) does not reject a shard whose tp_size disagrees with the checkpoint; probe showed Row [1024,4096] accepting a param of [1024,1536] (rel err 1.4143 vs the true 4-way shard) because the loader's narrow() already yields the destination shape and _require_exact_shape is blind to it. Two mandatory sites; deferred for scope.",
+  "g220932: an over-budget max_tokens returns 200 with finish_reason=length and silently truncates (measured 41 requested -> 40 tokens at max_model_len 128, prompt 88). Fix is _refuse_unhonourable_max_tokens in mini_vllm/server/api_server.py (helper after _build_sampling_params, calls at ~423 and ~571); deferred for scope.",
+  "h220932: scripts/run_gate.py should record JUDGED_FIELD and metrics[case][\"judged\"] in every gate artifact -- the case->field mapping currently exists only in case_ratio() and is what let the 215701 b1_basis line call a decode_tok_s ratio a ttft ratio. Deferred for scope; carried.",
+  "a220932 falsified the spinning-worker/OpenMP residue hypothesis for the 215701 decode_b8 dip (0.6328->0.6402/0.6298/0.6220/0.6300/0.6483/0.6188 at 0/2/10/30/100/300 ms, reconfigure-only control 0.6299, M=1 0.5974->0.5942, and host drift 1.47x exceeds the effect), so c215701's decode_b8 0.9764 should be read as measurement instability, not a code-caused regression; the floor rule still stands and that win stays unmerged.",
+  "b/c/d220932 each measured the remaining headroom as already spent: prefill_512 is 84% GEMM (1158 ms / 28 layers) at 58-70% of fp32 peak, decode projections run at 73% of sustained read bandwidth, and the panel/layout heuristics are already optimal, leaving only non-bit-exact or multi-variable options."
+ ],
+ "main_touched": false,
+ "note": "1291 passed on the published prerelease at v010; the candidate adds 3 tests (tests/test_detokenizer_stop_string_straddle_floor.py), so the total is 1294."
+}

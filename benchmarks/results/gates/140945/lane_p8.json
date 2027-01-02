@@ -1,0 +1,26 @@
+{
+ "id": "140945-r8",
+ "lane": "release-state",
+ "kind": "no_admissible",
+ "variable": null,
+ "measurements": {
+  "registry_entries": 1340,
+  "void_squares": 23,
+  "ledger_rows": 1340,
+  "dashboard_index": 1340,
+  "evidence_errors": 0,
+  "evidence_warns": 602,
+  "registry_exit": 0,
+  "publish_exit": 0
+ },
+ "bound": "Both release checks exit 0 and the three counts agree at 1340, with check_evidence.py PASS at 0 errors / 602 advisory warnings on the base tree, so prerelease at de83d446 is consistent but this round carries no measured variable to admit - only a record-only landing - and the two branch-tip debts (A329 81493983, A327 88722ee5, both non-ancestors) stay open without blocking that landing.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "The 602 is the count on the base tree; once this round's record landed the tree carried 604 advisory warnings, all of them this round's own A50 pairing notes plus the expected 123951 A50, and zero errors.",
+ "evidence": [
+  "benchmarks/results/gates/123951/no_gate.json:125",
+  "benchmarks/ledger/123951.json:1",
+  "benchmarks/results/dashboard/index.html:187",
+  "docs/CYCLE_RUNBOOK.md:47819",
+  "benchmarks/results/gates/140945/pytest.json:1"
+ ]
+}

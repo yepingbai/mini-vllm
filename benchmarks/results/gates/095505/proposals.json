@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-095505-agent1",
+ "cycle": "095505",
+ "filed_at": "2027-01-02T09:55:54+08:00",
+ "proposals": [
+  {
+   "binds": 849,
+   "breaks": 0,
+   "detail": "本轮落地：`gates/<轮>/no_gate.json` 的 `proposals.filed` 与同目录 `proposals_decision.json` 的 `filed` 必须是同一组 id（顺序不问）。机械扫描：849 份回执同时写了两份清单，全部同集合，0 破；151003/152040/153003/154001 只是顺序不同。",
+   "filed_at": "2027-01-02T09:55:54+08:00",
+   "filed_clock": "09:55:54",
+   "id": "095505-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "回执复述的提案清单必须与同轮决策的清单同集合",
+   "title": "回执复述的提案清单必须与决策同集合",
+   "why": "否则回执列一份、决策列另一份，两边单看都合规，归档里却记着两件不同的事。"
+  }
+ ],
+ "run_id": "095505"
+}

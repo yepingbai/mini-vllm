@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "011824",
+  "created_at": "2026-12-01T01:44:57+0800",
+  "branch": "bench-dev-improved-011824-agent1",
+  "proposal_id": "release-011824",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:release-011824",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "A7-pytest-json-missing: a schema-era gate record must ship pytest.json even when changed_files never cites it, so E0-E3 cannot be disabled by omission; validator-only, gate not invoked",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/011824/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-070028-agent1",
+ "cycle": "070028",
+ "filed_at": "2026-12-31T07:17:39+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 0,
+   "detail": "本轮用「摘要的 `series` 逐项对 run 的 `values`」的机械扫描挖同一轮的两份放置产物（只读 1 份 `b1_step_placement_summary.json` 与同目录的 `b1_step_placement_unpinned.json`），量到 20 个速率与 run 的 20 个值逐项相同、0 条破；同 record 的 `moved` 对 run 各行 `n_threads_moved_since_last`（已在臂 648）、`distinct_cpu_sets` 计数对 run 列表长度（已在臂 649）、`windows` 对两侧长度（臂 646），以及在放置 run 侧的 `distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员与亲和集（自去重、大小、连续性、跨 run 同一性）、`step` 的索引/幅度/时刻/两侧均值已在臂 610-649 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20，全 0 破），三十一句话不同。这是第三条把同一轮两份产物互相对照的臂，也是这一对文件里最后一条逐项序列（648 读移动、649 读计数、本条读速率）。加第 650 条臂 `_a_placement_summary_repeats_the_rates_its_run_recorded_unbound`：摘要 `series[i]` 必须逐窗口等于 run 的 `values[i]`；同时按 AST 重生成臂索引 649→650 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T07:17:39+08:00",
+   "filed_clock": "07:17:39",
+   "id": "070028-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "摘要的 `series[i]` -> run 的 `values[i]`",
+   "title": "第 650 条臂：线程放置摘要的逐窗口解码率必须逐项等于它那次 run 记录的 values（070028，只读）",
+   "why": "摘要把 run 没测到的速率写进 series，就不是从那次 run 总结出来的；按窗口号接两份的人会读到 run 没记录过的速率。"
+  }
+ ],
+ "run_id": "070028"
+}

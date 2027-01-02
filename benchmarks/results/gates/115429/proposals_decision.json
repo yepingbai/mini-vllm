@@ -1,0 +1,38 @@
+{
+ "run_id": "115429",
+ "cycle": "115429",
+ "branch": "bench-dev-improved-115429-agent1",
+ "base_sha": "fdbee5d982dfb673c1f6a186e1be7d1b3f96e531",
+ "filed": [
+  "115429-p1",
+  "115429-p2",
+  "115429-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "115429-p1",
+  "title": "results 表的一行必须描述同一次运行：百分位不得低于它自己的 p50，单 token 延迟不得高于整请求延迟，请求数必须等于 batch",
+  "landed": {
+   "commit": "8836bc19",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_summary_row.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "115429-p2",
+   "reason": "本轮只有一个变量，已用在一行内部的一致性上；行与 raw 的对应关系留作下轮候选（同一张表、另一条关系）"
+  },
+  {
+   "id": "115429-p3",
+   "reason": "并发场景下 wall_s 与单请求 e2e 不是同一量（S8 B8 14.156 vs 17.286、S8 B32 38.208 vs 56.92），20 行里 5 行按定义就不符，关系本身错了"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:115429-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T11:57:56+08:00"
+}

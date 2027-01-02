@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "checkpoint 加载器拒绝矩阵的十条记录（只读探针，tiny 5 参数打包模型 + 手工 safetensors）：（1）正确加载 5/5 参数逐位相等，qkv 行序 q[0:64]/k[64:96]/v[96:128]、gate_up 行序 gate/up；（2）fp16 checkpoint 载入 fp32 模型后参数仍是 fp32、值等于 half().float()（dtype 由建模型决定）；（3）(1,64) 与 (128,64) 塞进 (64,64) 分片都被拒，消息带源/目标/分片视图三层形状；（4）int8 与 fp8_e4m3fn 都以“不是权重”被拒（后者靠 itemsize<2），且都在首个 key 拒绝、0 写入；（5）缺打包分片在第一阶段拒绝（0 写入），缺整参数在第二阶段末尾拒绝（其余 4 个已写）；（6）重复 key 值不同拒绝（报最大元素差）、值相同允许；（7）绑定别名值相同允许、值不同拒绝（mismatch 7.04503）；（8）普通未知 key 只 warning 跳过，打包分片未知 key 直接 ValueError；（9）拒绝非原子：坏 q_proj（字母序第 6）时 embed/o/lm 已加载、gate_up 只有 gate、qkv 只有 k，坏 v_proj（最后）时只差 v；（10）docstring 说“validated before a single byte is copied”，但形状/dtype 校验在第二阶段逐张量做，半写状态对“失败后原地重试”的调用方是脏的。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "checkpoint 加载器的拒绝矩阵与写入足迹（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "checkpoint-loader-refusal-matrix-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

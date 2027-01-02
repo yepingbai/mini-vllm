@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "205004",
+  "created_at": "2026-12-04T20:51:01+0800",
+  "branch": "bench-dev-improved-205004-agent1",
+  "proposal_id": "205004-document-references",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:205004-document-references",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether every SOMETHING.md the four documents that govern a cycle name (docs/SCHEDULED_CYCLE_PROMPT.md, docs/CYCLE_RUNBOOK.md, docs/TEAM_PROTOCOL.md, docs/RELEASE_STANDARD.md) still resolves to a file in the tree: the arm collects each capitalised .md name they cite and requires a file of that basename anywhere in the repo, except benchmarks/results/RELEASE_NOTES.md which the standard tells the operator to create at publish time; A100/A101/A102 re-read commands and A106/A107/A109 re-read numbers, but nothing resolves the documents' own cross-references, so a renamed analysis leaves the instruction pointing at nothing; 24 names, 24 resolving, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "release-safety lane: no engine, gate, threshold or golden case changed; run_gate never started. Post-publish archive is 511 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/205004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

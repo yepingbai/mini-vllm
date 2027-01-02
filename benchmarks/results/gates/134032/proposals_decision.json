@@ -1,0 +1,48 @@
+{
+ "cycle": "134032",
+ "tl_approval": "APPROVED:g0spec",
+ "approved": {
+  "id": "g0spec",
+  "what": "replay the writer's approval rule on the release path: an accepted row's tl_approval must equal APPROVED:<its own proposal_id>",
+  "files": [
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_approval_binding.py"
+  ]
+ },
+ "approval": "APPROVED:g0spec -- one proposal, one variable: G0_scope was the last gate bit on the release path that could be true without evidence, and the writer already has the rule; the reader replays it instead of restating it.",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_approval_binding.py"
+ ],
+ "one_variable": "the release verifier replays a row's tl_approval against that row's own proposal_id via record_ledger.approval_format_error; no threshold, no golden case, no gate semantic, no benchmark load",
+ "gate": null,
+ "gate_reason": "no perf claim: a diagnostic module and its unit tests only; both shipped files are outside GATE_TIMED_ROOTS (check_evidence.py:24962-24963)",
+ "self_test": {
+  "red": "the new module imports _accepted_approval_unbound and APPROVAL_GRANDFATHERED, neither of which exists at 4b8281c9, so the file is red before the patch",
+  "green": "13 passed in tests/test_check_release_state_approval_binding.py; live tree python scripts/check_release_state.py --ref HEAD -> problems: []",
+  "census": "11 accepted rows: 8 satisfy the writer's rule, 3 fail (033005, 082254, 172002) -- exactly the pre-contract rows approval_format_error's docstring names; all three grandfathered by run_id",
+  "divergence": "the approval set must not be the signoff set: 091641 passes approval with a prose signoff and 033005 fails approval with one, so APPROVAL_GRANDFATHERED is a strict subset of SIGNOFF_GRANDFATHERED -- pinned by a test",
+  "negative_control": "a modern row carrying 'APPROVED_ONE' is still reported (test_a_grandfathered_run_id_does_not_cover_a_different_row), so the exemption is by run_id and cannot be inherited"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/134032/pytest.json",
+  "command_summary": "python -m pytest -q -p no:cacheprovider <37 files: 130444's 35 + 132552's module + this round's new module>",
+  "passed": 485,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 471
+ },
+ "rejected": [
+  {
+   "id": "perf-gate",
+   "why": "no admissible variable: 132552 measured the last >=5% decode block dead (strided mirror slice already at the 67-70 GB/s read wall, both staging variants slower) and the only archived >=5% lever is gate 200739 at perf_index 1.02736; the four-round MDE is 1.0423, so a <=3% idea must not burn a gate."
+  }
+ ],
+ "scope_extension": {
+  "file": "tests/test_release_state.py",
+  "why": "the approved change makes a canonically accepted row's tl_approval load-bearing, and this pre-existing module's shared ACCEPTED fixture was a row the writer cannot produce -- proposal_id, tl_signoff, but no tl_approval. Two cases reded on the new rule (test_consistent_cycle_passes_from_a_bench_branch, test_stamp_beside_the_cited_artifact_wins_over_the_convention).",
+  "change": "ACCEPTED gained tl_approval='APPROVED:P-0810' (its own proposal_id) with a comment. One test was added to the approved module, not to this file: it imports ACCEPTED and asserts approval_format_error() accepts it, so the fixture is now pinned in the place that reads the field. No assertion in this file changed -- the module is 25 passed before and after.",
+  "not_done": "no test was weakened: the rule is still fail-closed on a missing or foreign approval token, which is exactly why a fixture row without one had to stop existing."
+ }
+}

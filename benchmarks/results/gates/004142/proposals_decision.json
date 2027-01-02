@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "004142",
+    "id": "outputs-dataclass-shape-and-caller-discipline",
+    "note": "文档记录：四个输出数据类的形状与零校验、TYPE_CHECKING 注解不可反射、UsageInfo 不自动求和、纪律在调用方"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

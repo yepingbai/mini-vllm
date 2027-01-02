@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "cycle": "153245",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "153245-c1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/153245/lane_p1.json"
+  },
+  {
+   "id": "153245-c2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/153245/lane_p2.json"
+  },
+  {
+   "id": "153245-c3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/153245/lane_p3.json"
+  },
+  {
+   "id": "153245-c4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/153245/lane_p4.json"
+  },
+  {
+   "id": "153245-c5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/153245/lane_p5.json"
+  },
+  {
+   "id": "153245-c6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/153245/lane_p6.json"
+  },
+  {
+   "id": "153245-c7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/153245/lane_p7.json"
+  },
+  {
+   "id": "153245-c8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/153245/lane_p8.json"
+  }
+ ],
+ "note": "Eight read-only lanes, one dispatch, base 52ce3ece. One proposed: c7 no arm has ever read the `tl_approval` receipt -- A169's field table does not list it, so the string is written twice for one run (ledger row and gate artifact) with zero readers on the pair, and six archive directories file another proposal's receipt while every reader of the pair stays green. Seven closed with a number. c1 proposes the contiguous panel B operand, which is closed door #5-b (141216) and fails its stated reopening condition: that entry requires an idle machine (loadavg < 3), a same-process per-step interleaved A/B, all three shapes, and a golden re-run, and pins the M=8 arm at 0.939 (negative); this lane's own A/B at loadavg 35.87 measured save median +0.63 ms, and the shipped path is already at 79% of the read floor (53.5/67.5 GB/s), so the arithmetic ceiling is index 1.0085-1.0147 against 1.0927 -- plus it is not bit-identical (prior probe maxdiff 4.29e-06) while golden accuracy is a hard 12/12 door. c2 the whole non-GEMM prefill remainder is 103.0 ms = 11.2%, deleting all of it gives 1.0404, the largest single region is RMSNorm at 52.86 ms -> 1.0199, and both realisable attacks measured 16.9 ms (fused rms_norm, max|diff| 0.0) and 23.3 ms (persistent prefill buffer) -> 1.0062/1.0086; the 512-sized-intermediate suspicion is definitively false (embed_head.py:68-69 narrows before the GEMM, attention.py:241-242 takes mask=None/is_causal). c3 the allocation hypothesis is refuted rather than merely unreached: minflt/step is a constant 896 at b8 (a return-to-OS path would need 17,303), mallinfo2 deltas are 0.0 kB/step, an isolated empty+free is 5.2 us with 0 faults, and an A/B deleting 46% of the per-step bytes (31.4 MB) measured 0 ms with identical fault counts and identical tokens; the honest ceiling is the 18.90 MB/step of redundant traffic = 0.80 ms -> index 1.0027, about 1/23 of the bar. c4 at b1 the issued MACs 595,984,384 equal the arithmetic need (ratio 1.000), decode issues 0 F.linear and 113 bmm steps at 78.66% self-time, and the bar needs 23.4% of the 61.63 ms step off (14.4 ms) while the linear ceilings at pure-read are 1.0282 and 1.0741 (free LM head). c5 a live-cv guard would have 0 live findings (9,268 cells, 630 non-null, 0 drift), so it is filed but carries nothing. c6 the docs-vs-artifact guard finds 9 real cells but its `~0.185` case is contested -- it is not errata and is probably a per-round statistic -- so the guard as written can emit false positives and needs a dedicated docs round. c8 the bundle dashboard badge is a real 209 s drift over 7/11 bundles, but the writer is already pinned (87209129) and the badge delta is explained by commit 3386e453, so it is WARN-only with nothing blocked and stands second in the queue."
+}

@@ -1,0 +1,55 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "test-assertion-density",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "6b2008148664122f3ab18b273185079c92b524c7",
+ "baseline": null,
+ "branch": "bench-dev-improved-153002-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/153002/no_gate.json",
+  "benchmarks/results/gates/153002/proposals.json",
+  "benchmarks/results/gates/153002/proposals_decision.json",
+  "benchmarks/results/gates/153002/pytest.json"
+ ],
+ "config": null,
+ "cycle": "153002",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: §7.122 测试断言密度普查。4271 个 test_* 函数里有 9980 条 assert（每个 node id 2.22 条），另加 pytest.raises 152、raise AssertionError 26、torch.testing.assert_close 8、pytest.fail 6（其中 3 处是 monkeypatch 哨兵）、pytest.warns 1，unittest 风格 0；57 个函数体内无 assert，其中 20 个连 raises 也没有，靠断言助手 8、场景函数 4、手工 AssertionError 4、torch 1、warns 1、fail 1、只要求不抛异常 1。断言密度两极是test_check_evidence_ledger 的 3.72 条/函数与 test_platform_cgroup 的 0.94 条/函数，后者恰恰是断言助手最密集的模块（_assert_available 被调用 7 次、体内 3 条断言）。",
+ "one_variable": "",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/153002/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:test-assertion-density",
+ "tl_approved": true,
+ "tl_proposal_id": "test-assertion-density",
+ "tl_signoff": "SIGNED:153002"
+}

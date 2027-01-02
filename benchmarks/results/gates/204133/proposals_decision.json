@@ -1,0 +1,38 @@
+{
+  "run_id": "204133",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:gate-performance-claim",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_performance_metric.py"
+  ],
+  "approved": {
+    "id": "gate-performance-claim",
+    "landed": {
+      "commit": "bac49dc3"
+    }
+  },
+  "rejected": [
+    {
+      "id": "flag-must-be-boolean",
+      "reason": "the flags are already true/false/null; the arm would judge spelling, and nulls are old rows, not claims"
+    },
+    {
+      "id": "false-must-be-under-bar",
+      "reason": "G6_merge is false on 11/11 accepted rows and accuracy rejections clear the bar; false is not evidence about the number"
+    },
+    {
+      "id": "pytest-baseline-chain",
+      "reason": "637 mismatches over 1326 artifacts: baseline names the suite compared against, not the previous directory"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "a row's gates.G3_performance true must sit beside a perf_index at or above the 1.03 bar: 1303 rows state both, 11 claim it, all 11 clear it (closest 1.0352)",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (15 cases); no engine file, no gate file, no golden case. Construction bac49dc3 at 20:42:12 inside the box (start 20:41:33, T+6 20:47:33). No perf claim, so no gate run."
+}

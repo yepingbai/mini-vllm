@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "045946",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-045946-agent1",
+  "base_sha": "35e7c26c19b61137b81aa2bed94a8af59a4bcf1a",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:seed-reproducibility-scope",
+  "tl_signoff": "SIGNED:045946",
+  "tl_approved": true,
+  "tl_proposal_id": "seed-reproducibility-scope",
+  "approved_proposal": "seed-reproducibility-scope",
+  "one_variable": "文档记录：带 seed 的请求跨引擎可复现且不受全局流影响；greedy/top_k=1 下 seed 无效果；无 seed 请求共用进程全局流，第二个引擎的构造会把它倒回起点",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/045946/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/045946/no_gate.json",
+    "benchmarks/results/gates/045946/proposals.json",
+    "benchmarks/results/gates/045946/proposals_decision.json",
+    "benchmarks/results/gates/045946/timed_path_proof.json",
+    "benchmarks/results/gates/045946/pytest.json",
+    "benchmarks/ledger/045946.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/045946/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1026.72s (0:17:06)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.252",
+  "runbook_heading": "seed 能复现的只有\"每请求生成器\"：带 seed 的请求同引擎、跨引擎都逐 token 相同，greedy 与 top_k=1 下 seed 无效果；而不带 seed 的请求共用一条进程全局 torch 流，构造第二个引擎会用 seed_everything(config.seed) 把它倒回起点——A 的下一条会原样复现自己的第一条，B 则接着同一条流往下走",
+  "probe_dir": "/data/home/lucasbai/dsh_output/045946/seed_repro",
+  "note": "release-safety record: no perf lane is open; runbook §7.252 added（seed 复现范围）。（1）part A 单引擎：temperature=1.0/seed=7 两次均 [123,88,104,100,110]（same=true）；seed=8 [7,26,45,77,98]（与 seed7 不同）；greedy seed7/seed8 均 [102,100,96,5,5]（seed 被忽略）；top_k=1 同 greedy 且 seed 无关；无 seed 两次 [123,1,52,115,59] vs [42,11,52,3,55]（不同）。（2）part B 两个独立引擎 seed=7 均 [123,88,104,100,110]，跨引擎逐 token 相同。（3）part C 交叉引擎共享流：a_u1 [123,1,52,115,59]、a_u2 [42,11,52,3,55]、a_seed7 [123,88,104,100,110]、a_u3 [107,65,27,71,27]；构造 b 后 a_u_after_b 复现 a_u1（a_after_b_replays_first=true），b_u1 等于 a_u2、b_u2 等于 a_u3（b_continues_shared_stream=true），a_u_after_b2 [15,38,62,15,85]，a_seed7_again 仍等于 a_seed7（seeded_immune_to_reset=true）。机制：LLMEngine.__init__ 的 seed_everything(config.seed)（llm_engine.py:41，Config.seed 默认 0，config.py:48）重置 random/numpy/torch 全局流。（4）seed 校验：-1 → 'seed must be in [0, 9223372036854775807]'；True → 'seed must be a non-negative integer'；1.5 同报；0 通过。探针落 /data/home/lucasbai/dsh_output/045946/seed_repro/{seed_probe.py,seed_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1026.72s (0:17:06), EXIT=0。"
+}

@@ -1,0 +1,45 @@
+{
+ "cycle": "050002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-050002-agent1",
+ "base_sha": "66f91ee",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "approved_proposal": "050002-comparison-case-coverage",
+ "proposals": {
+  "filed": [
+   "050002-comparison-case-coverage"
+  ],
+  "approved": "050002-comparison-case-coverage",
+  "record": "benchmarks/results/gates/050002/proposals_decision.json"
+ },
+ "one_variable": "one variable: a comparison's pooled case set is now checked. A154 requires comparison.metrics to carry exactly decode_b1, decode_b8 and prefill_512, and config.cases, when present, to list exactly those three. No threshold, no golden byte and no measurement path changed.",
+ "reason": "one variable: a comparison's pooled case set is now checked. A154 requires comparison.metrics to carry exactly decode_b1, decode_b8 and prefill_512, and config.cases, when present, to list exactly those three. No threshold, no golden byte and no measurement path changed.",
+ "changed_files": [
+  "benchmarks/results/gates/050002/proposals_decision.json",
+  "benchmarks/results/gates/050002/pytest.json",
+  "benchmarks/results/gates/050002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_comparison_case_coverage.py",
+  "README.md",
+  ".orchestrator/proposals/050002/",
+  "benchmarks/ledger/050002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/050002/pytest.json",
+  "baseline": 2452,
+  "passed": 2461,
+  "failed": 0,
+  "delta": 9,
+  "raw": "2461 passed, 1 warning",
+  "note": "9 new tests for A154 (the comparison's pooled case set); the rest of the archive is unchanged."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_comparison_case_coverage.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "note": "A154 closes the same set-coverage hole A142 closed for ledger rows, one store up: A65 breaks off its top-level identity when metrics lacks a case, so a comparison that lost one keeps its perf_index and is judged on the blocks it kept. 69 comparisons, 138 case sets, one key set, 0 drifted. Next unowned surface seen while measuring: comparison.metrics blocks' own samples/dispersion fields beyond A148/A149 (the pooled block carries only ratio and the two sides), and provenance's cpu_count against the env snapshots."
+}

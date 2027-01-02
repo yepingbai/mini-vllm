@@ -1,0 +1,117 @@
+{
+ "cycle": "010139",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-010139-agent1",
+ "base_sha": "c1709a1",
+ "approved_proposal": "smp-010139",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the change is confined to mini_vllm/utils/detokenizer.py, which benchmarks/bench_gate.py never imports (it drives LLMEngine directly and pins num_kvcache_blocks=256).",
+ "one_variable": "whether min_tokens is a *delay* on stop-string detection or a permanent *veto* of any stop occurrence that starts inside the window. _floor() returned the character length of decode(completion_token_ids[:min_tokens]) (prefix-memoised, with a common-prefix correction) and _first_stop() searched from that offset, so an occurrence beginning inside the window could never be found again after the window closed -- it was suppressed for the rest of the request. Patched: below the window floor == len(text) (no non-empty stop string can match there), and at or after the window floor == 0, so every occurrence is honoured; streaming additionally caps its emitted prefix at a delayed match so a fragment of the stop sequence is never streamed before the window is met.",
+ "changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_floor_growth.py",
+  "tests/test_detokenizer_min_tokens_stop_string.py",
+  "benchmarks/results/gates/010139/no_gate.json",
+  "benchmarks/results/gates/010139/accuracy.json",
+  "benchmarks/results/gates/010139/pytest.json",
+  "benchmarks/ledger/010139.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat c1709a1 -- mini_vllm/engine benchmarks/bench_gate.py scripts/run_gate.py  # empty output: the timed path is byte-identical to the base",
+  "grep -n detokenizer benchmarks/bench_gate.py  # no match, exit 1: the gate never imports the changed module",
+  "git diff --stat c1709a1..HEAD  # only mini_vllm/utils/detokenizer.py and two detokenizer test files",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/010139/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "A client that asks for min_tokens > 0 and a stop string receives its own stop string as completion text whenever that stop begins inside the first min_tokens tokens. README.md:199 promises the opposite ('stop ... 不会出现在输出里') and the OpenAI contract says the stop sequence is not part of the completion, so this is a user-visible wrong answer, not a latency or waste defect. Measured over a deterministic 252-case matrix (14 prompts x 3 max_tokens x 6 min_tokens x stop strings that occur at every offset), base leaked the stop string in 74/252 responses (54/54 of the in-window cases plus 20 duplicates at other offsets) and ran on to max_tokens with finish_reason='length'; the patched tree leaked 0/252 with finish_reason='stop'. Minimal repro: POST /v1/completions {\"prompt\":\"The capital of France is\",\"max_tokens\":12,\"temperature\":0.0,\"ignore_eos\":true,\"min_tokens\":6,\"stop\":[\"Italy\"]} returns ' Paris. The capital of Italy is Rome. The capital of' with finish_reason 'length' on base, and ' Paris. The capital of ' with finish_reason 'stop' patched. The same 252 cases streamed over SSE went 74/252 -> 0/252 and the concatenated deltas are byte-identical to the non-streaming body in all 252 cases, so the streaming holdback fix does not change any other output. Re-measuring the deferred smp-233337 patch (floor_min_tokens_stop.patch) on this same matrix gives 55/252 leaks: it must not land, the general fix supersedes it.",
+ "defect_provenance": [
+  "mini_vllm/utils/detokenizer.py:91 _floor() (base) -- returns the length of the decoded min_tokens window, and the search in _first_stop() starts there, which is exactly the set of offsets a stop starting inside the window occupies",
+  "mini_vllm/utils/detokenizer.py:parse/first_stop (base) -- _first_stop(text, floor) takes the minimum match *at or after* floor, so an earlier in-window match is not merely deferred but permanently invisible",
+  "tests/test_detokenizer_floor_growth.py (base) -- pinned the veto as intended behaviour ('a match inside the protected window must not shadow a later legal one'), which is why no test caught the leak; the file is deleted and replaced by tests that pin the delay semantics",
+  "README.md:199 -- the documented contract ('stop ... 不会出现在输出里') that the veto violates"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic HTTP matrix against a real Qwen3-0.6B fp32 server (252 cases: 14 prompts x max_tokens in {12,24,48} x min_tokens in {0,2,4,6,8,12} x a stop string placed at a known offset): base 74/252 responses contain the client's stop string, 54 of them the in-window cases; patched 0/252, errors 0. Streaming replay of the same matrix: base 74/252, patched 0/252, SSE deltas byte-identical to the non-streaming body for all 252 cases.",
+  "before_after": "before: min_tokens=6 with stop 'Italy' on 'The capital of France is' -> ' Paris. The capital of Italy is Rome. The capital of' finish_reason='length'; after: ' Paris. The capital of ' finish_reason='stop'. Both reproduced over HTTP by the cycle lead on the committed tree (/data/home/lucasbai/dsh_output/cycle-010139/tl/fuzz_base_tl.json 74/252, fuzz_patched_tl.json 0/252).",
+  "positive_control": "min_tokens=0 is untouched (floor is 0 on that path and the diff returns early); the 20 out-of-window leaks present on base disappear for the same reason the in-window ones do, so the fix does not special-case the window; 198/252 cases that already behaved correctly produce identical text on both trees.",
+  "red_first": "tests/test_detokenizer_min_tokens_stop_string.py on the parent c1709a1 with the source reverted: 9 failed, 9 passed. With the patch: 18 passed. The whole detokenizer test group: 44 passed. Full suite: 989 on base -> 991 passed on the candidate.",
+  "regression_matrix": [
+   "min_tokens=0 behaviour is byte-identical (no floor, no cap)",
+   "a stop string that spans the window boundary is honoured at its earliest index once the window closes, not at a later occurrence",
+   "streaming never emits a partial stop: the emitted prefix is capped at a delayed match and the final body equals the non-streaming body",
+   "stop_token_ids trimming (finish_reason='stop') is unchanged; finalize() is unchanged",
+   "the prefix-memoisation O(min_tokens) latency work is removed with the state it served, so no dead field remains"
+  ]
+ },
+ "test_suite": {
+  "passed": 0,
+  "failed": 0,
+  "baseline": 989,
+  "raw": "PENDING",
+  "artifact": "benchmarks/results/gates/010139/pytest.json",
+  "note": "989 tests on base c1709a1; the candidate deletes tests/test_detokenizer_floor_growth.py (4 tests pinning the veto) and rewrites tests/test_detokenizer_min_tokens_stop_string.py to 18 tests, net 991 passed."
+ },
+ "proposals": [
+  {
+   "id": "smp-010139",
+   "lane": "sampling",
+   "verdict": "approved",
+   "gist": "min_tokens turns a stop string first seen inside the window into a permanent veto, so the completion echoes the client's stop string and runs to max_tokens: 74/252 responses leaked (54/54 in-window) vs 0/252 patched, streaming included, and the deferred 233337 patch still leaks 55/252. 9 red -> 18 green; suite 989 -> 991; timed path untouched."
+  },
+  {
+   "id": "api-010139",
+   "lane": "server-contract",
+   "verdict": "deferred",
+   "gist": "non-streaming completions still decode abandoned requests to completion on this base: after the client left at 1.0 s the engine generated 100/100/100 tokens in 3/3 interleaved reps and released the first slot only after 4.905/4.783/4.738 s (idle baseline 0.48-0.79 s, canary 5.69/5.27/5.22 s), and a 4-client burst spent 256/256 tokens over 16.8/17.6 s vs 0/0 tokens and 0.32/0.41 s patched. Fix polls request.receive() because is_disconnected() is measurably dead behind the logging middleware. Real waste, but bounded and self-healing -- a third api round, so deferred."
+  },
+  {
+   "id": "ver-010139",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "A19: check_evidence.py never reads a row's kind, so any no_gate cycle can be rewritten into an accepted 1.0427x win with fabricated A11-replayable samples and a deleted citation and the tree still prints RESULT: PASS exit 0 (four corruptions accepted, archive 192 rows / 16 findings unchanged on the untouched tree). Additive arm rejects all four; residual disclosed: deleting kind *and* the citation still PASSes (follow-up A19b). Archive forgery, no runtime harm -- deferred."
+  },
+  {
+   "id": "rel-010139",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "103 no_gate sentinels are published as measured 1.000 parity: PERF_TREND.md numeric cells 142 -> 39, '1.000' cells 104 -> 1, SVG circles 142 -> 39, dashboard.json 142/50 -> 39/153, summary 'measured 142' -> 'measured 39'. Correct upstream, but it changes published statistics, not runtime behaviour; deferred behind the correctness rounds."
+  },
+  {
+   "id": "sched-010139",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "no scheduling candidate: the only lever available to the lane measures perf_index 0.9864 (b8 0.9762, b1 0.9853, pre 0.9980) against an in-window A/A control of 0.9798 on byte-identical code; the analytic ceiling of removing the scheduler entirely is 1.00027 because scheduler + postprocess cost 0.935/0.391/0.056 ms of 2093/1199/2212 ms windows (0.045/0.033/0.003%). Lane closed."
+  },
+  {
+   "id": "gem-010139",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "the last open bit-exact knob (LM-head panels 8 vs 16) is a seesaw: 16 panels is a 2.5% regression on the gate (index 0.9752 [0.9677,0.9842]) because M=1 gains 3.6% while M=8 loses 10.6%; the best variant of this knob is 1.0107 [1.0082,1.0131], below the bar. 252 runs, envelope 0.9735-1.0107. Lane closed with a reopen bar."
+  },
+  {
+   "id": "akv-010139",
+   "lane": "attention-kv",
+   "verdict": "deferred",
+   "gist": "a timer-free no-attention tree measures 1.1429 pooled over 8 ABBA rounds (median 1.1173, sd 0.017, A/A 1.0095, bias-corrected 1.1321, p=7.8e-5): attention is a real ~12% cost centre, so 1.0271 is a bit-exact-only ceiling, not the lane's ceiling. The only bit-exact remnant (duplicate paged+mirror write) is <=2.0% (1.0134). No shippable patch; deferred pending an exact >=1.6x SDPA."
+  },
+  {
+   "id": "mem-010139",
+   "lane": "memory",
+   "verdict": "no_lever",
+   "gist": "no second memory lever on this base: prefill peak RSS is linear at 0.30-0.31 MiB/token, the dense mirror is bit-identical to the gather path at L=600, and 200 sequential + 100 aborted requests grow RSS by only the pre-reserved pool faulting in (905.4/764.2 MiB against a 896.0 MiB pool bound) before plateauing. The lane's one real defect (mem-001511) is already landed on its own branch and absent from this base."
+  }
+ ],
+ "deferred_findings": [
+  "api-010139: non-streaming completions decode abandoned requests to completion (100/100 tokens after the client left at 1.0 s, first slot released only after ~4.8 s); patch polls request.receive(), 2 red -> 3 green, suite 989 -> 992.",
+  "ver-010139: A19 -- a no_gate row can be forged into an accepted win and check_evidence still prints PASS exit 0; +additive arm rejects 4/4 corruptions with no historical verdict change; residual A19b (delete kind and citation) disclosed.",
+  "rel-010139: 103 sentinel rows are published as measured 1.000 in PERF_TREND.md, the SVG and the dashboard (measured 142 vs gate_registry 39).",
+  "smp-233337 floor_min_tokens_stop.patch must NOT land: re-measured 55/252 leaks on the same matrix, superseded by smp-010139.",
+  "mem-233337 (cgroup v1 blind spot) and mem-235932 (unreadable memory.current) remain reproduced only under a simulated /proc; recorded as such, not proposed.",
+  "akv-010139 reopen bar: a bit-exact attention kernel at >=1.6x the current SDPA path, or a geometry change that brings real per-block gathers back.",
+  "gem-010139 reopen bar: a paired loadavg<3 run moving the M=8 block or a regrouping that does not trade M=1 against M=8."
+ ],
+ "main_touched": false
+}

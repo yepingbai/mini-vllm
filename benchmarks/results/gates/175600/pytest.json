@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 496,
+  "passed": 7649
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope175600.txt)",
+ "cycle": "175600",
+ "failed": 0,
+ "files": 497,
+ "new_tests": 15,
+ "passed": 7664,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "129295a5dc0195f1aa078f84e276bc5918d75e9b",
+  "final_tree": "043214f0e6958cb197c4cc5375cf530018e929f6",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-175600-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-26T18:06:52+08:00",
+ "scope": "the 496 files the previous round ran plus tests/test_check_release_state_gate_script_digest.py",
+ "suite_size": 7664
+}

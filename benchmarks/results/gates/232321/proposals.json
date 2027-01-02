@@ -1,0 +1,42 @@
+{
+ "run_id": "232321",
+ "cycle": "232321",
+ "branch": "bench-dev-improved-232321-agent1",
+ "base_sha": "888d5b3b",
+ "proposals": [
+  {
+   "id": "every-document-names-its-run",
+   "title": "every document a run leaves behind must name that run",
+   "status": "approved",
+   "variable": "the cycle field of every JSON under a run directory against the directory it sits in",
+   "census": "5509 JSON documents under run directories; 2513 state cycle; 0 name a different run; 147 of them are shapes no earlier binding read",
+   "rule": "for every JSON at any depth under gates/<run>/, a cycle that is a string or an integer must denote <run>",
+   "risk": "none measurable: the population is unanimous at construction time",
+   "why": "the cycle field is the only thing tying a stray document -- a timing proof, a lane's proposal, a breakdown -- to the round whose directory it sits in; a document filed under one round while saying it belongs to another is invisible to every by-id reader while both the file and the claim read fine."
+  },
+  {
+   "id": "accuracy-counts-row-vs-artifact",
+   "title": "a row's accuracy counts must equal its artifact's",
+   "status": "rejected",
+   "measured": true,
+   "census": "66 row/artifact pairs state both counts, 0 disagree",
+   "why_rejected": "redundant: the twelve-case arm already pins both sides to 12, so agreement between them is implied rather than independent. A second rule over a relation the first rule already forces is not coverage."
+  },
+  {
+   "id": "artifact-branch-vs-run-name",
+   "title": "the branch field must name the round it was measured in",
+   "status": "rejected",
+   "measured": true,
+   "census": "2152 artifacts state a branch; 8 exceptions: 023003, 102101, 143001-r2, 113627 (=prerelease)",
+   "why_rejected": "8 measured exceptions that cannot be fixed without rewriting historical artifacts; any arm would need a grandfather table for a field that is documentation rather than a join key."
+  },
+  {
+   "id": "perf-gate",
+   "title": "raise the pooled perf index above the 1.03 bar",
+   "status": "rejected",
+   "measured": true,
+   "census": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "why_rejected": "the perf route is measured closed for this model on this host; no lever remains that moves the index without a gate-clause change, which the protocol forbids."
+  }
+ ]
+}

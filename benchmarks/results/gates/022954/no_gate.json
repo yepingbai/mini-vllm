@@ -1,0 +1,105 @@
+{
+ "cycle": "022954",
+ "run_id": "022954",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-022954-agent1",
+ "base_sha": "46141a8fc1c8d35b4e1a099b818dae8bb4a1ea66",
+ "approved_proposal": "022954-p8 -- correct the seven stale function-entry cells of the runbook's arm cost table (docs/CYCLE_RUNBOOK.md:41467-41474) so each citation resolves to the definition it names",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not measured this cycle: no engine file, no gate file, no golden case and no timing harness changed. 78.7643590802359 is v011's frozen decode_b8 (ledger row 033005), quoted so the row has a b8 column, not as a result of this round.",
+ "one_variable": "Seven cells of one markdown table: the 函数入口 column at docs/CYCLE_RUNBOOK.md:41467-41474 changes `:4213`->`:4353` (A35), `:3478`->`:3542` (A29), `:3635`->`:3699` (A30), `:3733`->`:3808` (A31), `:4549`->`:4742` (A38), `:3880`->`:3965` (A32), `:3389`->`:3421` (A28); the A24 cell `:2760` is already correct and is not touched. The 逐格比对 and 相对 A29 columns are historical measurements and are deliberately left alone, as are the headers and every section number.",
+ "reason": "docs-pointer repair, not a performance change: the bar needs one case at 1.0927x (8.619 ms off b8) and every lane self-priced below it (p1 1.0048, p2 1.0280 as a physically impossible bound that deletes SDPA, p3 1.026, p4 1.0088, p5 1.000247, p6 1.0, p7 1.0, p8 1.0), so no gate could honestly be burned. The TL approved the only variable that was both zero-blast-radius and verifiable at the minute it landed: seven citations that had drifted 32-193 lines because the auditor grew between the measurement and today, six of which resolved into a different function (A35 `:4213` now lands in check_dashboard_chain, A38 `:4549` in check_endpoint_claim, A29/A30/A31 one arm early). After the repair all eight cells resolve to the def line of the function they name.",
+ "changed_files": [
+  "benchmarks/ledger/022954.json",
+  "benchmarks/results/gates/022954/lane_p1.json",
+  "benchmarks/results/gates/022954/lane_p2.json",
+  "benchmarks/results/gates/022954/lane_p3.json",
+  "benchmarks/results/gates/022954/lane_p4.json",
+  "benchmarks/results/gates/022954/lane_p5.json",
+  "benchmarks/results/gates/022954/lane_p6.json",
+  "benchmarks/results/gates/022954/lane_p7.json",
+  "benchmarks/results/gates/022954/lane_p8.json",
+  "benchmarks/results/gates/022954/no_gate.json",
+  "benchmarks/results/gates/022954/pytest.json",
+  "benchmarks/results/gates/022954/proposals.json",
+  "benchmarks/results/gates/022954/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/figs/perf_trend.svg"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 46141a8f -- mini_vllm/ prints nothing: no engine source changed this cycle",
+  "git diff --stat 46141a8f -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ scripts/check_evidence.py scripts/record_ledger.py prints nothing: harness, thresholds, golden data, auditor and ledger writer are all untouched this round",
+  "the only tracked file whose bytes change is docs/CYCLE_RUNBOOK.md, and the change is seven numbers inside one markdown table (git diff --numstat shows +7/-7 on that file); no executable path reads docs/ at gate time"
+ ],
+ "defect_provenance": [],
+ "correctness_evidence": "the repair is a citation, so its evidence is resolution, not a test: on the base tree each old cell was resolved against scripts/check_evidence.py and six of seven landed inside a different function (A35 `:4213` -> check_dashboard_chain, A38 `:4549` -> check_endpoint_claim, A29/A30/A31 each one arm early); on the landed tree `sed -n '<cell>p' scripts/check_evidence.py` prints `def check_index_timeline(...)` for :4353, `def check_index_table(...)` for :3542, `def check_index_table_ranges(...)` for :3699, `def check_index_table_cv_reason(...)` for :3808, `def check_live_cycles_chain(...)` for :4742, `def check_index_heat_cells(...)` for :3965, `def check_dashboard_versions(...)` for :2760 and `def check_index_heat(...)` for :3421 -- i.e. every cell now names the def line of the function in its own row.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/022954/pytest.json",
+  "command": "python -m pytest -q tests/test_check_evidence_document_references.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_markdown_table.py",
+  "passed": 34,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": null,
+  "summary": "34 passed in 0.36s"
+ },
+ "unit_evidence": {
+  "command": "same group, re-run to write the log",
+  "result": "34 passed in 0.37s",
+  "note": "no executable file changed this cycle, so the suites that read docs/ and the table shapes are run as the regression guard a schema-era no_gate directory must ship; they are green on the base too and are not the proof of the change (see correctness_evidence)."
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 02:29:54 and the T+6min construction box (02:35:54) expired while the eight-lane fan-out was still closing; the approved edit landed at 02:38:5x, i.e. T+9min, so the round is recorded as a timeout rather than as a construction inside its budget. Nothing was gate-burned, nothing was merged."
+ ],
+ "proposals": {
+  "approved": "022954-p8",
+  "filed": [
+   "022954-p1",
+   "022954-p2",
+   "022954-p3",
+   "022954-p4",
+   "022954-p5",
+   "022954-p6",
+   "022954-p7",
+   "022954-p8"
+  ],
+  "record": "benchmarks/results/gates/022954/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  {
+   "id": "022954-p6",
+   "finding": "record_ledger.py:577 binds G3_performance to the run-wide `passed` flag while G4_reproducibility is computed at :598 and never enforced at :580; 1168 archived rows change under the correct predicate (1129 no_gate false->None, 30 legacy ->None, 9 genuinely mis-charged false->true), zero true->false and zero decisions flipped.",
+   "next": "first in queue, own round: performance(comparison) mirroring reproducibility() at :99-128, perf_ok rebound at :577, G4 enforced at :580 in the same commit, red-first in tests/test_ledger_g3_verdict_type.py pinning 015313 (1.0935), plus a floor-breach fixture (001005) and a no_gate fixture that must yield G3 None."
+  },
+  {
+   "id": "022954-p7",
+   "finding": "A43 check_version_metrics_identity (scripts/check_evidence.py:30405) silently skips a whole bundle on case-identity drift (:30451-30457) and has no test reference; A273 counts [307,307,1] on this tree with the one finding being the known A17 at :2043.",
+   "next": "second: emit A43-metrics-identity-drift instead of skipping, new tests/test_check_evidence_version_metrics_case_identity.py, red-first 2 failed/2 passed."
+  },
+  {
+   "id": "022954-p2",
+   "finding": "attention read and write side both closed: mirror zero-copy live, paged gather dead at gates/025020/no_gate.json:82, whole residual 7.98 ms including SDPA = 1.0280 impossible bound.",
+   "next": "close the lane."
+  },
+  {
+   "id": "022954-p8",
+   "finding": "the same table's 逐格比对 column is a 1228-chip measurement and the tree now carries more rows; the prose two paragraphs below still says A35 is at :4213 on 'this release's bytes', which was true for that commit and is not true now.",
+   "next": "the counts and that prose belong to a separate variable that must move together with the frozen 010934 artifacts; the header renumber (four headers now follow 7.450, 7.451 is cited by immutable gates/010934/no_gate.json:56) stays out of scope."
+  }
+ ],
+ "note": "no_gate round by construction: the approved variable is a documentation pointer repair with perf_index 1.0, so no gate was burned and no MDE is claimed. All eight lane records are reconstructed from the workers' closing messages (they are read-only lanes and wrote nothing to disk) and each carries \"transcribed\": true; their numbers are the lanes' own self-reports. Nothing was stashed or reset and the branch is kept."
+}

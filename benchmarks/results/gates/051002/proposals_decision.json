@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "051002",
+  "id": "gate-artifact-pointer-census",
+  "note": "record the pointer census and the 37 comparison files whose run_id disagrees with their directory"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "f323925f",
+ "branch": "bench-dev-improved-051002-agent1",
+ "cycle": "051002",
+ "decision": "rejected",
+ "filed": [
+  "gate-artifact-pointer-census",
+  "gate-artifact-pointer-census-w2",
+  "gate-artifact-pointer-census-w3",
+  "gate-artifact-pointer-census-w4",
+  "gate-artifact-pointer-census-w5",
+  "gate-artifact-pointer-census-w6",
+  "gate-artifact-pointer-census-w7",
+  "gate-artifact-pointer-census-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/051002/proposals.json",
+ "run_id": "051002"
+}

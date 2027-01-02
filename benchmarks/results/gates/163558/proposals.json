@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-163558-agent1",
+ "cycle": "163558",
+ "filed_at": "2026-12-30T16:55:23+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「distinct_cpus vs placement 取值集合」的机械扫描挖放置探针（逐探针比较点名集合），量到 2 个 run 共 32 条探针同时带这两样、32 条全对得上、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`placement_changes_at` 与移动读数、`values` 与逐探针速率、`distinct_cpu_sets` 的成员关系、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数已在臂 610-626 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2，全 0 破），十七句话不同。加第 627 条臂 `_a_placement_run_names_the_cpus_its_placement_reads_unbound`：`distinct_cpus` 去重排序后必须等于 `placement` 各值去重排序后的集合；同时按 AST 重生成臂索引 626→627 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T16:55:23+08:00",
+   "filed_clock": "16:55:23",
+   "id": "163558-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 `distinct_cpus` -> 等于它 `placement` 各值点名的 cpu 集合",
+   "title": "第 627 条臂：线程放置探针点名的 cpu 集合就是它自己放置读到的那些（163558，只读）",
+   "why": "点名 cpu 集合与自己的放置映射对不上，等于探针报的地面跟它实际踩的地面不一致。"
+  }
+ ],
+ "run_id": "163558"
+}

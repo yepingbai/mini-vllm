@@ -1,0 +1,87 @@
+{
+ "id": "151224-l1",
+ "lane": "b1-per-segment-census",
+ "kind": "no_admissible",
+ "hypothesis": "The b1 decode step (63.4455 ms frozen) carries ~15 ms of non-weight time that the archived sweeps attribute to no segment, and that idle time is recoverable.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "control_read_ms": 69.78,
+  "control_bytes": 2383937536,
+  "control_gb_per_s": 34.16,
+  "engine_shaped_step_ms": 83.1,
+  "step_over_control": 1.191,
+  "layer_chain_28_ms": 58.29,
+  "layer_chain_gb_per_s": 30.22,
+  "lm_head_ms": 18.43,
+  "lm_head_gb_per_s": 33.76,
+  "glue_28x_ms": 7.44,
+  "attention_k135_ms": 0.2,
+  "unpanelled_matmul_chain_ms": 154.91,
+  "panels_worth": 2.66,
+  "anchor_scaled_weights_ms": 44.5,
+  "anchor_scaled_head_ms": 14.07,
+  "anchor_scaled_glue_ms": 5.68,
+  "anchor_scaled_attention_ms": 0.15,
+  "delete_segment_index": {
+   "glue": 1.0318,
+   "glue_plus_attention": 1.0327,
+   "head": 1.0872,
+   "weights": 1.4961
+  }
+ },
+ "risk": "The whole-lane premise (a 15 ms gap vs the 35.581 ms b1 sweep) is not an engine cost at all: it is loaded-vs-idle DRAM bandwidth in the same box, so any lever derived from that gap is chasing a measurement artefact.",
+ "test_plan": "Re-run /tmp/r151224/l1/bench2.py on an idle box; the decisive control is the same-process byte-identical read (2,383,937,536 B) against the engine-shaped step, ratio 1.191 today.",
+ "measurements": {
+  "control_read": {
+   "ms": 69.78,
+   "bytes": 2383937536,
+   "gb_per_s": 34.16,
+   "drift_in_one_process": [
+    65.05,
+    67.6,
+    69.78
+   ]
+  },
+  "engine_shaped_step": {
+   "ms": 83.1,
+   "ratio_to_control": 1.191
+  },
+  "segments_loaded": {
+   "layer_chain_28_ms": 58.29,
+   "layer_chain_gb_per_s": 30.22,
+   "lm_head_ms": 18.43,
+   "lm_head_gb_per_s": 33.76,
+   "glue_28x_ms": 7.44,
+   "attention_k135_ms": 0.2,
+   "unpanelled_matmul_chain_ms": 154.91
+  },
+  "segments_anchor_scaled_x0_7635": {
+   "weights_ms": 44.5,
+   "head_ms": 14.07,
+   "glue_ms": 5.68,
+   "attention_ms": 0.15
+  },
+  "delete_segment_index": {
+   "glue": 1.0318,
+   "glue_plus_attention": 1.0327,
+   "head": 1.0872,
+   "weights": 1.4961
+  }
+ },
+ "bound": "The b1 step is not carrying a removable 15 ms. Measured in one process, the engine-shaped step (28 layers + head + glue at real b1 shapes) takes 83.10 ms against 69.78 ms for a byte-identical 2,383,937,536 B read control - a factor of 1.191 - so at most 16% of the step is anything other than weight traffic, and the layer chain alone (58.29 ms, 30.22 GB/s) and the head (18.43 ms, 33.76 GB/s) together already account for the step. The archived 35.581 ms b1 sweep is a different bandwidth regime: the same control read drifted 65.05 / 67.60 / 69.78 ms within one process, i.e. 34-37 GB/s under this round's load versus ~67 GB/s when the sweep was taken, so the '15 ms gap' is the load, not the engine. Scaling the measured segments down to the frozen 63.4455 ms step, deleting a segment outright would be worth glue 1.0318, glue+attention 1.0327, head 1.0872, weights 1.4961 - and no construction exists that deletes any of them.",
+ "verdict": "no_admissible",
+ "note": "Scratch only, /tmp/r151224/l1/; no repo writes, no gate. The single load-bearing result is the same-process control: a b1 step is 1.191x the cost of reading its own weight bytes once, which retires the 'unattributed b1 overhead' hypothesis class for this round. The delete-segment indices are arithmetic on measured segments, not proposals, and the loaded box means every absolute ms here is an upper bound and no number is a divisor.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:38",
+  "mini_vllm/layers/linear.py:46-47",
+  "mini_vllm/layers/linear.py:99-127",
+  "mini_vllm/models/qwen3.py:44-49",
+  "mini_vllm/models/qwen3.py:75-92",
+  "/data/home/lucasbai/models/Qwen3-0.6B/config.json"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}

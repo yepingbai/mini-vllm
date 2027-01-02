@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "085248-p1",
+  "title": "只读车道交上来的提案必须盖只读戳"
+ },
+ "approved_proposal": "085248-p1",
+ "base_sha": "8559d178e98a8612cb011ed3d98a8c56b0fbfaa8",
+ "branch": "bench-dev-improved-085248-agent1",
+ "cycle": "085248",
+ "decided_at": "2027-01-02T08:53:35+08:00",
+ "filed": [
+  "085248-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

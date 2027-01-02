@@ -1,0 +1,84 @@
+{
+ "run_id": "154816",
+ "cycle": "154816",
+ "branch": "bench-dev-improved-154816-agent1",
+ "base_sha": "93ee3323734d6b34342dedfbb52425bf9996b256",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Five perf lanes are closed by arithmetic rather than by restatement: the host tail is 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both, and the only deletable piece is 3.13 us/step), decode attention including KV is 7.56 ms of the step (1.02582, and the one-case bar 1.09273 is higher than the case's entire attainable 1.07946), the prefill GEMM deficit is 8.46% of TTFT against a bar of 8.48% (r_pre 1.09237 -> index 1.02989, and only 1.0281 at the best measured efficiency), the head-major KV mirror ceiling is 1.80 ms/step (1.01185, with the probes disagreeing in sign) and the whole output path is 0.109 ms/step (1.00071) -- and the gate never even detokenizes. None of the five can reach 1.03 or the 1.0423 four-round MDE, so no gate is run and no microbenchmark is repeated for them. Three correctness lanes returned viable work: the A34 fail-open repair (approved), the board's six-vs-twelve-cell cv_max definition (deferred -- it needs a versioned definition across three writers) and the publish guard's regex for '<id>-rN' gate directories (deferred -- a different variable). TL approved p-154816-w7 only.",
+ "lanes": [
+  {
+   "id": "p-154816-w1",
+   "role": "scheduler / host tail (decode step plan)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The decode step's host-side plan is at its floor: the whole scheduler+block-manager+metadata tail re-measured at 0.62 ms of a 102.70 ms step, and the only deletable piece -- the duplicated `_needs_new_block` predicate in mini_vllm/scheduler.py:154-163 vs mini_vllm/block_manager.py:191-198 -- is 3.13 us/step. The 0.14 ms figure carried from earlier rounds is generous: schedule+postprocess together measure 0.0175 ms/step.",
+   "arithmetic": "0.62/102.70 = 0.00604 -> r=1.00607; one decode case 1.00607^(1/3)=1.00202, both decode cases 1.00607^(2/3)=1.00404. The deletable 0.14 ms is r=1.00137 (index 1.00046/1.00091). The predicate fold is 1.00003 on a step.",
+   "recommendation": "close; do not propose"
+  },
+  {
+   "id": "p-154816-w2",
+   "role": "attention / KV cache (decode b8)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "Decode attention is mask-free, contiguous and single-pass; the whole attention+KV block is 7.56 ms of the 102.70 ms b8 step, entirely accounted for by the 262.4 MB/step KV read at the measured 34.7 GB/s. Deleting all of it is the case's ceiling, and the in-scope exact-bytes variant (per-row context_lens instead of the block table's span) saves 0.00 ms because all 8 b8 sequences share the same length.",
+   "arithmetic": "262.4 MB / 34.7 GB/s = 7.56 ms; 102.70/(102.70-7.56) = 1.07946 on b8 -> index 1.07946^(1/3) = 1.02582. The one-case bar is 1.03^3 = 1.09273, i.e. higher than the case's entire attainable 1.07946.",
+   "recommendation": "close; do not propose"
+  },
+  {
+   "id": "p-154816-w3",
+   "role": "linear / GEMM (b1 GEMV, b8 M=8, prefill)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "b1 is at 0.997x of a 55.08 GB/s bandwidth roof (2.3839 GB = 1.7616 GB body + 0.6223 GB head, so there is nothing left but the roof); the b8 body runs at 93.1% of a 139.2 GFLOP/s M=8 platform; prefill's GEMM share is 88.08% of TTFT with only a 9.6% efficiency deficit left, and the best measured 96.9% efficiency is worth r_pre 1.0281.",
+   "arithmetic": "0.8808 * 0.096 = 8.46% of TTFT -> r_pre = 1/(1-0.0846) = 1.09237 -> index 1.09237^(1/3) = 1.02989, short of the 1.03 bar by 0.00011 (the bar needs 8.48%); at the measured 96.9%: 0.8808*0.031 = 2.73% -> r_pre 1.0281 -> index 1.00926.",
+   "recommendation": "close; do not propose"
+  },
+  {
+   "id": "p-154816-w4",
+   "role": "memory layout / KV mirror",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The head-major KV mirror (mini_vllm/model_runner.py:319-328 with mini_vllm/attention.py:335-339 and :348) has a ceiling of 1.80 ms/step, 1.75% of the step, and the three probes disagree in sign: an L3-resident replay favours head-major by 1.19x while the full-size replay measures 0.80x. The ship-mirror lever was already measured and closed at index 1.0278.",
+   "arithmetic": "1.80/102.70 = 0.01753 -> r = 1.01784; one decode case 1.00591, both decode cases 1.01185.",
+   "recommendation": "close; do not propose"
+  },
+  {
+   "id": "p-154816-w5",
+   "role": "sampling / output path",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The gate never detokenizes -- benchmarks/bench_gate.py:149 and :159 drive add_request+step and read only token_id -- so the whole output path (update() plus the detokenizer it feeds) is invisible to the three cases. Measured anyway: update() costs 0.0099 ms/step at b1 and 0.0745 ms/step at b8, the entire output path 0.109 ms/step.",
+   "arithmetic": "0.109/102.70 = 0.00106 -> r = 1.00106; both decode cases 1.00071, one case 1.00035 -- 33x short of the 1.03 bar.",
+   "recommendation": "close; do not propose"
+  },
+  {
+   "id": "p-154816-w6",
+   "role": "methodology / board cv_max",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "benchmarks/make_dashboard.py:184-214 computes the board's cv_max over SIX CV cells (primary_tok_s_cv on b1 and b8, ttft_cv on prefill, both sides) while scripts/run_gate.py:372-387 enforces TWELVE (both keys, both sides, all three cases). 51 of 90 metric rows disagree, and 16 rows print a cv_max of 8% or less while carrying a decisive '..._cv=x>0.08' failure reason (the sharpest, 111224, prints 4.3% and its only reason is decode_b1.baseline.ttft_cv=0.090>0.08; others 001005, 191509, 125002, 061001). scripts/check_evidence.py:_a13_cv_max (:963) and _a41_cv_max (:5176) replay the six-cell rule, so the audit is structurally blind (_a13_cv_max(111224)=4.27 against 9.05 on the gate side).",
+   "arithmetic": "No perf arithmetic: this is a definition mismatch. 8 of 11 frozen bundles would print a different cv_max (e.g. 172002 3.27% vs 3.88%), which is why it cannot be a one-site change.",
+   "recommendation": "defer: needs its own round with a versioned definition -- make_dashboard (renderer), version_snapshot (freezes cv_max into the manifest) and check_evidence A13/A41 (must keep replaying the six-cell rule for the bundles frozen before the fix, or be versioned) plus a cv_max test; non-TIMED but a co-change with a retro-changing rendered value."
+  },
+  {
+   "id": "p-154816-w7",
+   "role": "evidence integrity / A34 fail-open",
+   "verdict": "approved",
+   "viable": true,
+   "finding": "check_dashboard_summary (scripts/check_evidence.py:4046 at base) declares A34-dashboard-summary-unreadable and never emits it: the open/parse failure (:4079-4081) and the shape failure (:4084-4086) each bump summary_counts[3] and return, so the count only ever reaches the 'dashboard-summary: ... N unreadable' print line and never the findings list. Worse, `first = rows[0] if isinstance(rows[0], dict) else {}` (:4106) turns an unreadable first row into an empty anchor, so _a34_delta's '' wants accuse a summary that states a real delta of drift; and non-dict rows are silently skipped (:4094-4096).",
+   "arithmetic": "None: the round measures nothing (no_gate).",
+   "recommendation": "approve: emit the declared code on both input-failure paths with the artifact named, count an unreadable row once and stop comparing (A22 and A33 already bill such rows), keep absent boards silent and uncounted. Two files (scripts/check_evidence.py, tests/test_check_evidence_dashboard_summary.py), red-first 7 failed / 8 passed on base -> 15 passed patched, four-site mutation matrix, zero change on the real tree."
+  },
+  {
+   "id": "p-154816-w8",
+   "role": "release / publish guard",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "scripts/prelease_publish.py:87 RUN_DIR_RE = re.compile(r\"\\d{6}|\\d{8}-\\d{6}\") cannot match '<id>-rN' re-gate directories, so unrecorded_gate_dir() (:1313-1345, regex applied at :1334) silently continues past 191 of 1191 gate directories (16.0%). All 191 currently have ledger rows, so the guard is fail-open only in principle today: after widening the regex to r\"\\d{6}(?:-r\\d+)?|\\d{8}-\\d{6}(?:-r\\d+)?\" the --check still exits 0 and prints 'changed : 无'. Probes: unrecorded_run('999002-r2') reports while unrecorded_gate_dir() returns None for the same shape.",
+   "arithmetic": "191/1191 = 16.03% of gate directories are invisible to the guard; 0 live instances today.",
+   "recommendation": "defer: a real guard gap but a different variable (the publish guard, with the single consumer at :1334); it needs its own round with a red-first fixture where an unrecorded <id>-r2 directory must be reported."
+  }
+ ]
+}

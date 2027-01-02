@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "192231-snapshot-boundary",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a48d8235",
+ "branch": "bench-dev-improved-192231-agent1",
+ "changed_files": [
+  "docs/BRANCH_INVENTORY.md",
+  "benchmarks/ledger/192231.json",
+  "benchmarks/results/gates/192231/no_gate.json",
+  "benchmarks/results/gates/192231/proposals_decision.json",
+  "benchmarks/results/gates/192231/pytest.json",
+  ".orchestrator/proposals/192231/"
+ ],
+ "cycle": "192231",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a doc table of archive-wide counts must declare the snapshot it describes). Recomputed both BRANCH_INVENTORY §2 tables from all 750 ledger files: kinds no_gate 631 / gate_comparison 60 / unfilled 59 and decisions rejected 718 / accepted 11 / inconclusive 9 / timeout 12, versus the table's 236/53/59 and 327/11/9/1. Scanning the rows by created_at shows the table is exactly the first 348 rows, cut at 085003 (2026-12-03T08:50:49+0800; the next row is 090007 at 09:17), and matches gates/090007/branch_inventory.json's ledger_kinds and ledger_decisions item by item -- so the tables were never wrong, only silent about being a snapshot. The new paragraph states the cut, the closure (348=348), the JSON identity and the current values at 190004-r2 (750 rows), and warns that timeout 1->12 and rejected 327->718 are the drift. Refuted in the same pass (not edited): §3's 81-band closure, the 盘点时间 vs row cut, §1's 357=355+2 and 83+33+239, and the publisher name fixed in 190004-r2. Deferred as a separate variable: BRANCH_TRIAGE §2 says 82 branches with code while its own §1 quotes 83 without explaining the difference. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "snapshot-boundary",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/192231/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. docs/BRANCH_INVENTORY.md §2 listed the ledger's kind and decision counts as if they were the archive's counts. They are exact, but they are the snapshot at the 090007 inventory (first 348 rows by created_at, last one 085003) and the archive is now 750 rows: no_gate 631 (was 236), gate_comparison 60 (was 53), rejected 718 (was 327), timeout 12 (was 1). Nothing re-read those numbers, and the file's only boundary statement was the 盘点时间 line under the title, 20 lines above the tables. The section now states the cut, verifies 348=348 both ways, matches the inventory JSON item by item, and gives the current values with the drift named so a reader does not take 327 as today's rejection count. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/192231/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat a48d8235..HEAD lists docs/BRANCH_INVENTORY.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

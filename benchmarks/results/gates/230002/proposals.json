@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "开关只改文本不改 token：同一 id 流两种取值的正文差一个特殊串",
+  "id": "skip-special-tokens-text-only",
+  "measured": "引擎 eos 结束时 True 得 7 个词、False 得同一串加 <eos>，token_ids 与 finish_reason 逐位相同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "tiny 分词器三个特殊 id 在 True 下都解成空串，False 下解成书面形式",
+  "id": "skip-special-tokens-text-only-w2",
+  "measured": "all_special_ids 为 [1, 2, 0]，False 下分别为 <eos>、<unk>、<pad>",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker3",
+  "claim": "特殊 token 的前导空格取决于位置，开头没有、中间有",
+  "id": "skip-special-tokens-text-only-w3",
+  "measured": "[1, 6, 80] 解成 <eos> w6 w80，[6, 1, 80] 解成 w6 <eos> w80",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker4",
+  "claim": "中间注入特殊 id 时增量拼接仍与整段解码逐字相同",
+  "id": "skip-special-tokens-text-only-w4",
+  "measured": "四组 id 流乘两个开关共 8 个组合全部相等，整段回退一次也没触发",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker5",
+  "claim": "特殊 id 同时是 stop_token_ids 时开关在正文上不可见",
+  "id": "skip-special-tokens-text-only-w5",
+  "measured": "stop_token_ids=[1] 且 reason=stop 时两种取值都得 w6 w80 w26",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker6",
+  "claim": "length 结束时末位 stop id 是普通内容，特殊串会留在正文",
+  "id": "skip-special-tokens-text-only-w6",
+  "measured": "同一 id 流 reason=length 时 False 得 w6 w80 w26 <eos>",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker7",
+  "claim": "开关决定文本 stop 字符串能否匹配到特殊串",
+  "id": "skip-special-tokens-text-only-w7",
+  "measured": "stop=['<eos>'] 时 False 提前停止并多出尾随空格，True 不停止",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker8",
+  "claim": "配置 stop 后 holdback 把特殊串切成半截下发",
+  "id": "skip-special-tokens-text-only-w8",
+  "measured": "stop=['w26w115'] 时 False 的增量依次为 ''、''、'w6 w80'、' <eo'",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.167（只读盘点 skip_special_tokens 的可观测差异）",
+  "verdict": "approved"
+ }
+]

@@ -1,0 +1,132 @@
+{
+  "run_id": "064215",
+  "cycle": "064215",
+  "branch": "bench-dev-improved-064215-agent1",
+  "base_sha": "bd8ae6833606e51710190cc26f65d1704fe3f150",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "8 个只读 lane 在同一消息里全部派发，8/8 都在时限内返回结构化 JSON（无缺勤）。A/C/D/E 四条是算术封闭的「无法构造变量」——量到的上限都低于 1.03，C 的 1.0289 甚至落在 A/A 零假设带上沿 1.0290 之下，这不是没看，是看了之后封死。B 与 F 提的东西都是真的、都可施工，但都改计时路径（embed_head.py/linear.py/attention.py），过不了 no_gate 轮次，且预测效应深在零假设带内。G 与上一轮同族（§7.389 A21）：声明了 -unreadable 的臂只动计数器不发 finding；本轮 G 给出的是 A23 在整份归档上比对 0 个单元格却报 PASS 的实测缺陷，带红先。H 是更窄的真缺陷（发布器先写后拒），留给后续轮次。一轮只落一个变量。 TL 判定 APPROVED:p-064215-lane-g，not_approved 7。",
+  "lanes": [
+    {
+      "id": "p-064215-lane-a",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "b8 attention+KV 密排镜像已合并（1.0278 已发布），一层里只剩零拷贝 view 16.1 us + SDPA 184.6 us + 两次 index_copy_ 18.9+18.9 us = 238.5 us/层 = 6.68 ms/步。只删合法部分（view + 两次 store，1.51 ms/步）上限 index 1.00512；把正确性全删的非法上限也只有 1.02329。b8 要过 1.03 需在 attention/KV 里省 8.50 ms，是整条 lane 预算 6.68 ms 的 127%。无可构造变量。"
+    },
+    {
+      "id": "p-064215-lane-b",
+      "role": "linear/GEMM",
+      "verdict": "proposed",
+      "finding": "实测 LM head 的 _panel_plan 缓存：embed_head.py:72 传 cache=None，改成 self._linear_cache 后 7.111 us/次 -> 0.316 us/次（命中），每步省 6.79 us = index 1.000060；另提出 linear.py:109 缓存键补 shape/stride（当前键只有 (weight.data_ptr(), bias is None)）。两者都在计时路径上，无法作为 no_gate 落地，且预测效应深在 A/A 零假设带 0.9694-1.0290 内。"
+    },
+    {
+      "id": "p-064215-lane-c",
+      "role": "runtime/threads",
+      "verdict": "abstained",
+      "finding": "每步 host 尾部（python + dataclass + queue + 事件记账）实测合计 0.504 ms，全部删掉上限 index 1.00435；b1 读墙最好情况 1.0289，仍在零假设带上沿 1.0290 之下。线程数/亲和性/OMP 开关此前已实测为负。无可构造变量，弃权。"
+    },
+    {
+      "id": "p-064215-lane-d",
+      "role": "prefill/scheduler",
+      "verdict": "abstained",
+      "finding": "scheduler 每步 0.031 ms、postprocess 0.053 ms，两者合计全删上限 index 1.00012。附带发现 scheduler.py:179 的 `scheduler has nothing to run` 是无测试的防御性分支，不是错误行为。弃权。"
+    },
+    {
+      "id": "p-064215-lane-e",
+      "role": "decode/sampling",
+      "verdict": "no_go",
+      "finding": "sampler + detokenize 在 b1 实测 0.2469 ms/步，全删上限 index 1.00103；fused panel argmax 的无损空间（1.00264-1.00561）已有 91% 关闭，SamplingParams 记账只剩 1.00041。NO-GO。"
+    },
+    {
+      "id": "p-064215-lane-f",
+      "role": "memory/capacity",
+      "verdict": "proposed",
+      "finding": "paged-read 对 block-table 的 -1 空洞是静默读第 0 块而不是拒绝：_gather_cached（attention.py:184-193）与 _naive_decode（:343 的 clamp_(min=0)）。这是正确性缺陷且可施工，但它改的是计时路径（attention.py 在 TIMED 内），无法作为 no_gate 落地，需要门禁窗口或一次显式决策。"
+    },
+    {
+      "id": "p-064215-lane-g",
+      "role": "verification",
+      "verdict": "defect",
+      "finding": "A23 check_trend_report 对整份归档比对了 0 个单元格却报 PASS：解析循环遇到第一条不以 `|` 开头的行就 break（check_evidence.py:29312），而 PERF_TREND.md 第 1189 行（run_id 232842）的 reason 单元格里有真实换行，撑出约 30 行续行 => rows=1189 vs entries=1219 => 每轮都走 len(rows)!=len(entries) 分支，只 trend_counts[3] += 1 然后 return，没有任何 add()。屏幕输出 `trend-report: 0 report(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable`，而 RESULT 由 rep 推出，照常 PASS。修法：数字行开新 row、标题结束表格、其余非空行追加到上一行；行数不匹配与短行两条分支都发 A23-trend-report-unreadable。红先实测 2 failed / 8 passed（未打补丁的基线），修后 10 passed。"
+    },
+    {
+      "id": "p-064215-lane-h",
+      "role": "release engineering",
+      "verdict": "defect",
+      "finding": "`--commit` 的 commit-sweep 拒绝发生在所有写之后：commit_sweep_violations 的拒绝在 prelease_publish.py:1826-1835，而 0g 的 published 戳 :1651、vNNN 冻结 :1676、registry :1709、trend :1721、dashboard :1736 都在它之前。修法是纯搬移（移到 0h :1643 之后、0g :1651 之前，保留 if args.commit: 与 exit 3），DERIVED_ROOTS/DERIVED_FILES (:1385-1386) 保证两侧判定等价，既有 tests/test_prelease_publish_commit_scope.py:118 仍绿。真缺陷、可施工，但本轮让位给更窄的一条。"
+    }
+  ],
+  "kind": "no_gate",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+  "approved_proposal": "p-064215-lane-g",
+  "one_variable": "WHERE an unreadable A23 subject goes, not what counts as unreadable. `check_trend_report` (scripts/check_evidence.py:29239) declares two codes -- `A23-trend-report-unreadable` at the docstring :29248 and `A23-trend-report-drift` -- but the parse loop broke at the first line that did not start with `|` (:29312), so a ledger row whose `reason` cell carries real newlines (PERF_TREND.md row 1189, run_id 232842) wrapped the table into ~30 continuation lines, the report yielded 1189 numbered rows against 1219 ledger entries, and the only branch that can raise the unreadable code did `trend_counts[3] += 1` then `return` with no `add()`: the counter moved, no finding was emitted, and because RESULT is derived from `rep` alone the run still printed PASS while comparing zero cells for the whole archive. The one variable this round is that skip becoming a report, plus the parse that made the skip inevitable: a numbered line starts a row, a heading ends the table, and any other non-blank line is appended to the row it wrapped out of; the count-mismatch branch and the short-cell branch both `add(...)` `A23-trend-report-unreadable` naming the counts. No threshold, tolerance, denominator or population changes, and no number moves: the corrected parse binds the archive 1:1 to the ledger (1219 rows before this cycle's own row was appended, 1220 after) with 0 drift across number/run_id/created_at/decision/perf_index/accuracy/B1/B8/prefill, so the arm emits nothing on the healthy archive and `check_evidence.py` still exits PASS (1 report, 10977 values compared before this cycle's own row landed and 10986 after, all matched, 0 unreadable). mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched, so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "p-064215-lane-g",
+    "filed": [
+      "p-064215-lane-a",
+      "p-064215-lane-b",
+      "p-064215-lane-c",
+      "p-064215-lane-d",
+      "p-064215-lane-e",
+      "p-064215-lane-f",
+      "p-064215-lane-g",
+      "p-064215-lane-h"
+    ],
+    "record": "benchmarks/results/gates/064215/proposals_decision.json"
+  },
+  "filed": [
+    "p-064215-lane-a",
+    "p-064215-lane-b",
+    "p-064215-lane-c",
+    "p-064215-lane-d",
+    "p-064215-lane-e",
+    "p-064215-lane-f",
+    "p-064215-lane-g",
+    "p-064215-lane-h"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/064215/proposals_decision.json",
+  "not_approved": 7,
+  "approved": {
+    "id": "p-064215-lane-g",
+    "note": "只批 G：把 A23 的灭口式 skip 变成一条 ERROR finding，并把让 skip 不可避免的解析改成分行状态机。两个 hunk 在同一个函数里，外加一条既有测试翻转、一条新测试、一段 docstring、§7.390。计时路径一行未改。",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_trend_report.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ],
+      "what": "A23 的行解析从「遇到第一条非 | 行就 break」改成分行状态机（数字行开新 row、`| ---` 跳过、`#` 结束表格、其余非空行追加到上一行最后一格），行数不匹配分支（check_evidence.py:29328）与短行分支（:29348）都发 `A23-trend-report-unreadable` 并写明实测格数/行数，docstring 补上「续行属于上一行、读不懂就是 finding，不是 skip」；tests/test_check_evidence_trend_report.py 的 fail-open 测试翻成 _is_unreadable 并新增 test_a_wrapped_reason_cell_does_not_blind_the_arm（9 -> 10 条）；docs/CYCLE_RUNBOOK.md §7.390。"
+    }
+  },
+  "deferred_findings": [
+    {
+      "lane": "H",
+      "finding": "`--commit` 的 commit-sweep 拒绝在 prelease_publish.py:1826-1835，发生在 0g 的 published 戳 (:1651)、vNNN 冻结 (:1676)、registry (:1709)、trend (:1721)、dashboard (:1736) 之后。修法是纯搬移到 0h (:1643) 之后、0g 之前，保留 if args.commit: 与 exit 3；DERIVED_ROOTS/DERIVED_FILES (:1385-1386) 保证两侧等价；提案 PROP-064215-api-server-sweep-refusal-preflight，4 条测试计划，红先 T1/T2 已设计。"
+    },
+    {
+      "lane": "F",
+      "finding": "paged-read 的 -1 空洞：_gather_cached（attention.py:184-193）与 _naive_decode（:343 的 clamp_(min=0)）对非法 block id 静默读第 0 块而不是拒绝。需要门禁窗口或显式决策。"
+    },
+    {
+      "lane": "B",
+      "finding": "embed_head.py:72 的 _panel_plan 缓存（7.111 us -> 0.316 us/次调用，6.79 us/步 = 1.000060）与 linear.py:109-113 缓存键不含 shape/stride（strict xfail 钉住，属正确性）。前者是计时路径上的免费收益、深在零假设带内，后者是正确性修复。"
+    },
+    {
+      "lane": "D",
+      "finding": "mini_vllm/engine/scheduler.py:179 的 `scheduler has nothing to run` 可达但无测试；覆盖率缺口，非性能项。"
+    },
+    {
+      "lane": "G-carry",
+      "finding": "A273 check_ledger_accuracy 声明 A16 却报 A17；scripts/check_evidence.py 里 -unreadable 家族仍有约 16 条臂在 docstring 声明、臂内不 emit（本轮修掉 A23 一条，一次一轮）。"
+    }
+  ],
+  "record_only_note": "A84 check_post_freeze_append 经本轮现场复核已非现症：它从 draws 重算 n/mean/min/max/sample_sd，live 输出 `post-freeze-append: 1 calibration file(s) read, 14 identit(ies) replayed, 0 drift`，lane G 独立复核为 CLEAN；该条从 §7.389 的携带清单移除。"
+}

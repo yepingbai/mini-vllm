@@ -1,0 +1,63 @@
+{
+ "cycle": "102652",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "u1spec",
+   "question": "what is the exact minimal patch for the non-UTF-8 ledger row, and which other readers share the hole?",
+   "filed": true,
+   "proposal_id": "u1spec",
+   "finding": "One guarded line per file. scripts/ledger_integrity.py:33-36 wraps path.read_text(encoding='utf-8') with except OSError only; UnicodeDecodeError is a ValueError, so it escapes as a bare traceback with no path. Widen the tuple to (OSError, UnicodeDecodeError). scripts/check_release_state.py:169-171 is the other half: load() calls src.read_text() with no encoding and catches (json.JSONDecodeError, OSError); add encoding='utf-8' and UnicodeDecodeError. check_release_state.py:223 builds the entries map with a bare glob('*.json') -> load(p), so it never reaches ledger_integrity and the two files must ship together or the go/no-go verifier keeps the same traceback. Other ledger readers are already safe: gate_registry.py:172, make_dashboard.py:171 and make_trend.py:33 all funnel through load_entries; record_ledger.py:730 and every check_evidence.py walk catch (OSError, ValueError). The bare read_text() idiom is not the bug (19 encoded vs 20 bare in scripts/) and does not change the exception class for invalid bytes. Verified in /tmp/l1spec: invalid bytes -> LedgerIntegrityError naming the path with the patch; red without it. Blocker found at HEAD: the predecessor's new test in tests/test_ledger_integrity.py truncated at an ASCII offset and therefore exercised the JSON branch, not the decode branch -- it needed an explicit 0xff byte payload."
+  },
+  {
+   "lane": "u3risk",
+   "question": "what happens to each caller when the exception type changes from UnicodeDecodeError to LedgerIntegrityError?",
+   "filed": true,
+   "proposal_id": "u3risk",
+   "finding": "Six uncaught call sites abort either way with identical artifact bytes: make_trend.py:33, make_dashboard.py:171, gate_registry.py:172, prelease_publish.read_ledger:1334, version_snapshot.py:849 all raise out with exit 1 before writing anything. Only check_release_state.py:237 catches LedgerIntegrityError (:238), turning an undecodable row into a reported integrity_problem and exit 1 instead of a bare traceback -- strictly better, still failing. The one real behaviour shift is prelease_publish.py:1616, try: build_registry(...) except ValueError: preflight={}: UnicodeDecodeError is a ValueError so today it is caught and the per-run G4 preflight silently degrades to {}; LedgerIntegrityError is a RuntimeError and escapes, so publish aborts. Measured in scratch (runB vs patchB). That is fail-closed, but it changes behaviour without a changed exit code on the clean path and deserves a changelog line. No except Exception wraps a ledger_integrity call anywhere, and only 3 files name the type at all. Artifact bytes: rebuilt make_trend + make_dashboard on both variants, sha256 over 82 generated files identical. scripts/ledger_integrity.py is not in GATE_TIMED_ROOTS and run_gate.py never imports it."
+  },
+  {
+   "lane": "u5alt",
+   "question": "is there another writer-reachable defect that beats this one for the round's single slot?",
+   "filed": true,
+   "proposal_id": "u5alt",
+   "finding": "No. Audited every reader of the two archives for unguarded field dereferences. Three candidates, each a one-line guard: benchmarks/make_trend.py:219 entry.get('created_at','')[:19] dies on a present-but-null stamp (ledger_integrity validates only run_id, and the documented hand-written row path bypasses record_ledger; archive today 0/1367 nulls); benchmarks/make_dashboard.py:185 (entry.get('metrics') or {}).get(case) dies on a truthy non-dict metrics because record_ledger.py:973 copies comparison['metrics'] verbatim and the no_gate branch is hand-authored; scripts/check_evidence.py:3056 rows = payload['cycles'] dies on an absent key. Each fixes one reader and needs a shape the archive has zero instances of. The UTF-8 hole is the chokepoint all four artifact writers already funnel through, so one guard covers make_trend, make_dashboard, gate_registry and prelease_publish. Confirmed guarded already: prelease_publish.py:576-600, run_gate.py:262-267, check_evidence.py:31211-31282."
+  },
+  {
+   "lane": "u6comply",
+   "question": "is editing scripts/ and tests/ legal this round, what record shape is owed, and in what order?",
+   "filed": true,
+   "proposal_id": "u6comply",
+   "finding": "Legal. scripts/ is not reserved: TEAM_PROTOCOL.md:213-214 protects only benchmarks/golden/**, RELEASE_STANDARD.md and gate thresholds, and :47 assigns benchmarks/, tests/ and scripts/ to the verification role. The :151 prohibition is about edits made to pass a gate (golden, thresholds, thread counts, load); this change only makes an already-fatal decode error fail closed with the path named. Because it is the single approved item it cannot ride as the :143 supplement (that slot is +-1 beside a main proposal), so it is filed as the main proposal and approval cites its ID. Record shape: kind no_gate, perf_index 1.0, timed_path_untouched true (check_evidence.py:25379-25381 A243 float-compares both; :25046-25051), decision 'rejected' -- an 'accepted' row with no metrics trips A11-unverifiable (:701-711) -- and failure_reasons [] per RELEASE_STANDARD.md:358-361. REQUIRED keys at :74-75, types enforced :245-247. Hand-write the row: CYCLE_RUNBOOK.md:216-218 (record_ledger --comparison reads kind from it, so a no_gate row is hand-written) or prelease_publish refuses. A6 requires every changed_files entry to exist; A50 resolves them, no globs; A52 safest with no_gate.json decision 'rejected'; A53 requires the pytest.json artifact to be declared (file or containing directory); A317 requires changed_files to cover everything shipped base_sha..anchor, excluding only publication projections (ledger rows are not projections). Commit order: code+tests on the branch first (prelease_publish.py:823-835 refuses an unreached HEAD), gate-dir JSONs and row next, then publish, and the stamp commit must be a child of the stamped HEAD -- never re-amend (A314 ERROR, the 105523 defect). No conflict of interest: check_evidence.py never imports ledger_integrity and has its own ValueError-catching readers, so this round's PASS is not self-certified."
+  },
+  {
+   "lane": "u7frozen",
+   "question": "does widening the guard bypass any ValueError-catching caller, and does anything but the two modules change?",
+   "filed": true,
+   "proposal_id": "u7frozen",
+   "finding": "No bypass that matters and no collateral change. LedgerIntegrityError is a RuntimeError, so widening moves the failure from 'uncaught crash' to 'the module's own named error'; the callers that do not catch it (gate_registry.build_registry:172, dashboard load_cycles) abort either way, and check_release_state.main:238 gains a reported problem plus exit 1. prelease_publish.read_ledger's (OSError, ValueError) guards row/decision JSON it parses itself, not ledger_integrity. git diff --stat against base for mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py and benchmarks/golden/ is empty by construction. No golden file is read or written by either module, no threshold is rewritten, no thread count is involved, no benchmark process is reached. An unreadable row still fails loudly; the new message names the path, which is the module's stated contract."
+  },
+  {
+   "lane": "u8red",
+   "question": "is the defect reachable in this repo, and is the patch the honest fix or a guard for an impossible state?",
+   "filed": true,
+   "proposal_id": "u8red",
+   "finding": "Reachable through two routes, not through a torn write. Census over 1367 rows: 0 undecodable, 465 contain valid non-ASCII, so the bytes exist but every row decodes. record_ledger writes with open(...,'w',encoding='utf-8') plus flush/fsync and link-then-replace, so no in-repo producer can tear a row -- the routes are a hand-edited row and an out-of-repo/archive copy truncated mid-character. That means the change must be justified as house-style normalisation plus making the module's docstring true, not as a producer-reachable crash; my first draft of the code comment claimed torn writes and had to be rewritten. Second ruling, on the predecessor's test: an ASCII truncation exercises the JSON branch and cannot distinguish red from green, so the fixture must write explicit invalid bytes. Third: the release-state test must also assert the verdict is printed rather than only that load() returned {}, otherwise a swallow passes. All three acted on before the commit."
+  },
+  {
+   "lane": "l2test",
+   "question": "where do the two tests belong, and does any committed test already cover undecodable bytes?",
+   "filed": true,
+   "proposal_id": "l2test",
+   "finding": "tests/test_ledger_integrity.py owns the rule -- it sits beside test_truncated_row_is_refused_and_named and reuses the _corrupt convention, though every existing fixture writes str bodies through write_text and none can express invalid bytes, which is the gap. tests/test_release_state_load_shape.py owns load()'s 'unusable input is reported, never fatal' contract and already supplies _bare_root/_assert_reported. Closest precedent tests/test_ledger_g1_unreadable.py:112 covers undecodable bytes only for the pytest.json stamp, and that path already catches (OSError, ValueError). At base, nothing catches either regression. Independent red-then-green measured against pristine modules extracted from base_sha: 2 failed in 1.00s (bare UnicodeDecodeError, no path; the release-state run printed no verdict at all), 2 passed after the patch, and a control that keeps the patch but drops the path from the message fails -- so the assertions are non-vacuous. Found one extra dependency: fixing load() alone is not enough, because main() also calls load_cycles -> ledger_integrity, so both files must ship."
+  },
+  {
+   "lane": "u4perf",
+   "question": "is any already-built perf candidate worth the round's gate slot instead?",
+   "filed": true,
+   "proposal_id": "u4perf",
+   "finding": "Yes, one worth naming, and it is the first time the scoped-prefill-widen family has had a clean candidate arm. Scanned 1367 rows for decision != accepted and perf_index >= 1.025 (21 rows), resolved each candidate SHA: 80d7a174 1.1006 (011837), 57f9880e 1.0994 (031012) and 114a54a6 1.0935 (015313) are one content -- a thread-pool scope widen in model_runner.py/platform.py, 12/12 exact, main_touched false, no memory delta, no CLOSED_DOORS row. Every refusal is arm-validity noise: 011837 baseline b8 ttft_cv 0.082, 031012 three baseline CVs 0.080/0.091/0.084 with a clean candidate arm, 015313 five baseline and one candidate CV. Bar arithmetic re-verified on 050019: cbrt(1.09892*0.99827*0.99363)=1.02917, so one case alone needs 1.09273. Frozen prerelease baselines: b8 82.4812 -> 90.13 tok/s, b1 16.8798 -> 18.445, prefill 1.12433 -> 1.22860. 4-round MDE 1.0423. Verdict: 57f9880e can only be certified by spending a gate, and a gate on an arm that was refused for baseline-arm CV noise is a re-run of a measurement the archive already holds; the fix in hand is complete, tested and free, and one variable per round allows only one of the two."
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+  "run_id": "191229",
+  "round": "a gate could declare a pass while its accuracy block missed a case",
+  "proposals": [
+    {
+      "id": "pass-accuracy-binding",
+      "kind": "construction",
+      "title": "hold a gate's pass to the accuracy it reports",
+      "claim": "`passed` is the verdict and the `accuracy` block beside it reports exact cases out of total; both describe the same run and no arm compared them. Measured: exactly 2 artifacts declare a pass and both report 12 of 12 (082254, 091641); the 1245 rejections are statements about the whole gate and are not judged.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pass_accuracy.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "require-twelve",
+      "kind": "construction",
+      "title": "require a pass to report exactly 12 cases",
+      "claim": "The suite is twelve cases, so total must be 12.",
+      "status": "rejected",
+      "reason": "hard-coding the case count makes the reader a copy of the suite's length instead of a check on the pair; the contradiction is exact != total, and the case count belongs to the suite, not the reader."
+    },
+    {
+      "id": "both-directions",
+      "kind": "construction",
+      "title": "also red a rejection beside a full block",
+      "claim": "A full block should mean a pass.",
+      "status": "rejected",
+      "reason": "a rejection can come from the perf bar or a gate clause while accuracy is 12/12; the verdict is about the whole gate, so false says nothing about the block."
+    },
+    {
+      "id": "presence-required",
+      "kind": "construction",
+      "title": "require every artifact to carry an accuracy block",
+      "claim": "Without the block the pass cannot be checked.",
+      "status": "rejected",
+      "reason": "older artifacts predate the block; demanding it reds published closed rounds for a shape their writer never used."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

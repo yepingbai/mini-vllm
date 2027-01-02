@@ -1,0 +1,52 @@
+{
+  "run_id": "121551",
+  "agent": "agent1",
+  "base_sha": "e15ddee1056b9b77c6946348bc4be44e26f09bf6",
+  "proposals": [
+    {
+      "id": "gate-scope-files-121551",
+      "lane": "read-only-checker",
+      "claim": "every relative path a gate directory's pytest.json says it ran is still on the tree, so the recorded scope can be re-run",
+      "measured": {
+        "gate_directories": 1430,
+        "missing_paths": 0
+      },
+      "outcome": "approved",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_gate_scope_files.py"
+      ],
+      "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/pytest.json and stats the paths"
+    },
+    {
+      "id": "no-gate-needs-pytest-artifact",
+      "lane": "read-only-checker",
+      "claim": "a round that recorded a no_gate verdict also recorded the suite it ran",
+      "measured": {
+        "gate_directories": 1430,
+        "no_gate_without_pytest_json": 32
+      },
+      "outcome": "rejected",
+      "note": "32 published directories carry a no_gate artifact and no suite record (110009, 113036, 114011 ...), so the rule would red them for a shape the archive used throughout its middle era"
+    },
+    {
+      "id": "scope-file-names-its-run",
+      "lane": "read-only-checker",
+      "claim": "a pytest.json scope_file names the run's own id",
+      "measured": {
+        "gate_directories": 1430,
+        "scope_files_naming_another_run": 2
+      },
+      "outcome": "rejected",
+      "note": "105130 and 112445 both reused the previous round's scope on purpose (no file changed, so the same 114/115-file scope was re-run); the reuse is what the artifact means to record"
+    },
+    {
+      "id": "dashboard-live-shell",
+      "lane": "read-only-checker",
+      "claim": "the dashboard/live-cycles.html shell renders the ids its data file inlines",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "already bound: A25 and A26 compare the inlined payload and the ledger index to the ledger itself, so a shell claiming other ids cannot pass"
+    }
+  ]
+}

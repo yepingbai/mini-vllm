@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "031107",
+  "created_at": "2026-12-05T03:11:59+0800",
+  "branch": "bench-dev-improved-031107-agent1",
+  "proposal_id": "031107-bundle-case-coverage",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:031107-bundle-case-coverage",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety lane: A144 binds a bundle manifest's case block to the three cases and to its sibling metrics.csv, so a frozen bundle can no longer report an index over three cases while showing two. No perf variable, no gate run, 11 manifests and 22 case sets compared, 0 drifted.",
+  "notes": "A13 and A43 walk only the cases a bundle holds; A144 compares the manifest set with the frozen three and with the csv. 8 new tests, suite 2376.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/031107/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

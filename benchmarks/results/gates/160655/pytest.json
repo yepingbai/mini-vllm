@@ -1,0 +1,29 @@
+{
+  "base_sha": "340dd8f284f475ad07551417eb4511a95574baf8",
+  "baseline": {
+    "files": 451,
+    "passed": 7038
+  },
+  "branch": "bench-dev-improved-160655-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope160655.txt)",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "files": 451,
+  "new_tests": 12,
+  "note": "451 个文件、7050 个用例（7038 + 12 个新用例）：施工提交 cee719fc6 之后先跑出 13 处仅因看板未重生成而红的用例，publish 重生成看板后复跑，最后 4 处仅因 pytest.json 尚未落盘而红，落盘后该 4 个模块转绿；全量 7050 全绿",
+  "passed": 7050,
+  "predicted": 7050,
+  "run_id": "160655",
+  "scope_file": "/tmp/scope160655.txt",
+  "skipped": 0,
+  "suite_size": 7050,
+  "published": {
+    "final_head": "bca264a6b055a6231961ae85c2788cb22bae8eda",
+    "final_tree": "8d8b57494811b0f9d2fec8fe22dd626e18176632",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-160655-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

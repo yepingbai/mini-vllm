@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "183422",
+  "created_at": "2026-12-17T19:28:46+0800",
+  "branch": "bench-dev-improved-183422-agent1",
+  "proposal_id": "183422-c6",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:183422-c6",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Exclude the per-request `created` field (int(time.time()), api_server.py:754 and :915) from the response-body identity projection, defined once as tests/test_api_server.body_without_volatile excluding exactly {id, created} and used at all four comparison sites, including the fourth (echo_refused.py:80-84) a prior three-file sweep missed; measured 203/399 adjacent request pairs = 50.9% straddle a second boundary under load (0.17 -> 7.8 expected false failures per whole-suite run), removed at no product-code cost.",
+  "notes": "no_gate round: test-only false-red removal, perf_index 1.0, no measurement. Red-first is deterministic via a forced clock: 10 failed / 26 passed on ff977ccb -> 36 passed on the fixed tree; mutation probe shows the projection still flags drift in model, object, choices.text, choices.finish_reason and usage.total_tokens. Deliberately did not narrow the sibling's wider {id, created, model} exclusion in test_api_server_tools_refused.py:64-65 -- that is a strengthening, i.e. a second variable.",
+  "kind": null,
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/183422/proposals_decision.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

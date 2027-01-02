@@ -1,0 +1,48 @@
+{
+ "cycle": "003409",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-003409-agent1",
+ "base_sha": "e1d3847",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a frozen dashboard row's reason must be the row's own prose, in both spellings",
+ "one_variable": "whether the reason cell of a versions/vNNN/dashboard.html row -- the 150-character body and the whole-sentence title attribute -- is re-derived from the row's own reason, or trusted because the writer truncated it -- two tests covering a wrong body and a title that dropped the full text, no measurement.",
+ "reason": "A41 bound every numeric cell of a frozen row and left the reason unread, although it is the only place the page says in words why a cycle was rejected. The arm re-derives the writer's truncation and prints both spellings against the row's own reason. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "003409-dashboard-reason"
+  ],
+  "approved": "003409-dashboard-reason",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/003409/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard.py",
+  "benchmarks/results/gates/003409/proposals_decision.json",
+  "benchmarks/results/gates/003409/pytest.json",
+  "benchmarks/results/gates/003409/no_gate.json",
+  ".orchestrator/proposals/003409/",
+  "benchmarks/ledger/003409.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/003409/pytest.json",
+  "baseline": 1625,
+  "passed": 1627,
+  "failed": 0,
+  "delta": 2,
+  "raw": "1627 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-003409-agent1 with the dashboard reason arm in place (1627 = 1625 baseline + 2 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/003409/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the reason a frozen dashboard row prints is the row's own prose. A41 already bound every numeric cell of the page; the reason was the last cell read by nothing, and it is the only place the page says in words why a cycle was rejected. The arm re-derives the writer's own truncation -- body sliced at 150 characters with an ellipsis only when longer, title holding the whole stripped reason -- unescapes both and compares them per row. Measured after publish, on 441 rows: 24 artifacts state a row count, 24 compared with the archive order, 20 matched, 4 reported and 0 unresolved; version-dashboard 11 bundles, 9066 values compared with the archive rows, 9066 matched, 0 unreadable (up from 7260 before this cycle); artifact counts and metrics-identity unchanged. The four WARNs are the immutable artifact row counts A42 already reported (205005, 220003-r2, 232400, 233455). Honest boundary: the live board's same cell is already bound by A31, so this adds no new statistic, only the frozen bundles; 85 of 440 rows carry no reason, so for them the arm proves only that the page printed nothing; a frozen bundle can be reported but never repaired. A page whose rows the archive does not hold counts unreadable rather than accused. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

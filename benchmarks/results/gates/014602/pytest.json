@@ -1,0 +1,7 @@
+{
+ "passed": 675,
+ "failed": 0,
+ "raw": "675 passed, 1 warning in 19.78s",
+ "baseline": 671,
+ "note": "full suite on branch bench-dev-improved-014602-agent1 after widening E1-pytest-int's severity from `modern` to `(modern or schema_era)` in scripts/check_evidence.py, so the A7 companion check actually covers the post-midnight schema-era records; 4 new tests in tests/test_check_evidence.py (36 in file, up from 32). Threshold-free: no case count, perf bar, accuracy bar, round/reps/max-cv or benchmarks/golden/ change. Negative control: the same test file run against the unpatched script gives 2 failed / 34 passed, and 36 passed against the patched one. Real-tree validator output is byte-identical before and after (md5 3c0b8fb6a7cb1dbbda6e78181e629860). Validator-only, so the gate was not invoked and perf_index is recorded 1.0."
+}

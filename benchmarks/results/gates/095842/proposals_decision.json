@@ -1,0 +1,32 @@
+{
+ "run_id": "095842",
+ "tl": "lead",
+ "approved": {
+  "id": "registry-table-095842",
+  "landed": {
+   "commit": "9d81febd",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_registry_table.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "registry-table-status-label",
+   "why": "the label is the generator's Chinese rendering of a machine status; binding it needs that vocabulary a second time, and the by_status cross already counts the machine words the JSON uses"
+  },
+  {
+   "id": "registry-table-evidence-cell",
+   "why": "the cell is one rendered string (an em dash for most rows), and artifact existence is already read by the record arm; a display join adds no second truth"
+  },
+  {
+   "id": "registry-table-summary-panel",
+   "why": "the summary panel is written from the same dict the JSON summary is dumped from in one pass, so the byte regeneration test already covers it; the table is the part a hand edit would hit"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

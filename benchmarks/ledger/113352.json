@@ -1,0 +1,52 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-113352-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-26T11:37:02+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/113352/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "台账行归属只读臂：benchmarks/ledger/<run>.json 是按文件名解析的，行里的 run_id 必须等于它文件名的 stem；1855 行归档行逐行比对，0 破、不需要例外（不写/null/布尔/容器/空串不判，stem 不是六位数字不判）；同轮否掉 quote 逐字出现在 runbook（126 处里 117 处是代码片段）、site 的 path:line 形式（只有 8 处、7 处不合形式）、gates 七键签名（GATES 常量已强制）、rounds 表长度等于 config.rounds（已有臂覆盖）；只读工具轮，无 perf 主张；新增 14 用例",
+  "perf_index": null,
+  "proposal_id": "113352-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "113352",
+  "schema_version": 1,
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "tl_approval": "APPROVED:113352-p5",
+  "tl_signoff": "REJECTED"
+}

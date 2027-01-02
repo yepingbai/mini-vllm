@@ -1,0 +1,34 @@
+{
+ "approved": {
+  "id": "204909-p1",
+  "title": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（只读）"
+ },
+ "approved_proposal": "204909-p1",
+ "base_sha": "4cfba341ff860068a3ee736b0169989eaff73282",
+ "branch": "bench-dev-improved-204909-agent1",
+ "cycle": "204909",
+ "decided_at": "2026-12-29T20:51:29+08:00",
+ "filed": [
+  "204909-p1",
+  "204909-p2",
+  "204909-p3",
+  "204909-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "204909-p2",
+   "reason": "1990 份 0 例外，但 summary.entries 与列表长度已经有臂读着，重复"
+  },
+  {
+   "id": "204909-p3",
+   "reason": "93 对 93、0 例外，但汇总与状态表的一致性已经有臂读着，重复"
+  },
+  {
+   "id": "204909-p4",
+   "reason": "23 对 23、0 例外，但同一张表的求和已经有臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

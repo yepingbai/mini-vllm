@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "222021",
+  "id": "ledger-immutability-is-filename",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/222021/no_gate.json",
+ "base_sha": "f0c3fd55",
+ "branch": "bench-dev-improved-222021-agent1",
+ "cycle": "222021",
+ "decision": "rejected",
+ "filed": [
+  "ledger-immutability-is-filename",
+  "ledger-immutability-is-filename-w2",
+  "ledger-immutability-is-filename-w3",
+  "ledger-immutability-is-filename-w4",
+  "ledger-immutability-is-filename-w5",
+  "ledger-immutability-is-filename-w6",
+  "ledger-immutability-is-filename-w7",
+  "ledger-immutability-is-filename-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/222021/proposals.json",
+ "run_id": "222021"
+}

@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-085939-agent1",
+  "cycle": "085939",
+  "filed_at": "2026-12-25T09:00:46+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T09:00:46+08:00",
+      "id": "085939-p1",
+      "lane": "release",
+      "measured": {
+        "binds": 1,
+        "breaks": 0,
+        "detail": "live.html 内嵌 seed 的 index 与 versions/index.json 相等，11 个 manifest 与磁盘 11 个相等，versions_dir 指向身旁目录，两处 seed 标签都在，0 破；此前没有任何臂读过这个 seed"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "dashboard/live.html 的内嵌 seed 快照 -> 同目录旁的 versions/index.json 与 vNNN/manifest.json",
+      "title": "live 页的离线 seed 必须仍是它身旁那棵已发布的版本树"
+    },
+    {
+      "filed_at": "2026-12-25T09:00:46+08:00",
+      "id": "085939-p2",
+      "lane": "evidence",
+      "measured": {
+        "binds": 1,
+        "breaks": 0,
+        "detail": "live.html 在 check_evidence.py 里读取端为 0、在 check_release_state.py 里只有 2 处（一处文件清单、一处 docstring），所以它的自述契约没有见证者"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "dashboard/live.html 的自述（不写死数字、打开时 fetch）-> 两个检查脚本的读取端",
+      "title": "无读取端的生成页，自述就没人对账"
+    },
+    {
+      "filed_at": "2026-12-25T09:00:46+08:00",
+      "id": "085939-p3",
+      "lane": "dashboard",
+      "measured": {
+        "binds": 1,
+        "breaks": 0,
+        "detail": "dashboard/ledger-index.json 有 12 + 7 处读取端点，dashboard.json 60 + 33 处，index.html 6 + 37 处，只有 live.html（2 + 0）与 live-cycles.html（7 + 0）落在无人区，本轮的变量落在前者"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "dashboard/ 目录里每个生成物的读取端数量 -> 无人区只剩 live.html 一族",
+      "title": "看板目录里的读取端盘点：只剩 live 一族"
+    }
+  ]
+}

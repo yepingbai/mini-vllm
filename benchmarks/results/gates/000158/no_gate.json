@@ -1,0 +1,122 @@
+{
+  "cycle": "000158",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-000158-agent1",
+  "base_sha": "26b72cbe",
+  "approved_proposal": "p-000158-lane-g",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359. No timing was run this cycle: the only files changed are two docs and one new test module, none of which benchmarks/bench_gate.py imports or constructs (it imports `from mini_vllm import LLMEngine, SamplingParams` at :66).",
+  "one_variable": "Documentation scope only: what configuration the `_cache_view` hit-rate readings were measured under, plus an explicit counter definition. `_cache_view` is called only on the `batch == 1` decode branch (mini_vllm/layers/attention.py:302) and returns a view only while the block table is one ascending run starting at ids[0] (:196); -1 padding, prefix-cache reuse and a fragmented table all return None and fall back to _gather_cached (:305-307). 225740 lane D counted 0/2100 on b8 and read it as '2100 calls, none hit'; 2100 is 28 layers x 75 steps and the call count on b8 is 0. Re-probed read-only at gate config this cycle: b1 140/140 hits, 0 gather, 0 misses (28 layers x 5 steps, kvcache_block_size=32), tiny geometry 14/14, b8 calls=0; archived 812/812 (110009), 1680/1680 (133419) and 1260/1260 (052002) agree. No ceiling is edited by this round.",
+  "changed_files": [
+    "docs/CLOSED_DOORS.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "tests/test_decode_determinism.py",
+    "tests/test_gate_registry.py",
+    "benchmarks/results/gates/000158/no_gate.json",
+    "benchmarks/results/gates/000158/proposals.json",
+    "benchmarks/results/gates/000158/proposals_decision.json",
+    "benchmarks/results/gates/000158/pytest.json",
+    "benchmarks/ledger/000158.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat 26b72cbe -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines, 0 files): the three TIMED roots are byte-identical to the base commit",
+    "docs/CLOSED_DOORS.md, docs/CYCLE_RUNBOOK.md and tests/test_decode_determinism.py are outside the TIMED set; the new module is collected by pytest and never imported by benchmarks/bench_gate.py",
+    "benchmarks/bench_gate.py:66 imports only `from mini_vllm import LLMEngine, SamplingParams`; grep -c _cache_view benchmarks/bench_gate.py scripts/run_gate.py prints 0, so even the documented function is not named in the timed harness",
+    "no timing artifact exists for this cycle: benchmarks/results/gates/000158/ contains no_gate.json (sentinel perf_index 1.0 = not measured, never a measurement), pytest.json, proposals.json and proposals_decision.json - there is no comparison.json/raw.json/accuracy.json and no server log",
+    "`tests/test_gate_registry.py` is outside the TIMED set as well: the cycle appends one run id (\"225740\") to the MEASURED_UNSTABLE literal, which is a data literal in a test and no code path at all. It is required for a green suite because 225740 landed a G4=false row and `prelease_publish.py` rebuilds `benchmarks/results/gate_registry.json` *after* the suite has run, so the cycle that lands such a row cannot see its own stale literal -- the next cycle always eats it (191509's entry documents the identical history)."
+  ],
+  "reason": "The round's honest result is that no constructible single variable reaches the 1.03 bar, so burning a gate would have been a coin flip on a known-inside-noise reading. Eight read-only lanes priced the remaining headroom on both decode cases: b1 is 63.13 ms of which 36.20 ms is projection GEMM and 11.86 ms the LM head (52.5 GB/s against a same-window 57.1 GB/s pure read) plus ~13.5% launch-bound glue, and the 28-layer decoder linear stack runs at 93-95% of a pure read of its own 1.762 GB in every window measured (51.8 vs 55.9 GB/s, 44.2 vs 46.6 contended), so its only remaining single variable, _BMM_PANELS 8->16/64, is worth 0.18-0.20 ms (ratio 1.003). b8 is 74% linear and its shipped body flow already runs at 88.4% of the best same-bytes panel configuration (129.8 vs 146.8 GFLOP/s), so the best bit-exact lever left (body panels 8->64 behind a rows==8 guard, maxdiff 0.0) recovers 5.8-6.3 ms of the 8.19 ms a b8-only 1.03 needs: index 1.0228. The b8 KV mirror and the b1 8-panel path are already in prerelease (prerelease == HEAD == 26b72cbe contains 28873c66), so 133419's 1.0901 cannot be re-earned in a baseline-vs-candidate A/B, and HEAD already refuses the prefill mirror fill, so there is no prefill regression to remove. Every ceiling landed at 1.003-1.0228, all inside the measured A/A null band 0.9694-1.0290 (mean 1.0080, sd 1.75 pp) and all below the 1.038 burn threshold implied by this cycle's MDE recomputation (MDE50 1.0292, P(pass|X=1.03) 0.42). The approved proposal is therefore the one that changes no timed byte: scope the _cache_view readings to the configuration they were measured in, and retract 225740's 0/2100 as a b8 layer-step count. That retraction matters because the number had already been used to argue that CLOSED_DOORS rows #1 and #8 were closed on a premise that does not reproduce - they were not; their ceilings and verdicts stand, and what was missing was the condition. 052002 supplies the condition: three sequential decode_b1 requests on one engine hit 1260/1260 with prefix caching off and 420/1260 with it on, because free_block_ids is a FIFO deque and the second request's table becomes [0,1,2,5,6]; a miss costs ~1.5 ms/step. So '0 ms' in row #8 reads as 'no recoverable time at gate config', not 'the paged KV read is free'.",
+  "defect_provenance": [
+    "docs/CLOSED_DOORS.md:10 (row #1) - 'b1 no benefit (_cache_view 1680/1680 hits, 0 gather)' does not say that the reading is gate-config-only, so a reader can conclude the paged KV read is structurally free",
+    "docs/CLOSED_DOORS.md:17 (row #8) - '812/812 hits = 0 ms' has the same gap; the 0 belongs to 'no recoverable time', not to the cost of the read",
+    "docs/CYCLE_RUNBOOK.md §7.383 - 'per-layer-step index calls all go to gather, _cache_view hits 0/2100' is wrong as a hit rate: _cache_view is not on b8's call graph at all (attention.py:302 is inside `if batch == 1`)",
+    "mini_vllm/layers/attention.py:302 - the call site, reachable only for a single-sequence batch",
+    "mini_vllm/layers/attention.py:196 - the precondition (one ascending run from ids[0]); -1 padding, prefix-cache reuse and fragmentation return None",
+    "mini_vllm/layers/attention.py:305-307 - the documented fallback to _gather_cached, which is what makes the 0 ms conditional rather than structural",
+    "mini_vllm/engine/model_runner.py:412-415 - the comment says b1 reads the paged cache zero-copy, which is true at gate config and omits the condition; deferred deliberately (see deferred_findings), because editing a TIMED file for a comment would force a gate on a no-op",
+    "tests/test_gate_registry.py (MEASURED_UNSTABLE) - the list of measured G4=false run ids was one row behind the audited registry: 225740's row is structural_g4=false with metrics=measured (perf_index 0.9952, three ttft CV guards), so `test_recorded_false_entries_are_real_measured_failures` failed at the base commit 26b72cbe before this cycle changed anything; the publish ordering above is why it was invisible to 225740 itself"
+  ],
+  "correctness_evidence": {
+    "bite": "Read-only probe that counts calls, non-None returns, None returns and gathers SEPARATELY per case, so the disputed number cannot be produced again: b1 140/140 hits, view_none 0, gather 0 (28 layers x 5 steps, gate config, kvcache_block_size=32; the same 140/140 with kvcache_block_size=16), tiny geometry 14/14, b8 calls 0 hits 0 gather 0. Script: /data/home/lucasbai/dsh_output/000158/lane-g/probe_cache_view.py (re-run without repo writes; PYTHONDONTWRITEBYTECODE=1). Before the re-probe, the only number on record was '0/2100', which no counter in this repo produces: 2100 = 28 x 75 is a layer-step count.",
+    "before_after": "docs/CLOSED_DOORS.md gains a 'counting-caliber registration' section (call site is unique; the hit precondition; the four archived gate-config readings and this cycle's 140/140; the 052002 prefix-cache contrast; ~1.5 ms/step when it misses) and rows #1/#8 are annotated in place as gate-caliber readings; the runbook gains a retraction pointer at the end of §7.383 plus §7.384. No number in either row's ceiling column changes.",
+    "positive_control": "052002 is the control that proves the counter can move: same function, same engine, same three sequential decode_b1 requests, prefix caching off 1260/1260 vs on 420/1260 (first request all hit, requests 2-3 all miss on table [0,1,2,5,6]). So 140/140 is not a counter that always says hit; it is what the gate configuration produces.",
+    "red_first": "Not applicable, and stated as such: this round ships a pin, not a defect fix. tests/test_decode_determinism.py passes on the base code by construction (the base tree and this tree are byte-identical below docs/), which is what a pin is supposed to do - `1 passed in 0.66s`. Its value is that repeated greedy decode is invisible to both existing oracles: the 12x16 golden only sees sub-argmax drift, and the gate compares two different trees.",
+    "regression_matrix": [
+      "two fresh engines, same prompt, greedy 16 tokens -> identical token_ids (the existing sampling-determinism test only covers temperature 0.9 with a seed)",
+      "two runs on the SAME engine -> identical token_ids (this is the block-reuse path where a fragmented block table would show up first)",
+      "the docs change cannot affect any code path: git diff --stat 26b72cbe -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py is empty",
+      "rows #1/#8 keep their ceilings and evidence columns; only the scope of the b1 clause is annotated, so no door is reopened and no ceiling is retuned"
+    ],
+    "registry_pin": "`test_recorded_false_entries_are_real_measured_failures` is green on this tree and was red on the base commit 26b72cbe for a reason unrelated to this cycle's change: 225740 landed a measured G4=false row and was never appended to MEASURED_UNSTABLE, because prelease_publish.py regenerates the registry after the suite. The pin is the whole fix - one run id plus a comment naming the measured reason (0.9952, three ttft CV guards at 0.089/0.083/0.082, rounds 1.000/1.031/0.981/0.971). It changes no assertion's logic and no timed byte."
+  },
+  "test_suite": {
+    "passed": 4947,
+    "failed": 0,
+    "baseline": 4946,
+    "raw": "4947 passed, 1 xfailed, 1 warning in 1248.70s (0:20:48)",
+    "artifact": "benchmarks/results/gates/000158/pytest.json",
+    "note": "Authoritative pass 2 on the code-only tree 2419abc4 (HEAD be4e2d65), clean worktree, EXIT=0: 4947 passed + 1 xfailed. Baseline 4946 is that count minus the single test this cycle adds (tests/test_decode_determinism.py collects 1); tests/test_gate_registry.py changes no assertion, it appends one measured run id to a literal. Pass 1 (9 failed) is kept in pytest.json:history and stays red on purpose - it ran with this gate directory already inside the tree but without its pytest.json, so the evidence audit saw a no_gate.json citing a missing artifact, and the 225740 registry pin was still unfixed. That pin was already red on the base commit 26b72cbe, so the cycle did not cause it; it is fixed here because a cycle cannot publish on a red suite."
+  },
+  "proposals": [
+    {
+      "id": "p-000158-lane-a",
+      "lane": "b1 step budget",
+      "verdict": "close",
+      "ceiling": 1.022
+    },
+    {
+      "id": "p-000158-lane-b",
+      "lane": "b1 GEMV bandwidth",
+      "verdict": "close",
+      "ceiling": 1.036
+    },
+    {
+      "id": "p-000158-lane-c",
+      "lane": "b8 linear panels",
+      "verdict": "close",
+      "ceiling": 1.0228
+    },
+    {
+      "id": "p-000158-lane-d",
+      "lane": "KV / mirror",
+      "verdict": "close",
+      "ceiling": 1.0292
+    },
+    {
+      "id": "p-000158-lane-e",
+      "lane": "dispatch / copies",
+      "verdict": "close",
+      "ceiling": 1.003
+    },
+    {
+      "id": "p-000158-lane-f",
+      "lane": "instrument (MDE / power)",
+      "verdict": "close",
+      "ceiling": 1.0
+    },
+    {
+      "id": "p-000158-lane-g",
+      "lane": "docs premise",
+      "verdict": "approved",
+      "ceiling": 1.0
+    },
+    {
+      "id": "p-000158-lane-h",
+      "lane": "read-only evidence audit",
+      "verdict": "close",
+      "ceiling": 1.0
+    }
+  ],
+  "deferred_findings": [
+    "model_runner.py:412-415's comment states something true that omits the condition ('one ascending block run, no prefix cache'). It is deliberately NOT edited this round: mini_vllm/ is TIMED and a docs-only edit inside it would force a gate on a no-op (225740 precedent). It rides along with the next approved mini_vllm diff.",
+    "Lane C's lever (body panels 8->64 behind a rows==8 guard, maxdiff 0.0 at rows=8 for panels 8/16/32/64) is bit-exact and real, but it is 1.0228 and lives inside the A/A null band; it must not be proposed as a pass candidate without a new paired measurement, and the rows==8 guard must stay or b1 falls into 64 panels (CLOSED_DOORS #6).",
+    "Lane F's MDE/power recomputation (MDE50 1.0292, P(pass|1.03)=0.42, P(pass|>=1.056)=0.61 capped by the CV veto) changes the acceptance instrument, not a kernel: that is an evaluation-caliber change and needs its own proposal plus a human decision, so this round only records it.",
+    "Methodological trap worth carrying: warm microbenchmarks of these 8-25 MB weights report 219-282 GB/s because they fit the 64 MB L3, 4-5x above the DRAM wall. Only a >1 GB cold pool with aggregate pass timing is meaningful; per-call medians were +-35% noise.",
+    "Lane E's dispatch floor is real (~1.015 per step, 4.28%) but unreachable without compile or fusion (CLOSED_DOORS #10 puts torch.compile at 1.006-1.009), so it stays closed."
+  ],
+  "main_touched": false
+}

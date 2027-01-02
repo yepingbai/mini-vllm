@@ -1,0 +1,46 @@
+{
+ "cycle": "052002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-052002-agent1",
+ "base_sha": "60fa958",
+ "approved_proposal": "prefill-sched",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.06,
+ "b8_basis": "unchanged; not re-measured (045010 reproduced 78.78/79.06 on the gate's own decode_b8 case)。本轮无候选代码，未跑门禁。",
+ "one_variable": "none built。规则 7 超时：施工+全量 pytest 无法在 T+6min（05:26:02）前完成。",
+ "changed_files": [
+  "benchmarks/results/gates/052002/no_gate.json",
+  "benchmarks/results/gates/052002/view_order.json",
+  "benchmarks/results/gates/052002/view_order.py",
+  "benchmarks/results/gates/052002/pytest.json",
+  "benchmarks/ledger/052002.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 46.78s",
+  "artifact": "benchmarks/results/gates/052002/pytest.json",
+  "note": "Full suite on the branch tree, which is 60fa958 with no edit; equals the base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat 60fa958 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: benchmarks/results/gates/052002/ contains no comparison*.json and no run_gate process ran this cycle",
+  "the engine was driven from a probe script with bench_gate's own config; mini_vllm was imported, never edited"
+ ],
+ "reason": "051007 把 b1 那 ~14.7 MB/step 的 gather 归给“前缀缓存下的块表碎片化”。本轮把粒度从“1260/1260 失败”下到具体块号：同一引擎连跑 3 个相同 b1 请求时，第 1 个请求全成功（表 [0,1,2,3,4] 单段游程），第 2、3 个请求全失败，失败时的表是 [0,1,2,5,6] —— 缓存命中的前缀块仍在低位，新块却从 FIFO 空闲队列尾部拿到 5、6，中间的 3、4 被排在队尾之后，于是表成了“两段上升游程 + 一个缺口”，单段断言必然失败；不带 prefix cache 的对照臂 1260/1260 全成功、每次都是 [0,1,2,3,4]。所以可修的不是 attention 里的视图代码，而是块发放顺序：空闲块最小块号优先发出即可让第 2 个请求拿到 3、4、恢复单段游程，而块本身完全等价，是纯顺序变化。该施工本轮没有落地——规则 7 要求 T+6min 前完成 commit，而改动（deque -> min-first，涉及 popleft/append/remove 与 4 处 len(free_block_ids)）加全量 pytest 无法在 05:26:02 前收敛，于是按 timeout 记录、释放锁、不施工、不跑门禁、不合并。main 未触碰。",
+ "correctness_evidence": {
+  "bite": "051007 的结论被自己的计数方式掩盖了一半：它只报了 1260/1260 全失败，没有区分请求序号。按请求拆开后失败从第 2 个请求才开始，且失败表的块号 [0,1,2,5,6] 直接指向 allocator 的发放顺序，而不是“碎片化不可救”。",
+  "before_after": "before: '前缀缓存会让块表碎片化，零拷贝视图原则上不可用，需要引用计数论证。' after: '失败只发生在被复用的请求上，且是空闲队列 FIFO 造成的可避免缺口；最小块号优先即可让表回到单段游程，不需要引用计数论证。'",
+  "positive_control": "不带 prefix cache 的臂是阳性对照：同引擎、同 prompt、同线程、同块池，1260/1260 视图成功且每次表都是 [0,1,2,3,4]，说明失败不是探针包装造成的。第 1 个请求在两个臂里都成功，进一步把变量锁在“块被释放后如何重新发放”上。",
+  "regression_matrix": [
+   "无运行时代码改动，无可回归对象：1295 passed，等于基线",
+   "该发现把 carry 项 (8) 从“需要正确性论证”降级为“一次发放顺序改动 + 一条计数器断言”"
+  ]
+ },
+ "carry_queue_note": "(1) 重标定 1.03 / 0.98 floor / 零权重 CV 否决 —— human-blocking；(2) MEASURED_UNSTABLE 由 reg.build_registry() 派生；(3) 记录 fix(scope) 落地路径；(4) linear panel 行 9-16；(5) MKL_NUM_THREADS 已划掉；(6) 文档修正；(7) ~172 个未合并分支。Build queue 首位变为 (8) block_manager 最小块号优先（本轮已批准、未施工，证据 benchmarks/results/gates/052002/view_order.json），(9) b1 残余 ~6.3 ms 构造开销仍未解释。已关闭：mirror 抑制（代码里已有）、engine bookkeeping、decode 线程加宽、KV 块池容量。",
+ "outcome_detail": "rejected: 只读轮，timeout（规则 7），无门禁消耗、无代码改动，分支保留，main 未触碰"
+}

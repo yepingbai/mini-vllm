@@ -1,0 +1,139 @@
+{
+ "id": "122917-c2",
+ "lane": 2,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The c7 leak (a Sequence retired through AsyncEngine._finish/_fail without abort_request) is a PERMANENT CAPACITY LOSS, not a dangling block: the leaked Sequence's blocks are never re-issued to a new request, so there is no stale-hash/Torn-KV data corruption to fix. BlockManager only ever hands out block ids by popleft from free_block_ids (block_manager.py:114-115), a block leaves that deque only in allocate/_allocate_block (block_manager.py:175, :179) and returns to it only via _deallocate_block (block_manager.py:138), which deallocate reaches only when ref_count hits 0 (block_manager.py:182-189). A leaked Sequence keeps ref_count>=1 in used_block_ids forever, so it is never popped, never reset (block.reset() at :119 is unreachable for it), and _allocate_block's assert block.ref_count == 0 (:117) can never fire on it. Its hash entry stays pointed at a LIVE, still-referenced block, and can_allocate/allocate share a cached block only when token_ids match exactly (:154, :169-177) and only read it, so prefix hits on the leaked prefix stay byte-correct. Consequence: the pool is short by len(seq.block_table) blocks for the life of the process, nothing more.",
+ "single_variable": "The free/used partition of BlockManager after a terminal (non-abort) retire path -- i.e. whether a block that is never deallocated can re-enter free_block_ids or be rewritten while a live hash entry or a block_table still references it.",
+ "files": [
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/config.py",
+  "tests/test_async_engine.py",
+  "tests/test_generate_step_failure_rollback.py",
+  "tests/test_engine_admission_after_exit.py",
+  "tests/test_block_manager.py"
+ ],
+ "expected_effect": "No code change proposed. What the KV-side analysis buys the loop: (a) c7 must be scoped as an accounting/observability fix (stats()'s num_free_kvcache_blocks and scheduler.running after a non-abort retire), NOT as a memory-safety fix -- a reviewer who expects 'stale block reuse' will not find it and must not accept a fix justified by corruption; (b) the fix's red test should assert restoration of the pool, not content equality of any reused block, because no reused-block path exists; (c) the mirror side needs no work: a leaked, never-aborted sequence's rows are reclaimed by LRU eviction on the next step (_take_mirror_row, model_runner.py:386-402) and every re-read is guarded by _can_rebuild_mirror_row (model_runner.py:414-439) before the rebuild pass writes (model_runner.py:528-560).",
+ "risk": "Risk of the NO-PROPOSAL is only that a reader over-reads 'benign': the loss is permanent and unbounded in count (every leaked request costs ceil(prompt_tokens/block_size) blocks), and it makes stats() lie for the life of the process. But it is unreachable as a *reuse* bug because the only two sites that leak (_fail at async_engine.py:144-153 and _finish at async_engine.py:400-425, both reached from the worker's finally via _fail_pending/_abort_all at async_engine.py:307-315) run on a path that immediately calls LLMEngine.exit() (deletes model_runner, sets _exited), after which every admission and step is refused -- tests/test_engine_admission_after_exit.py pins that. A dead engine cannot re-allocate the lost blocks.",
+ "test_plan": "Read-only; nothing added. Coverage audit performed by grep, no test executed in this lane (time box + no-run rule). ALREADY COVERED: pool fully restored after client disconnect/abort (tests/test_async_engine.py:400-403, :456-458, :537-540, :687-691), after a failed step inside generate() (tests/test_generate_step_failure_rollback.py:64-68), after a refused admission on a dead engine (tests/test_engine_admission_after_exit.py:84-91), abort leaves running==0 (tests/test_llm_engine_admission.py:88), shared-block ref_count semantics (tests/test_block_manager.py:159-190), append-needs-block refusal (:146-151), can_allocate refusal leaving the pool untouched (:192+). NOT COVERED (and left to the scheduler/c7 lane, not to a KV line): (1) no test asserts num_free_kvcache_blocks == num_kvcache_blocks after AsyncEngine.shutdown() or after a fatal, i.e. after the _abort_all/_fail_pending path; (2) no test asserts scheduler.running == [] there; (3) no test asserts that a never-aborted sequence's block is absent from free_block_ids -- deliberately so: it is a tautology given block_manager.py:114-115. If c7 lands, its red test should be exactly (1)+(2).",
+ "ceiling_estimate": "Zero performance ceiling moved (no kernel, no allocator, no hot path touched). Upper bound on a KV-side fix here would be one extra stats assertion; the correctness value sits entirely in c7's abort wiring.",
+ "measurements": "All numbers are code-derived (no test run in this lane). Per-leak magnitude: ceil(prompt_tokens/block_size) blocks, not one -- the c7 repro '62 free of 64, running=1, waiting=0' is 2 blocks for a 64-token prompt at block_size=32, matching allocate() charging the whole block_table. Gate config arithmetic: 256 blocks x 32 tokens = 8192 KV token slots; exhausting it would need ~256 leaked blocks, i.e. 16 leaked 512-token requests. NOT REACHABLE: after a leak the engine is terminal (LLMEngine.exit deletes model_runner, _exited=True), so the first failure a caller sees is not block exhaustion but the idle/lifetime guards -- RuntimeError 'generate() requires an idle engine ... still holds N request(s) admitted elsewhere' (llm_engine.py:~200-205) for the sync API, and 'engine has been shut down' / the fatal error for the async one. The pool-exhaustion error that would follow if the engine were reusable is the scheduler's RuntimeError 'KV cache is too small to run a single sequence' (scheduler.py:196-206); there is no 'No free blocks' string anywhere in the tree (grep: 0 hits), and the pre-flight equivalent is config.py:102 ValueError on num_kvcache_blocks < min_blocks. Mirror side: rows are keyed by seq_id (model_runner.py:110-113) and reclaimed by is_finished (_release_finished_mirror_rows, :405-412) or by LRU eviction of absent sequences (:386-402), with the rebuild gated by _can_rebuild_mirror_row (:414-439). A leaked-but-not-finished seq therefore cannot leave a mirror row that is later read as another seq's KV: the row is evicted, filled[] reset to 0, and the next read triggers a rebuild or a gather fallback.",
+ "evidence": [
+  {
+   "file": "mini_vllm/engine/block_manager.py",
+   "line": "114-121",
+   "fact": "_allocate_block popleft's from free_block_ids only and asserts ref_count == 0 before reset(); a leaked block is not in that deque, so it can never be selected or reset."
+  },
+  {
+   "file": "mini_vllm/engine/block_manager.py",
+   "line": "163-180",
+   "fact": "allocate() removes a cached block from free_block_ids (:175) or takes a fresh one (:179); every block in a seq's block_table is thereby off the free list."
+  },
+  {
+   "file": "mini_vllm/engine/block_manager.py",
+   "line": "182-189",
+   "fact": "deallocate() decrements ref_count and only on 0 calls _deallocate_block; a never-aborted Sequence never runs this, so its ref_count stays >= 1 in used_block_ids."
+  },
+  {
+   "file": "mini_vllm/engine/block_manager.py",
+   "line": "123-138",
+   "fact": "_deallocate_block is the only path that append's a block back to free_block_ids (:138) -- the single gate for re-issue."
+  },
+  {
+   "file": "mini_vllm/engine/block_manager.py",
+   "line": "141-161",
+   "fact": "can_allocate discounts a cached block only when token_ids match exactly (:154) and the owner is still used (:157); sharing is therefore content-safe and never turns a leaked block into a fresh allocation."
+  },
+  {
+   "file": "mini_vllm/engine/block_manager.py",
+   "line": "217-231",
+   "fact": "hash_blocks registers only blocks fully covered by cached tokens (start..end on block boundaries), so a leaked mid-decode last block is never published as a shareable prefix."
+  },
+  {
+   "file": "mini_vllm/engine/scheduler.py",
+   "line": "79-88",
+   "fact": "abort() removes from waiting/running and calls block_manager.deallocate when block_table is non-empty -- the release c7 skips."
+  },
+  {
+   "file": "mini_vllm/engine/scheduler.py",
+   "line": "276-299",
+   "fact": "postprocess() is the normal finish path; it deallocates. Nothing else retires blocks."
+  },
+  {
+   "file": "mini_vllm/engine/async_engine.py",
+   "line": "400-425",
+   "fact": "_finish() finalizes the detokenizer, bills totals and pops the request/seq maps, but never calls self.engine.abort_request(seq.seq_id) -- the c7 defect (NOT in llm_engine.py as filed)."
+  },
+  {
+   "file": "mini_vllm/engine/async_engine.py",
+   "line": "144-153",
+   "fact": "_fail() likewise pops bookkeeping without abort_request; compare _fail_with at :156-169 which does abort (that is why per-request errors are already covered)."
+  },
+  {
+   "file": "mini_vllm/engine/async_engine.py",
+   "line": "307-315",
+   "fact": "The worker's finally runs _fail_pending() + _abort_all('abort') and then self._engine.exit(): the leak site and the engine's terminal boundary are adjacent, which is why the lost blocks are never re-issued."
+  },
+  {
+   "file": "mini_vllm/engine/llm_engine.py",
+   "line": "200-205",
+   "fact": "generate() refuses a non-idle scheduler with 'requires an idle engine ... still holds N request(s)'; with the leaked seq still in scheduler.running this is the first observable symptom, not block exhaustion."
+  },
+  {
+   "file": "mini_vllm/engine/scheduler.py",
+   "line": "196-206",
+   "fact": "The only pool-exhaustion error is RuntimeError 'KV cache is too small to run a single sequence' (raised when nothing is schedulable and waiting is non-empty); no 'No free blocks' text exists in the tree."
+  },
+  {
+   "file": "mini_vllm/config.py",
+   "line": "93-107",
+   "fact": "num_kvcache_blocks is pre-validated against ceil(max_model_len/block_size), so a pool that cannot hold one sequence fails at construction, not at generate()."
+  },
+  {
+   "file": "mini_vllm/engine/model_runner.py",
+   "line": "405-412",
+   "fact": "_release_finished_mirror_rows keys on seq.is_finished: a leaked (never aborted, status never FINISHED) seq keeps its row until eviction, but the row is never trusted without a rebuild."
+  },
+  {
+   "file": "mini_vllm/engine/model_runner.py",
+   "line": "386-402",
+   "fact": "_take_mirror_row evicts the LRU row whose seq_id is not in the current batch and resets row_seq/filled -- the reclaim path that makes the mirror leak-free without abort."
+  },
+  {
+   "file": "mini_vllm/engine/model_runner.py",
+   "line": "414-439",
+   "fact": "_can_rebuild_mirror_row refuses any table shape the gather would raise on, so a rebuild cannot leave foreign KV in a row."
+  },
+  {
+   "file": "mini_vllm/engine/model_runner.py",
+   "line": "505-570",
+   "fact": "plan_kv_mirror decides every row before writing any (pending list), then rebuilds/commits filled[] and _mirror_plan together -- the atomicity that keeps mirror and kv_cache consistent even after an abort."
+  },
+  {
+   "file": "tests/test_async_engine.py",
+   "line": "400-403",
+   "fact": "Already pins pool restoration after client disconnect: num_free_kvcache_blocks == num_kvcache_blocks."
+  },
+  {
+   "file": "tests/test_generate_step_failure_rollback.py",
+   "line": "64-68",
+   "fact": "Already pins that a failed generate() step leaves running == [] and a full pool."
+  },
+  {
+   "file": "tests/test_engine_admission_after_exit.py",
+   "line": "84-91",
+   "fact": "Already pins that a dead engine charges no blocks and stays idle -- the lifetime boundary that makes c7's leak unreusable."
+  },
+  {
+   "file": "tests/test_block_manager.py",
+   "line": "159-190",
+   "fact": "Shared-block ref_count semantics are pinned (survives one deallocate, returns to the free list on the last one) -- the invariant a dangling-reuse bug would violate, and it holds."
+  }
+ ],
+ "patch_sketch": "",
+ "red_first": "N/A for this lane (NO-PROPOSAL; nothing to make fail). The red test c7 needs is in the scheduler/async lane: after AsyncEngine.shutdown() (and after a fatal), assert stats()['num_free_kvcache_blocks'] == stats()['num_kvcache_blocks'] and engine.engine.scheduler.running == [] -- currently 62-of-64 with running=1. A KV-side test asserting 'a leaked block is never re-issued' would be green today by construction (block_manager.py:114-115) and is therefore not worth writing.",
+ "transcribed": false
+}

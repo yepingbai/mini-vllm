@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "044520-p1",
+  "landed": {
+   "commit": "130d3982c33aec7d5846d1db00f43932c66d525d",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_published_object_name_is_full.py"
+   ]
+  },
+  "title": "每份套件记录的 published 块说它跑在哪个提交、哪棵树上的两个名字都是完整的 40 位对象名"
+ },
+ "approved_proposal": "044520-p1",
+ "base_sha": "d4828e1450edb0b7e0858dee243900fc5d351e29",
+ "branch": "bench-dev-improved-044520-agent1",
+ "cycle": "044520",
+ "decided_at": "2026-12-29T05:04:11+08:00",
+ "filed": [
+  "044520-p1",
+  "044520-p2",
+  "044520-p3",
+  "044520-p4",
+  "044520-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "044520-p2",
+   "reason": "648 份 0 破，但 _pytest_suite_size_is_the_counts_it_reports_unbound 已经在读着“套件规模就是记录自己报的那个计数”"
+  },
+  {
+   "id": "044520-p3",
+   "reason": "565 份里 42 份的 command 不含自己的 run id（早期措辞不同），要一张 40+ 行的在案表才立得住"
+  },
+  {
+   "id": "044520-p4",
+   "reason": "14377 条里 53 条找不到（目录条目、早年的 dashboard.html、后来移动的模块），要一张 20+ 行的在案表才立得住"
+  },
+  {
+   "id": "044520-p5",
+   "reason": "797 条里 197 条找不到（早期提案写计划路径、模块名或目录），口径前后变过，要一张很大的在案表"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

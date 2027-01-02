@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 7,
+ "role": "correctness-tests",
+ "proposal_id": "083307-r7",
+ "verdict": "PROPOSED",
+ "tl_decision": "approved",
+ "hypothesis": "A ledger row can publish a perf_index from a draw whose baseline.sha and candidate.sha are the same tree, and nothing in the archive's machine fields says so.",
+ "evidence": "Measured on this base, not assumed: 1334 ledger rows; 104 name two full 40-hex shas (the rest are no_gate rows with no draw at all); 29 name an equal pair; 3 of those are excluded as declared dirty (114004, 200739, 231304); 12 of the remaining 26 publish a non-null perf_index -- 022341 0.994969, 023149 0.989106, 035008 0.986246, 105009 1.029021, 110003 0.990224, 111224 1.031644, 113627 1.001679, 122003 1.003711, 122008 0.995342, 123009 1.004324, 125002 1.012379, 130001 0.988760. 111224 is above the 1.03 bar and was rejected only by the per-cell CV rule; 125002 and 130001 do not say anywhere in their prose that the two sides were the same tree. A83 reads only the aa_calibration block and no row; A13/A162/A163/A165 each compare a row's sha against something that is not the row's other sha. None of the 12 is accepted, so no frozen version rests on a null draw.",
+ "perf_index_upper_bound": 0,
+ "why": "Approved: the population is real, measured and machine-visible after the fix, the file is off the timed path (scripts/check_evidence.py is not a GATE_TIMED_ROOTS member), the change is one function plus its counter wiring, red-first by construction (the arm does not exist on base: 6 failed, 6 passed after), five behavioural mutants each killed by a different test, and no archived verdict changes -- the arm is WARN-only because the rows are immutable and a null draw can be described but not undone by editing one.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_null_draw.py"
+ ],
+ "title": "A326 must name a row that publishes a ratio from two identical trees",
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_null_draw.py",
+  "README.md"
+ ],
+ "expected_effect": "no perf_index; 12 new advisory findings, 0 verdict changes.",
+ "accuracy_risk": "none; no engine, kernel, scheduler, sampler or golden byte moves.",
+ "risk": "a future row that deliberately publishes a same-tree draw will be named, which is the point; the census test pins the population so the arm cannot silently change what it counts.",
+ "test_plan": "six tests (equal pair named, different pair clean, dirty excused, no-ratio not enrolled, short/missing shas not classified, archive census), five mutants, the whole-suite run and the archive scan.",
+ "rollback": "revert one function, its six wiring points and one test file.",
+ "estimated_minutes": 20,
+ "depends_on": [],
+ "conflicts_with": [
+  "083307-r6"
+ ]
+}

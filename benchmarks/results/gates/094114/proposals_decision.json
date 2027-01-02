@@ -1,0 +1,32 @@
+{
+ "run_id": "094114",
+ "tl": "lead",
+ "approved": {
+  "id": "registry-entry-reading-094114",
+  "landed": {
+   "commit": "1e144bec",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_registry_reading.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "registry-reading-status-word",
+   "why": "status is a builder classification (measured_clean / unmeasured / ...) computed by the registry's own pass; re-deriving which rows deserve a name would invent a second rule over the first, and the by_status cross already counts the words the file itself uses"
+  },
+  {
+   "id": "registry-reading-evidence-cell",
+   "why": "the cell is a rendered display string (an em dash for most rows, a relative link for some), so its shape is a presentation choice; the artifact-exists rule is already read by the record arm"
+  },
+  {
+   "id": "registry-reading-structural-g4",
+   "why": "structural_g4 is the builder's structural probe of the gate clause, not a field the ledger row stores; the registry's invariant block already binds what that probe concluded"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

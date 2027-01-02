@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-114327-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-28T12:05:52+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/114327/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "proposals_record 必须解成本轮 gates/<run_id>/proposals.json、文件要在、卷里的 run_id 要与行相同（21 份 0 破）；同轮否掉 metrics 非空 ⇔ perf_index 非空（1931 行 1246 破）、gate_duration_s 是正数（1895 行 1802 行非正，多为 null）、baseline.sha != candidate.sha（107 行 30 行相同，A/A 轮）；tl_record 那根指针在盘上 21/21 对得上但 .orchestrator/ 被 gitignore，不可当判据；本轮为只读工具轮，计时路径未动，未跑门禁；",
+ "perf_index": null,
+ "proposal_id": "114327-p4",
+ "proposals_record": "benchmarks/results/gates/114327/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a ledger row's proposals_record is its own round's filing, 21 filings, 0 breaks) plus 15 tests, green at 11:43:38 and committed at 11:43:41 inside the T+6 box; the timed path is untouched, so no gate was run and no perf claim is made",
+ "rounds": null,
+ "run_id": "114327",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:114327-p4",
+ "tl_signoff": "REJECTED"
+}

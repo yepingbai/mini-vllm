@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "062005",
+  "created_at": "2026-12-19T06:31:30+0800",
+  "branch": "bench-dev-improved-062005-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "NONE (timeout: nothing built, no gate)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "decision": "timeout",
+  "reason": "cycle timeout: eight-lane read-only phase overran the T+6min construction timebox; four concurrent measuring lanes drove loadavg to 20-34 so the in-situ numbers arrived late and mostly inadmissible; at T+6 no buildable candidate existed, construction was stopped rather than started, and no gate was spent",
+  "notes": "one positive finding filed (062005-a2: lm_head under-panelled at rows==1, 3.4 ms = 5.9% of b1, bit-exact, ceiling index 1.0202, must stay rows-conditional); the previously filed 'last lawful lever' (b1 KV-gather index_select) is dead because 622c4159 already banked it as the zero-copy _cache_view; ERRATUM surfaced this round (runbook 7.522.8): `pytest -q` collects 5367 tests in 530 files on this HEAD, not 466, and a solo full run does not finish inside 420 s, so 055236's '13x slower' G1 reason was judged against an unreproducible baseline and the G1 suite budget ceiling is 1250 s rather than 46 s",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/062005/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

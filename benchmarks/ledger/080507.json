@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "080507",
+  "created_at": "2026-12-17T08:07:33+0800",
+  "branch": "bench-dev-improved-080507-agent1",
+  "proposal_id": "080507-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:080507-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: the approved variable is test-only (one assertion target in tests/test_kv_mirror_plan_atomic.py), so perf_index stays 1.0 by assumption; the round buys precision: the mirror suite's only reserve-then-commit test stops passing on a wipe-to-virgin rollback, 8 -> 10 cases, +144/-9 lines, 10 passed, 29 passed across the six-file family",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/080507/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

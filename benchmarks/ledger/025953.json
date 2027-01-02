@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-025953-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T03:01:04+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/025953/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：02:59:52 取锁，03:00:50 提交 `b1e4c37b6`，按 `--mine --unread` 指出的 `proposals_decision.json` 的 `filed_clocks.laneN` 加第 588 条臂 `_a_lane_filing_after_the_decision_is_declared_unbound`（某路钟点晚于 decided_at 钟点时，late_filed 必须点名这一路；实测 304 个可比的 lane 钟点、1 路晚于决定且已声明、未声明 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（587→588 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 623 文件 9689 用例（上一轮 622/9671 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "025953-p1",
+ "proposals_record": "benchmarks/results/gates/025953/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined further families with probe_relation.py --mine --unread (comparison.json 160 leaf columns with none unread above 20 records, accuracy.json 38 with none, no provenance.json corpus) and proposals_decision.json still held filed_clocks.lane1..7 at 38 records each, nothing reading them. filed_clocks stamps the moment each lane handed in its proposal and decided_at the moment the TL decided; the arms that read this file bind the approved proposal to the receipts, the rejected list to the filed one and the clocks to their shape, never a lane clock to the decision clock, so a record can show a worker filing minutes after the decision it was meant to inform while every reader stays green -- the ordering the whole lane protocol rests on is the one pair nothing reads. The round lands arm 588, _a_lane_filing_after_the_decision_is_declared_unbound, which requires a lane clock later than the decision clock to be named in the record's late_filed (filing late is not the defect, silence is); measured on the archive, 304 lane clocks compare with a decision clock, 1 lane filed after its decision (023757 lane4), the record names it in late_filed, 0 undeclared. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "025953",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base eb1cfd9c6 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:025953-p1",
+ "tl_signoff": "REJECTED"
+}

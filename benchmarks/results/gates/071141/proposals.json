@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-071141-agent1",
+ "cycle": "071141",
+ "filed_at": "2026-12-30T07:23:57+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「清单对集合」的机械扫描挖放置探针（同一份 record 里既有 placement（线程→cpu 的映射）又有 distinct_cpus（清单）），量到 32 个探针同时写了这两个字段、32 个都相符、0 条破；同 record 的 threads_seen 对 placement 条目数也是 32 个全等（0 条破），但那是另一句陈述，没入臂。臂、18 个用例与臂索引 609→610 行都在盒内写完并跑绿，但施工提交 07:23:12 才落下，超 T+6 盒（07:17:41）5 分 31 秒，按时间盒撤掉、什么都没落地",
+   "filed_at": "2026-12-30T07:23:57+08:00",
+   "filed_clock": "07:23:57",
+   "id": "071141-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "盒内量到关系成立、施工也写完了，但提交超盒，按 timeout 记",
+   "rel": "放置探针的 distinct_cpus -> sorted(set(placement.values()))",
+   "title": "线程放置探针的 distinct_cpus 就是 placement 的 cpu 集，按 timeout 记（071141，只读）",
+   "why": "清单列 17 个而 placement 里有第 18 个，读的人会绕开这轮真正用过的那个 cpu。"
+  }
+ ],
+ "run_id": "071141"
+}

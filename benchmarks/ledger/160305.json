@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-160305-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T16:03:05+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/160305/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The governing scheduler prompt re-drew the lock protocol and got it wrong in two places. Step 1 said any `acquired=false` ends the round with no files written -- but `prerelease_stale` is the normal state of this repo (another actor pushes every cycle) and CYCLE_RUNBOOK.md:34-38 says to align and re-run, which is what every cycle here has had to do; taken literally the prompt would abort each round before it began. Step 2 then told the operator to cut the branch by hand with `git checkout -b bench-dev-improved-$(date +%H%M%S)-agent1`, although `cycle_guard.py start` already created `bench-dev-improved-<run_id>-agent1` (:310) and the ledger row, `benchmarks/results/gates/<run_id>/` and `.orchestrator/proposals/<run_id>/` are all named by that run_id -- a hand-made id drifts whenever the stale path forces a second start (new id) or the archive is taken (`-r2`). Step 1 now branches on `reason` like the runbook, step 2 only verifies the branch the guard made, and TEAM_PROTOCOL's lock row now prints the same `cycle skipped: lock_busy` marker as the runbook and charter. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "prompt-lock-steps",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The governing scheduler prompt re-drew the lock protocol and got it wrong in two places. Step 1 said any `acquired=false` ends the round with no files written -- but `prerelease_stale` is the normal state of this repo (another actor pushes every cycle) and CYCLE_RUNBOOK.md:34-38 says to align and re-run, which is what every cycle here has had to do; taken literally the prompt would abort each round before it began. Step 2 then told the operator to cut the branch by hand with `git checkout -b bench-dev-improved-$(date +%H%M%S)-agent1`, although `cycle_guard.py start` already created `bench-dev-improved-<run_id>-agent1` (:310) and the ledger row, `benchmarks/results/gates/<run_id>/` and `.orchestrator/proposals/<run_id>/` are all named by that run_id -- a hand-made id drifts whenever the stale path forces a second start (new id) or the archive is taken (`-r2`). Step 1 now branches on `reason` like the runbook, step 2 only verifies the branch the guard made, and TEAM_PROTOCOL's lock row now prints the same `cycle skipped: lock_busy` marker as the runbook and charter. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "160305",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:prompt-lock-steps",
+ "tl_signoff": "SIGNED:prompt-lock-steps"
+}

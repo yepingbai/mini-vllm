@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "032001",
+  "created_at": "2026-12-05T03:20:56+0800",
+  "branch": "bench-dev-improved-032001-agent1",
+  "proposal_id": "032001-construction-timeout",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:032001-construction-timeout",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "construction timeout: no construction commit inside the T+6 window (acquired 19:20:01; the deadline passed at 19:26 while the candidate survey was still running). Measured and refused, in order: (1) a gate directory's companion-file completeness -- measured, the archive's 517 gate dirs hold 94 distinct file inventories (162 carry no_gate.json + proposals_decision.json + pytest.json, 142 carry only no_gate.json + pytest.json, 45 add accuracy.json), because older cycles legitimately stored subsets, so no single required set binds them; (2) a pytest.json new_tests node id must name a def its file still holds -- already owned by A58; (3) a ledger row's stored rounds must each carry every case the row declares -- already owned by A81; (4) comparison.json's metrics keys and config.cases against the frozen three -- landed as A140 in 023003; (5) versions/vNNN metrics.csv and manifest.json case blocks -- landed as A143/A144 in 030003 and 031107. The one live lane left open is raw.json: 65 gate dirs store a baseline/candidate block whose per-case coverage no arm asserts, deferred rather than refused.",
+  "notes": "construction timeout: five candidate subjects measured this cycle, four already owned and the fifth without a stable universe; the timebox ended before the one live lane (raw.json) could be shaped and built. Archive unchanged at 2376 tests and 355 warnings, 550 rows after this one. Recorded finding for the next lane: raw.json's baseline/candidate blocks (65 gate dirs) are the only unowned set-coverage store the survey found; A58 (new_tests node ids) and A81 (row rounds) already own the two surfaces they look like they leave open.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/032001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

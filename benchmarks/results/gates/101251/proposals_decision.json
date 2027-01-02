@@ -1,0 +1,20 @@
+{
+ "approved": {
+  "cycle": "101251",
+  "id": "101251-detokenize-vocab-bound",
+  "note": "server 契约修复：`/v1/detokenize` 在 decode 前复用 prompt 路径的 `_model_vocab_size`/`_first_invalid_token_id` 做词表边界校验。越界 id（-1、2**32、表/词表间隙 9999）过去是 500 server_error 或 200 静默空串，现在是 400 invalid_request_error，与 /v1/completions 同 id 同状态码。+19 行，单文件，0 删除。",
+  "landed": {
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_detokenize_bounds.py"
+   ]
+  }
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "approved_count": 1,
+ "deferred": 6,
+ "refuted": 0,
+ "recorded": 1,
+ "note_extra": "1 approved + 6 deferred + 0 refuted + 1 recorded = 8 filed（与 proposals.json 的 8 条逐条对账）。**批准理由**：w7 是本轮唯一一个既 ready、又打的是用户可见契约违反的车道——同一个 token id 在 /v1/completions 上拿 400、在 /v1/detokenize 上拿 500（-1/2**32）或 200 空串（9999），而 5xx 的语义是「服务器自己的错」；修法只是复用 completions 路径已有的两个函数，不新增机制，单文件 19 行。**为什么不是别的**：w1（A16/A17 臂号）、w2（钳位告警）、w3（PERF_TREND「8 版」）、w4（A243 见证）、w5（非正 max_num_batched_tokens）、w8（ref 侧 bundle 存在性）六条全部 ready 且验证完整，但都只影响工具/诊断或只影响作者侧输出，排在下一轮；本轮只批准一个变量。**下一轮第一顺位**：w6 审计的 new_defect #1 —— 092332 自己引入的 `record_ledger.py` AttributeError（approved 为 truthy 非 dict 时 `.get('id')` 崩溃；A17 用 isinstance 守卫）。修法：`approved = decision.get('approved') if isinstance(decision.get('approved'), dict) else None` 再取 id，并加一条 `{\"approved\": \"lane-a\"}` 的用例（期望：不触发绑定，正常写行或按既有规则拒绝，绝不抛 AttributeError）。它在 fail-closed 上已经安全（没写出坏行），所以本轮让位给 w7。**w6 的订正**逐条记入 runbook §7.314.F（§7.313 原文不改）；其中 1 条 false 声明（§7.313.E 把 writer 的拒绝集写成 prelease 的超集，实际是真子集）已在 §7.314.F 明确写下正确方向。"
+}

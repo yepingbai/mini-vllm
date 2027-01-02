@@ -1,0 +1,212 @@
+{
+  "lane": "a1aa",
+  "question": "Is an A/A calibration gate (run_gate.py with candidate tree == baseline tree at aac94394) technically refused or meaningless, which flags does it need, what will decide() say at load~1, and what does the artifact record?",
+  "answer": "NOT REFUSED, AND NOT MEANINGLESS AS A CV MEASUREMENT -- but the pass/fail bit it produces is worthless by construction, and the archive already contains this exact experiment. (1) There is no A/A guard anywhere: run_gate.py never compares candidate_sha to baseline_sha (:595-604); the baseline is a detached worktree of the same commit (:604, :671) and `git worktree add --detach` permits the sha that HEAD already has, which is why 5 same-sha gate dirs already exist. (2) Both sides are MEASURED in the same run, in two separate BenchServer processes (:686-690, :711-716, :725-731); the baseline is never a stored constant, so ratios are measured_noise/measured_noise, not exactly 1.0. Empirically the 4 archived A/A draws give perf_index 0.9695 / 1.0074 / 1.0189 / 1.0290 -- none is 1.0. (3) DECISIVE: with default --min-perf-index 1.03 (:117), an identical tree must be 3% faster than itself, so `perf_index={pi:.3f}<1.03` (:421-422) fires on essentially every A/A run. All 4 archived A/A runs with a comparison.json are passed:false, and 4/4 name perf_index<1.03. The recorded null is mean 1.0050, sd 1.8pp, envelope 0.9695-1.0290, and the archive's own finding says a null cycle clears 1.03 only ~8% of the time. So the run's verdict is red ~92-96% of the time regardless of how quiet the box is, and that red says NOTHING about the host -- it is arithmetic. (4) The consistency arm median(values)<=1.0 (:446) is a noise-driven coin flip in A/A, not a 50/50 exactly (observed 1/5 fired) but carrying zero information, since at zero true difference the sign of the median is arbitrary. (5) The 12-cell CV veto (3 cases x 2 sides x 2 metrics, all vs max_cv 0.08 at :373-387) IS the one honest observable, and the archive's single low-load A/A draw (cycle 122003, start loadavg 1.29, rounds 4, reps 1 -- i.e. exactly the proposed run) cleared 11/12 cells and failed the 12th (decode_b1.baseline.ttft_cv=0.085>0.08), while its per-round perf_index still spanned 1.0394/1.0005/0.9747/1.0112 (6.5pp at zero true difference) and prefill CV got WORSE than the loaded median. Its load_note says outright that the 1.5-4.4% CV and the null width are estimator-intrinsic, not host contention, 'so a load-tagged gate cannot buy back the false-accept risk', and that the gate itself drives loadavg to ~9.8 while running -- 'quiet box' only ever describes the minutes before the run. BOTTOM LINE FOR THE LEAD: run it if you want a second low-load CV sample, but read metrics[*][side].primary_tok_s_cv / ttft_cv out of comparison.json, do NOT read passed, do not touch --min-perf-index or --sentinel-cases, and expect red.",
+  "refuses_aa": false,
+  "both_sides_measured": true,
+  "exact_command": "python scripts/run_gate.py --baseline-ref prerelease --candidate-repo /data/home/lucasbai/code/mini-vllm --model /data/home/lucasbai/models/Qwen3-0.6B --out /tmp/a1aa/gate_aa_quiet --reps 1 --rounds 4 --accuracy",
+  "flags": {
+    "required": [
+      "--baseline-ref prerelease (default; resolves to aac94394 == HEAD, verified)",
+      "--candidate-repo /data/home/lucasbai/code/mini-vllm (default is ROOT, :107; must be the clean tree, :598)",
+      "--model /data/home/lucasbai/models/Qwen3-0.6B (required, main() exits if empty, :584-585; env MINI_VLLM_BENCH_MODEL is unset)",
+      "--out <fresh dir outside the repo> (required, :110; a fresh dir avoids overwriting a prior record at :796 and avoids dirtying the tree)",
+      "--rounds 4 (must be >=2 or --no-consistency, else SystemExit at :576-583; 4 gives the documented 2+2 pass split at :549)",
+      "--reps 1 (default, :112; matches archived draw 122003 for like-for-like comparison)",
+      "--accuracy (optional but recommended for a filing-grade artifact; adds ~11.8s median)"
+    ],
+    "forbidden": [
+      "--sentinel-cases (default '' is correct; PASSING CASES WOULD INVALIDATE THE MEASUREMENT: it raises those cases' CV limit from 0.08 to sentinel_max_cv 0.20 at :373 and lowers their ratio floor from 0.98 to sentinel_min_ratio 0.90 at :411, masking the exact 8% veto being calibrated)",
+      "--no-consistency (NOT forbidden by code and it does NOT invalidate the CV numbers -- it only drops the noise-driven consistency arm and records consistency.enabled=false at :653 -- but it makes the artifact a non-default config and is unnecessary: leave it OFF so the artifact mirrors a real gate; interpret reasons instead of the bit)",
+      "--min-perf-index <1.03 (any change is honest-but-non-comparable; lowering it to e.g. 0.95 removes the guaranteed perf_index red and leaves only CV cells (verified by replaying decide() on 122003), but it also makes passed:true an artifact-specific claim, not a gate result)"
+    ]
+  },
+  "accuracy_effect": "--accuracy (:767-792) shells out to benchmarks/check_accuracy.py with --repo candidate_repo (CANDIDATE ONLY -- the baseline worktree is never accuracy-checked), --model, --golden (default benchmarks/golden/golden.json, 12 accuracy_cases), --threads. It builds a fresh LLMEngine (explicit engine_config, enable_prefix_caching False, check_accuracy.py:108-124), runs each of the 12 golden accuracy_cases at temperature 0 with ignore_eos=True for exactly len(expected_token_ids) tokens (:133-142), and compares token-for-token against the frozen expected_token_ids; exact mode requires exact==12/12 AND token_agreement==1.0 AND no invalid token ids (:172). It DOES need a model sha and fails closed on mismatch: golden.model.model_sha256 vs sha256(model.safetensors) (:88-91) and the tokenizer sha (:92-94). It deletes any stale accuracy.json first (:773-776), and only binds the payload when its own returncode is 0 (:787-788). Cost: measured over 131 archived accuracy.json files, duration_s min 10.5s / median 11.8s / max 31.9s; it is a separate process that cold-loads the model, so on top of the gate's own 177.5-248.3s (median 224.1s over 73 archived runs).",
+  "failure_reasons_on_aa": [
+    {
+      "reason": "candidate_worktree_dirty",
+      "predicate": "bool(git(candidate_repo,'status','--porcelain')) -> comparison['failure_reasons'].append(...)",
+      "fires_when": "the candidate tree has any uncommitted/untracked file. Code order FIRST (:735-736, sampled at :598). Clean aac94394 => does not fire. Any --out inside the repo would make the NEXT run fire it."
+    },
+    {
+      "reason": "{case}.{side}.insufficient_samples={samples}<{min_samples}",
+      "predicate": "samples < args.min_samples (:376-380), min_samples default 2 (:123)",
+      "fires_when": "pooled samples per case/side < 2. rounds=4 x reps=1 gives 4 samples/case/side => does not fire. Exempt for sentinel cases."
+    },
+    {
+      "reason": "{case}.{side}.{primary_tok_s_cv|ttft_cv}_missing",
+      "predicate": "cv() returned None (fewer than 2 finite positive samples) and case not exempt (:381-385)",
+      "fires_when": "a side has <2 samples for that metric. With rounds=4/reps=1 => does not fire."
+    },
+    {
+      "reason": "{case}.{side}.{primary_tok_s_cv|ttft_cv}={v:.3f}>{limit}",
+      "predicate": "value > limit, limit = max_cv 0.08 (or sentinel_max_cv 0.20) (:386-387); 12 cells = 3 cases x 2 sides x 2 metrics",
+      "fires_when": "any of the 12 within-run CVs exceeds 8%. THIS IS THE CELL THE CALIBRATION IS ABOUT. Low-load precedent 122003 cleared 11/12 and failed decode_b1.baseline.ttft_cv=0.085; loaded runs fail b8 (gate_aa4: 0.086/0.090)."
+    },
+    {
+      "reason": "primary_metric_missing:{decode_b1|decode_b8}.{side}.decode_tok_s",
+      "predicate": "side_metrics.get('decode_tok_s','absent') is None (:397-402)",
+      "fires_when": "a decode case lost all decode samples and collect() fell back to out_tok_s. Does not fire on a healthy A/A run."
+    },
+    {
+      "reason": "{decode_b1|decode_b8|prefill_512}_regressed:{value:.3f}",
+      "predicate": "ratio < floor, floors decode_b1 0.98 / decode_b8 0.98 / prefill_512 0.95 (:42, :409-413); floor becomes sentinel_min_ratio 0.90 for sentinel cases",
+      "fires_when": "a case ratio dips below its floor. CAN fire on A/A from pure noise: gate_aa read decode_b8=0.9013 on identical code, and the recorded b8 null spans 0.9222-1.0353 (sd 5.0pp)."
+    },
+    {
+      "reason": "missing_metric",
+      "predicate": "any of the three pooled ratios is falsy (:416-424)",
+      "fires_when": "a case produced no usable ratio. Not on a healthy run."
+    },
+    {
+      "reason": "perf_index_not_finite:{perf_index}",
+      "predicate": "not math.isfinite(perf_index) (:419-420)",
+      "fires_when": "non-finite geomean. Not on a healthy run."
+    },
+    {
+      "reason": "perf_index={pi:.3f}<{min_perf_index}",
+      "predicate": "perf_index < args.min_perf_index (:421-422), default 1.03 (:117)",
+      "fires_when": "ALWAYS ON A/A, ~92% of the time. This is the dominant, host-independent red: an identical tree cannot be 3% faster than itself. Null mean 1.0050, sd 1.8pp, envelope max 1.0290 < 1.03 => 4/4 archived A/A runs failed exactly here (0.969/1.019/1.007/1.029)."
+    },
+    {
+      "reason": "consistency_not_enforced:rounds={n}<2",
+      "predicate": "not args.no_consistency and args.rounds < MIN_ROUNDS_FOR_CONSISTENCY (:426-433; also an up-front SystemExit at :576-583)",
+      "fires_when": "--rounds 1 without --no-consistency. Does not fire at --rounds 4."
+    },
+    {
+      "reason": "rounds_incomplete:{len(values)}/{rounds}",
+      "predicate": "len(finite per-round perf_index values) < args.rounds (:442-443)",
+      "fires_when": "a round lost one of its three case ratios. Not on a healthy run."
+    },
+    {
+      "reason": "rounds_not_consistent:{v1,v2,...}",
+      "predicate": "median(values) <= 1.0 (:446-447)",
+      "fires_when": "the median of the per-round perf_index values is at or below 1.0. In A/A this is a NOISE COIN FLIP carrying no information: at zero true difference the median's sign is arbitrary. Observed 1/5 in the archive (gate_aa: 0.960,0.976,0.998), suppressed in gate_aa3/aa4/aa105009/122003 by the persistent +2.2% decode_b1 bias documented in the summary findings."
+    },
+    {
+      "reason": "unusable_sample:{case}.{side}.{field}_{i}={value}",
+      "predicate": "a sample that is None-skipped or not (finite and > 0) in SAMPLE_FIELDS (:324-346, appended at :764)",
+      "fires_when": "a NaN/0/negative throughput or TTFT sample reached raw.json. Not on a healthy run."
+    },
+    {
+      "reason": "accuracy_failed",
+      "predicate": "check_accuracy.py returncode != 0 (:789-790)",
+      "fires_when": "--accuracy ran and any token diverged (exact mode needs 12/12). Candidate-only, so it cannot be an A/A-vs-baseline difference."
+    },
+    {
+      "reason": "accuracy_missing",
+      "predicate": "returncode == 0 but accuracy.json absent (:791-792)",
+      "fires_when": "the checker claimed success without writing its payload."
+    }
+  ],
+  "perf_index_on_aa": "1.0 plus noise, NOT exactly 1.0, and the noise does not cancel. perf_index = cbrt(r_b1 * r_b8 * r_pre) (:416-418) where each ratio is a quotient of two INDEPENDENT measurements taken in the same run from two different processes rooted at two different directories (:686-690, :714-716, :725-731, :451-454). Nothing is stored on one side, so there is no algebraic cancellation; the identical-source-code fact is invisible to the estimator. Measured reality (aa_calibration/summary.json): the 4 frozen A/A draws are 0.9694504 / 1.0290214 / 1.0189320 / 1.0074437 with null mean 1.0050 and sd 1.8pp; per-case nulls are decode_b1 1.0221 sd 0.9pp (a persistent POSITIVE bias), decode_b8 0.9936 sd 5.1pp (the noise source, range 0.9222-1.0353), prefill_512 1.0002 sd 0.4pp (clean). A fresh low-load A/A draw should be expected near 1.00 with a ~+/-1.8pp 1-sigma spread on the index and +/-(1.5-5)% on individual legs.",
+  "artifact_keys": [
+    "schema_version",
+    "kind",
+    "run_id",
+    "created_at",
+    "candidate{repo,sha,branch,dirty}",
+    "baseline{ref,sha,worktree}",
+    "model",
+    "model_sha256",
+    "config{threads,reps,rounds,order,prefix_cache,cases,min_perf_index,min_samples,max_cv,sentinel_min_ratio,sentinel_max_cv,floors,consistency{enforced,enabled,rule,threshold},burn_in,cooldown,golden,accuracy,sentinel_cases}",
+    "rounds[]{round,order,start_order,decode_b8,decode_b1,prefill_512,perf_index}",
+    "accuracy (null, or the nested check_accuracy payload when --accuracy and it passed)",
+    "metrics{case{baseline{out_tok_s,decode_tok_s,primary_tok_s,primary_tok_s_values,primary_tok_s_cv,ttft_p50_ms,ttft_values,ttft_cv,samples},candidate{...},ratio_tok_s|ratio_ttft_base_over_candidate}}",
+    "perf_index",
+    "passed",
+    "failure_reasons[]",
+    "loadavg",
+    "provenance{argv,gate_script_sha256,python_version,torch_version,platform,cpu_count,env_start,env_end}",
+    "duration_s"
+  ],
+  "risks": [
+    {
+      "risk": "A/A is silently A/B if the candidate tree is dirty: the baseline worktree is built from the COMMIT (:671), so uncommitted edits exist only on the candidate side and there is no guard refusing that.",
+      "protected": true,
+      "evidence": "scripts/run_gate.py:598, scripts/run_gate.py:735-736"
+    },
+    {
+      "risk": "Two worktrees are the same bytes but not the same state: baseline is a fresh `git worktree add --detach` into a tempfile.mkdtemp under /tmp (:611, :671), so it is always the COLD side (never previously imported, different filesystem/page-cache/readahead than /data). No code equalises page cache between sides.",
+      "protected": false,
+      "evidence": "scripts/run_gate.py:611-612, scripts/run_gate.py:671"
+    },
+    {
+      "risk": "Second-server bias: whichever engine starts second in a pass is ~2% faster on identical code (page-cache/hugepage/clock order). This is the repo's own A/A finding.",
+      "protected": true,
+      "evidence": "scripts/run_gate.py:529-553 (docstring states the ~2% A/A bias; pass split floors the extra odd round to the candidate-first pass so an odd run errs against the candidate)"
+    },
+    {
+      "risk": "Warm-up asymmetry beyond the pass split: burn-in is only 1 full case pass per server (:692-695) on top of bench_gate.warm(), and both engines are reloaded once per pass, so --rounds 4 means 4 cold loads and only 2 discard passes per side.",
+      "protected": true,
+      "evidence": "scripts/run_gate.py:132-134, scripts/run_gate.py:692-695, benchmarks/bench_gate.py:250-255"
+    },
+    {
+      "risk": "Per-round estimator is INCONSISTENT at --reps 1: each round's ratio is computed from a rolling window raw[tag][case][-2*args.reps:] (:714-715), so round 1 is a SINGLE-sample ratio while rounds 2-4 are 2-sample medians over overlapping windows. The round values are not independent draws and round 1 is the noisiest -- yet in 122003 round 1 alone (1.0394) was the value that would have cleared the 1.03 bar.",
+      "protected": false,
+      "evidence": "scripts/run_gate.py:714-716, benchmarks/results/gates/122003/comparison.json (rounds 1.0394/1.0005/0.9747/1.0112)"
+    },
+    {
+      "risk": "Prefix cache leaking into the measurement.",
+      "protected": true,
+      "evidence": "scripts/run_gate.py:475 (--no-prefix-cache forced on both servers), scripts/run_gate.py:637 (config.prefix_cache: false), benchmarks/check_accuracy.py:122"
+    },
+    {
+      "risk": "Thread pinning: NO CPU affinity is ever set. Only OMP/MKL/torch thread COUNTS are pinned to 8, and both warm engines are resident simultaneously holding memory and thread pools while competing for the same cores; the OS is free to migrate either process mid-run.",
+      "protected": false,
+      "evidence": "scripts/run_gate.py:111, scripts/run_gate.py:472, benchmarks/bench_gate.py:55, benchmarks/bench_gate.py:298, benchmarks/check_accuracy.py:42-43"
+    },
+    {
+      "risk": "Host load is recorded but NEVER gated: there is no loadavg precondition, no wait-for-quiet, and no refusal on a busy box -- _loadavg() is called only to snapshot env_start (:616) and env_end (:738). A loaded A/A run is indistinguishable in kind from a quiet one, which is exactly why the 4/10 vs 34/34 pattern exists.",
+      "protected": false,
+      "evidence": "scripts/run_gate.py:616, scripts/run_gate.py:738, scripts/run_gate.py:80-92"
+    },
+    {
+      "risk": "The gate itself creates the load it is trying to avoid: the archive records that the gate drives loadavg to ~9.8 while running, so 'quiet box' only describes the minutes before the run -- pass 2 always runs under the gate's own noise.",
+      "protected": false,
+      "evidence": "benchmarks/results/gates/aa_calibration/summary.json (post_freeze_same_sha.load_note)"
+    },
+    {
+      "risk": ".orchestrator lock: NO lock, flock, or lease is taken anywhere in the gate. .orchestrator/ exists in the repo but holds only briefs, and neither run_gate.py, bench_gate.py nor check_accuracy.py reference it. The in_flight.json marker (:603) is a declaration, not mutual exclusion -- two gates can run concurrently and only clobber each other's --out.",
+      "protected": false,
+      "evidence": "grep of scripts/run_gate.py, benchmarks/bench_gate.py, benchmarks/check_accuracy.py for orchestrator|flock|lock returns nothing; scripts/run_gate.py:52-61, scripts/run_gate.py:154-181"
+    },
+    {
+      "risk": "Stale versions/ state: there is no versions/ directory at the repo root and the gate never reads one (no reference in any of the three scripts). Its only mutable external state is the --out dir and the /tmp worktree it creates and force-removes.",
+      "protected": true,
+      "evidence": "scripts/run_gate.py:807-822 (finally: clear marker, worktree remove --force, rmdir)"
+    },
+    {
+      "risk": "Stale artifacts in a reused --out: a pre-existing comparison.json makes _mark_in_flight return False and is then silently overwritten at :796; a stale accuracy.json IS actively unlinked (:773-776).",
+      "protected": true,
+      "evidence": "scripts/run_gate.py:171-172, scripts/run_gate.py:773-776, scripts/run_gate.py:796"
+    },
+    {
+      "risk": "The artifact does NOT self-identify as A/A: there is no same_sha key, and candidate.repo/baseline.worktree differ, so a casual reader can mistake a null for an A/B result. Only candidate.sha == baseline.sha reveals it.",
+      "protected": false,
+      "evidence": "scripts/run_gate.py:618-668, scripts/run_gate.py:742-754; verified absent: \"'same_sha' in json.dumps(comparison)\" is False for benchmarks/results/gates/122003/comparison.json"
+    },
+    {
+      "risk": "Filing a new draw into aa_calibration/summary.json: A83 recomputes envelope{} as the max of the runs' own draws and will flag a hand-added run; the file's own maintenance note says append to post_freeze_same_sha.draws[] and recompute n/mean/sample_sd/min/max from draws[] only, and NEVER edit or extend envelope{}.",
+      "protected": true,
+      "evidence": "scripts/check_evidence.py:9139-9144, scripts/check_evidence.py:9178-9181, benchmarks/results/gates/aa_calibration/summary.json (maintenance, post_freeze_same_sha)"
+    },
+    {
+      "risk": "Memory/page-cache contention from two resident 0.6B engines plus the accuracy process on a box with 8 logged-in users.",
+      "protected": false,
+      "evidence": "scripts/run_gate.py:686-690 (both servers warm simultaneously), benchmarks/check_accuracy.py:124 (third engine, separate process)"
+    }
+  ],
+  "filed": false,
+  "confidence": "high",
+  "notes": [
+    "LOUDEST POINT: with default --min-perf-index 1.03 an A/A run is a PREDETERMINED red. All 4 archived A/A runs carrying a comparison.json are passed:false and all 4 name perf_index<1.03 (gate_aa 0.969, gate_aa3 1.019, gate_aa4 1.007, gate_aa105009 1.029). The archive's own finding: 'The 1.03 bar is ~1.4 sd above the null mean, so a null cycle clears 1.03 roughly 8% of the time.' Expect red; do not interpret it as host contention.",
+    "THE EXPERIMENT HAS ALREADY BEEN RUN: benchmarks/results/gates/122003 is a same-sha (e88e3a92) A/A draw with rounds=4, reps=1, min_perf_index=1.03, max_cv=0.08, and start loadavg 1.29 -- i.e. the proposed calibration, at the proposed load. Result: 11/12 CV cells clear, 1 fails (decode_b1.baseline.ttft_cv=0.085>0.08), perf_index 1.0037, and the round series spans 6.5pp. Its load_note concludes the CV and null width are estimator-intrinsic, not host contention, so a quiet box cannot buy back the false-accept risk. A fresh draw adds n=2 at low load; it cannot change that conclusion.",
+    "I replayed the real decide() (via a /tmp copy of the file, never executing the repo script) against 122003's metrics with current defaults: reasons are exactly ['decode_b1.baseline.ttft_cv=0.085>0.08', 'perf_index=1.004<1.03']. With --min-perf-index 0.95 the perf_index red disappears and only the CV cell remains -- confirming that lowering the bar turns the run into a CV-only probe, at the cost of a non-comparable artifact.",
+    "The '12-cell CV veto' decomposes exactly as 3 cases x 2 sides x 2 metrics (primary_tok_s_cv, ttft_cv) all judged against max_cv=0.08 at :373-387. There is no per-case CV limit unless --sentinel-cases is used, which is why passing sentinels would gut the measurement (limit -> 0.20).",
+    "If the lead wants the per-round series to be a proper estimator, use --reps 2: then every round's window (:714-715) holds at least 2 samples, fixing the single-sample round-1 ratio. --reps 1 is recommended only for like-for-like comparison with 122003.",
+    "Cost: gate 177.5-248.3s (median 224.1s) + accuracy 10.5-31.9s (median 11.8s), measured over 73 and 131 archived artifacts respectively. The run is ~4 minutes; the box need only be quiet at the START (env_start), because the gate loads it to ~9.8 itself.",
+    "Deliberately did not run scripts/run_gate.py, made no repo writes, and ran no git write commands; the only file I created is /tmp/a1aa/proposal.json (+ a /tmp analysis copy of the script).",
+    "Suggest the lead ask check_evidence A83's framing when archiving: the summary needs same_sha:true derived from baseline.sha==candidate.sha, and a new draw belongs in post_freeze_same_sha.draws[] with envelope{} untouched."
+  ]
+}

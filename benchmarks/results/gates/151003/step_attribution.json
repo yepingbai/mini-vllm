@@ -1,0 +1,55 @@
+{
+  "run_id": "151003",
+  "profile": "benchmarks/results/gates/135001-r2/step_profile.json",
+  "decode_b8": {
+    "sequences": 8,
+    "prompt_tokens_per_seq": 128,
+    "prefill_rows": 1024,
+    "decode_steps": 15
+  },
+  "call_counts": {
+    "decode_b8": {
+      "aten::mm": 112,
+      "aten::bmm": 1696,
+      "aten::_scaled_dot_product_flash_attention_for_cpu": 644
+    },
+    "prefill_512": {
+      "aten::mm": 112,
+      "aten::bmm": 1,
+      "aten::_scaled_dot_product_flash_attention_for_cpu": 28
+    }
+  },
+  "decomposition": {
+    "mm_calls_per_forward": 112,
+    "bmm_calls_per_step": 113,
+    "forwards_in_window": 1.0,
+    "steps_in_window": 15.0,
+    "steps_from_sdpa": 15.0
+  },
+  "checks": {
+    "mm_calls_are_one_forward": true,
+    "mm_is_prefill_only": true,
+    "bmm_calls_close_with_15_steps": true,
+    "sdpa_calls_close_with_15_steps": true,
+    "prefill_rows_are_1024": true,
+    "mm_share_is_prefill_share": true
+  },
+  "decode_only": {
+    "bmm_ms": 1079.99,
+    "bmm_share_of_window": 0.3058560650686483,
+    "mm_ms_attributed_to_prefill": 1748.48,
+    "mm_ms_predicted_from_prefill_512": 1250.06,
+    "mm_share_attributed_to_prefill": 0.4951742262902714,
+    "mm_ms_predicted_for_64_rows": 78.12875
+  },
+  "step_071007": {
+    "total_ms": 101.335,
+    "body_linear_ms": 54.345,
+    "lm_head_ms": 17.196,
+    "attention_ms": 13.187,
+    "bmm_share": 0.705985098929294,
+    "gemm_plus_attention_share": 0.8361178270094242,
+    "mm_share": 0.0
+  },
+  "verdict": "the decode_b8 profile window is one prefill forward (112 aten::mm = 28*4, the same count prefill_512 shows with bmm=1) plus 15 decode steps (1696 aten::bmm = 1 + 15*113, 644 SDPA = 8*28 + 15*28); decode emits no aten::mm at all, so the 49.5% mm share is prefill and the decode step is bmm-dominated (70.6%) + SDPA (13.0%)"
+}

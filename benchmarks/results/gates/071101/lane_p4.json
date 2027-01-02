@@ -1,0 +1,71 @@
+{
+ "id": "071101-y4",
+ "lane": "y4-evidence",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "A113's unit claim (ffdb12ef) is pointed at the minority citation idiom. The A113_BASIS_PROV lookbehind `(?<![\\w/])` drops every full-path citation `benchmarks/ledger/<id>.json`, but the full-path form is exactly how the archive states provenance in 72 of 118 full-path refs -- the dominant phrasing for the v008 accepted-level chain (`benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s`). A writer who always writes the full path makes the 'cited row must hold the unit it explains' claim in a form no arm reads, so the claim is satisfiable without a real measurement by choosing one spelling over another. The claim itself is worth keeping: it is the only arm that asks whether a row can physically be the source of a B8.",
+ "single_variable": "Which citation forms count as a provenance claim for the A113-basis-unit check. Today: A113_BASIS_PROV = `(?<![\\w/])(?:ledger/|row\\s+)(\\d{6})` (bare `ledger/<id>` and `row <id>` only). Proposed: also accept `benchmarks/ledger/<id>.json` (full path with or without a path prefix), i.e. one alternation added to the provenance reader. Nothing else changes: the own-skip (`name.split('-')[0]`), the existence arm (A113_BASIS_ANY), the WARN/ERROR split and the message text are untouched. `_basis_row_has_unit` is deliberately NOT part of this round (see closed items 1 and 2).",
+ "files": [
+  "scripts/check_evidence.py:11584-11610 (A113_BASIS*, _basis_row_has_unit)",
+  "scripts/check_evidence.py:28861-28945 (check_basis_citations)",
+  "scripts/check_evidence.py:32766 (basis-citations summary line)",
+  "benchmarks/results/gates/*/no_gate.json (read-only input, 1140 files with b8_basis)",
+  "benchmarks/ledger/*.json (read-only input, 1299 rows)"
+ ],
+ "expected_effect": "Unit-checked claims rise 434 -> 505 (+71, +16.4%). Distinct rows asked to hold a unit rise 5 -> 8. Three rows gain unit coverage they have none of today: 035008 (0 -> 2 claims), 041002 (0 -> 1), 091641 (0 -> 2). Rows already covered gain depth: 172002 35 -> 84 (+49), 132037 1 -> 10 (+9), 033005 384 -> 392. Findings today: 0 -> 0 (ERRORS unchanged, WARNINGS unchanged), because all 8 rows presently hold a unit. The one row that would fail is 181004 (metrics absent, no candidate/baseline primary_tok_s), and it stays clean only because the existing own-skip fires on it -- so the own-skip becomes load-bearing under the widened reader instead of being dead code.",
+ "risk": "Low. The change only adds ids to a set that is then read via `open(...)+json.load` inside a try/except (OSError, ValueError) -> `continue`, so a full path to a missing or malformed row cannot raise and cannot produce a new finding; existence of those ids is already covered by A113_BASIS_ANY, which matches the `ledger/<id>` substring inside a full path. Two residual shapes stay outside the claim and should be stated, not silently accepted: (a) a full path written without the `.json` suffix (`benchmarks/ledger/033005`) matches neither the widened alternation nor PROV, and (b) the widened alternation requires the literal segment `ledger/`, so a citation that names a row only as a bare six-digit number in prose is still invisible to the unit claim by design. The real ceiling risk is interpretive, not mechanical: widening makes the arm pass judgement on the 'accepted level = <path>' idiom, which 50+ artifacts use to say 'I reused this number' rather than 'I measured it' -- the unit check is the right question for both, but the message text says 'the number it explains has no measurement behind it', which reads slightly wrong for a reuse claim and may be worth rewording in the same commit.",
+ "test_plan": "1) Red-first, before touching the reader: build a fixture in /tmp (never in the repo) with a ledger row `{\"metrics\": null, \"candidate\": {\"primary_tok_s\": null}}` and a `gates/999001/no_gate.json` whose b8_basis is `unchanged; accepted v008 level = benchmarks/ledger/999001.json metrics.decode_b8.candidate.primary_tok_s 79.23`. Run the shipped checker: 0 ERROR (proves the hole). 2) Apply the one-alternation change; same fixture must now emit exactly one `A113-basis-unit` ERROR naming ledger/999001.json. 3) Swap the fixture's prose to `row 999001` -- must still ERROR (no regression on the bare form). 4) Swap to `benchmarks/ledger/999001.json` as a changed-files mention inside the artifact's OWN gate dir (999001) -- must stay silent (own-skip preserved). 5) Full archive run, `python3 scripts/check_evidence.py`: expect ERRORS 0, WARNINGS 567, RESULT PASS, and the summary line to read 505 unit-checked claims instead of 434. 6) `git status --short` must be empty apart from the one edited source file; all fixtures live under /tmp.",
+ "ceiling_estimate": "Bounded and modest, and it should be priced honestly rather than sold on the +71. The +71 is mostly depth on rows that already have coverage: 172002 already has 35 bare citations, so it cannot go uncovered today; 033005 has 384. The genuinely NEW protection is 3 rows / 5 claims (035008, 041002, 091641) that are named as provenance only in full-path form -- if any of those three lost its metrics tomorrow, no arm would fire. So the true ceiling is 'close a whole spelling of the claim, add 3 rows to the guarded set', not 'catch 71 new bad numbers'. Confidence that the archive stays at 0 findings: high (simulated against all 1140 artifacts, 0 findings; the only unitless row reachable, 181004, is absorbed by the own-skip). Confidence the widened arm can fail for the right reason: proven by the fixture in test_plan step 1 vs 2.",
+ "measurements": {
+  "ledger_rows_total": 1299,
+  "item1_metrics_non_empty_without_decode_b8_or_prefill_512": 0,
+  "item1_rows_passing_basis_row_has_unit": 90,
+  "item1_rows_passing_via_real_unit_key": 90,
+  "item1_metrics_empty_dict_falls_through": 11,
+  "item1_metrics_null": 1165,
+  "item1_metrics_key_missing_or_not_dict": 33,
+  "item2_no_gate_json_files": 1191,
+  "item2_gate_json_files": 32,
+  "item2_gate_json_with_nonempty_b8_basis": 14,
+  "item2_six_digit_ids_named_in_those_14": 0,
+  "item3_artifacts_citing_their_own_row": 1,
+  "item3_own_citing_artifact": "181004",
+  "item3_own_citations_reaching_the_skip_in_PROV_form": 0,
+  "item4_full_path_refs_in_b8_basis": 118,
+  "item4_full_path_refs_whose_id_also_faces_unit_claim": 46,
+  "item4_full_path_refs_evading_unit_claim": 72,
+  "item4_unit_checked_claims_today": 434,
+  "item4_unit_checked_claims_if_widened": 505,
+  "item4_distinct_rows_checked_today": 5,
+  "item4_distinct_rows_checked_if_widened": 8,
+  "item4_newly_covered_rows": [
+   "035008",
+   "041002",
+   "091641"
+  ],
+  "item4_rows_checked_today": [
+   "033005",
+   "130001",
+   "132037",
+   "172002",
+   "212458"
+  ],
+  "item4_findings_today": 0,
+  "item4_findings_if_widened": 0,
+  "any_form_id_occurrences": 795,
+  "prov_form_id_occurrences": 434
+ },
+ "evidence": [
+  "scripts/check_evidence.py:11592 A113_BASIS_PROV = re.compile(r'(?<![\\w/])(?:ledger/|row\\s+)(\\d{6})') -- lookbehind rejects any char in [\\w/], so the '/' before <id> in benchmarks/ledger/<id>.json kills the match",
+  "scripts/check_evidence.py:11595-11605 _basis_row_has_unit returns True on `isinstance(row.get('metrics'), dict) and row['metrics']` -- any non-empty dict, not a named unit key",
+  "scripts/check_evidence.py:28927-28940 the arm opens only os.path.join(gates, name, 'no_gate.json'), then `own = name.split('-')[0]` and `if cited == own: continue` before the unit check",
+  "benchmarks/results/gates/181004/no_gate.json b8_basis: 'not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only benchmarks/results/gates/181004/* and benchmarks/ledger/181004.json, so no engine, gate or golden file moved.' -- row 181004 is named only as a full path, holds no unit, and is the sole saved-by-own-skip case",
+  "benchmarks/results/gates/050002-r3/no_gate.json b8_basis: 'reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359' -- full-path provenance idiom, invisible to the unit claim",
+  "benchmarks/results/gates/123320/no_gate.json b8_basis: '... accepted v010 level = benchmarks/results/versions/v010/manifest.json (run_id 091641) -> benchmarks/ledger/091641.json ...' -- 091641 named only as a full path, 0 claims under the current reader",
+  "grep of b8_basis readers: only two exist, both open `benchmarks/results/gates/<name>/no_gate.json`. scripts/check_evidence.py:11918 check_b8_provenance (A121, A121_CLAIM/A121_LEVEL_CLAIM) resolves a vNNN version's benchmarks/results/versions/<v>/metrics.csv decode_b8 cell, never a six-digit ledger id; it also never opens gate.json",
+  "/tmp/y4/m5.py simulation over all 1140 b8_basis artifacts: current reader 434 claims / 5 rows / 0 findings; widened reader (full path accepted, own-skip kept) 505 claims / 8 rows / 0 findings",
+  "/tmp/y4/redfirst.py: full-path-only citation of a unitless row -> current A113_BASIS_PROV finds [], widened finds ['999001'] -> fires today False, fires widened True"
+ ],
+ "patch_sketch": "One alternation, in the constant only:\n\n  A113_BASIS_PROV = re.compile(\n      r'(?<![\\w/])(?:ledger/|row\\s+)(\\d{6})'\n      r'|[\\w./-]*ledger/(\\d{6})\\.json')\n\nand at the call site read the id from whichever group matched:\n\n  for m in A113_BASIS_PROV.finditer(basis):\n      cited = m.group(1) or m.group(2)\n\n(collected into a set first, since the site currently iterates `sorted(set(...))` to keep one finding per cited id; keep `own = name.split('-')[0]` and `if cited == own: continue` exactly as they are -- dropping it would fire on 181004, which is a changed-files mention and not a provenance claim.) Update the docstring at 28884-28895 and the comment at 11588-11592, which both currently assert the lookbehind behaviour; update the summary line at 32766 only if the wording says 'row s' in a way that no longer matches. No change to _basis_row_has_unit.",
+ "red_first": "Proven out-of-tree today. Fixture: ledger row {\"metrics\": null, \"candidate\": {\"primary_tok_s\": null}} plus gates/999001/no_gate.json with b8_basis 'unchanged; accepted v008 level = benchmarks/ledger/999001.json metrics.decode_b8.candidate.primary_tok_s 79.23'. The row cannot be the source of a B8 (no metrics, no primary_tok_s), and the artifact states in prose that its number came out of that row. Shipped checker: A113_BASIS_PROV.findall(basis) == [] -> no unit check is even attempted -> 0 findings, RESULT PASS. With the one-alternation change the same string yields ['999001'] -> _basis_row_has_unit(row) is False -> one A113-basis-unit ERROR. Same fixture written as 'row 999001' fires under both readers, so the test isolates the citation form and nothing else. The archive supplies the negative control: 181004 is named as a full path, holds no unit, and must remain silent because it is the artifact's own row and the sentence is a changed-files statement -- that is the guard against over-firing.",
+ "transcribed": false
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "063001-r2",
+  "id": "perf-trend-table-full-reason-none-accuracy",
+  "note": "PERF_TREND prints one table row per ledger row with the full reason (pipes escaped), but its accuracy column is a bare f-string so 778 of 897 rows read None/None while numeric cells read an em dash"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "51ff418e",
+ "branch": "bench-dev-improved-063001-r2-agent1",
+ "cycle": "063001-r2",
+ "decision": "rejected",
+ "filed": [
+  "perf-trend-table-full-reason-none-accuracy",
+  "perf-trend-table-full-reason-none-accuracy-w2",
+  "perf-trend-table-full-reason-none-accuracy-w3",
+  "perf-trend-table-full-reason-none-accuracy-w4",
+  "perf-trend-table-full-reason-none-accuracy-w5",
+  "perf-trend-table-full-reason-none-accuracy-w6",
+  "perf-trend-table-full-reason-none-accuracy-w7",
+  "perf-trend-table-full-reason-none-accuracy-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/063001-r2/proposals.json",
+ "run_id": "063001-r2"
+}

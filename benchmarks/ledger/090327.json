@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "run_id": "090327",
+  "created_at": "2026-12-21T09:03:56+0800",
+  "branch": "bench-dev-improved-090327-agent1",
+  "proposal_id": "090327-reader-trend-points",
+  "agent": "agent1",
+  "tl_approval": "090327-reader-trend-points",
+  "tl_signoff": "agent1",
+  "decision": "rejected",
+  "reason": "no perf claim: one read-only reader arm (every point a bundle plots must be the round it says it took), timed path untouched",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/090327/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "38f4da63e1d1ef5149abdd26a862f7846b8b6167",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_trend_points_are_rounds_the_ledger_agrees_with.py",
+    "benchmarks/results/gates/090327/proposals.json",
+    "benchmarks/results/gates/090327/proposals_decision.json",
+    "benchmarks/results/gates/090327/no_gate.json",
+    "benchmarks/results/gates/090327/pytest.json",
+    "benchmarks/ledger/090327.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "a hundred-and-twelfth reader arm: every plain run id a bundle plots must resolve to a ledger row that agrees on the decision and the perf index (903 points compared). No timed file is read or written.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/090327/pytest.json",
+    "command": "python -m pytest -q $(cat /tmp/scope090327.txt)",
+    "passed": 2686,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": {
+      "passed": 2670,
+      "failed": 0
+    }
+  }
+}

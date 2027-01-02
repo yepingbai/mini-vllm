@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-193249-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T19:32:49+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/193249/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The cycle contract treats `WARNINGS: N` from check_evidence.py as a baseline, but no doc said what N is made of. A per-rule census reproduces it: 394 warnings come from 30 rule ids, the top five (A57-new-test-file-missing 126, A56-landed-commit-unresolvable 69, A50-changed-file-missing 42, A58-new-test-name-absent 33, A61-perf-claim-unbacked 21) are 291 = 74%, and the remaining 25 rules add 103 (A52 20, A60 19, A227 13 the largest). Nearly all are advisory notes on immutable historical rows, so the total only grows: it moved 393 -> 394 earlier in this session, and A52 itself moved 18 -> 20 because two more rows were filed by other actors, not because of any regression this cycle. WARNs are not baselined at all: :30796-30798 computes baselined/new for level == ERROR only and prints len(rep) - len(hard) as WARNINGS, so the number is a count, not a baseline. §7.2 therefore gives the grep that reproduces the per-rule split, the dated snapshot, and says to gate on per-rule counts instead of the total. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "warn-census",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The cycle contract treats `WARNINGS: N` from check_evidence.py as a baseline, but no doc said what N is made of. A per-rule census reproduces it: 394 warnings come from 30 rule ids, the top five (A57-new-test-file-missing 126, A56-landed-commit-unresolvable 69, A50-changed-file-missing 42, A58-new-test-name-absent 33, A61-perf-claim-unbacked 21) are 291 = 74%, and the remaining 25 rules add 103 (A52 20, A60 19, A227 13 the largest). Nearly all are advisory notes on immutable historical rows, so the total only grows: it moved 393 -> 394 earlier in this session, and A52 itself moved 18 -> 20 because two more rows were filed by other actors, not because of any regression this cycle. WARNs are not baselined at all: :30796-30798 computes baselined/new for level == ERROR only and prints len(rep) - len(hard) as WARNINGS, so the number is a count, not a baseline. §7.2 therefore gives the grep that reproduces the per-rule split, the dated snapshot, and says to gate on per-rule counts instead of the total. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "193249",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:warn-census",
+ "tl_signoff": "SIGNED:warn-census"
+}

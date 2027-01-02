@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 580,
+  "passed": 8914
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope033645.txt)",
+ "cycle": "033645",
+ "failed": 0,
+ "files": 581,
+ "new_tests": 18,
+ "passed": 8932,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "99cc9b9fd66b5d49eebff720176fe768131a089b",
+  "final_tree": "832fb34ffae8e47015f70082ee37f1cb593f8d52",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-033645-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T03:56:41+08:00",
+ "scope": "the 580 files round 030618 ran plus tests/test_check_release_state_suite_module_is_held.py, which round 033645 added; this round changed no source or test file",
+ "suite_size": 8932
+}

@@ -1,0 +1,115 @@
+{
+ "cycle": "232819",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-232819-agent1",
+ "base_sha": "42ce4ec8449cc149d9ba196a3715e7f81d313fa0",
+ "approved_proposal": "r232819",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle.",
+ "one_variable": "whether a gate dir that carries neither no_gate.json nor gate.json is an error: check_dir() computed its entire answer from file presence and returned False for a modern cycle, while run() counted only the True returns into scanned and main() derived the verdict solely from the report list, so the dir left the report altogether and the validator printed RESULT: PASS. The patch makes a numeric cycle >= 180002 with no evidence file a hard A0-no-evidence ERROR at both entry arms -- check_dir() and the explicit-path clause in run(), which previously expanded such a dir into subdirs and never called check_dir() at all. One predicate, is_modern(cyc) = cyc.isdigit() and cyc >= GEN2, guards both; the isdigit() half is load-bearing because GEN2 is a string and 'aa_calibration' compares greater than '180002'.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence.py",
+  "benchmarks/results/gates/232819/no_gate.json",
+  "benchmarks/results/gates/232819/pytest.json",
+  "benchmarks/ledger/232819.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 42ce4ec -- mini_vllm/ benchmarks/bench_gate.py is empty (0 lines): the change is the read-only archived-JSON validator plus its tests",
+  "scripts/run_gate.py, benchmarks/bench_gate.py, benchmarks/check_accuracy.py and benchmarks/make_dashboard.py are unmodified; check_evidence.py writes nothing -- it opens gate dirs, builds a report list and prints"
+ ],
+ "reason": "scripts/check_evidence.py could be made to check nothing and still pass. check_dir() keyed on file presence: with neither no_gate.json nor gate.json it returned False without calling add(), and run() does scanned += bool(check_dir(...)) while the verdict comes only from the report list, so a dir whose one evidence file was deleted stopped being a dir, was never scanned, never reported, and the run ended 'RESULT: PASS' with exit 0. Measured: 12 of 74 dirs are silently unscanned today (010008, 054005, 063006, 104009, 105009, 111014, 112001, 120804, 122800, 123839, 172002, aa_calibration -- including accepted cycle 172002 with perf_index 1.043554161820279), and a copy of modern dir 231811 with no_gate.json removed printed 'scanned 0 evidence dir(s)' and exited 0. This is the last command the cycle contract runs, so the fail-open sat on the acceptance path itself.",
+ "defect_provenance": [
+  "scripts/check_evidence.py:35-36 'if not (os.path.exists(ng) or os.path.exists(gf)): return False' -- no add(), so the dir is dropped",
+  "scripts/check_evidence.py:168-174 'scanned += bool(check_dir(...))' -- False is indistinguishable from 'not a gate dir'",
+  "scripts/check_evidence.py:179-197 bad/exit derive only from rep, so an unreported dir cannot produce an error",
+  "scripts/check_evidence.py:157-165 the explicit-path clause expanded a modern cycle dir with no evidence file into its subdirs, so check_evidence.py <dir> never reached check_dir at all -- a second, independent arm of the same defect that patching check_dir alone would not close",
+  "scripts/check_evidence.py:14 GEN2 = '180002' is a str, so the pre-existing 'modern = cyc >= GEN2' is true for 'aa_calibration'; the new predicate must be cyc.isdigit() and cyc >= GEN2",
+  "tests/test_check_evidence.py:58-67 the repo-level tests only assert scanned >= 40 and bad == [], so no test ever removed an evidence file"
+ ],
+ "correctness_evidence": {
+  "bite": "3 of the 5 new tests fail on the pre-patch tree at 42ce4ec (git worktree /tmp/bite232819, 10 passed / 3 failed) and all 13 pass after the patch. Red: A0-no-evidence absent, is_modern absent, and the explicit-path arm still exiting 0. Green in both trees by design: the two guard-rail tests that keep the 11 legacy numeric dirs and the aa_calibration scaffold skipped.",
+  "before_after": "pre-patch `python3 scripts/check_evidence.py <modern dir with no evidence file>` -> 'scanned 0', 'ERRORS: 0', 'RESULT: PASS', exit 0; post-patch -> 'scanned 1', 'ERRORS: 1 (0 baselined, 1 new)', A0-no-evidence, 'RESULT: FAIL', exit 1.",
+  "positive_control": "the real tree is byte-for-byte unchanged in verdict: 62 evidence dirs scanned, 12 legacy dirs skipped, 4 pre-existing E1-pytest-int warnings, ERRORS: 0, RESULT: PASS, exit 0 -- all 30 dirs >= 180002 already carry no_gate.json, and every one of the 12 evidence-less dirs is numeric below 180002 or the non-numeric aa_calibration scaffold.",
+  "regression_matrix": [
+   "modern numeric dir, no evidence file, scanned via parent -> A0-no-evidence, scanned 1, exit 1",
+   "modern numeric dir, no evidence file, passed by name -> A0-no-evidence, scanned 1, exit 1 (the arm the proposal missed)",
+   "legacy numeric dir 120804 with no evidence file -> scanned 0, exit 0",
+   "aa_calibration scaffold with no evidence file -> scanned 0, exit 0 (guards the isdigit() half)",
+   "modern dir with evidence file -> unchanged, all A/B/C/D/E checks still fire"
+  ]
+ },
+ "test_suite": {
+  "passed": 645,
+  "failed": 0,
+  "baseline": 640,
+  "raw": "645 passed, 1 warning in 18.68s",
+  "artifact": "benchmarks/results/gates/232819/pytest.json",
+  "note": "5 new tests in tests/test_check_evidence.py (13 in file, up from 8); no existing assertion changed"
+ },
+ "proposals": [
+  {
+   "id": "prefill-sched-232819",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "empty: zip truncation impossible (embed_head.py:50-52 forces one row per seq), no stale-cache state (deallocate clears block_table and num_cached_tokens together), abort cannot interleave (control drained on the worker thread); perf still closed at 1.0028."
+  },
+  {
+   "id": "attn-kv-232819",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "soft KV substitution confirmed at attention.py:157/280 (96 rows for 128 tokens, maxdiff 0.7908) but hand-reachable only: the real allocator emits dense exact tables, 0 violations over 64 decode steps, -1 only at index == ceil(len/bs). Test-only pin + optional O(B)/step producer assert, 25 min."
+  },
+  {
+   "id": "gemm-linear-232819",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "tied embed/lm_head double write confirmed (311,164,928 B duplicate read + 622,329,856 B duplicate cast-write, 21-41 ms once per startup) but inside ModelRunner.__init__, before warmup and outside the timed loop; corruption arm unreachable on the ascending single-file header. perf_index 1.0000 by construction."
+  },
+  {
+   "id": "memory-capacity-232819",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "empty: no reachable capacity defect; CPU worst_case cap inert (224 GiB cap vs 3,562 budget blocks); only finding is a stale comment at config.py:87-90 and its copy at test_engine_e2e.py:374 -- docs-only."
+  },
+  {
+   "id": "decode-sampling-232819",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "one kwarg (allow_inf_nan: False) in mini_vllm/server/protocol.py with a proof the timed path never imports mini_vllm.server; blocked because it edits mini_vllm/, making timed_path_untouched an argued claim under RELEASE_STANDARD.md:224."
+  },
+  {
+   "id": "verification-232819",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "check_release_state.py:41-42 counts accepted rows weaker than accepted_cycle: flipping G2_accuracy on 172002 leaves all counts at 8 while the chain moves 2.1118 -> 2.0237; false-green only while dashboard.json is stale. 2 lines + 1 test."
+  },
+  {
+   "id": "correctness-232819",
+   "lane": "correctness",
+   "verdict": "deferred",
+   "gist": "two 'except Exception: pass' sites in api_server.py:81-105 fabricate a plain transcript when a tokenizer HAS a template that fails to render; fix raises to the existing 500 arm. Blocked on the same mini_vllm/ wall."
+  },
+  {
+   "id": "release-232819",
+   "lane": "release",
+   "verdict": "approved",
+   "gist": "the evidence validator treated 'no evidence file' as 'not a gate dir' and passed; approved with the explicit-path arm added to the approved scope."
+  }
+ ],
+ "deferred_findings": [
+  "decode-sampling-232819: allow_inf_nan: False in mini_vllm/server/protocol.py:9 (1 line + tests, ~8 min) -- first item for a human ruling on the RELEASE_STANDARD.md:224 mini_vllm/ wall",
+  "correctness-232819: api_server.py:81-105 chat-template fail-open (4 tests, ~15 min) -- same wall",
+  "verification-232819: check_release_state.py:41-42 accepted-row count via dash.load_cycles (~10 min)",
+  "attn-kv-232819: tests/test_block_table_invariant.py allocator invariant pin, plus optional prepare_block_tables assert (~25 min)",
+  "gemm-linear-232819: tied-pair test pin, plus optional order-agnostic data_ptr dedupe in loader.py (~20 min)",
+  "memory-capacity-232819: stale num_kvcache_blocks comment at config.py:87-90 + test_engine_e2e.py:374, and BENCHMARK.md:166 S8 wording -- docs lane, no gate",
+  "figs/perf_trend.svg two-writer collision (make_trend 5420 B vs make_dashboard 36485 B)",
+  "k225 correctness backlog: 11 queued fixes behind the same mini_vllm/ wall"
+ ],
+ "main_touched": false
+}

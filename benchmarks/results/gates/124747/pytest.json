@@ -1,0 +1,28 @@
+{
+  "passed": 5001,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 4991,
+  "raw": "5001 passed, 1 xfailed, 1 warning in 1255.05s (0:20:55)",
+  "command": "python3 -m pytest -q",
+  "duration_s": 1255.05,
+  "new_tests": [
+    "tests/test_check_evidence_version_trend.py::test_an_unreadable_subject_is_an_error_not_a_skip",
+    "tests/test_check_evidence_version_trend.py::test_a_subject_another_arm_owns_is_counted_not_reported"
+  ],
+  "note": "full suite on branch bench-dev-improved-124747-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the nine regenerated projections, then the doc/artifact test group). 5001 = 4991 baseline + 10 net new tests, all in the existing tests/test_check_evidence_version_trend.py (6 -> 16: the fail-open pin replaced by five per-surface parameterized cases plus six boundary cases that pin the silence of the surfaces other arms own, the five drift witnesses kept, one fixture corrected); 1 xfailed is the pre-existing xfail. Third full run and the only one on the final bytes: the first ('7 failed, 4994 passed, 1 xfailed in 1230.44s') caught the over-broad first version of the fix and the second was killed 3.6 minutes in over a garbled docstring sentence; both readings are kept under dsh_output/cycle-124747/. No lane, microbenchmark or gate process was alive during the run.",
+  "published": {
+    "final_head": "8204d8a2712b9bcff00c42f4764824c5ba9a1a6f",
+    "final_tree": "babac77b3e1b8d6c229ddfa5d4b022ebd884f7e2",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-114733-agent1",
+      "refs/heads/bench-dev-improved-124747-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/bench-dev-improved-114733-agent1",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

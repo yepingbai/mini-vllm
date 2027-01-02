@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "064226",
+  "created_at": "2026-12-19T06:48:41+0800",
+  "branch": "bench-dev-improved-064226-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "NONE (measured rejection: the only open lever is worth index ~1.013-1.0205, below the 1.0423 MDE; nothing built, gate not spent)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "decision": "rejected",
+  "reason": "measured rejection, not a build: the filed rows-aware lm_head panel plan (062005-a2) is 2.25 ms / 3.8% of the batch-1 step end-to-end (0.9615, A/A null 0.9976, bit-exact), i.e. index ~1.013 against a 1.0205 optimistic ceiling, below the 1.0423 MDE and worth P(pass) 0.244 on a one-shot gate, so nothing was built and no gate was spent",
+  "notes": "closes 062005-a2 by measurement; body panel sweep independently shows 4/8/16/32 within 3% on every real projection shape at rows==1 (implied 0.39 ms); exact rows-aware diff is specified and provably leaves rows>1 and prefill untouched at the cost of ten pin updates. Suite spot check 37 passed + 1 xfailed on the six linear/lm_head files; full suite (5367 tests / 530 files) not run and not claimed.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/064226/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

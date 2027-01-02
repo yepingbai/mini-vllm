@@ -1,0 +1,13 @@
+{
+ "passed": 1869,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1860,
+ "raw": "1869 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_round_inventory.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-160002-agent1: 1869 = 1860 baseline (A77-A79 included) + 9 new tests for the round-inventory arm."
+}

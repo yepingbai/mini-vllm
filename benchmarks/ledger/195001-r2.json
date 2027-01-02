@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "195001-r2",
+  "created_at": "2026-12-05T19:55:39+0800",
+  "branch": "bench-dev-improved-195001-r2-agent1",
+  "proposal_id": "195001-r2-accuracy-case-verdict",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:195001-r2-accuracy-case-verdict",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "no accuracy certificate may print a per-case verdict its own token lists contradict. Each case row publishes expected_token_ids, actual_token_ids, exact and first_mismatch; A178 re-counts the booleans against the certificate's total and A67 reads the certificate-level verdict, so the row that decides the release was compared by no arm. A238 compares the lists each shipped row prints: 1500 rows publish a verdict beside both lists, 1500 close, 0 contradict, 0 name a wrong index. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/195001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "105001-request-itl-closure",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "cccfef59",
+ "branch": "bench-dev-improved-105001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/105001/proposals_decision.json",
+  "benchmarks/results/gates/105001/pytest.json",
+  "benchmarks/results/gates/105001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_request_itl_closure.py",
+  "README.md",
+  ".orchestrator/proposals/105001/",
+  "benchmarks/ledger/105001.json"
+ ],
+ "cycle": "105001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "benchmarks/results/raw/*.jsonl keep one interval list per request and nothing added it up: A185 re-derives the summary line above it, A186 adds the step record beside it. 179 requests read, 340 claims recomputed, 0 the request's own latencies do not account for.",
+ "one_variable": "one variable: a request's token intervals must account for its decode time. A187 compares the length of a request's itl_ms list with its own out_tokens and adds the list up against its own e2e_ms - ttft_ms, within 1 ms or 0.2%, skipping an empty list or a missing latency. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "105001-request-itl-closure",
+  "filed": [
+   "105001-request-itl-closure"
+  ],
+  "record": "benchmarks/results/gates/105001/proposals_decision.json"
+ },
+ "reason": "one variable: a request's token intervals must account for its decode time. A187 compares the length of a request's itl_ms list with its own out_tokens and adds the list up against its own e2e_ms - ttft_ms, within 1 ms or 0.2%, skipping an empty list or a missing latency. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/105001/pytest.json",
+  "baseline": 2805,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A187 (a request's intervals must close its own decode window); the rest of the archive is unchanged.",
+  "passed": 2817,
+  "raw": "2817 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_request_itl_closure.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

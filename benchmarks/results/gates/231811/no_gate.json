@@ -1,0 +1,114 @@
+{
+ "cycle": "231811",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-231811-agent1",
+ "base_sha": "e190682bc8c4e1ab99c392bd72e73f02e7bbd094",
+ "approved_proposal": "r231811",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle.",
+ "one_variable": "whether prelease_publish.py --run-id must be backed by that cycle's own ledger row: unrecorded_run() binds the id to benchmarks/ledger/<run_id>.json and to the run_id field inside it before any artifact is written, instead of only printing the absence and exiting 0",
+ "changed_files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_check.py",
+  "benchmarks/results/gates/231811/no_gate.json",
+  "benchmarks/results/gates/231811/pytest.json",
+  "benchmarks/ledger/231811.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat e190682 -- mini_vllm/ benchmarks/bench_gate.py is empty (0 lines): the change is the operator CLI that rewrites derived artifacts after the gate has finished, plus its tests",
+  "scripts/run_gate.py, benchmarks/bench_gate.py and benchmarks/check_accuracy.py are unmodified; nothing imports scripts/prelease_publish from mini_vllm/ or benchmarks/ (grep: only docs prose and a docstring)"
+ ],
+ "reason": "scripts/prelease_publish.py accepted any --run-id and never bound it to a ledger row. The absence was already detected -- summarise() emits 'run <id>: 未在 ledger 中找到（本轮可能未记账）' -- but it was only prose: the sole nonzero exits were stale / blocked / ledger_history, so a publish for a cycle that was never recorded exited 0, and --commit would have committed 'publish artifacts for <id>' having frozen nothing. Everything published under a run id is read back later as that cycle's evidence (gate registry, PERF_TREND.md, dashboard/ledger-index.json, frozen versions/vNNN bundles), so that is a permanent misattribution of the record. Measured on this branch before the patch: `python scripts/prelease_publish.py --run-id 999999 --check` printed the '未在 ledger 中找到' line against a 108-row ledger and exited 0, having written nothing but certifying the tree. The 230536 fail-closed guard in version_snapshot.py cannot cover this: it only scans accepted pending cycles, and the cycles that publish most often are rejected no_gate rows like this one. After the patch the same command exits 1 and names the missing path; the binding is by exact filename <run_id>.json and by the run_id field inside the file, so a neighbouring name that merely contains the id (172002-late.json) is still another cycle, a truncated file is refused instead of skipped, and a file whose body names a different cycle is refused rather than republished under the wrong id. Refusals only: no repair path, no threshold, no golden data. Blast radius is zero on the current corpus: 108 ledger files all have stem == run_id, and the recorded positive control --run-id 230536 still exits 0.",
+ "defect_provenance": [
+  "scripts/prelease_publish.py:338 declares --run-id with no validation; nothing between entries = read_ledger() and the artifact writes checked that the id existed",
+  "scripts/prelease_publish.py:318-321 detects the absence but appends it to a display string; :477-479 returns 1 only for stale / blocked / ledger_history",
+  "scripts/version_snapshot.py:390-394 applies the 230536 FileNotFoundError guard only to accepted pending cycles, so a rejected no_gate cycle is outside it",
+  "tests/test_prelease_check.py had zero --run-id coverage (grep -c -- '--run-id' tests/test_prelease_check.py == 0 before this cycle)"
+ ],
+ "correctness_evidence": {
+  "bite": "7 of the 8 new tests fail on the pre-patch tree at e190682 (git worktree /tmp/bite231811, 23 passed / 7 failed) and all 8 pass after the patch (30 passed). The CLI arm is red because main() returned 0 for an unrecorded id; the unit arms are red because unrecorded_run did not exist.",
+  "before_after": "pre-patch `--run-id 999999 --check` -> exit 0 with the '未在 ledger 中找到' line and the full sparkline summary; post-patch -> exit 1 with 'no ledger file at benchmarks/ledger/999999.json' and 'refusing to publish', and no dashboard/registry/trend file changes.",
+  "positive_control": "`--run-id 230536 --check` exits 0 both before and after, and the guard is skipped entirely when --run-id is empty (the default), so ordinary --check invocations are unchanged.",
+  "unrecorded_run_unit_matrix": [
+   "no file -> 'no ledger file at <dir>/<id>.json'",
+   "exact stem with matching run_id field -> None (accepted)",
+   "172002-late.json present, id 172002 requested -> refused (exact stem, not substring)",
+   "888536.json whose body says 777536 -> refused, naming both ids",
+   "unparseable JSON -> refused as unreadable, not skipped",
+   "JSON array -> refused as not an object"
+  ],
+  "archived_blast_radius": "108 ledger rows: every file stem equals its row run_id, so no existing cycle is retro-refused; the recorded positive control confirms it."
+ },
+ "test_suite": {
+  "passed": 640,
+  "failed": 0,
+  "baseline": 632,
+  "raw": "640 passed, 1 warning in 18.55s",
+  "artifact": "benchmarks/results/gates/231811/pytest.json",
+  "note": "8 new tests in tests/test_prelease_check.py; no existing assertion relaxed, no xfail/skip added"
+ },
+ "proposals": [
+  {
+   "id": "prefill-sched-231811",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "empty: the scheduler lane cannot reach the 1.03 gate (deleting the whole lane measures 1.0028), and shadow-model fuzzing of the real Scheduler/BlockManager (2500 invariant trials, 17,790 completion-token-count checks) found 0 violations."
+  },
+  {
+   "id": "attn-kv-231811",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "Invalid block tables are silently substituted instead of refused: _gather_cached truncates (96 rows for a 128-token context) while the b>1 path clamps -1 to block 0 and skips the key mask, giving two different finite answers (maxdiff 0.604). Real, but it edits the timed attention path, needs a gate this cycle cannot afford to wait for, and is 35 minutes of work."
+  },
+  {
+   "id": "gemm-linear-231811",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "The tied lm_head/embed_tokens pair is written twice into one aliased 622 MB buffer with no destination-identity check. Real waste (311,164,928 redundant bytes per startup) but 30 minutes, edits mini_vllm/, and its corruption arm cannot fire on a checkpoint whose two copies are byte-identical."
+  },
+  {
+   "id": "memory-capacity-231811",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "empty: allocator fuzz found 0 invariant failures, the mirror-bail asymmetry is safe (the eviction point clears _mirror_filled), no OOM-swallowing handler exists on the KV path, and the memory ceiling is 1.0021."
+  },
+  {
+   "id": "decode-sampling-231811",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "Proposes an AST ratchet over sampling_params.py plus an assertion-only audit test, with the real NaN/+-inf validation fix left queued behind the 1.03 rule. Defensible but a new checker is a bigger surface than this cycle's defect, and the ratchet is advisory by default."
+  },
+  {
+   "id": "verification-231811",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "The strict accepted-row predicate has no shared home (there is no benchmarks/acceptance.py in this checkout), and check_release_state.py's counter is unchanged by flipping G2_accuracy on the counted row 172002, so one forged row still prints ok:true. Correct, but it spans five files plus three fixture migrations in one 10-minute cycle."
+  },
+  {
+   "id": "correctness-231811",
+   "lane": "correctness",
+   "verdict": "rejected",
+   "gist": "api_server._apply_chat_template swallows every non-TypeError render failure and answers HTTP 200 with a plain transcript, so a client gets a completion for a prompt it never sent. The strongest defect of the round, but its fix is a visible HTTP-semantics change (500 instead of 200) inside mini_vllm/server/ and needs its own sign-off; also refutes the briefed v230536 row-count item, which does not reproduce."
+  },
+  {
+   "id": "release-231811",
+   "lane": "release",
+   "verdict": "approved",
+   "gist": "prelease_publish.py accepts --run-id with no ledger row: the absence is detected but only printed, so --check certifies the tree and --commit would publish evidence for a cycle that never happened (measured: --run-id 999999 --check exits 0 on a 108-row ledger). Two-line bite, single-file fix, tooling-only, perf_index 1.0."
+  }
+ ],
+ "deferred_findings": [
+  "correctness-231811 (api_server chat-template fail-open): HTTP 200 with a fabricated plain transcript when a tokenizer HAS a template that fails to render; needs a gate-inert no_gate landing with TL sign-off for the 200->500 change",
+  "attn-kv-231811 (block-table substitution): _gather_cached truncates and the b>1 path clamps -1 to block 0 with the mask skipped; two different finite answers, maxdiff 0.604",
+  "gemm-linear-231811 (tied-pair double write): lm_head.weight and model.embed_tokens.weight both land in one aliased buffer, 311,164,928 redundant bytes per startup, no destination-identity check in loader.py",
+  "verification-231811 (accepted_claim migration): benchmarks/acceptance.py does not exist; check_release_state.py counts decision/perf_index only, so one forged G2_accuracy still yields ok:true (chain 2.1118 vs 2.0237)",
+  "decode-sampling-231811 (AST ratchet over sampling_params guards) plus the queued NaN/+-inf validation fix",
+  "v230536 as previously briefed does NOT reproduce: every mirror row-count statement already says 8 and agrees with model_runner.py:273; the queued docs item is the CLOSED_DOORS row-8 '812/812 hits = 0 ms' erratum plus CD8-E1, not a row-count rewrite",
+  "H4' (version_snapshot version-dir reuse) remains hand-corruption-only and is still not worth a cycle; the figs/perf_trend.svg two-writer collision (make_trend 5420 B vs make_dashboard 36485 B) needs an ownership decision"
+ ],
+ "main_touched": false
+}

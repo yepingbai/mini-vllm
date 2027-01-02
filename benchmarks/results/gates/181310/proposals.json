@@ -1,0 +1,32 @@
+{
+ "run_id": "181310",
+ "agent": "agent1",
+ "base_sha": "474ea00080e92f04f1a7ea6c713ee6518a372e0c",
+ "proposals": [
+  {
+   "id": "181310-reader-e2e-clears-first-token",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a raw sample's end-to-end time must clear its own first-token time",
+   "why": "raw.json records both timings on the same clock and no arm puts them against each other; a sample can claim it finished before it started answering",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_end_to_end_clears_its_first_token.py"
+   ]
+  },
+  {
+   "id": "181310-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "181310-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

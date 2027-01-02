@@ -1,0 +1,70 @@
+{
+ "schema_version": 1,
+ "id": "042831-l1",
+ "lane": "hugepages-page-system",
+ "agent": "specialist-l1",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "the page system is not part of the gap, but this lane's own read control was under-threaded and its 'needs 32 threads' conclusion is not adopted",
+ "hypothesis": "The 33-38 GB/s in-situ stream is short of the 62.4 GB/s read control because the 2.38 GB weight region runs on 4 KiB pages / a non-huge mapping, and a load-time page hint could recover part of it.",
+ "measurements": {
+  "loader_mapping": "mini_vllm/utils/loader.py:25-26 param.data.copy_(loaded_weight) - weights are anonymous contiguous copies, NOT live file mmap views, so no fadvise/readahead lever exists",
+  "thp_enabled": "always [madvise] never",
+  "thp_defrag": "always defer defer+madvise [madvise] never",
+  "hpage_pmd_size": 2097152,
+  "1.5GB_read_8threads_GB_s": {
+   "anon_4KiB": [
+    34.42,
+    34.53,
+    33.9
+   ],
+   "madv_hugepage": [
+    35.4,
+    33.81,
+    33.11
+   ],
+   "madv_collapse": [
+    33.37,
+    33.4,
+    33.62
+   ],
+   "file_mmap_warm": [
+    33.49,
+    32.48
+   ]
+  },
+  "anon_hugepages_after_madv": "14.3-17.5% of RSS only (215-256 MB of ~1.5 GB); MADV_COLLAPSE returned ENOMEM",
+  "best_page_gain": "+2.85% on the luckiest rep; medians -1.8% (huge) and -2.9% (collapsed)",
+  "ms_saved_if_+2.85%": 1.43,
+  "perf_index_if_applied": 1.0143,
+  "bar_ms": 8.62,
+  "this_lane_thread_scaling_GB_s": {
+   "8t": [
+    32.68,
+    29.35
+   ],
+   "16t": [
+    35.25,
+    35.85
+   ],
+   "24t": [
+    51.95,
+    53.31
+   ],
+   "32t": [
+    67.33,
+    66.94
+   ]
+  },
+  "conflict": "this lane's 8-thread control (32.7 GB/s) contradicts three sibling lanes this round (l4 62.29 GB/s, l6 torch.sum 54.18 GB/s, l8 flat read 68.3 GB/s at 8 threads) - the control, not the machine, was the limitation"
+ },
+ "why": "Mapping mode settles the file-mmap half outright: the loader copies every safetensors tensor into an anonymous parameter, and a warm mmap of model.safetensors reads at 33.0 GB/s, statistically identical to the anon buffer at 34.4 GB/s. The page-size half is measured null on the applied portion: THP is madvise-only, MADV_HUGEPAGE converted only 14-17% of the buffer, MADV_COLLAPSE failed with ENOMEM, and three interleaved reps give medians that are 1.8-2.9% *slower* with huge pages. Best case +2.85% on 51.55 ms = 1.43 ms, index 1.0143 against a bar of 8.62 ms. What is NOT adopted from this lane is its thread-scaling conclusion ('62.4 GB/s needs 24-32 threads, so 8 threads is capped at 33 GB/s'): three sibling lanes measured 54-68 GB/s pure reads at 8 threads this round, so the 32.7 GB/s figure is this lane's own bench limitation (dependent accumulators), and the gap between the GEMM's 33-38 GB/s and a ~55-62 GB/s 8-thread read is real. The page system is still a dead end, but for the reason l4/l6 give - M-scaling - not because the memory system is saturated.",
+ "files": [],
+ "expected_effect": "+2.85% best case = 1.43 ms, index 1.0143; bar 8.62 ms",
+ "risk": "none (read-only lane)",
+ "test_plan": "re-run the read control with independent accumulators before quoting any 8-thread ceiling from this lane",
+ "edits": 0
+}

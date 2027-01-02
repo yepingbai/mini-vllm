@@ -1,0 +1,47 @@
+{
+  "run_id": "092400",
+  "cycle": "092400",
+  "branch": "bench-dev-improved-092400-agent1",
+  "filed_at": "2026-12-23T09:26:13+08:00",
+  "proposals": [
+    {
+      "id": "092400-p1",
+      "lane": "correctness",
+      "title": "回执引用的结果行必须带着它旁边那个 passed 计数",
+      "relation": "块.result 行首件数 == 块.passed",
+      "measured": {
+        "binds": 192,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:26:13+08:00"
+    },
+    {
+      "id": "092400-p2",
+      "lane": "correctness",
+      "title": "test_suite 块的 delta 必须是 passed 减 baseline",
+      "relation": "块.delta == 块.passed - 块.baseline",
+      "measured": {
+        "binds": 712,
+        "breaks": 4
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:26:13+08:00"
+    },
+    {
+      "id": "092400-p3",
+      "lane": "tooling",
+      "title": "回执里 duration_s 必须是原始摘要里那一跑的秒数",
+      "relation": "pytest.json.duration_s == raw 的 'in X.XXs'",
+      "measured": {
+        "binds": 40,
+        "breaks": 1
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:26:13+08:00"
+    }
+  ]
+}

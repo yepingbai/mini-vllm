@@ -1,0 +1,55 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "annotation-docstring-coverage",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "41ee55ecdf24d619838f056863779f15fc601429",
+ "baseline": null,
+ "branch": "bench-dev-improved-160002-r3-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/160002-r3/no_gate.json",
+  "benchmarks/results/gates/160002-r3/proposals.json",
+  "benchmarks/results/gates/160002-r3/proposals_decision.json",
+  "benchmarks/results/gates/160002-r3/pytest.json"
+ ],
+ "config": null,
+ "cycle": "160002-r3",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: §7.125 注解与 docstring 覆盖普查。34 模块 274 函数 45 类；真实参数 467 个里 355 个带注解（76%），返回注解 193（70%），全标函数 168（61%）；模块 docstring 29/34、类 11/45、函数 78/274；`| None` 104 处，Optional/Union/Dict/List/Tuple 各 0 处；pyproject.toml 0 处 mypy/pyright/ruff，0 处 doctest；import mini_vllm 实测 3.90 秒并加载 torch。同时改正 §7.124 口径 4：64 条边里 2 条只在 TYPE_CHECKING 内成立，运行期唯一边 62 条。本记录只写文档，未改内核、测试、脚本、golden 或阈值，未跑门禁。",
+ "one_variable": "",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/160002-r3/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:annotation-docstring-coverage",
+ "tl_approved": true,
+ "tl_proposal_id": "annotation-docstring-coverage",
+ "tl_signoff": "SIGNED:160002-r3"
+}

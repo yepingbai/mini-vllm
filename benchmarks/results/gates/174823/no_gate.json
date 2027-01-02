@@ -1,0 +1,60 @@
+{
+ "base_sha": "8dad80c20f853282953ae2d10049138f3629914c",
+ "branch": "bench-dev-improved-174823-agent1",
+ "changed_files": [
+  "benchmarks/ledger/174823.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/174823/no_gate.json",
+  "benchmarks/results/gates/174823/proposals.json",
+  "benchmarks/results/gates/174823/proposals_decision.json",
+  "benchmarks/results/gates/174823/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_lane_rollback.py"
+ ],
+ "cycle": "174823",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "每条写了回滚办法的 lane 文件都真写了怎么退，不是空白",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every lane filing that names a rollback says in words how its change comes back out: text with a word in it and nothing to trim, so the candidate the decision prices can be put back with the one move it names",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "174823-p4",
+  "filed": [
+   "174823-p1",
+   "174823-p2",
+   "174823-p3",
+   "174823-p4"
+  ],
+  "record": "benchmarks/results/gates/174823/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every lane filing that names a rollback says how its change comes back out -- 29 filings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "29 份 rollback 全都写成了话：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/174823/pytest.json",
+  "failed": 0,
+  "files": 536,
+  "passed": 8249
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

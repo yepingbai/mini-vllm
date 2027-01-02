@@ -1,0 +1,88 @@
+{
+  "run_id": "055236",
+  "cycle": "055236",
+  "agent": "agent1",
+  "base_sha": "139a9e5b34c208705a52f7722524d1740cd2d874",
+  "branch": "bench-dev-improved-055236-agent1",
+  "created_at": "2026-12-19T06:11:18+08:00",
+  "decision": "rejected",
+  "passed": false,
+  "kind": "no_gate",
+  "perf_index": 1.0,
+  "b8_tok_s": 82.48118729204202,
+  "b8_basis": "052240 same-run unpadded anchor (82.48118729204202 -> 90.6399211126612 tok/s); no paired gate was run this round, so this is the last measured baseline, not a candidate number",
+  "gate_artifact": "benchmarks/results/gates/055236/no_gate.json",
+  "pytest_artifact": "benchmarks/results/gates/055236/pytest.json",
+  "proposals": {
+    "dispatched": 8,
+    "submitted": 8,
+    "filed": [
+      "055236-l3",
+      "055236-l6",
+      "055236-l8"
+    ],
+    "approved": null,
+    "record": "benchmarks/results/gates/055236/proposals_decision.json",
+    "details": "benchmarks/results/gates/055236/proposals.json"
+  },
+  "filed": [
+    "055236-l3",
+    "055236-l6",
+    "055236-l8"
+  ],
+  "approved_proposal": null,
+  "timed_path_untouched": true,
+  "candidate_commits": [
+    "4b4e1184",
+    "92a340d2",
+    "a05a2d30"
+  ],
+  "accuracy": null,
+  "reason": "Candidate built and committed (4b4e1184 pad 12 uniform, then 92a340d2 and a05a2d30 for the two defects the lanes found), but the round could not reach a gate. Order of failure: (1) the pad-12 layout is real in isolation (layer-level gate_proj 0.235 -> 0.158 ms, 0.672) yet the only in-situ decode_b8 lane that used the real engine could not see it (median 1.0071 over 5 bracketed pairs, A/A null 1.0938 -- re-materialising 2.27 GiB moves the step nine times more than the pad does); (2) the b1 lane put pad 12 at 0.996 by median-of-medians and 0.975 by per-pair median, against a 0.98 floor it must hold; (3) the padded buffers are snapshots, so the loader and the plan cache needed two correctness fixes before pytest was even meaningful, (4) and with those in place the suite stopped finishing: 38% in 607 s against 466 passed in 46.00 s on the same host one cycle earlier, because every model build pays a 2.27 GiB zero-fill plus copy and the buffers are never evicted. G1 was therefore not earned. The gate is a one-shot instrument (TEAM_PROTOCOL P4) and cannot be spent to rescue a candidate whose G1 is red and whose two measurement lanes both point the wrong way, so no gate.json exists for this round by design.",
+  "note": "Two lanes independently refuted the premise the round was built on: 052240-l1 measured +1.3% median on the weight stream in a hot-L3 harness, but the in-situ engine lane reads +0.7% with a 9% A/A confound and the b1 lane reads a 0.975-0.996 regression. Both numbers are consistent with 050019's own gate decompose, where pad 4/8 did buy r_b8 1.0989: the win belongs to the L1-set de-aliasing, not to the pad width, and re-tuning the width buys a fraction of the headroom the family already spent. Recorded as rejected rather than timeout because the blocker is the candidate (G1 not earned, two measurement lanes negative), not only the clock, although the clock also ran out: lock TTL 06:22:36 and the suite had passed only 38% at T+18min.",
+  "next_actions": [
+    "Do not file a third pad width: the family's width axis is now measured at both ends and 052240-l7 found nothing better than ~1.033 anywhere.",
+    "The remaining lawful route to a landing is the b1 KV-gather index_select lever (052240-l6, 2.88-2.95 ms on b1, index ~1.0155 alone) -- insufficient alone, so it needs a partner or a human-authorized idle-machine re-measure of 0b299163 under TEAM_PROTOCOL P4.",
+    "If the pad family is ever revisited, the padded buffers must be evicted per module (the 2.27 GiB retention is what made the suite 13x slower) and the correctness refresh must be proven by the suite, not by a per-file run."
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "changed_files": [
+    "mini_vllm/layers/linear.py",
+    "benchmarks/results/gates/055236/lane_l1pad12b8.json",
+    "benchmarks/results/gates/055236/lane_l2pad12b1.json",
+    "benchmarks/results/gates/055236/lane_l3diff.json",
+    "benchmarks/results/gates/055236/lane_l4plan.json",
+    "benchmarks/results/gates/055236/lane_l5tests.json",
+    "benchmarks/results/gates/055236/lane_l6admiss.json",
+    "benchmarks/results/gates/055236/lane_l7alt.json",
+    "benchmarks/results/gates/055236/lane_l8guard.json",
+    "benchmarks/results/gates/055236/no_gate.json",
+    "benchmarks/results/gates/055236/proposals.json",
+    "benchmarks/results/gates/055236/proposals_decision.json",
+    "benchmarks/results/gates/055236/pytest.json",
+    "benchmarks/results/gates/055236/pytest.log",
+    "benchmarks/ledger/055236.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/055236/pytest.json",
+    "passed": 0,
+    "failed": 0,
+    "exit": null,
+    "baseline": 466,
+    "delta": -466,
+    "completed": false,
+    "killed_at_percent": 38,
+    "elapsed_s": 607,
+    "note": "baseline 466 passed in 46.00s (052240). This run reached 38% in 607s and was stopped by the timebox; no passing verdict exists, so G1 is recorded as not earned rather than as a red assertion."
+  }
+}

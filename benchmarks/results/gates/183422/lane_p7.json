@@ -1,0 +1,101 @@
+{
+ "id": "183422-c7",
+ "lane": 7,
+ "verdict": "PROPOSAL",
+ "hypothesis": "build_bundle() renders README.md from the module constant benchmarks/make_dashboard.GATE (scripts/version_snapshot.py:488, imported at :49) while it freezes manifest['gate'] from the per-row _gate_bar() (:750, helper at :305-318, which prefers the row's config.min_perf_index); the six files are written into .tmp-vNNN-<pid> (:772-784) and published with a single os.rename (:785) that nothing precedes with a read-back, so a staged bundle whose README and manifest name different bars is made immutable. The only reader that compares the two (A13, scripts/check_evidence.py:1343-1349) runs after the rename, i.e. after repair became rm -rf of a pushed directory; A40 (scripts/check_evidence.py:5247) compares the README's printed bar against the same BAR=1.03 constant the README was rendered from (:47), so it is blind to exactly this. Verified, not assumed: manifest['gate'] and trend.json['gate'] both come from _gate_bar (:750, :462) while README's bar and 4 dashboard.html strings come from GATE, so the contradiction is one-fact-two-sources, not a copy bug.",
+ "single_variable": "The ONE thing that changes is where the bundle's printed gate bar comes from: from the shared compile-time constant benchmarks/make_dashboard.GATE to the value the bundle itself records (manifest['gate']), with a pre-rename read-back that raises BundleError and refuses to publish a staged bundle whose README and manifest disagree on that number.",
+ "files": [
+  "scripts/version_snapshot.py",
+  "scripts/check_evidence.py",
+  "tests/test_version_snapshot_gate_bar.py"
+ ],
+ "expected_effect": "Measured direction: a freeze from row 172002 with config.min_perf_index=1.05 writes manifest.gate=1.05 and trend.gate=1.05 but README '- perf_index：**1.0436×**（门禁 ≥ 1.03' and dashboard '门禁 perf_index ≥ 1.03' (scratch, exit 0). After the change the same freeze writes '门禁 ≥ 1.05' and the read-back signs off; with the row at 1.06 the red probe flips from 'README prints 1.03, manifest records 1.06' to agreement. No archived bundle is rewritten: gate==GATE==1.03 for 11/11 shipped bundles (measured), and re-rendering all 11 frozen manifests with the fixed template leaves the 门禁 line byte-identical in 11/11 (measured); the only differing line per bundle is the pre-existing cumulative-wording/chain-count drift that A126/A321 already carry as advisory. Refusal cost today: 0 of 11 bundles refused; the extra read-back is 2 file opens per freeze. It also re-points A40 (1 line) so the first moved-bar bundle is not turned into a post-freeze ERROR by the fix itself.",
+ "risk": "The read-back alone is a landmine and must not ship alone: README's bar is the only one of its numbers not derived from the manifest, so a verifier that demands agreement would refuse every future cycle under a moved bar forever, with a message and no way forward. Hence the render fix (:488) is the load-bearing half and the read-back (:785) is the guard. Second hazard: the fix makes A40 expect the row's bar; if that one line is skipped, the first moved-bar bundle becomes a post-freeze ERROR in a file that cannot be edited (BAR is at check_evidence.py:47, the comparison at :5247). Third: 4 dashboard.html strings still bake GATE (make_dashboard.py:950, :1021, :1030 plus the legend/hint at :1439,:1472), so a moved-bar bundle would still carry a board that names the old bar; A98 (:30117-30185) reads title/run/perf_index/cases but never the bar, so that residue ships silently -- it is the next item, and deliberately NOT folded into this change because fixing it means threading a bar parameter through build_model (make_dashboard.py:877 stamps contract.gate=GATE) and re-pointing A33's A33_GATE=1.03 (:4096), i.e. a redesign of the live board. Fourth: snapshot()'s dry-run pre-pass (:877-882) only calls _freeze_preconditions, never build_bundle, so --check keeps printing green for a row the write path will refuse; fail-closed (the write refuses before the rename) but the preview lies. WORTH A ROUND: yes, but it is a medium-priority item, not an emergency -- 0 live contradictions in the archive today, 1 measured reachable instance, and the failure is irreversible when it lands. It outranks cosmetic debt (the '8 版' chain count, already read by A321 as advisory) and ranks below anything that is wrong in the archive now; its trigger is a one-line ballot decision (docs/BALLOT_GATE.md:15-19 prices the bar at 1.030/1.020/1.015), which is why it should be fixed before the vote lands rather than after the first post-vote freeze.",
+ "test_plan": "All new assertions live in tests/test_version_snapshot_gate_bar.py, which already has the _ledger()/_freeze() helpers that build a real bundle under tmp_path from row 172002 (so no archive is touched): (1) test_the_readme_states_the_bar_the_manifest_records -- row with config.min_perf_index=1.06, freeze, regex r'门禁 ≥ ([0-9.]+)' out of README.md, assert it equals manifest['gate']; (2) test_the_freeze_refuses_a_staged_bundle_that_contradicts_itself -- monkeypatch version_snapshot._readme to return the real text with '门禁 ≥ 1.06' rewritten to '1.03', pytest.raises(snap.BundleError), and assert no versions/v0* directory and no .tmp-v* directory survives; (3) test_a40_expects_the_rows_recorded_bar -- build the ledger+versions tree the arm reads and assert 0 'gate index' findings for a 1.02 row, plus BAR for a legacy row with no config (this one goes green only when check_evidence.py:5247 is re-pointed); (4) the existing test_every_frozen_bundle_matches_the_bar_its_row_recorded must stay green (it pins ['v008','v009','v010','v011']). Regression commands, run with PYTHONDONTWRITEBYTECODE=1 and -p no:cacheprovider so nothing is written into the repo: python3 -m pytest tests/ -k 'version_ or prelease'; python3 scripts/check_evidence.py on the real archive expecting the same 0 new findings; git status --porcelain empty and git diff --stat touching no benchmarks/results/versions/vNNN; python3 scripts/prelease_publish.py --check still exit 0.",
+ "ceiling_estimate": "Class it makes impossible: 'a bundle is renamed into benchmarks/results/versions/vNNN while two of its own six files state different gate bars, and the disagreement can never be repaired'. It does not merely relocate detection -- the render fix removes the second source, and the read-back makes any future regression a refusal instead of an immutable lie. Live instances today: 0 of 11 shipped bundles (measured: manifest.gate / README bar / trend.gate all 1.03 in 11/11, and 4 of 11 accepted ledger rows carry config.min_perf_index, all 1.03, the other 7 predating config and falling back to GATE). Reachable instances: 1 measured (scratch freeze with config.min_perf_index=1.05 produces a permanently contradictory bundle, exit 0) and 1 imminent and non-hypothetical -- docs/BALLOT_GATE.md options B/C/E set the bar to 1.020/1.015, run_gate.py:117 defaults --min-perf-index to 1.03 and :642 stamps it into config.min_perf_index of every row, record_ledger.py:693 copies that config into the ledger, so the first accepted cycle after that vote freezes a README that claims a 1.03 bar the release was never judged against. Unread residue left standing: 4 gate-bar strings per bundle in dashboard.html, 11 bundles, 0 readers.",
+ "measurements": [
+  {
+   "what": "Whole-archive gate consistency sweep across the 11 shipped bundles",
+   "how": "parsed manifest.json, README.md ('门禁 ≥ X'), trend.json per vNNN and compared with perf_index",
+   "result": "11/11 consistent: manifest.gate=README bar=trend.gate=1.03; perf_index clears the bar in 11/11; chain count reads '8 版' in v009/v010/v011 (rank 9/10/11) and v001-v008 predate the aside; 0 live contradictions",
+   "loadavg": "4.12 3.15 2.76"
+  },
+  {
+   "what": "End-to-end pre-rename contradiction, forced in a scratch tree",
+   "how": "copied benchmarks/ledger/172002.json to dsh_output/l7-183422/repro/ledger with config.min_perf_index=1.05, ran scripts/version_snapshot.py --backfill --ledger-dir ... --versions-dir ... (main:927-928 / snapshot:843-844 both take these paths)",
+   "result": "exit 0, v001 published: README '门禁 ≥ 1.03', manifest.gate=1.05, trend.json.gate=1.05, dashboard.html prints '门禁 ≥ 1.03' at 4 sites; nothing read the staged files before the rename",
+   "loadavg": "4.12 3.15 2.76"
+  },
+  {
+   "what": "Which existing readers see that bundle, run against the real scratch artifacts",
+   "how": "python3 -c importing scripts.check_evidence and calling _a13_readme_drift / _a13_dashboard_drift on repro/versions/v001; compared the README bar with ce.BAR by hand (the A40 comparison at :5247)",
+   "result": "_a13_readme_drift -> ['gate: README prints 1.03, manifest holds 1.05; half a unit of the last printed digit is 0.005'] (post-freeze only); _a13_dashboard_drift -> [] (the 4 bar strings are unread); A40 gate-index: README 1.03 == BAR 1.03 -> passes, blind",
+   "loadavg": "4.12 3.15 2.76"
+  },
+  {
+   "what": "Red-first probes for both halves of the fix",
+   "how": "wrote /data/home/lucasbai/dsh_output/l7-183422/probe/test_red_gate_bar.py and ran PYTHONDONTWRITEBYTECODE=1 python3 -m pytest test_red_gate_bar.py -p no:cacheprovider from the scratch dir, imports resolving to the read-only checkout",
+   "result": "2 failed as designed: 'AssertionError: README prints 1.03, manifest records 1.06' and 'Failed: DID NOT RAISE BundleError' (the contradictory bundle was published); git status --porcelain in the repo stayed empty",
+   "loadavg": "48.83 18.12 8.14"
+  },
+  {
+   "what": "Is the current suite already green on a tree that freezes contradictions",
+   "how": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_version_snapshot_gate_bar.py tests/test_version_snapshot_bundle_atomic.py -p no:cacheprovider",
+   "result": "10 passed in 0.54s; test_version_snapshot_gate_bar.py itself freezes a 1.06 bundle at :61-66 and only reads manifest['gate'], never the README -- so the suite is green while the README lies",
+   "loadavg": "48.83 18.12 8.14"
+  },
+  {
+   "what": "Cost of the render half on the frozen archive",
+   "how": "re-rendered _readme for all 11 frozen manifests with the bar taken from manifest['gate'], diffed line-by-line against the on-disk README",
+   "result": "门禁 line byte-identical in 11/11; exactly 1 differing line per bundle, the pre-existing cumulative-wording/chain-count drift (v001 on-disk '- 累计加速：**1.097×**', v009-v011 '8 版') -- so the fix rewrites no archived byte",
+   "loadavg": "48.83 18.12 8.14"
+  },
+  {
+   "what": "Reader inventory for the bar and for the other bundle fields",
+   "how": "grep for every open of manifest.json / README.md / trend.json / metrics.csv / ledger.jsonl / index.json / dashboard.html in check_evidence.py and read the arms",
+   "result": "manifest.gate: A13 vs row (:1128); README bar: A13 vs manifest (:1343-1349) + A40 vs BAR (:5247, post-freeze); trend gate: A13 (:1259-1266) + A39; metrics.csv: A13; ledger.jsonl: A13 byte compare; index.json: A87 (:9817-9989); README 'N 版': A321 (:12318+); dashboard.html: A98 title/run/perf_index/case candidates (:30117-30185) and A13 badge/vcard (:1397-1454) -- the dashboard's gate bar has no reader anywhere",
+   "loadavg": "4.12 3.15 2.76"
+  }
+ ],
+ "evidence": [
+  "scripts/version_snapshot.py:49 imports GATE from benchmarks.make_dashboard",
+  "scripts/version_snapshot.py:305-318 _gate_bar() prefers the row's config.min_perf_index, GATE only as legacy fallback",
+  "scripts/version_snapshot.py:462 trend.json's gate comes from _gate_bar(cycle)",
+  "scripts/version_snapshot.py:479-523 _readme(), line 488 prints GATE rather than manifest['gate']",
+  "scripts/version_snapshot.py:707-714 build_bundle(), _freeze_preconditions called before anything is written",
+  "scripts/version_snapshot.py:750 manifest['gate'] = _gate_bar(cycle)",
+  "scripts/version_snapshot.py:756-760 target.exists() guard: the last line of defence before an immutable directory",
+  "scripts/version_snapshot.py:772-784 staging name .tmp-vNNN-<pid> and the write order ledger.jsonl, manifest.json, metrics.csv, trend.json, README.md, dashboard.html",
+  "scripts/version_snapshot.py:785 os.rename(staging, target) -- the publish, with no read-back before it",
+  "scripts/version_snapshot.py:786-788 BaseException handler that rmtree's the staging dir, i.e. the right place for a refusal",
+  "scripts/version_snapshot.py:841-882 snapshot(): --ledger-dir/--versions-dir parameters, the dry-run pre-pass calls only _freeze_preconditions so build_bundle never runs on --dry-run",
+  "scripts/version_snapshot.py:909-910 update_index() runs after every build_bundle",
+  "scripts/version_snapshot.py:159 class BundleError(RuntimeError) -- the module's own error type",
+  "scripts/check_evidence.py:47 GEN2, BAR = '180002', 1.03",
+  "scripts/check_evidence.py:5247 A40's gate-index comparison: README bar vs BAR",
+  "scripts/check_evidence.py:1343-1349 A13's only manifest-vs-README gate comparison, post-freeze",
+  "scripts/check_evidence.py:1126-1129 A13 compares manifest.gate against the row's recorded bar",
+  "scripts/check_evidence.py:1256-1266 A13 trend drift, including gate",
+  "scripts/check_evidence.py:1397-1454 A13 dashboard drift checks badge and vcard only, never the bar",
+  "scripts/check_evidence.py:30117-30185 A98 checks dashboard title/run/perf_index/case candidates only",
+  "scripts/check_evidence.py:4096 A33_GATE = 1.03, re-derives dashboard perf_ok from a constant",
+  "scripts/check_evidence.py:9817-9989 A87 reads versions/index.json back",
+  "scripts/check_evidence.py:1009-1019 _a13_gate(row) = the row's config.min_perf_index",
+  "scripts/check_evidence.py:12318+ A321 reads the README's '——N 版' chain length, advice-only",
+  "scripts/prelease_publish.py:1779 py('scripts/version_snapshot.py', '--latest') is the writing freeze step",
+  "scripts/prelease_publish.py:1773 --check runs the freeze only as --dry-run with check=False",
+  "scripts/prelease_publish.py:1308-1327 unfrozen_bundles() turns a BundleError from snapshot(dry_run=True) into a blocking stale path",
+  "benchmarks/make_dashboard.py:53 GATE = 1.03",
+  "benchmarks/make_dashboard.py:950,1021,1030 dashboard.html's 门禁 bar strings, all rendered from GATE",
+  "benchmarks/make_dashboard.py:877 build_model stamps contract.gate = GATE",
+  "scripts/run_gate.py:117 --min-perf-index default=1.03",
+  "scripts/run_gate.py:642 'min_perf_index': args.min_perf_index written into the gate comparison config",
+  "scripts/record_ledger.py:693 the row's config is copied from that comparison",
+  "docs/BALLOT_GATE.md:15-19 the ballot prices the bar at 1.030 / 1.020 / 1.015",
+  "benchmarks/results/versions/v011/README.md:7-8 the frozen bar line and the '8 版' chain aside",
+  "tests/test_version_snapshot_gate_bar.py:61-66 the existing test freezes a 1.06 bundle and never reads the README"
+ ],
+ "patch_sketch": "1) scripts/version_snapshot.py:488 -- change the f-string's bar from {GATE:.2f} to {_num(manifest.get('gate')) if … else GATE:.2f}; in practice manifest['gate'] is always present after :750, so `{float(manifest.get('gate', GATE)):.2f}`, one line, no other README field touched. 2) scripts/version_snapshot.py -- add `def _verify_staged(staging: Path, manifest: dict) -> None:` beside the other writers (after :465): re-open staging/'manifest.json' and staging/'README.md' from disk (not the in-memory strings -- the read-back is the point), json.loads the first, regex r'门禁 ≥ ([0-9.]+)' the second, and raise BundleError naming both file paths, both numbers and benchmarks/make_dashboard.GATE=1.03 when the printed bar differs from the recorded gate beyond half a unit of the last printed digit (tol 0.005, the tolerance check_evidence._a13_printed uses; a local copy, the writer must not import the reader that audits it, same rule as CONTRACT_KEYS at :700-704). Also raise if either file is missing or the line is absent, so a template edit that drops the bar cannot pass. 3) scripts/version_snapshot.py:785 -- call `_verify_staged(staging, manifest)` on the line before os.rename, inside the existing try, so :786-788 sweeps the staging dir on refusal and no vNNN is ever created. 4) scripts/check_evidence.py:5247 -- `(\"gate index\", num(r\"门禁 ≥ ([0-9.]+)\"), _a13_gate(row) if _a13_gate(row) is not None else BAR)`, so A40 expects the row's recorded bar (the same witness A13 uses at :1128) instead of the constant, and legacy rows without config keep the old expectation. 5) tests/test_version_snapshot_gate_bar.py -- the two tmp_path tests described in test_plan. DELIBERATELY NOT CHECKED, to keep this a contradiction check and not a schema validator: manifest.gate vs trend.json['gate'] (both are _gate_bar(cycle) at :750 and :462, so a comparison is a tautology); ledger.jsonl vs manifest (a byte copy of a file _freeze_preconditions:572-577 already resolved, and A13 compares the bytes post-freeze); index.json (written by update_index:792-833 after the rename from the same in-memory manifests, catalogued and re-read by A87); metrics.csv, perf_index, cumulative and the three case rows (single-source: all rendered from the same manifest dict, so a cross-file check there can only fail on a formatting bug -- A13/A39 already bind them); and manifest.gate vs manifest.perf_index (a genuinely unchecked pair -- 0 arms compare the bar with the number that cleared it, A13 checks each against the row separately -- but it is acceptance arithmetic, not two files disagreeing, and a refusal there would overrule a TL-accepted release; file it as its own debt item rather than folding it in here). The dashboard's 4 baked bar strings are also out of scope for this patch, and the refusal message must say so, because verifying them before the build_model change would block every moved-bar cycle.",
+ "red_first": "Two probes, both measured failing on ff977ccb with the repo untouched, in /data/home/lucasbai/dsh_output/l7-183422/probe/test_red_gate_bar.py (run from the scratch dir so pytest's rootdir and cache are outside the checkout; PYTHONDONTWRITEBYTECODE=1 and -p no:cacheprovider so not even a .pyc lands in scripts/__pycache__; `git status --porcelain` was empty afterwards). (a) test_readme_bar_equals_manifest_bar freezes row 172002 with config.min_perf_index=1.06 into tmp_path and compares the README's '门禁 ≥ X' with manifest['gate'] -> AssertionError: 'README prints 1.03, manifest records 1.06' (red; green once :488 renders the recorded bar). (b) test_freeze_refuses_a_staged_bundle_that_contradicts_itself monkeypatches version_snapshot._readme to print 1.03 for that same 1.06 row and expects snap.BundleError plus no vNNN left on disk -> 'Failed: DID NOT RAISE BundleError' (red; green once _verify_staged runs before :785). Together they force both halves: (a) alone leaves the writer unable to state a moved bar and (b) alone would refuse every moved-bar cycle forever. Yes -- the state is forceable without the real archive: snapshot() and main() both take --ledger-dir/--versions-dir (:841-848, :927-928) and the probe uses pytest's tmp_path, so benchmarks/results/versions is never opened for writing; additionally `python3 scripts/version_snapshot.py --backfill --ledger-dir dsh_output/l7-183422/repro/ledger --versions-dir dsh_output/l7-183422/repro/versions` already produced the contradiction end-to-end at exit 0.",
+ "transcribed": false
+}

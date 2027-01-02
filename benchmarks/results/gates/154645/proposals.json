@@ -1,0 +1,80 @@
+{
+ "run_id": "154645",
+ "approved": "154645-k7-runbook-axis",
+ "filed": 8,
+ "tl_record": ".orchestrator/tl/154645.json",
+ "lanes": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k1-preemptions-delta.json",
+   "lane": "k1",
+   "proposal_id": "154645-k1-preemptions-delta",
+   "title": "bench_cpu: report per-interval preemption delta, not the engine's lifetime counter",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "none — kind=no_gate. benchmarks/bench_cpu.py is listed in MEASUREMENT_ONLY_FILES at scripts/check_evidence.py:24684, and scripts/check_evidence.py:24678-24683 records why: the gate runs benchmarks/bench_gate.py via scripts/run_gate.py:38, so bench_cpu.py cannot move perf_index. Consequence: the row is declared measurement-only and must carry the regenerated benchmarks/results/summary.csv (MEASUREMENT_ONLY_KEYS/REBASELINE_ARTIFACT at :24690-24696) rather than claiming a gate delta."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k2-kv-recheck.json",
+   "lane": "k2",
+   "proposal_id": "154645-k2-kv-recheck",
+   "title": "Recheck: the :345-351 paged gather is dead on the gate's b8 decode (dense mirror already shipped at 172002) - no lever left, ceiling 1.0162",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "The branch is dead on the measured path: measured execution count 0 at gate b8 geometry (055007, 100015), so the single variable's effect is exactly 0 ms/step, and the whole remaining attention/KV residue is bounded at index 1.0162 (2.643 ms/step mirror append) / 1.0199 (delete the entire residue) against a required single-case 1.0927 - a factor of ~5 short. Any gate attempt would spend the round and return a null."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k3-linear-recheck.json",
+   "lane": "k3",
+   "proposal_id": "154645-k3-linear-recheck",
+   "title": "Linear lane re-check: linear.py is 69.7% of the b1 decode step, but its own byte-floor ceiling is r_b1=1.086 < 1.0927",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Arithmetic, not measurement noise: the bar needs -8.5% off one case (r_b1 = 1.0927). Deleting the ENTIRE remaining linear.py inefficiency - i.e. running all 2.3839 GB of fp32 weights at the fastest read rate this box has ever recorded (70.3 GB/s, a 1.76 GB torch.sum) instead of the in-situ 61.2 GB/s - saves at most 5.02 ms of the 63.4455 ms gate b1 step = -7.9% = r_b1 1.0859, still 0.6% short; at the 67.3 GB/s wall the linear lane itself uses, the ceiling is 3.51 ms = r_b1 1.0586. Every realistic single change lands at 1.5-2% (packed bmm 1.015-1.017). Prefill is structurally immune (linear.py:"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k4-mem-negative.json",
+   "lane": "k4",
+   "proposal_id": "154645-k4-mem-negative",
+   "title": "b8 per-step allocation is already bounded at ~0.5 KB and <=0.02% of the step: allocator churn stays rejected",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Arithmetic, not just noise: the removable allocation is ~480-512 B/step against a b8 step of 115.12 ms (130009), so even at an absurd 2 us per malloc/free for ~11 allocations the ceiling is ~22 us = 0.019% of the step (b8 ratio 1.00019); a 1.03 index needs b8 to gain 9.27% (10.7 ms/step), ~500x the entire malloc ceiling and ~2e5x the payload-byte ceiling. This is already a closed door: CLOSED_DOORS.md door #11 prices the whole host tail (schedule+postprocess+prepare_decode 0.084 ms+prepare_sample 0.035+sampler+tolist) at index 1.0081 even if deleted in full, and ledger 134905/173425/180643 rec"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k5-sixth-field.json",
+   "lane": "k5",
+   "proposal_id": "154645-k5-sixth-field",
+   "title": "Declare response_format on CompletionRequest/ChatCompletionRequest and refuse a non-default value with the same typed 400 as echo/suffix/tools/logit_bias/logprobs",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "none (no gate is owed, and none may be run): the change is a pure request-field check on a path the gate never executes -- benchmarks/bench_gate.py's AST imports only ['LLMEngine','SamplingParams'] from mini_vllm and never imports mini_vllm.server.api_server/protocol, so perf_index would be a 1.0 sentinel, which this project records as a no_gate row rather than a fabricated measurement. The real blocker is a ruling, not a measurement: the archive has twice deferred response_format (docs/CLOSED_DOORS.md:383, docs/CYCLE_RUNBOOK.md:43615) and called it the weaker silent-error case, so the TL must"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k6-a23-selector.json",
+   "lane": "k6",
+   "proposal_id": "154645-k6-a23-selector",
+   "title": "A23/A208: identify the PERF_TREND.md 轮次明细 table by a structural header predicate instead of the literal `| # | run_id |` prefix",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "No gate is needed and none should be run: scripts/check_evidence.py is absent from GATE_TIMED_ROOTS and from MEASUREMENT_ONLY_FILES, so this change produces no timing artifact and no perf_index (kind=no_gate, perf_index=null); it touches no benchmark path, no threads/fp32 config, no measurement code, and the writer (make_trend.py, PERF_TREND.md) is untouched, so there is nothing for the gate to re-measure. Cost/verification, measured on HEAD: patch is ~12 added lines (module-level `_A23_HEADER_TAIL` tuple + `_a23_header_cells(line)` helper placed immediately above `def check_trend_report(` at "
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k7-runbook-axis.json",
+   "lane": "k7",
+   "proposal_id": "154645-k7-runbook-axis",
+   "title": "Fix stale present-tense 'xlabel=\"cycle #\"' claim in CYCLE_RUNBOOK §7.9, one line for one line",
+   "viable": true,
+   "verdict": "APPROVED",
+   "why": "§7.9's axis paragraph becomes true against HEAD: it states the current label xlabel=\"ledger row #\" (:125/:145) and marks xlabel=\"cycle #\" as pre-152522 wording, while keeping every number (:109 row indices, 838 rows, x=708) and every downstream line number unchanged. Zero effect on measurement, gate kind, ledger, figs and other docs."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-154645/proposals/154645-k8-releng.json",
+   "lane": "k8",
+   "proposal_id": "154645-k8-releng",
+   "title": "Prose repair at docs/CYCLE_RUNBOOK.md:459 (§7.9): state the label is `ledger row #` and mark `cycle #` as pre-152522 wording (line count unchanged)",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "none for measurability (kind=no_gate, perf_index=null, timed_path_untouched=true; A touches only docs/, B only scripts/check_evidence.py -- neither is in GATE_TIMED_ROOTS (scripts/check_evidence.py:24675-24676) nor in MEASUREMENT_ONLY_FILES (:24684)). viable=false because A already landed at d9c649f8 and B costs ~4.3 min of verification inside a 30 s-cap window."
+  }
+ ]
+}

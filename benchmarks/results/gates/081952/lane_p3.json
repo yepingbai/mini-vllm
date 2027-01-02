@@ -1,0 +1,26 @@
+{
+ "id": "081952-y3",
+ "lane": "y3-a113-full-path",
+ "verdict": "PROPOSABLE (deferred)",
+ "hypothesis": "A113 recognises `ledger/<id>` and `row <id>` but not `benchmarks/ledger/<id>.json`, so 72 of 118 full-path citations bypass the \"the cited row must hold the unit\" check.",
+ "single_variable": "One alternation in the A113 pattern, keeping the 181004 own-skip.",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "434 -> 505 unit-checked claims, 5 -> 8 rows, 0 new findings on the 1302-row archive.",
+ "risk": "Medium-low: widening a checker can surface latent mismatches; the offline scan measured 0.",
+ "test_plan": "Fixture with metrics:null and a bare `ledger/999001.json` citation must ERROR; the full path inside the artifact's own gate dir stays silent; then the archive scan.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "claims": "434 -> 505",
+  "rows": "5 -> 8",
+  "new_findings": 0
+ },
+ "evidence": [
+  "scripts/check_evidence.py A113 arm",
+  "benchmarks/results/gates/181004 (own-skip)"
+ ],
+ "patch_sketch": "extend the citation alternation with benchmarks/ledger/<id>.json.",
+ "red_first": "Offline: the null-metrics fixture passes the shipped checker and ERRORs after the widening.",
+ "transcribed": false
+}

@@ -1,0 +1,32 @@
+{
+ "run_id": "211019",
+ "agent": "agent1",
+ "base_sha": "f75cb96f5bfe72db1e925e455974d53854d6d146",
+ "proposals": [
+  {
+   "id": "211019-reader-gate-ttft-spread",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the first-token spread a gate prints must be the one its ledger row files",
+   "why": "the gate's published ttft_cv has no reader at all while the row's copy is re-derived from its own series, so a gate can print a first-token spread its repetitions do not support and nothing compares the two copies",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_ttft_spread_is_the_rows_spread.py"
+   ]
+  },
+  {
+   "id": "211019-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "211019-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "note": "The one edited file is docs/RELEASE_STANDARD.md, which no gate shape imports: benchmarks/bench_gate.py and mini_vllm/ are untouched, so the timed path has no new byte in it. Nothing was timed this round; B8 reuses the frozen v011 value 78.7643590802359 tok/s (benchmarks/ledger/033005.json candidate decode_b8). perf_index 1.0 is parity-by-assumption, not a measurement.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "numeric_delta": "Docs-only: 1 file, +5/-5 lines, six tense qualifiers; no integer changes."
+}

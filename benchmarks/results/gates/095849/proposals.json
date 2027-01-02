@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-095849-agent1",
+  "cycle": "095849",
+  "filed_at": "2026-12-25T09:59:57+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T09:59:57+08:00",
+      "id": "095849-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 2,
+        "breaks": 0,
+        "detail": "hw.json 记 logical_cpus=32、torch_threads=16，env.json 记 cpus.logical=32、threads.torch=16，两份探针表在 2 个计数上一致；既有臂只把两份表各自对着 RESULTS.md 读，从没互相对过"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/results/hw.json 的 logical_cpus/torch_threads -> env.json 的 cpus.logical/threads.torch",
+      "title": "两份探针表必须描述同一台机器"
+    },
+    {
+      "filed_at": "2026-12-25T09:59:57+08:00",
+      "id": "095849-p2",
+      "lane": "approval",
+      "measured": {
+        "binds": 137,
+        "breaks": 0,
+        "detail": "137 个同时有 no_gate.approval.at 与 proposals_decision.decided_at 的轮次里，审批戳从不早于决定戳；但这条已被 _decision_is_stamped_after_what_it_decides（21970 行附近）覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "no_gate.json 的 approval.at -> proposals_decision.json 的 decided_at",
+      "title": "审批戳不早于它产生的决定"
+    },
+    {
+      "filed_at": "2026-12-25T09:59:57+08:00",
+      "id": "095849-p3",
+      "lane": "approval",
+      "measured": {
+        "binds": 137,
+        "breaks": 0,
+        "detail": "approval.at 与 decided_at 完全相等的有 136/138，两个例外（170603 差 11s、214411 差 4s）都只是同一决定的两次落笔，故『相等』不成不变式，只有『不早于』成立"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "no_gate.json 的 approval.at 与 proposals_decision.json 的 decided_at 是否同刻",
+      "title": "审批与决定是否同一时刻"
+    },
+    {
+      "filed_at": "2026-12-25T09:59:57+08:00",
+      "id": "095849-p4",
+      "lane": "figures",
+      "measured": {
+        "binds": 2,
+        "breaks": 0,
+        "detail": "perf_trend.svg 的 accepted 折线 11 点 = versions 的 11 个快照、rejected 折线 1317 点；点偶像已由 4835 行起的臂逐点对过台账，无缺口"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "figs/perf_trend.svg 的两条折线点数 -> versions/index.json 与 ledger 行数",
+      "title": "趋势图的两条折线各画各的历史"
+    }
+  ]
+}

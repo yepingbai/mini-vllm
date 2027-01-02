@@ -1,0 +1,61 @@
+{
+  "base_sha": "eb1b861dc61e1f08a4377715ce7ad6a42a550e59",
+  "branch": "bench-dev-improved-101552-agent1",
+  "changed_files": [
+    "benchmarks/ledger/101552.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/101552/no_gate.json",
+    "benchmarks/results/gates/101552/proposals.json",
+    "benchmarks/results/gates/101552/proposals_decision.json",
+    "benchmarks/results/gates/101552/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_med3_spread.py"
+  ],
+  "cycle": "101552",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "离散度只读臂：三次取中的离散度不会低于零",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a spread is a magnitude: no dispersion record states a med3_sd below zero, because a distance from the centre cannot be negative",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "101552-p5",
+    "filed": [
+      "101552-p1",
+      "101552-p2",
+      "101552-p3",
+      "101552-p4",
+      "101552-p5"
+    ],
+    "record": "benchmarks/results/gates/101552/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a dispersion record's three-run spread med3_sd must not be negative -- 348 records state it and none is below zero, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "三次取中的离散度，不可能落在零以下：348 份 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/101552/pytest.json",
+    "failed": 0,
+    "files": 485,
+    "passed": 7487
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

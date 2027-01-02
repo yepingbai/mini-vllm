@@ -1,0 +1,118 @@
+{
+  "run_id": "124747",
+  "cycle": "124747",
+  "branch": "bench-dev-improved-124747-agent1",
+  "base_sha": "8204d8a2712b9bcff00c42f4764824c5ba9a1a6f",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "Eight read-only lanes were dispatched in one message; the preceding line said 8, this line confirms 8/8 returned structured JSON. Five perf lanes closed by arithmetic rather than by restatement: the b1 GEMV lane is at 0.997x of a measured 55.08 GB/s stream roof (realistic ceiling 1.0116), prefill GEMMs are at 90.4-96.9% of the 768 GFLOP/s fp32 roof (a 10% win on the top stage is 1.0103, the whole stage deleted is clamped at 1.0304), decode attention is already mask-free and worth 7.56 ms of a 102.70 ms step (ceiling 1.0258), every prefill minor fault is KV-slab first touch (1.0014 at a 169 ms init cost) and the no-regression sweep found nothing. The methodology lane found no harness defect and instead disqualified the host: two same-sha runs differ by up to 15.70x under loadavg 30.9-46.8. TL approved the correctness lane's A39 repair only.",
+  "lanes": [
+    {
+      "id": "p-124747-w1",
+      "role": "linear/GEMM (decode GEMV)",
+      "verdict": "closed",
+      "finding": "The b1 decode GEMV lane is at the memory wall and the wall was measured, not assumed. A stream of the exact bytes a token must read moves at 55.08 GB/s on this host; the LM head alone reads 2.384 GB per token (622 MB of panel views x ... counted once per token) at 54.9 GB/s = 0.997x of that roof, i.e. the kernel is indistinguishable from a pure read of the same bytes. Per token the linear surface is 43.28 ms of a 61.6 ms token, so even deleting the entire read is bounded by the 9.2727% single-case requirement against a lane that cannot be deleted at all. Realistic single-variable ceiling: perf_index 1.0116; the arithmetic ceiling for the whole lane (1.0508) is unreachable because it would require read bandwidth 5% above a roof the hardware is already saturating. Nothing here can consume a gate cycle."
+    },
+    {
+      "id": "p-124747-w2",
+      "role": "linear/GEMM (prefill)",
+      "verdict": "closed",
+      "finding": "Prefill GEMMs run at 694-744 GFLOP/s = 90.4-96.9% of the 768 GFLOP/s fp32 FMA roof, and the whole stage is 853.7 ms of CPU time. The largest stage is gate_up at 259.85 ms (30.44%), so a 10% win on the single best stage is perf_index 1.0103 and deleting every GEMM in the stage entirely is clamped at 1.0304 -- both under the 1.092727 single-case requirement, and the clamp assumes a free stage. There is no in-lane variable left that is both legal and large enough."
+    },
+    {
+      "id": "p-124747-w3",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "Decode attention is already mask-free at q_len=1 (attention.py:352-353, 0 masked calls), and the one rewrite that would make it 'simpler' -- passing is_causal=True at q_len=1 -- is provably wrong on this path rather than merely flat (max|diff| 4.045 against the shipped result, because a causal mask with q_len=1 attends key 0 only). The whole attention block is 7.56 ms of a 102.70 ms b8 step, so the lane's ceiling is perf_index 1.0258 even if attention were free."
+    },
+    {
+      "id": "p-124747-w4",
+      "role": "memory/allocation",
+      "verdict": "closed",
+      "finding": "Every prefill minor fault is KV-slab first touch, not allocator churn: 1792 faults / 7 MiB per gate call, 28672 faults / 112 MiB on a cold process, all of them the first write into pages of a slab that is allocated once. Pre-touching the slab is worth perf_index 1.0014 and costs 169 ms and 1.75 GiB at init -- a memory-hygiene change that a serving process would want, but not a throughput variable and nowhere near the bar."
+    },
+    {
+      "id": "p-124747-w5",
+      "role": "correctness/tests",
+      "verdict": "defect-approved",
+      "finding": "A39 check_version_trend declares A39-version-trend-drift and A39-version-trend-unreadable (docstring scripts/check_evidence.py:4555-4556 at base 8204d8a2, def at :4536) and emits the second one nowhere: every read-failure surface only bumped vtrend_counts[3]. The three surfaces this arm OWNS -- a trend.json that will not parse, one that is not an object, one with no 'points' list -- were worse than silent: they appended under the DRIFT code, accusing a curve of disagreeing with an archive it had not been compared with. Two more (the ledger directory and the versions directory cannot be listed) emitted nothing at all, and the second one was not even inside a try, so an unlistable versions/ directory took the whole 30-arm script down with a PermissionError. trend.json has no other witness: A13_UNOWNED_FILES (:149) says outright that no arm ever opens it, and A13 only reports a MISSING one (:1489, want - on_disk). Proposed: emit the declared code on those five surfaces through one local closure, add the docstring rule, and turn the fail-open pin into a per-surface parametrized test -- while keeping every manifest-side surface silent, because that file is A13's."
+    },
+    {
+      "id": "p-124747-w6",
+      "role": "benchmark methodology",
+      "verdict": "no-bug",
+      "finding": "No harness defect found, but the host was measured and is not an instrument this round. Two same-sha A/A pairs replayed back to back differ by 7.80x / 1.94x / 15.70x in the three case ratios under loadavg 30.9-46.8 caused by other users' work on the box (a foreign pytest run of ~90 files, scripts/ci.py, two mini_vllm serve processes, .probe/serve.py, server.py, server2.py and an http.server). The archive still replays cleanly (1189 gate directories, 67 raw.json, 71 comparison.json, 0 mismatches) and now holds 15 same-sha A/A draws with mean 1.004302 and sd 0.015711; the 7 rejections that were caused by the CV veto alone all had perf_index >= 1.03. The rubric questions are unchanged and stay deferred."
+    },
+    {
+      "id": "p-124747-w7",
+      "role": "docs/data consistency",
+      "verdict": "defect-deferred",
+      "finding": "Four documentation/data contradictions, all real, all deferred to a dedicated docs round. (1) benchmarks/results/gates/aa_calibration/summary.json:4 claims the 1.03 bar sits inside the measured null envelope, but the maximum in that same file is 1.0290213670611388 -- the bar is above it. (2) scripts/check_evidence.py:745's A11 warning repeats the same claim backwards. (3) docs/RELEASE_STANDARD.md:184-186 still says '0/8 ... null band 0.97-1.03' while the archive now holds 19 draws up to 1.0316. (4) summary.json's '~1.4 sd' recomputes to 1.318 sd (9.4%), and RELEASE_STANDARD.md:260's '4-round median > 1.0' disagrees with scripts/run_gate.py:446. Landing any of these changes a stated acceptance rule, so none belongs inside a checker repair."
+    },
+    {
+      "id": "p-124747-w8",
+      "role": "no-regression sweep",
+      "verdict": "no-bug",
+      "finding": "No regression introduced by the recent merges. The one candidate that looked like one -- a 21.7% prefill step increase -- is window-load drift, not a code change: commit 1124e04c's timed prefill path is byte-identical to its parent, and the replayed ratios move with host load. Every other measured ratio sits inside the A/A band. Nothing to file."
+    }
+  ],
+  "kind": "no_gate",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+  "approved_proposal": "p-124747-w5",
+  "one_variable": "WHETHER A39's DECLARED unreadable code is reachable. scripts/check_evidence.py's check_version_trend now calls add(..., 'A39-version-trend-unreadable') on the five surfaces whose subject is this arm's own: the ledger directory cannot be listed, the versions directory cannot be listed, trend.json is not parseable as JSON, trend.json is not an object, and trend.json carries no 'points' list. Before this repair the last three were reported under the DRIFT code instead (accusing a curve of disagreeing with an archive it had never been compared with) and the two listings emitted nothing at all. The drift predicate, the 1.03 bar, the vtrend_counts shape [bundles, points compared, matched, unreadable], every manifest-side surface (A13's and check_release_state's), every other arm and every threshold are untouched; the only other edited file is the test that used to pin the fail-open.",
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "p-124747-w5",
+    "filed": [
+      "p-124747-w1",
+      "p-124747-w2",
+      "p-124747-w3",
+      "p-124747-w4",
+      "p-124747-w5",
+      "p-124747-w6",
+      "p-124747-w7",
+      "p-124747-w8"
+    ],
+    "record": "benchmarks/results/gates/124747/proposals_decision.json"
+  },
+  "filed": [
+    "p-124747-w1",
+    "p-124747-w2",
+    "p-124747-w3",
+    "p-124747-w4",
+    "p-124747-w5",
+    "p-124747-w6",
+    "p-124747-w7",
+    "p-124747-w8"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/124747/no_gate.json",
+  "not_approved": [
+    "p-124747-w1",
+    "p-124747-w2",
+    "p-124747-w3",
+    "p-124747-w4",
+    "p-124747-w6",
+    "p-124747-w7",
+    "p-124747-w8"
+  ],
+  "approved": {
+    "id": "p-124747-w5",
+    "note": "只批 G：A39 声明了 A39-version-trend-unreadable 却从不发出。它的读失败面共有十一处，但主人不是同一个：trend.json 的三个面（解析失败、不是对象、没有 points 列表）本该由 A39 指控，却在修前顶着 A39-version-trend-drift 的 id 发出——说「这条曲线与归档不一致」，而其实一个字都没比对；两处目录（账本目录、versions 目录）列不出来时只把 vtrend_counts[3] 加一、一个字都不发，其中 versions 那次 listdir 根本不在 try 里，一个读不出的目录直接把整支 30 arm 脚本带崩。剩下六处（manifest.json 缺失/解析失败/不是对象/没有可读 cycle、manifest 点名本归档没有的 run、point 点名账本没有的 run）不是 A39 的盘板：前四个是 A13 的 bundle 清单与标量绑定，后两个是 check_release_state.py 的孤儿 bundle 与部分归档形状，tests/test_check_evidence_ledger.py 的 T1/T6/T7 把它们钉成 PASS。修法只有一件事：让已声明的 code 在**自己的五个面**上可达，五处都走同一个本地闭包 add(..., ERROR)，并把读不出的那份文件/目录写进 finding 的路径；versions 目录的 listdir 补上 try；docstring 补上「unreadable 是 ERROR，不是 skip」以及「边界是谁的文件，而不是看起来多坏」这条规则。不设计时路径、不动 drift 判据/1.03 阈值/vtrend_counts 形状/任何其它 arm、不抢 A13 与 check_release_state 的话；真实树上 check_evidence 输出逐字不变。第一版修法把十一个面全发了，全量套件以 7 红打回，边界因此被画到「谁的文件」上——这段也记在案。",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_version_trend.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ],
+      "what": "scripts/check_evidence.py 的 check_version_trend 在五个属于自己的读失败面发出 A39-version-trend-unreadable（ERROR，路径=实际读不出的文件或目录）：账本目录不可列、versions 目录不可列、trend.json 解析失败、trend.json 不是对象、trend.json 没有 points；删掉原来那四条错标成 drift 的 out.append（其中三个改走闭包，manifest 缺失那条改为静默交给 A13）；versions 目录的 os.listdir 包进 try；docstring 增加「unreadable is an ERROR, not a skip」并写明与 A13 / check_release_state 的分工（引用 T1/T6/T7）；tests/test_check_evidence_version_trend.py 把原来钉住 fail-open 的 test_an_unreadable_trend_is_counted_not_passed 换成五例参数化的 test_an_unreadable_subject_is_an_error_not_a_skip、六例边界 test_a_subject_another_arm_owns_is_counted_not_reported（6 条 → 16 条），并订正 test_a_snapshot_that_kept_later_rows_is_caught 的 fixture（旧 fixture 靠那条静默路径才通过）；docs/CYCLE_RUNBOOK.md 补 §7.396。"
+    }
+  },
+  "record_only_note": "no_gate round: no variable was measured. perf_index 1.0 means NOT MEASURED and b8_tok_s is the frozen v011 level, not a reading. The round landed one evidence-integrity repair (A39's declared unreadable code is now reachable on the five surfaces whose subject is its own, with the manifest-side surfaces deliberately left to A13 and check_release_state) with red-first, a five-site mutation matrix, a full-suite red reading that corrected an over-broad first version, and byte-identical counts on the real tree; no TIMED file was touched."
+}

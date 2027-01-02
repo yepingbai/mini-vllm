@@ -1,0 +1,40 @@
+{
+ "approved_proposal": "",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle built nothing.",
+ "b8_tok_s": 78.76,
+ "base_sha": "4172be86",
+ "branch": "bench-dev-improved-200137-agent1",
+ "changed_files": [
+  ".orchestrator/proposals/200137/",
+  "benchmarks/ledger/200137.json",
+  "benchmarks/results/gates/200137/no_gate.json",
+  "benchmarks/results/gates/200137/proposals_decision.json",
+  "benchmarks/results/gates/200137/pytest.json"
+ ],
+ "cycle": "200137",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "timeout, no construction (timebox: T+6min reached before any commit). Two lanes measured and refuted. (1) BRANCH_TRIAGE.md's three tables were compared row by row with gates/093001/branch_triage.json: §3.1's 19 run_ids are exactly kind=='fix'; §3.2's 5 are all in the perf bucket (35+5=40); §4's 34 rows are perf minus the 5 tooling rows minus 025005, the branch its prose names as the only unregistered lever (doors empty); all 58 door cells match the JSON doors lists once the non-numeric 'prec' door is read as a door id; §5's 54 clusters / 52 registered / 2 unregistered and the 10 evidence branches all reproduce, and 5+19+13=37 and 35+5+19+13+10=82 close. (2) A cd#N reference-resolution sweep (does every door id cited in docs exist in CLOSED_DOORS.md) could not be finished: that file keys doors in a table rather than headings, so the parse needs its own cycle. Nothing was edited, the branch carries only the bookkeeping commit, and the lock is released.",
+ "one_variable": "triage-verification",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/200137/proposals.json"
+ },
+ "reason": "cycle timeout: no proposal survived verification inside the timebox, so nothing was constructed. BRANCH_TRIAGE.md is exact against its own generator JSON in every count, enumeration, door cell and cluster number that could be checked this cycle (listed in notes); the one open lead -- a doc-wide cd#N reference resolution against CLOSED_DOORS.md -- needs a parser for that file's door table and was deferred rather than started on an unverified claim. No inference path touched, perf_index 1.0, no gate run by construction.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/200137/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "no construction; collection size unchanged at 4489",
+  "passed": true,
+  "raw": "4489 tests collected"
+ },
+ "timed_path_proof": "git diff --stat 4172be86..HEAD lists the proposal record, the ledger row, the gate artifacts and the publisher's regenerated artifacts only: no file under mini_vllm/, no script, no test, no golden case, no threshold, no 评测口径",
+ "timed_path_untouched": true
+}

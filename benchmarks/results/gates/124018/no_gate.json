@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "124018-branch-triage-pipe",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "160bc22b",
+ "branch": "bench-dev-improved-124018-agent1",
+ "changed_files": [
+  "docs/BRANCH_TRIAGE.md",
+  "benchmarks/ledger/124018.json",
+  "benchmarks/results/gates/124018/no_gate.json",
+  "benchmarks/results/gates/124018/proposals_decision.json",
+  "benchmarks/results/gates/124018/pytest.json",
+  ".orchestrator/proposals/124018/"
+ ],
+ "cycle": "124018",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair: escapes the pipe inside the 053005 row of docs/BRANCH_TRIAGE.md, so the row keeps the five columns its header declares and its run id, title, gate and perf_index stay in their own columns. A308 -- added last cycle -- is what re-reads a row against its header; it now reads 88 files, 893 rows, 0 mismatches, and the archive drops from 384 advisories to 383. The suite is unchanged at 4419 passed.",
+ "one_variable": "branch-triage-pipe (one escaped pipe in one docs table row)",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/124018/proposals.json"
+ },
+ "reason": "release-safety repair, not a perf lane: no inference path is touched, only one character in a docs table; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/124018/pytest.json",
+  "baseline": 4419,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-124018-agent1: 4419 passed, unchanged -- the change is one escaped character in a docs table",
+  "passed": true,
+  "raw": "4419 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 160bc22b..HEAD lists docs/BRANCH_TRIAGE.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

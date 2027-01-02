@@ -1,0 +1,60 @@
+{
+ "base_sha": "802a382b25343e537d607a858d4453974ab0430d",
+ "branch": "bench-dev-improved-212251-agent1",
+ "changed_files": [
+  "benchmarks/ledger/212251.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/212251/no_gate.json",
+  "benchmarks/results/gates/212251/proposals.json",
+  "benchmarks/results/gates/212251/proposals_decision.json",
+  "benchmarks/results/gates/212251/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_rule7_timebox.py"
+ ],
+ "cycle": "212251",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "台账里那句 T+几，得等于它自己写的 T0 与施工时刻之差",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round may state a timebox offset that its own T0 and commit clocks do not give while every arm reads the ledger clock, the decision clock and the runbook prose and never the pair of clocks the note puts side by side -- whether the recorded T+6 measurement is the one its clocks give is unread",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "212251-p4",
+  "filed": [
+   "212251-p1",
+   "212251-p2",
+   "212251-p3",
+   "212251-p4"
+  ],
+  "record": "benchmarks/results/gates/212251/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 21:23:36 (a timebox note states the clock difference its own clocks give: 43 notes, 0 breaks) and the construction commit landed at 21:23:39, inside the T+6 box; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "43 份 no_gate 的 rule7_note 里 T+几 得等于它自己两个钟点之差（212251，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/212251/pytest.json",
+  "failed": 0,
+  "files": 574,
+  "passed": 8819
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

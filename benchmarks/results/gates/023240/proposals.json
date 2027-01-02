@@ -1,0 +1,39 @@
+{
+ "run_id": "023240",
+ "branch": "bench-dev-improved-023240-agent1",
+ "proposals": [
+  {
+   "id": "023240-reader-runbook-order",
+   "lane": "lane1-readonly-reader",
+   "outcome": "withdrawn",
+   "title": "the runbook's section numbers climb in file order under every major block",
+   "why": "Built as `_runbook_sections_are_numbered_in_the_order_they_climb_unbound` with 19 cases, 19 + 25 = 44 green beside tests/test_release_state.py. Then found the same relation already bound twice: `_runbook_sections_are_numbered_once_and_in_order_unbound` reads the same `## <major>.<minor>` numbers as unique and strictly rising down the page, and `_runbook_headings_are_distinct_and_in_order_unbound` reads the §7 block the same way. A third reader of one relation is not an arm; the commit was reset.",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "023240-reader-sweep-axis",
+   "lane": "lane2-archive-census",
+   "outcome": "rejected",
+   "title": "every sweep axis BENCHMARK.md declares has a trace in the archive",
+   "why": "Measured the S9 concurrency axis: BENCHMARK.md declares C ∈ {1,4,16,32} and the archive holds S9_C1 and S9_C8 only, so 8 is archived and never declared, 4/16/32 declared and never run: 1 break in the relation as stated. Refused -- the probe arms in the §7 block already read sweep coverage, and one break is thin.",
+   "files": [
+    "benchmarks/BENCHMARK.md"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "023240-reader-scenarios",
+   "lane": "lane2-archive-census",
+   "outcome": "rejected",
+   "title": "every scenario env.json declares has a trace in the archive",
+   "why": "Measured env.json's extra.scenarios against the raw trace names: S0 is declared and no S0 trace exists, because the S0 probe files its numbers in hw.json instead of a raw trace. 1 break, and the break is the standard's own design rather than a missing run; refused.",
+   "files": [
+    "benchmarks/results/env.json"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

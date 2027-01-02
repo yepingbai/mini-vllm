@@ -1,0 +1,56 @@
+{
+  "run_id": "044900",
+  "branch": "bench-dev-improved-044900-agent1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-runbook-counts",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "approved": {
+    "id": "proposal-runbook-counts",
+    "landed": {
+      "commit": "c51676da",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_counts.py",
+        "benchmarks/results/gates/044900/proposals.json",
+        "benchmarks/results/gates/044900/proposals_decision.json",
+        "benchmarks/results/gates/044900/no_gate.json",
+        "benchmarks/results/gates/044900/pytest.json",
+        "benchmarks/ledger/044900.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "v1",
+      "measured": {
+        "sections": 61,
+        "disagree": 1,
+        "why": "7.594 states a baseline of 1029 over an artifact recording 1059; the sentence is immutable, so a rule that judges it would report one historical contradiction forever"
+      }
+    },
+    {
+      "id": "v2",
+      "measured": {
+        "sections": 61,
+        "disagree": 3,
+        "why": "7.549, 7.555 and 7.594 add up differently in prose from their artifacts; the delta is narration of the previous suite, not a field any artifact records"
+      }
+    },
+    {
+      "id": "v3",
+      "measured": {
+        "sections": 61,
+        "why": "the ledger row records no passed or failed count of its own, so the comparison has no left-hand number to read"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ],
+  "one_variable": "a nineteenth reader arm: a runbook section's passed and failed counts must be the ones its run artifact recorded. No timed file is read or written."
+}

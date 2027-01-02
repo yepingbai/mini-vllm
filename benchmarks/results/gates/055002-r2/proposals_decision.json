@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "055002-r2-p1",
+  "title": "第 602 条臂：写了 flake 结果的块，结果得是一个词（055002-r2，只读）"
+ },
+ "approved_proposal": "055002-r2-p1",
+ "base_sha": "810691c020d10dde7fc3407bd8ef30c5fe058cc2",
+ "branch": "bench-dev-improved-055002-r2-agent1",
+ "cycle": "055002-r2",
+ "decided_at": "2026-12-30T05:51:06+08:00",
+ "filed": [
+  "055002-r2-p1"
+ ],
+ "landed": {
+  "commit": "1f359fd04",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_flake_result_word.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

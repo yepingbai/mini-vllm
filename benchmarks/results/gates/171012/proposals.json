@@ -1,0 +1,32 @@
+{
+ "run_id": "171012",
+ "agent": "agent1",
+ "base_sha": "690f3888c01fc32f10d97eeae759ad8b41b8146e",
+ "proposals": [
+  {
+   "id": "171012-reader-percentile-order",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a raw sample's 99th percentile must not sit below its own median",
+   "why": "raw.json keeps a p50 and a p99 for ttft and for itl; the arms that read it divide tokens by wall time, match e2e to wall time and take middles of the series, but no arm reads the two percentiles of a field against each other",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_percentiles_are_ordered.py"
+   ]
+  },
+  {
+   "id": "171012-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "171012-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

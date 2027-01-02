@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "233256-cuberoot-line-citation",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "279e364d",
+ "branch": "bench-dev-improved-233256-agent1",
+ "changed_files": [
+  "docs/SCHEDULED_CYCLE_PROMPT.md",
+  "benchmarks/ledger/233256.json",
+  "benchmarks/results/gates/233256/no_gate.json",
+  "benchmarks/results/gates/233256/proposals_decision.json",
+  "benchmarks/results/gates/233256/pytest.json",
+  ".orchestrator/proposals/233256/"
+ ],
+ "cycle": "233256",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a line-number citation must resolve to the construct it is cited for). docs/SCHEDULED_CYCLE_PROMPT.md 82 read 'perf_index 是三个 case 比值的立方根（scripts/run_gate.py:235；逐轮同式在 :454）'. Verified against the file: 230-248 is the _sweep_stale_in_flight docstring (marker cleanup), and 452-456 is the tail of case_ratio. The cube root is 418: 'perf_index = (r_b1 * r_b8 * r_pre) ** (1.0 / 3.0)' inside decide(), with the per-round twin at 701: 'row[\"perf_index\"] = (triad[0] * triad[1] * triad[2]) ** (1.0 / 3.0)'. The sentence now cites 418 and 701 and quotes the assignment. Verified in the same pass: RELEASE_STANDARD.md 233 renders the same three ratios with prefill inverted (faster TTFT is better), consistent with 418; the file's other pointers (:501-511 arg forwarding, :105-107 the historical is-not-None filter) resolve; and every backticked file:line citation across docs/ is within its file's line count. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "cuberoot-line-citation",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/233256/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The cycle prompt's feasibility section derives what 1.03 means per case from the fact that perf_index is the cube root of three case ratios, and cited scripts/run_gate.py:235 and :454 for it. Line 235 is inside _sweep_stale_in_flight's docstring and 452-456 is the tail of case_ratio, so neither resolves to the exponent. The assignment is line 418 in decide() -- perf_index = (r_b1 * r_b8 * r_pre) ** (1.0 / 3.0) -- and the per-round copy is line 701. The sentence now cites those two and quotes the expression, so the claim is verifiable by grep rather than by trust. Checked: the formula the sentence describes matches both lines, RELEASE_STANDARD.md's rendering of the same formula is consistent with it, and no doc citation anywhere in docs/ points past its file's end. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/233256/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 279e364d..HEAD lists docs/SCHEDULED_CYCLE_PROMPT.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

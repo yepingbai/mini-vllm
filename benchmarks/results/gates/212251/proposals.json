@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-212251-agent1",
+ "cycle": "212251",
+ "filed_at": "2026-12-28T21:41:12+08:00",
+ "proposals": [
+  {
+   "binds": 324,
+   "breaks": 10,
+   "detail": "本轮实测 324 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T21:41:12+08:00",
+   "filed_clock": "21:41:12",
+   "id": "212251-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "324 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 503,
+   "breaks": 59,
+   "detail": "本轮实测 503 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T21:41:12+08:00",
+   "filed_clock": "21:41:12",
+   "id": "212251-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "503 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 184,
+   "breaks": 1,
+   "detail": "本轮实测 184 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 183 份写的是同一个 id",
+   "filed_at": "2026-12-28T21:41:12+08:00",
+   "filed_clock": "21:41:12",
+   "id": "212251-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "184 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 43,
+   "breaks": 0,
+   "detail": "本轮实测 45 份 no_gate 写了 rule7_note，其中 43 份同时给出完整的 T0 HH:MM:SS 与 “at HH:MM:SS = T+H:MM” 对（另 2 份是占位秒 T+5:1x 或只有时钟没有等式），这 43 份里每一份的 T+H:MM 都正好等于它自己两个钟点之差（跨午夜折回也计入），说了 inside the T+6 box 的也都在 6:00 之内，0 破",
+   "filed_at": "2026-12-28T21:41:12+08:00",
+   "filed_clock": "21:41:12",
+   "id": "212251-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "43 份带完整钟点对的 rule7_note 每一份的 T+几 都等于它自己两个钟点之差、说在 T+6 之内的也没超 6 分钟，0 破：台账时钟、裁决时钟与 runbook 散文都被读过，只有这句把两个钟点并排放的注从没人核对，于是它可以写一个与自己钟点不符的 T+几 而仍被当成时间盒的实测",
+   "rel": "no_gate.json rule7_note -> T+几 等于 note 里 T0 与施工时刻之差",
+   "title": "43 份 no_gate 的 rule7_note 里 T+几 得等于它自己两个钟点之差（212251，只读）",
+   "why": "`rule7_note` 在本文件里只被当成散文：`created_at`、`decided_at` 与 runbook 的时钟都各自读过，但没人把这句里并排写的 T0 与施工时刻相减，再与它自己写的 T+几 比；于是 T+几 可以与钟点不符而无人发现。"
+  }
+ ],
+ "run_id": "212251"
+}

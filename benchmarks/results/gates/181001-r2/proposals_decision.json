@@ -1,0 +1,36 @@
+{
+  "approved": {
+    "id": "181001-contract",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "4 modern bundles (v008-v011) agree with their rows; 7 legacy bundles skipped; check_evidence RESULT: PASS",
+      "commit": "PENDING",
+      "files": [
+        "scripts/version_snapshot.py",
+        "scripts/check_evidence.py",
+        "tests/test_version_snapshot_contract.py"
+      ],
+      "predicate": "a frozen contract must agree with the model and thread count the row recorded; rows recording neither are skipped",
+      "tests_added": 10
+    },
+    "single_variable": "whether the frozen bundle's statement of the conditions it measured (model, threads) is copied from the row and re-read by a checker, or a literal only the writer believes",
+    "tl_approval": "approved as the cycle's single construction; the lane showed contract was the last copied manifest field with no reader that the row can still re-derive, that four modern rows carry both inputs, and that 102 affected tests stay green.",
+    "why": "Four consecutive cycles made a copied fact come from the row and be re-read by a checker -- code identity, approval, dispersion, gate bar, baseline ref. contract is the field that says what the ratios mean: without it the bundle reports a speedup without saying on which checkpoint or how many threads. It is the highest-value remaining reader, and its two checkable halves are already in the row."
+  },
+  "base_sha": "fa857b9",
+  "branch": "bench-dev-improved-181001-r2-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the approval sweep still reports through publish; its durable home is a check_evidence id with a legacy/modern split and a count contract over 403 rows.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "reason-truncation-silent": "manifest.reason is cut to 600 chars with no marker, so a reader cannot tell a full short reason from half a sentence; the ledger keeps the whole string.",
+    "record-ledger-blank-proposal": "the writer still defaults --proposal-id to \"\"; the freeze refuses an accepted row with one."
+  },
+  "cycle": "181001-r2",
+  "filed": ["181001-contract"],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "181001-r2",
+  "tl_signoff": "agent1 (TL)"
+}

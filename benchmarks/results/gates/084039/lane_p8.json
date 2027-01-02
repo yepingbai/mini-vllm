@@ -1,0 +1,29 @@
+{
+ "id": "084039-y8",
+ "lane": "y8-a113-field-coverage",
+ "verdict": "PROPOSABLE (deferred, measured)",
+ "hypothesis": "A113 reads exactly one field: `b8_basis`. The same artifacts carry 146 six-digit citations in 15 other prose fields -- 57 of them name the artifact's own cycle, 81 resolve to archived rows, and 8 name rows that are not in the archive. Read those 8 and none of them is a provenance defect: six are deliberate counter-examples (a fabricated row the publisher was supposed to refuse) and two are timestamps the old pattern truncated. So the field widening cannot ship before y1's whole-token rule and some way to mark a counter-example.",
+ "single_variable": "Would be: the set of fields A113 reads, not the citation patterns that were y1.",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "The arm stops being a claim about one key; 81 resolved citations and 57 own-skips come along for free.",
+ "risk": "Medium-high as measured: the naive widening produces 8 warnings and all 8 are false positives, so it needs a counter-example convention (the existing fixtures use 999xxx) before it can land. y1 removes 2 of the 8; the other 6 need the convention.",
+ "test_plan": "Fixture: a `reason` citing a missing row warns; a `reason` demonstrating a refusal for a fabricated row stays silent; then the archive scan.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "citations_outside_basis": 146,
+  "own_skip": 57,
+  "resolved": 81,
+  "missing": 8,
+  "false_positives_if_widened": 8
+ },
+ "evidence": [
+  "scripts/check_evidence.py:28912-28992 (the arm reads only b8_basis)",
+  "probe: existence walk over every non-basis string field -> 146 citations, 8 missing, all counter-examples or timestamps",
+  "benchmarks/results/gates/052241/no_gate.json, 121421, 143245 (the counter-examples)"
+ ],
+ "patch_sketch": "iterate the artifact's string fields, run the existence form on each, keep the unit check on b8_basis.",
+ "red_first": "Measured: 146 citations outside `b8_basis`, none resolved by any arm, and widening naively lights up 8 false positives.",
+ "transcribed": false
+}

@@ -1,0 +1,27 @@
+{
+ "passed": 48,
+ "summary": "48 passed in 0.53s",
+ "suite": [
+  "tests/test_check_evidence_version_readme_unreadable.py",
+  "tests/test_check_evidence_version_readme_quotes.py",
+  "tests/test_check_evidence_version_readme_quote.py",
+  "tests/test_check_evidence_version_readme_identity.py",
+  "tests/test_check_evidence_version_readme.py"
+ ],
+ "red_first": {
+  "base": "d6427578^",
+  "run": "1 failed, 2 passed in 1.44s on a detached worktree of the pre-patch commit (`git worktree add --detach <dir> d6427578^`, the committed test file copied in): the new case died with `UnicodeDecodeError` from `check_version_readme_identity` (`:27184`), while the two A40 controls passed.",
+  "after": "3 passed in 0.34s (the file), 48 passed in 0.53s (the five version-README suites)",
+  "note": "The red case is the single variable itself: the same unreadable README that makes A40 record one ERROR must not raise out of A215/A218. The two controls are the regression half: A40 still owns the finding (`counts == [0,0,0,1]`, exactly one `A40-version-readme-unreadable`), so the patch cannot silently turn the crash into a skip that loses the finding. Red was first measured on a draft of the same assertions outside the repo (1 failed, 1 passed) before the source edit, then re-measured on the worktree above after the commit, which is exact because the worktree is built from the recorded parent sha. No existing test pinned either `except OSError:` clause, so nothing had to be re-anchored this round."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-035303/pytest.log",
+ "scope_note": "scripts/check_evidence.py is the audit itself; the five suites are every existing test that reads the version-README bundle (unreadable/A40, quotes, quote singular, identity, and the shared tree fixture), so a change to either except tuple is exercised against each arm that opens the same file.",
+ "published": {
+  "final_head": "d64275781aeb84a132c86654f8127719390b5504",
+  "final_tree": "a5ec87be234e3d5e1dbed866f0fac5402f85cd6d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-035303-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

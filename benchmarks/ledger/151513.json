@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-151513-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T15:17:57+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/151513/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "收据不早于裁定的只读臂：gates/<run>/no_gate.json|gate.json 的 created_at 不得早于同目录 proposals_decision.json 的 decided_at，19 轮同时写两个落款的逐轮比对 0 破（无决策单/缺落款/非 ISO 不判）；同轮否掉 pytest recorded_at 不早于开轮（只 40 份，太薄）、复跑落款在提案之后（37 份，太薄）、no_gate created_at 不早于开轮（76 份里 234634 一份早于开轮，需例外）、台账 created_at 落在本轮里（1653 行里 10 行早于开轮但已有臂）；只读工具轮，无 perf 主张；新增 15 用例",
+ "perf_index": null,
+ "proposal_id": "151513-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "151513",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:151513-p5",
+ "tl_signoff": "REJECTED"
+}

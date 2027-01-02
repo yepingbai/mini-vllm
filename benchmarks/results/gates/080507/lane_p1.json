@@ -1,0 +1,30 @@
+{
+ "id": "080507-y1",
+ "lane": "y1-pristine-snapshot",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "tests/test_kv_mirror_plan_atomic.py:57-63 `_assert_pristine` pins the field values of a *virgin* runner ({} / [None]*ROWS / [0]*ROWS / [0]*ROWS / 0), but plan_kv_mirror mutates before any bail (model_runner.py:459 clears the plan, :462 releases finished rows), so the two directions of the invariant are both unrepresentable: (a) a correct dirty-start bail -- the normal case in a serving loop -- cannot be asked about, and (b) a regression whose rollback wipes exactly those five fields back to their virgin values satisfies every constant while destroying a live binding, i.e. the only test of reserve-then-commit has a false-negative door.",
+ "single_variable": "One assertion target in one test file: replace the five constants with an entry-state snapshot (`_snapshot`), the one legal pre-bail delta (released finished rows, `_released`), and the expectation builder (`_expected_after_bail`); the two existing bail cases keep their call sites and gain the snapshot, and two dirty-start cases are added. Zero production edits.",
+ "files": [
+  "tests/test_kv_mirror_plan_atomic.py"
+ ],
+ "expected_effect": "8 -> 10 cases, +144/-9 lines, all green on the shipped implementation (29 passed across the six-file KV-mirror family). A wipe-to-virgin rollback now fails with the moved fields named instead of passing silently.",
+ "risk": "Low: the file is test-only and the shipped production code is already correct, so this round buys precision, not bits. Residual risk: the snapshot assumes :459/:462 remain the only pre-bail mutations; a future prelude that mutates another field is reported as a moved field (a visible failure, not a silent pass).",
+ "test_plan": "1) `python3 -m pytest tests/test_kv_mirror_plan_atomic.py -q` -> 10 passed. 2) Whole family (six files) -> 29 passed. 3) Red-first, in-process: commit one plan, then wipe all five fields to their virgin values; the old constants return None (accept) while `_assert_bail_committed_nothing` names 5 moved fields. 4) Mutation: patch `_release_finished_mirror_rows` to a no-op; `test_a_bail_releases_only_the_finished_owners_row` must fail.",
+ "ceiling_estimate": "perf_index_max 1.000: tests only, no timed-path byte.",
+ "measurements": {
+  "cases": "8 -> 10",
+  "diff": "+144/-9",
+  "family": "29 passed in 0.83s",
+  "wipe_demo": "old constants ACCEPT the wipe; new assertion names 5 fields",
+  "mutation": "release-helper no-op is KILLED by the new case"
+ },
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:449 plan_kv_mirror (reserve-then-commit)",
+  "mini_vllm/engine/model_runner.py:459 `self._mirror_plan = None`",
+  "mini_vllm/engine/model_runner.py:462 `_release_finished_mirror_rows()`",
+  "tests/test_kv_mirror_plan_atomic.py:57-63 the retired constants"
+ ],
+ "patch_sketch": "_snapshot / _released / _expected_after_bail / _assert_bail_committed_nothing + two dirty-start cases.",
+ "red_first": "Reproducible without a model: a committed plan (row_of {0: 0}, filled [8, 0], last_use [1, 0], step 1) wiped back to virgin values passes the old constants and is rejected by the new assertion with `_mirror_row_of`, `_mirror_row_seq`, `_mirror_filled`, `_mirror_last_use` and `_mirror_step` named.",
+ "transcribed": false
+}

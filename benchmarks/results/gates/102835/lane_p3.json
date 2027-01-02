@@ -1,0 +1,50 @@
+{
+ "id": "102835-y3",
+ "lane": "lane 3 - linear/GEMM + dtype enforcement (quantisation-forbidden zone)",
+ "verdict": "PROPOSED",
+ "hypothesis": "The fp32-only rule now has exactly one dtype accept-site (Config._resolve_dtype, mini_vllm/config.py:114-152) and every runtime consumer (torch.set_default_dtype at model_runner.py:112, KV cache at :285, KV mirror at :347, itemsize at :221/:319) reads config.dtype, so no second *accept* door exists. But the *install* of config.dtype into process-global torch state at model_runner.py:112 sits outside the try opened at :114, whose finally (model_runner.py:124-135) is the only place that restores the dtype saved at :106. A raise on the very next line (:113, torch.set_default_device) therefore leaves the process default dtype at config.dtype: the engine's dtype outlives the engine. The fp32 default itself is still correct (auto is clamped to fp32 at config.py:136-137), so this is an unfenced *write*, not an unfenced accept-site: it is reachable only with an explicit opt-in dtype (cli.py:23 accepts float16/bfloat16) plus a device string that fails at :113.",
+ "single_variable": "Move the two global setters model_runner.py:112-113 inside the existing try block opened at :114, so the existing finally (:124-135) covers them; no other line, no new dtype accepted, no dtype policy change.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:106-135",
+  "tests/test_model_runner_default_dtype_restored.py (new)"
+ ],
+ "expected_effect": "Enforcement only: 0 measurable performance change on the fp32 path (perf_index 1.000, no G3 claim) and bit-identical G2 output, because the patched lines run once at model construction and set the same values in the same order. The measured effect is confined to the failure path: the process default dtype goes from float32 -> bfloat16 (leak, today) to float32 -> float32 (restored), and a subsequent engine/benchmark/synthetic builder in the same process can no longer inherit a dtype nobody asked for.",
+ "risk": "Low. (1) No numerical change: the setters keep their relative order, so every tensor created between :112 and the raise is still built in config.dtype; only the restore becomes unconditional. (2) If torch.set_default_dtype(config.dtype) itself raised (an integer dtype), the finally would run torch.set_default_device(None) without a preceding install - measured harmless, torch.set_default_device(None) is a no-op pop (probe_fix_mech.py prints RESTORED). (3) Config already refuses every dtype the runtime cannot build (config.py:150-152, measured: torch.int8/'int8'/torch.float8_e4m3fn all refused), so the moved set_default_dtype cannot fail on a validated config. (4) Rollback: re-indent two lines.",
+ "test_plan": "Red first, then full suite. New tests/test_model_runner_default_dtype_restored.py: save torch.get_default_dtype(); build Config(model=<Qwen3-0.6B>, dtype='bfloat16', device='bogus:0'); assert ModelRunner(config, 0, []) raises RuntimeError; assert torch.get_default_dtype() is the saved dtype (fails today, passes after the move); restore in a finally. Second case: Config(dtype='float64', device='bogus:0') same assertion, so the test does not depend on the fp16/bf16 opt-in path. Green: python -m pytest -q tests/test_config_dtype_validation.py tests/test_config_auto_dtype_is_fp32.py (24 passed in 1.51s today), then full pytest -q for G1 and benchmarks/check_accuracy.py for G2 (12/12 exact must not move, since fp32 is untouched).",
+ "ceiling_estimate": "1.00x - enforcement-only, no G3 headroom claimed. The only measured delta is a process-global state transition (float32 -> bfloat16, probe_leak.py), not a throughput number; the fp32 engine build it protects measures 227/227 fp32 parameters in 2.6 s (probe_build.py).",
+ "measurements": [
+  "Door census: 164 .py files under mini_vllm/ + benchmarks/; exactly 1 dtype accept-site (mini_vllm/config.py:114-152), reached from mini_vllm/server/cli.py:23 -> :39 and mini_vllm/engine/llm_engine.py:40.",
+  "set_default_dtype call sites: 2, both in mini_vllm/engine/model_runner.py (:112 install, :135 restore). 0 elsewhere in mini_vllm/ or benchmarks/.",
+  "set_float32_matmul_precision / autocast / torch.backends call sites: 0 (the only textual match is the comment at mini_vllm/models/qwen3.py:72).",
+  "dtype-setting environment variables: 0 (grep for environ+DTYPE); the env vars that do exist are MINI_VLLM_DEVICE (platform.py:16), MINI_VLLM_ATTN (:52), MINI_VLLM_PREFILL_THREADS (:104), MINI_VLLM_COMPILE (:117), MINI_VLLM_KV_MIRROR_MB/_MAXLEN (model_runner.py:309/:312) - none of them a dtype.",
+  "dtype mentions inside mini_vllm/models/: 0 lines - the model never chooses a dtype, it inherits torch.get_default_dtype().",
+  "Auto door measured shut on the real checkpoint: /data/home/lucasbai/models/Qwen3-0.6B declares torch.bfloat16, Config(M).dtype is torch.float32 (probe_doors.py); explicit dtype='bfloat16' still yields torch.bfloat16 and dtype='float32' yields torch.float32 (config.py:136-137, :143).",
+  "Engine census: 227 model parameters, all torch.float32; kv_cache torch.float32; kv_mirror torch.float32; torch.get_default_dtype() is float32 after a clean build; 2.6 s (probe_build.py, enforce_eager=True, max_model_len=256).",
+  "Leak measured: torch.get_default_dtype() float32 -> bfloat16 after ModelRunner(Config(M, dtype='bfloat16', device='bogus:0')) raises RuntimeError 'Expected one of cpu, cuda, ...' (probe_leak.py). Cause: the install at model_runner.py:112 precedes the try at :114, and the restore at :135 is inside the finally.",
+  "Fix mechanism measured: with both setters inside the try and both restores in finally, the same raise leaves torch.get_default_dtype() == float32 (probe_fix_mech.py: RESTORED).",
+  "Baseline green: python -m pytest -q tests/test_config_dtype_validation.py tests/test_config_auto_dtype_is_fp32.py -> 24 passed in 1.51s.",
+  "Residual observation (not part of this change): the gates pin dtype explicitly - benchmarks/check_accuracy.py:110, benchmarks/bench_gate.py:222 and :350 all pass 'float32' - so no gate ever exercises the shipped --dtype auto default; the auto==fp32 equality is currently proven only by unit test plus the probe above."
+ ],
+ "evidence": [
+  "mini_vllm/config.py:24 - _RUNTIME_DTYPES is the allow-list (float16, bfloat16, float32, float64).",
+  "mini_vllm/config.py:127-137 - 'auto' reads the checkpoint dtype and clamps bfloat16/float16 to float32 (landed last round; not re-proposed here).",
+  "mini_vllm/config.py:141-152 - unknown strings and any other torch.dtype are refused with the source named.",
+  "mini_vllm/config.py:154-160 - the only reader of checkpoint dtype metadata (hf_config.dtype / torch_dtype); grep finds no config.json or torch_dtype reader elsewhere in mini_vllm/.",
+  "mini_vllm/engine/model_runner.py:106 - the only place the previous process default dtype is saved.",
+  "mini_vllm/engine/model_runner.py:112-113 - the two global setters, both OUTSIDE the try that starts at :114.",
+  "mini_vllm/engine/model_runner.py:124-135 - the finally that restores device and dtype; it can only run for failures raised after :114.",
+  "mini_vllm/engine/model_runner.py:221, :319 - KV sizing uses self.config.dtype.itemsize, i.e. it follows the resolved dtype.",
+  "mini_vllm/engine/model_runner.py:285, :347 - kv_cache and kv_mirror are allocated with dtype=config.dtype.",
+  "mini_vllm/server/cli.py:23 - '--dtype' (default 'auto', accepts float16/bfloat16) is the only user-facing dtype door; cli.py:39 forwards it into Config.",
+  "mini_vllm/engine/llm_engine.py:37-40 - unmatched kwargs go to Config unfiltered, so no keyword path bypasses Config validation.",
+  "mini_vllm/utils/loader.py:63 - a float-family checkpoint tensor into a float parameter is an accepted cast on purpose; loader.py:72 refuses sub-byte floats (fp8/fp4) and :86 refuses non-float code tensors, so the loader never accepts a weight dtype the allow-list would reject as a value.",
+  "mini_vllm/layers/layernorm.py:17, :37 - _wide = (fp32, fp64) makes the cast-up branch a no-op for fp32, i.e. the hot path does not quietly up/down-cast under the default.",
+  "mini_vllm/layers/rotary_embedding.py:19 - same guard for RoPE (identity when x is fp32).",
+  "benchmarks/check_accuracy.py:110, benchmarks/bench_gate.py:222, benchmarks/bench_gate.py:350 - G2/G3 pin dtype='float32' explicitly, bypassing auto.",
+  "docs/RELEASE_STANDARD.md:26 (G2 'default fp32 greedy unchanged'), :108, :110/:116 (3.3 approximate-numerics needs its own proposal and an explicit switch) - the rule this lane enforces.",
+  "Measured probes (scratch, read-only on the repo): /data/home/lucasbai/dsh_output/l3-102835/probe_doors.py, probe_build.py, probe_leak.py, probe_fix_mech.py."
+ ],
+ "patch_sketch": "--- a/mini_vllm/engine/model_runner.py\n+++ b/mini_vllm/engine/model_runner.py\n@@\n-        torch.set_default_dtype(config.dtype)\n-        torch.set_default_device(self.device)\n-        try:\n+        try:\n+            # Inside the try: the finally below is the only restore, so an install\n+            # that is not covered by it outlives the engine (dtype leak on :113).\n+            torch.set_default_dtype(config.dtype)\n+            torch.set_default_device(self.device)\n             model_cls = get_model_class(self.hf_config)\n             self.model = model_cls(self.hf_config, backend=self.backend)\n             load_model(self.model, config.model)",
+ "red_first": "tests/test_model_runner_default_dtype_restored.py::test_failed_init_does_not_leak_dtype - today it fails: after ModelRunner(Config(model=<Qwen3-0.6B>, dtype='bfloat16', device='bogus:0'), 0, []) raises RuntimeError, torch.get_default_dtype() is torch.bfloat16 instead of the torch.float32 saved before the call (measured, probe_leak.py).",
+ "transcribed": false
+}

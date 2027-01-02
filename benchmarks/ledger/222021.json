@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "222021",
+  "created_at": "2026-12-07T22:20:33+0800",
+  "branch": "bench-dev-improved-222021-agent1",
+  "proposal_id": "ledger-immutability-is-filename",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:ledger-immutability-is-filename",
+  "tl_signoff": "SIGNED:ledger-immutability-is-filename",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: record_ledger.py:422-425 refuses only when the exact run_id filename exists, so immutability is keyed on the name and 103 *-r*.json re-records exist (80 r2, 19 r3, 4 r4, all run_id==stem); check_release_state.py:113 falls back to max(created_at) and can land on a non-cycle id",
+  "notes": "see docs/CYCLE_RUNBOOK.md §7.18",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/222021/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

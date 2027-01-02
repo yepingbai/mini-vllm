@@ -1,0 +1,19 @@
+{
+ "run_id": "163127",
+ "round": "is the bare-signoff verdict two conventions or one window in time",
+ "proposals": [
+  {
+   "id": "signoffepoch",
+   "kind": "construction",
+   "title": "date the bare tl_signoff verdicts before writing any rule about them",
+   "claim": "101 no_gate artifacts carry a bare tl_signoff verdict: 84 REJECTED and 17 APPROVED. Ordered by the ledger's own created_at they are not parallel conventions but a sequence -- last REJECTED before the window 145812 (2026-12-16T15:02), then 152522..192448 (15:45..19:34, 17 consecutive cycles) all APPROVED, then REJECTED again from 032353 (2026-12-17T03:32). A verdict rule would have to carve out an epoch, which is the failure mode 7.552.1 names for horizons used to judge, so the field stays unbound and the finding is recorded.",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_approval_binding.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  }
+ ],
+ "note": "162030's deferred item by name. The answer dissolves the proposal: the field is not two conventions, it is one convention that changed its mind for four hours and changed it back."
+}

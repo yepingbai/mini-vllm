@@ -1,0 +1,53 @@
+{
+ "schema_version": 1,
+ "kind": "pytest",
+ "run_id": "215217",
+ "passed": 4946,
+ "failed": 0,
+ "errors": 0,
+ "green": true,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "4946 passed, 1 xfailed, 1 warning in 1239.72s (0:20:39)",
+ "duration_s": 1239.72,
+ "log": "/data/home/lucasbai/dsh_output/215217/prod/full_suite_pass2.log",
+ "git_commit": "f260490de1b7fe94ffd34df5c931b3f09a1d5da6",
+ "git_tree": "754e6475fb07ce9ae68181897e127b90e78be519",
+ "git_dirty": true,
+ "command": "python -m pytest -q",
+ "exit_code": 0,
+ "exit_code_source": "EXIT=0 appended by the launching shell after pytest returned; the summary line also carries no failure and no error, so the two agree.",
+ "git_dirty_note": "`git status --porcelain=v1` immediately before launch showed exactly two lines: ` M docs/CYCLE_RUNBOOK.md` (this cycle's §7.382 section, docs only, outside TIMED) and `?? benchmarks/results/gates/215217/` (the cycle's own gate directory, untracked). HEAD was the base commit f260490d and the index tree was 754e6475fb07ce9ae68181897e127b90e78be519. No tracked source, script or test file differs from base -- the withdrawn build was reverted before this run started.",
+ "note": "Authoritative pass: 4946 passed, 1 xfailed, 1 warning, EXIT=0, on the finished gate directory (all six artifacts written) plus the §7.382 runbook section. Only `benchmarks/ledger/215217.json`, the nine `prelease_publish.py` artifacts and the post-publish rewrite of `changed_files` come after this run -- the same recursion every cycle has, stated here rather than left implied. This count matching 203837's 4946 is expected, not suspicious: this cycle added no test file (the withdrawn build's new test module was deleted with the build). The red first pass is kept verbatim in `history`, not replaced.",
+ "history": [
+  {
+   "passed": 4937,
+   "failed": 9,
+   "errors": 0,
+   "green": false,
+   "skipped": 0,
+   "xfailed": 1,
+   "raw": "9 failed, 4937 passed, 1 xfailed, 1 warning in 995.29s (0:16:35)",
+   "duration_s": 995.29,
+   "log": "/data/home/lucasbai/dsh_output/215217/prod/full_suite.log",
+   "git_commit": "f260490de1b7fe94ffd34df5c931b3f09a1d5da6",
+   "git_tree": "754e6475fb07ce9ae68181897e127b90e78be519",
+   "git_dirty": true,
+   "command": "python -m pytest -q",
+   "exit_code": 1,
+   "note": "First pass, on the SAME tracked bytes but with the gate directory half-written: `pytest.json` did not exist yet and `benchmarks/ledger/215217.json` is only written after the suite by design. `scripts/check_evidence.py` therefore reported exactly three findings, all on cycle 215217 -- A6-changed-file-missing for the ledger row, A6 for `pytest.json`, and A7-pytest-json-missing -- and the nine failures are the eight `tests/test_check_evidence*.py` assertions plus the two `test_repo_gate_dirs_*` ones, every one of which asserts that the real archive holds no ERROR. Failure list, verbatim from the log: tests/test_check_evidence.py::test_repo_gate_dirs_pass, ::test_repo_gate_dirs_exit_zero, tests/test_check_evidence_ledger.py::{test_the_real_ledger_resolves_every_in_archive_citation, test_the_dispersion_half_is_advisory_on_the_real_archive, test_the_real_archive_binds_its_one_cited_row, test_the_bind_line_reports_the_real_archive, test_the_bundle_line_reports_the_real_archive, test_the_identity_line_reports_the_real_archive}, tests/test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery. So the red is a scheduling fact about this cycle's own artifacts, not a defect in the tree -- and the archive validator is the one check that can only be satisfied by artifacts written after it. Recorded, not silently re-run away."
+  }
+ ],
+ "published": {
+  "final_head": "f260490de1b7fe94ffd34df5c931b3f09a1d5da6",
+  "final_tree": "754e6475fb07ce9ae68181897e127b90e78be519",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-203837-agent1",
+   "refs/heads/bench-dev-improved-215217-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-203837-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

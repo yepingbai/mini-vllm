@@ -1,0 +1,32 @@
+{
+  "id": "085005-y1",
+  "lane": "y1-changed-files-declares-the-round",
+  "verdict": "PROPOSABLE",
+  "hypothesis": "`changed_files` is written before the artifacts commit exists, so every round declares only the handful of code paths it touched and silently omits its own ledger row, its own `gates/<run_id>/` files and its runbook section. A317 then reports the omission one cycle later (083433: 23 paths), which reads as a defect of that row when it is really a defect of the moment the list is written.",
+  "single_variable": "What a record declares as `changed_files`: the round's whole shipped path set (code, gate artifacts, ledger row, runbook section), not just the code it edited.",
+  "files": [
+    "docs/RELEASE_STANDARD.md",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "expected_effect": "The row's declaration covers the merge range, so A317 has nothing to report for the rounds that follow this convention; no checker, test or timed path changes.",
+  "risk": "Low, and it cannot fail a gate: the list is prose evidence. The one way to write it wrong is to over-declare a path that never ships, which A50 reports as a missing file; the declared set here is the deterministic artifact list, and all of it ships.",
+  "test_plan": "No test file changes, so the suite stays at the collected count (5277); the check is the next round's A317 -- 085005's row must be absent from its findings while 083433's stays.",
+  "ceiling_estimate": "perf_index_max 1.000 (documentation only).",
+  "measurements": {
+    "083433_shipped": 27,
+    "083433_declared": 4,
+    "083433_a317_missing": 23,
+    "084039_shipped": 27,
+    "084039_declared": 4,
+    "085005_declared": 16,
+    "suite_cases": 5277
+  },
+  "evidence": [
+    "scripts/check_evidence.py:20023-20104 (A317 compares the merge range's names, one direction)",
+    "benchmarks/results/gates/083433/no_gate.json changed_files = [checker, test, README, pytest.json]; its A317 finding names 23 absent paths",
+    "docs/RELEASE_STANDARD.md:500-506 (the template that taught the short list)"
+  ],
+  "patch_sketch": "Add §10.1 to RELEASE_STANDARD and widen the review-record template's `changed_files` example to the gate-dir files, the ledger row and the runbook section.",
+  "red_first": "The red is already in the archive rather than in a test: run A317 over 083433 and it reports 23 absent paths (ledger/083433.json, GATE_REGISTRY.md, PERF_TREND.md, the dashboard files, the gates/083433/*.json set); 083433 had declared 4. The same count applies to 084039, which declared 4 of the same 27.",
+  "transcribed": false
+}

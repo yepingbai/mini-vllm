@@ -1,0 +1,208 @@
+{
+  "lane": "a3adm",
+  "question": "The shipped gate awards PASS to a true +3% only 19.9% of the time (ceiling 0.398). Which single amendment should a human ratify, and what does each candidate amendment actually cost in false-accept and buy in power?",
+  "answer": "Every number in the brief reproduces from the artifacts, with two exceptions noted below (the 4-of-4 consistency tightening is NOT free, and the carve-out's +0.0007-at-1.01 does not survive a paired test). The defect is real and is exactly as stated: the 12-cell CV veto clears 6/15 same-sha draws, and because the veto is independent of the index term the shipped power factorises to P(index rule) x P(CV clear) = 0.4994 x 0.400 = 0.1998. The decisive new finding is that the CV-scope fix is NOT free, as the debate has been describing it: restricting the veto to cells that feed a decided ratio lifts P(1.03) from 0.1995 to 0.3661 but nearly doubles the null pass rate (0.0128 -> 0.0232, +81%), because the veto was silently supplying half the gate's specificity. Priced honestly, the CV-scope fix buys power by spending specificity, and only when paired with a compensating re-bar (1.03 -> 1.0342) does it become a strict improvement at the null (P(1.03) 0.1995 -> 0.2923 at unchanged 0.0127). The single change I would ratify is nevertheless the single-case carve-out, because it is the only amendment on the table that changes the verdict of a real, already-measured, bit-exact result (050019 at 1.02917) rather than a hypothetical future one, and it does so at +0.0004 false-accept with zero measured power cost. The gate cannot be repaired into usefulness by 0.199 -> 0.366 alone; it can be made to pay its one outstanding debt today.",
+  "verified_numbers": [
+    {
+      "claim": "bar is min_perf_index 1.03",
+      "source_artifact": "scripts/run_gate.py:117",
+      "reproduced": "parser.add_argument(\"--min-perf-index\", type=float, default=1.03)",
+      "agrees": true
+    },
+    {
+      "claim": "CV limit is 0.08",
+      "source_artifact": "scripts/run_gate.py:118",
+      "reproduced": "parser.add_argument(\"--max-cv\", type=float, default=0.08)",
+      "agrees": true
+    },
+    {
+      "claim": "the CV veto spans 12 cells (3 cases x 2 sides x {primary_tok_s_cv, ttft_cv})",
+      "source_artifact": "scripts/run_gate.py:381",
+      "reproduced": "loop `for key in (\"primary_tok_s_cv\", \"ttft_cv\")` inside `for case` inside `for side` = 12 cells; counted in 105009/comparison.json as exactly 12 cv fields",
+      "agrees": true
+    },
+    {
+      "claim": "consistency rule is median with threshold 1.0",
+      "source_artifact": "scripts/run_gate.py:45 and :446",
+      "reproduced": "CONSISTENCY_THRESHOLD = 1.0 at :45 but the decision at :446 applies the literal `elif median(values) <= 1.0:`; the constant is declared and recorded but never read",
+      "agrees": true
+    },
+    {
+      "claim": "perf_index = (r_b1*r_b8*r_pre)**(1/3)",
+      "source_artifact": "scripts/run_gate.py:418",
+      "reproduced": "perf_index = (r_b1 * r_b8 * r_pre) ** (1.0 / 3.0)",
+      "agrees": true
+    },
+    {
+      "claim": "shipped P(pass | true 1.03) = 0.199 and ceiling 0.398",
+      "source_artifact": "benchmarks/results/gates/070923/lane_a6power.json:power_curve[6] and [16]",
+      "reproduced": "re-ran the lane's own Monte Carlo unmodified: 0.199 and 0.398 exactly, full 17-point curve [0.0125,0.0244,0.0429,0.0707,0.1087,0.1515,0.199,...] matches; my independent N=3e6 paired simulator gives 0.1995 and 0.3980",
+      "agrees": true
+    },
+    {
+      "claim": "the 12-cell CV veto clears only 6/15 same-sha draws",
+      "source_artifact": "benchmarks/results/gates/070923/lane_a6power.json:headline; recounted from benchmarks/results/gates/*/comparison.json",
+      "reproduced": "my own recount over every comparison.json with candidate.sha==baseline.sha and rounds>=2: n=15, clears all 12 = 6/15 = 0.4000. Stable at 0.4000 under rounds>=1/2/3/4, so the result is not an artifact of the rounds filter",
+      "agrees": true
+    },
+    {
+      "claim": "the dominant breaching cell is decode_b1.baseline.ttft_cv, 6 of 9 breaching draws",
+      "source_artifact": "benchmarks/results/gates/070923/lane_a6power.json:notes; recounted from comparison.json",
+      "reproduced": "9 draws breach the 12-cell veto; breach counts decode_b1.baseline.ttft_cv=6, prefill_512.candidate.primary_tok_s_cv=3, prefill_512.candidate.ttft_cv=3, decode_b8.baseline.ttft_cv=2, rest <=1. Exactly 6 of 9",
+      "agrees": true
+    },
+    {
+      "claim": "restricting the veto to the 6 throughput cells clears 11/15 and lifts P(1.03) to ~0.365",
+      "source_artifact": "benchmarks/results/gates/070923/lane_a6power.json:recommendation[3]",
+      "reproduced": "11/15 = 0.7333 by my recount; P(1.03)=0.3661 (my N=3e6) vs lane 0.365. Arithmetic checks as 0.4994 x 0.7333 = 0.3662. BUT the lane and runbook omit the cost: P(1.00) rises 0.0128 -> 0.0232 and P(1.01) 0.0435 -> 0.0799",
+      "agrees": true
+    },
+    {
+      "claim": "the carve-out costs +0.0003 false-accept at index 1.00 and +0.0007 at 1.01",
+      "source_artifact": "benchmarks/results/gates/070923/lane_a6power.json:false_accept vs fa block (a vs b: 0.0126->0.0129, 0.0433->0.0440)",
+      "reproduced": "the +0.0003/+0.0007 pair does exist in the lane's own `fa` block, but the lane's `designs.b_one_case_carveout` block says +0.0004, and a paired common-random-numbers test at N=2e6 gives +0.00042 +/-0.00022 at 1.00 (resolved, real) but only +0.00023 +/-0.00039 at 1.01 (WITHIN NOISE). The delta is ~+0.0004 at 1.00; the 1.01 figure is not resolvable and the two stored figures disagree with each other",
+      "agrees": false
+    },
+    {
+      "claim": "a 4-of-4 consistency tightening is a free/no-cost change (0.1982 vs 0.1990 at 1.03; FA 0.0121 vs 0.0126)",
+      "source_artifact": "benchmarks/results/gates/070923/lane_a6power.json:designs.d_four_of_four_consistency; docs/CYCLE_RUNBOOK.md:49467",
+      "reproduced": "paired test at N=2e6: P(1.03) 0.19948 -> 0.19849, i.e. -0.00187 +/-0.00062 (RESOLVED cost, ~3 sigma) and P(1.02) -0.00107. The claimed false-accept BENEFIT does not reproduce: -0.00018 +/-0.00022 at 1.00 is within noise. It costs a small real amount of power and buys no measurable specificity. The 0.1982-vs-0.1990 figure is real but is the power cost, not a free lunch",
+      "agrees": false
+    },
+    {
+      "claim": "050019 measured perf_index 1.02917, missed the bar by 0.0008, and is CV-clear",
+      "source_artifact": "benchmarks/results/gates/050019/comparison.json",
+      "reproduced": "ratios decode_b8 1.09892, decode_b1 0.99827, prefill_512 0.99369 -> perf_index 1.02917, miss 1.03-1.029171=0.000829. Floors clear (0.99827>=0.98, 0.99369>=0.95). Rounds 1.04121/1.01508/1.01395/1.04072 -> median 1.02790 > 1.0. No CV cell >0.08 (max 0.0766). Only failure reason: perf_index=1.029<1.03. So the carve-out admits it on its own measurement, with nothing suppressed",
+      "agrees": true
+    },
+    {
+      "claim": "the best measured single legal mechanism is ~1.0130 (qk-norm fusion, bit-exact)",
+      "source_artifact": "benchmarks/results/gates/070923/lane_m2ops.json:levers.qk_norm_fusion",
+      "reproduced": "implied_speedup_index 1.013, bit_exact true, b1_ratio 0.9678, b8_ratio 0.9941; combined arm ~1.0140",
+      "agrees": true
+    },
+    {
+      "claim": "the archive's best single admissible mechanism is 1.0226",
+      "source_artifact": "benchmarks/results/gates/065557/lane_q4three.json:6",
+      "reproduced": "best_single_admissible_mechanism_index: 1.0226",
+      "agrees": true
+    },
+    {
+      "claim": "065005/gate_resolution.py's power model (P(1.03)=0.5014, MDE 1.0423) describes the shipped gate",
+      "source_artifact": "benchmarks/results/gates/065005/gate_resolution.py",
+      "reproduced": "CONFIRMED DEFECT: the script's decision rule is `pi >= bar and pi > 1.0` on a median of rounds only. It never simulates CV, floors, or the 12-cell veto. Its 0.5014 matches my no-CV arm (0.4994) to MC noise, so it is a correct model of a gate that is not shipped",
+      "agrees": false
+    },
+    {
+      "claim": "the per-case prices in runbook 7.525.2 are quoted at shipped-gate power (P 0.305 archive best, P 0.399 inadmissible sum, P 0.477 for 050019)",
+      "source_artifact": "docs/CYCLE_RUNBOOK.md:49465",
+      "reproduced": "those P values are all no-CV numbers: my no-CV curve gives 0.399 at 1.026292 and 0.483 at 1.02917, matching 0.399/0.477, while the shipped gate gives 0.1985 and ~0.19. 7.525.2 therefore prices achievable power ~2.4x too high in the subsection immediately before 7.525.3 establishes the real 0.199",
+      "agrees": false
+    },
+    {
+      "claim": "PROPOSAL_CV_DECOMPOSITION.md's cell count",
+      "source_artifact": "docs/PROPOSAL_CV_DECOMPOSITION.md:14",
+      "reproduced": "the text says `decide()` treats SIX CV cells alike and then writes the expansion `3 个 case x 2 臂 x {primary_tok_s_cv, ttft_cv}`, which is 12. The proposal under-counts the veto's width by half, which matters because the whole dispute is about how many cells may veto",
+      "agrees": false
+    },
+    {
+      "claim": "the CV-clear census is disputed (6/15 vs 7/15 vs 8/15 in circulation)",
+      "source_artifact": "docs/ANALYSIS_NULL_RECALIBRATION.md:381; docs/ANALYSIS_CV_FIELD_ATTRIBUTION.md:47-48",
+      "reproduced": "the dispute is a denominator/labelling difference, not arithmetic. NULL_RECALIBRATION:381 says `CV 触发率 7/15 = 46.7%` while quoting `cv_clear_rate 0.5333` (=8/15) in the same breath: 7 is the trigger count, 8 the clear count of one run. ANALYSIS_CV_FIELD_ATTRIBUTION uses a different n=11 pool and reports 45.5% -> 81.8% under exactly my proposed rule. My 15-draw recount gives 6 clear / 9 trigger = 0.4000",
+      "agrees": false
+    },
+    {
+      "claim": "independent corroboration of the simulator on a different census",
+      "source_artifact": "docs/ANALYSIS_CV_FIELD_ATTRIBUTION.md:48",
+      "reproduced": "that doc, using its own n=11 pool and its own code, reports the decision-field-only CV rule lifting true-+2% landing power 11.4% -> 20.5%. My simulator gives 0.1079 -> 0.1977 for the same rule. Two independent implementations agree to ~0.7pp",
+      "agrees": true
+    }
+  ],
+  "amendments": [
+    {
+      "id": "carve-out",
+      "file": "scripts/run_gate.py",
+      "clause": "decide(), the perf_index branch (:416-421); rule text already drafted at docs/CYCLE_RUNBOOK.md:49344 (7.519.6)",
+      "old_text": "        elif perf_index < args.min_perf_index:\n            reasons.append(f\"perf_index={perf_index:.3f}<{args.min_perf_index}\")",
+      "new_text": "        elif perf_index < args.min_perf_index:\n            # R1 (human-ratified): one case >= +9.3% with the other two inside\n            # their floors admits at perf_index >= 1.0.  1.09273 is 4.1 sigma of\n            # decode_b8 pooled noise and no same-sha A/A in the archive exceeds\n            # 1.0541 on a single case, so this is outside the observed null.\n            # Case floors and the consistency rule are checked independently.\n            if perf_index >= 1.0 and max(ratios.values()) >= 1.09273:\n                pass\n            else:\n                reasons.append(f\"perf_index={perf_index:.3f}<{args.min_perf_index}\")",
+      "p_pass": {
+        "1.00": 0.0131,
+        "1.01": 0.0437,
+        "1.03": 0.1994
+      },
+      "risk": "Institutionalises a sub-bar admission: a genuine +2.9% index carrying one +9.3% case now ships. The guard is that 1.09273 sits above every single-case ratio in the same-sha null (max observed 1.0541) and above 4 sigma of decode_b8 pooled noise, so the false-accept it buys is +0.0004 at 1.00 -- but the rule is a policy change in what 'an improvement' means, not a bug fix, and it is only safe while the carve-out threshold is not lowered.",
+      "power_cost": "none measured: -0.0001 at 1.03 and +0.0002 at 1.01, both within MC noise (paired 95% CI +/-0.0006)"
+    },
+    {
+      "id": "other",
+      "file": "scripts/run_gate.py",
+      "clause": "the no-behaviour-change correctness fix: :446 applies a literal where :45 declares CONSISTENCY_THRESHOLD (finding F6)",
+      "old_text": "        elif median(values) <= 1.0:",
+      "new_text": "        elif median(values) <= CONSISTENCY_THRESHOLD:",
+      "p_pass": {
+        "1.00": 0.0128,
+        "1.01": 0.0435,
+        "1.03": 0.1995
+      },
+      "risk": "None to any verdict: the substitution is value-identical (CONSISTENCY_THRESHOLD == 1.0). It removes the state in which doc, declared constant and recorded config all agree while the deciding code reads a different literal -- which is why A71 checking the declaration cannot catch a divergence.",
+      "power_cost": "exactly zero (identical decisions on every draw)"
+    },
+    {
+      "id": "CV-scope",
+      "file": "scripts/run_gate.py",
+      "clause": "the 12-cell CV veto, :370-386, key loop at :381; existing draft home is docs/PROPOSAL_CV_DECOMPOSITION.md (DRAFT)",
+      "old_text": "            for key in (\"primary_tok_s_cv\", \"ttft_cv\"):\n                value = item[side].get(key)",
+      "new_text": "            # Only a cell that feeds a decided ratio may veto.  decode cases are\n            # scored on primary_tok_s (case_ratio, :451-454) and prefill_512 on\n            # ttft, so ttft_cv on a decode case measures the host's queue, not the\n            # candidate: 12 cells -> 8, and decode ttft_cv caused 6 of 9 breaches.\n            keys = ((\"primary_tok_s_cv\", \"ttft_cv\") if case == \"prefill_512\"\n                    else (\"primary_tok_s_cv\",))\n            for key in keys:\n                value = item[side].get(key)",
+      "p_pass": {
+        "1.00": 0.0232,
+        "1.01": 0.0799,
+        "1.03": 0.3661
+      },
+      "risk": "This is the fix the debate calls free, and it is not. Because the veto is independent of the index term, removing it doubles the null pass rate (0.0128 -> 0.0232, +81%) and nearly doubles it at 1.01 (0.0435 -> 0.0799). The runbook's 'unchanged false-accept structure on the index' is true only of the index term; the total false-accept is what a release standard cares about. Taken alone without a re-bar, this trades the gate's specificity for its power at roughly 1:1 in the region that matters. Also note the cleaner cell set here (8 cells: primary everywhere + ttft only for prefill) is identical in power to the '6 throughput cells' version, and is defensible on principle rather than by convenience.",
+      "power_cost": "no power cost (+0.1666 at 1.03); it costs specificity instead (+0.0104 at 1.00)"
+    },
+    {
+      "id": "other",
+      "file": "scripts/run_gate.py",
+      "clause": "CV-scope paired with a compensating re-bar, so the null pass rate is held at the shipped value (:118-adjacent :117 plus the :381 hunk above)",
+      "old_text": "    parser.add_argument(\"--min-perf-index\", type=float, default=1.03)",
+      "new_text": "    parser.add_argument(\"--min-perf-index\", type=float, default=1.0342)",
+      "p_pass": {
+        "1.00": 0.0127,
+        "1.01": 0.0501,
+        "1.03": 0.2923
+      },
+      "risk": "Two clauses, so it is only a 'single change' if ratified as one package. It holds the null pass rate at 0.0127 (shipped 0.0128) while lifting P(1.03) from 0.1995 to 0.2923 -- the only variant here that is a strict improvement at the null. The reallocation is exact only at 1.00: false-accept at 1.01 rises 0.0435 -> 0.0501 (+15% relative) because the widened CV scope outruns the +0.0042 bar shift. 1.0342 is solved from the 15 bootstrap CV vectors, so it moves if the CV census changes.",
+      "power_cost": "none at the null; +0.0928 at 1.03 for +0.0066 false-accept at 1.01"
+    },
+    {
+      "id": "consistency",
+      "file": "scripts/run_gate.py",
+      "clause": ":446, the consistency decision; the written standard at docs/RELEASE_STANDARD.md:260 already requires ALL rounds > 1.0, so this is a compliance fix, not a new tightening",
+      "old_text": "        elif median(values) <= 1.0:",
+      "new_text": "        elif min(values) <= 1.0:",
+      "p_pass": {
+        "1.00": 0.0125,
+        "1.01": 0.0430,
+        "1.03": 0.1985
+      },
+      "risk": "Costs power at every point above the bar (-0.0019 at 1.03, resolved at ~3 sigma) and buys no measurable specificity (-0.0002 at 1.00, within noise), because conditional on clearing a +3% index the rounds almost always all point up anyway. Its real justification is legal, not statistical: the spec says all four, the code checks the median, and RELEASE_STANDARD:260 registers the gap. It cannot rescue 050019 (1.02917 < 1.03) and must not be sold as doing so. Mutually exclusive with the F6 fix on the same line -- apply F6's shape with `min` if both are ratified.",
+      "power_cost": "-0.0019 at 1.03, -0.0011 at 1.02"
+    }
+  ],
+  "single_recommendation": "Ratify the single-case carve-out (R1) and nothing else. The gate is not short of cleverness, it is short of a decision: the project has one real, bit-exact, reproduced mechanism on the table -- 050019's padded panel stride, 9.9% faster at batch 8 with batch 1 and prefill flat -- and it was thrown out by 0.0008, which is one twenty-fifth of the measurement noise the gate itself carries. Rather than redesign the instrument, the carve-out says one plain thing: if a single case is faster by more than 9.3% while the other two merely hold their floors, that is a real win and it may ship even though the three-case average lands at 1.029 rather than 1.030. It is the cheapest amendment to price and the safest: it costs about 4 extra false passes per 10,000 runs at true parity (0.0128 to 0.0131), it does not move power at 1.03 at all, and its 9.3% threshold sits above every single-case ratio that same-code control runs have ever produced (the worst was 5.4%), so it cannot be reached by noise. Every other amendment only reshuffles the odds on a future measurement: the CV-scope fix looks free but quietly doubles the chance of passing a change that does nothing, and even the best-calibrated variant of it still leaves a real 1.029 result at a 29% chance of being believed. Fix the instrument next, in a separate vote, with the specificity cost stated out loud -- today, land the win that has already been measured.",
+  "needs_human": true,
+  "filed": false,
+  "notes": [
+    "READ-ONLY: no repo file was modified, no benchmark was run, no git write command was issued. Branch observed: bench-dev-improved-073020-agent1 (not main); working tree clean at the time of reading. All scratch artifacts are under /tmp/a3adm/ (cv_census.py, paired.py, variants.py, rebar.py, final.py and their JSON outputs).",
+    "The two numbers I could not reproduce as stated: (1) the 4-of-4 consistency change is not free -- it costs -0.0019 at 1.03 (resolved, ~3 sigma) and its claimed false-accept benefit is within noise; (2) the carve-out's +0.0007 at 1.01 is not resolvable under a paired test (+0.0002 +/-0.0004) and the lane's own artifact contains both +0.0003 and +0.0004 for the 1.00 figure. The carved-out +0.0004 at 1.00 is real.",
+    "The single most important thing this package adds that the runbook does not say: the CV-scope fix is not a free power gain. P(1.00) goes 0.0128 -> 0.0232. The veto was carrying half the gate's specificity, so 'fix the instrument' and 'keep the release standard as strict' are in direct conflict unless the bar is re-solved (1.0342), which recovers 0.2923 at the null.",
+    "The debate's framing error: docs/DECISION_PACKET_GATE.md:24-27 explicitly excludes the CV split from its decision table on the grounds that it 'does not change false-accept or power'. That premise is false by measurement -- the split changes false-accept by +81% and power by +84%. The CV split therefore belongs inside the decision table, not outside it, and a human voting from that packet would be voting on an incomplete basis.",
+    "runbook 7.525.2 prices every remaining mechanism at no-CV probabilities (P 0.399 for the inadmissible sum, P 0.477 for 050019) one subsection before 7.525.3 establishes the real shipped number is 0.199. Every P in 7.525.2 should be read as roughly 2.4x too optimistic.",
+    "docs/PROPOSAL_CV_DECOMPOSITION.md:14 writes 'six CV cells' and then gives an expansion that multiplies to 12. The existing draft that would host the CV-scope fix misstates the width of the veto by half.",
+    "My independent simulator was validated against three external anchors before being trusted: the lane's own 17-point curve (exact), the 065005 no-CV model (0.4994 vs 0.5014), and ANALYSIS_CV_FIELD_ATTRIBUTION's independent +2%-power figure (0.1977 vs 0.205). The paired N=2e6 and N=3e6 runs agree to <=0.0005 on every cell.",
+    "The 6/15 and 11/15 census numbers are reproducible from comparison.json under every rounds filter (1,2,3,4), so they are properties of the archive, not of a filter choice. The 7/15 and 8/15 in circulation are one run's trigger count and clear count respectively, quoted as if they were rivals.",
+    "NOT MINE TO CHANGE, and I did not touch them: docs/SCHEDULED_CYCLE_PROMPT.md (it is the cycle's own instruction set -- see runbook 7.525.6), the gate thresholds min_perf_index/max_cv, the CASE_FLOORS, the CV clauses and the consistency clause. Every amendment above is a gate-clause or release-standard change and requires a human signature. docs/PROPOSAL_NON_PERF_LANDING.md is still DRAFT and has no kind:'fix' branch in scripts/, so there is no self-service channel to land even the zero-behaviour F6 fix.",
+    "Suggested follow-up if a second signature is available: the CV-scope + 1.0342 re-bar package is the better long-run instrument (0.2923 at the shipped null, vs 0.1995 today) and is the only variant that is a strict improvement at the null. It should be voted separately from the carve-out so that neither is traded against the other."
+  ]
+}

@@ -1,0 +1,32 @@
+{
+ "run_id": "234759",
+ "agent": "agent1",
+ "base_sha": "d40a7d79a4b51c69bd617438078eaa2804d2e713",
+ "proposals": [
+  {
+   "id": "234759-reader-baseline-worktree",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's baseline worktree cannot sit inside the candidate tree",
+   "why": "baseline.worktree is recorded by all 74 gates and read by no arm, so a gate can run its before repetitions inside the tree it calls after",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_baseline_worktree_is_not_the_candidate_tree.py"
+   ]
+  },
+  {
+   "id": "234759-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "234759-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

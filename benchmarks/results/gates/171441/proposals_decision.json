@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "171441-p1",
+  "landed": {
+   "commit": "f90ff79851b3ef2e8b0e71bcf5eda4a82b6ff881",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_ids_stamp_own_round.py"
+   ]
+  },
+  "title": "决定列的提案编号都是自己那一轮盖的章"
+ },
+ "approved_proposal": "171441-p1",
+ "base_sha": "10273fe12ed517bdc3760165032c1898f26e4981",
+ "branch": "bench-dev-improved-171441-agent1",
+ "cycle": "171441",
+ "decided_at": "2026-12-29T17:36:47+08:00",
+ "filed": [
+  "171441-p1",
+  "171441-p2",
+  "171441-p3",
+  "171441-p4",
+  "171441-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "171441-p2",
+   "reason": "1040 份 0 例外，但上一轮的臂已经读着回执的 base_sha 与决定的关系，重复"
+  },
+  {
+   "id": "171441-p3",
+   "reason": "29 段里 2 段对不上，且“上一轮”取决于合并拓扑，成不了不变式"
+  },
+  {
+   "id": "171441-p4",
+   "reason": "15 份 0 例外，但同一关系已经在 lane 的 proposal 字段上读着，重复"
+  },
+  {
+   "id": "171441-p5",
+   "reason": "47 条全落在重试后缀目录上，严格前缀这条规则自己太紧，改由六位章那一版读数"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

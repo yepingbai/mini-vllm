@@ -1,0 +1,36 @@
+{
+ "run_id": "211328",
+ "cycle": "211328",
+ "branch": "bench-dev-improved-211328-agent1",
+ "base_sha": "792c85ef392fdece512dab0ce7f076ce456bf81c",
+ "filed": [
+  "211328-p1",
+  "211328-p2",
+  "211328-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "211328-p1",
+  "title": "A round's recorded suite names files the tree holds",
+  "landed": {
+   "commit": "008c1b65",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_suite_names_files_the_archive_holds.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "211328-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "211328-p3",
+   "reason": "the branch is already stated three times beside the record (row, verdict, filing); requiring the gate record to restate it is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:211328-p1",
+ "decided_at": "2026-12-22T21:16:20+08:00"
+}

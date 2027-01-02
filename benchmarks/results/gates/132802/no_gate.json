@@ -1,0 +1,58 @@
+{
+  "base_sha": "d1315353dd4493c0e836449433c3bab2c108f2ef",
+  "branch": "bench-dev-improved-132802-agent1",
+  "changed_files": [
+    "benchmarks/ledger/132802.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/132802/no_gate.json",
+    "benchmarks/results/gates/132802/proposals.json",
+    "benchmarks/results/gates/132802/proposals_decision.json",
+    "benchmarks/results/gates/132802/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_min_samples.py"
+  ],
+  "cycle": "132802",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 662 条臂：门禁比较产物每侧样本数不得少于它自己配置声明的下限（132802，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds each case side's samples count to at least the config.min_samples the comparison itself declares -- a side below that floor is a break -- so no side files fewer samples than the run said it would trust",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "132802-p1",
+    "filed": [
+      "132802-p1"
+    ],
+    "record": "benchmarks/results/gates/132802/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a comparison declares config.min_samples and files, per case and side, the count of samples that side took; the gate reads the two together. A side that files fewer samples than the minimum its own config demands is a measurement the run said it would not trust, filed as if it were one, while the count and the minimum each read fine alone. The round lands arm 662, _a_comparison_sides_meet_the_minimum_sample_count_it_declares_unbound, measured on the archive: 65 of 74 comparisons declare an integer minimum (9 predate the key), and across their 195 cases and 390 sides every side files at least that minimum, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and reads the declared sample floor, where 652-661 read the frame, the rotation, the case cells, the rate samples and the latency summary: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, and this one the sample count against the minimum the config declares. Arms 610-660 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys, its cases' two measure lists, its cases' ratios against their rates, its rounds' rotation, the values it files per round, its sample counts and its p50; this one reads a side's sample count against the minimum its config declares, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 662 条臂：门禁比较产物每侧样本数不得少于它自己配置声明的下限（132802，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/132802/pytest.json",
+    "failed": 0,
+    "files": 697,
+    "passed": 10984
+  },
+  "timed_path_proof": "`git diff --stat` against base d1315353d lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

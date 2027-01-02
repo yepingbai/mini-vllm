@@ -1,0 +1,32 @@
+{
+  "run_id": "101922",
+  "agent": "agent1",
+  "base_sha": "44ecac49eecdd3bffe6b0445d61f8a0a1103d780",
+  "proposals": [
+    {
+      "id": "101922-reader-bundle-accuracy",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a snapshot's accuracy line must be the sweep its own row counted",
+      "why": "manifest.json prints an accuracy string beside the row it was cut from, and no arm checks it against the exact and total that row counted, so a bundle could sell a clean sweep its round never ran",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_states_the_accuracy_its_round_recorded.py"
+      ]
+    },
+    {
+      "id": "101922-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "101922-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

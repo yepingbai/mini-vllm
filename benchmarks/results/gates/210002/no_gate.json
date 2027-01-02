@@ -1,0 +1,101 @@
+{
+  "cycle": "210002",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-210002-agent1",
+  "base_sha": "e0b51eb244ca9e4d473012ec2d6a217a2206b76d",
+  "approved_proposal": "corr-210002",
+  "supplement_proposal": null,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 71.2455,
+  "b8_basis": "unchanged; no code under mini_vllm/ or benchmarks/bench_gate.py is touched",
+  "one_variable": "the index.json tail of benchmarks/make_dashboard.load_versions(): a malformed auxiliary index must not abort the static dashboard build",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "tests/test_dashboard.py",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/gates/210002/no_gate.json",
+    "benchmarks/results/gates/210002/pytest.json",
+    "benchmarks/ledger/210002.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat e0b51eb -- mini_vllm/ benchmarks/bench_gate.py is empty"
+  ],
+  "reason": "load_versions() guarded the manifest loop but not the index.json tail, so an empty list, a string entry, or a directory in place of index.json raised AttributeError/IsADirectoryError out of an otherwise-readable tree and killed the whole static build; write_dashboard() and main() have no try/except, so the published snapshot was lost over an auxiliary file. Now mirrors the sibling loader. The two dashboard files change only in their build stamp, proving the guard is inert on the real index.json.",
+  "defect_provenance": [
+    "benchmarks/make_dashboard.py:226-234 (index tail caught only JSONDecodeError and trusted every element)",
+    "benchmarks/make_dashboard.py:217-220 (the sibling manifest loader already had the correct three guards)",
+    "benchmarks/make_dashboard.py:989 and :1102-1109 (write_dashboard/main have no try/except, so the exception escapes as a build failure)",
+    "same defect family as 204001/b5cb80b, which fixed it for the live board's collect_seed only"
+  ],
+  "correctness_evidence": {
+    "bite": "with make_dashboard.py reverted to e0b51eb, tests/test_dashboard.py is 1 failed / 18 passed (AttributeError at make_dashboard.py:232 from index.json == \"[]\"); with the patch 19 passed",
+    "shapes_proven": "empty list -> AttributeError 'list' has no 'get'; string entry -> AttributeError 'str' has no 'get'; index.json as a directory -> IsADirectoryError; a top-level string and a null index also clean after the patch",
+    "real_tree_noop": "load_versions on benchmarks/results/versions returns the same 8 dicts before and after, and the regenerated dashboard differs only in generated_at and the git head it records"
+  },
+  "test_suite": {
+    "result": "555 passed, 1 warning in 17.41s",
+    "baseline": 553,
+    "new_tests": 2
+  },
+  "proposals": {
+    "ran": 8,
+    "fresh": 7,
+    "lanes": [
+      {
+        "id": "kernel-210002",
+        "verdict": "empty",
+        "gist": "best single-variable product 1.0915 vs 1.0926; the only b1 lane left (LM head to its bandwidth floor) ceilings at 1.0374, closing the gap would need two variables"
+      },
+      {
+        "id": "sched-210002",
+        "verdict": "empty",
+        "gist": "dispatch fusions cap at 1.092; deleting the whole post-head tail is 0.504 ms = 1.0081"
+      },
+      {
+        "id": "kv-210002",
+        "verdict": "empty",
+        "gist": "112 scatters/step at 28 layers with a zero-copy mirror view; the only bit-exact leftovers remove under 0.2 ms"
+      },
+      {
+        "id": "torchrt-210002",
+        "verdict": "empty",
+        "gist": "prepack removes 0.011 ms of the 1.76 ms addressable budget; THP/NUMA/compile rows already measured out"
+      },
+      {
+        "id": "corr-210002",
+        "verdict": "propose",
+        "gist": "load_versions aborts the static build on a junk index.json",
+        "outcome": "APPROVED and landed"
+      },
+      {
+        "id": "gov-210002",
+        "verdict": "propose",
+        "gist": "append the 172002 erratum (3/4 rounds >= 1.03, not 4/4)",
+        "outcome": "deferred, one variable per round"
+      },
+      {
+        "id": "doc-210002",
+        "verdict": "propose",
+        "gist": "README 504 -> 553 (twice) and TEAM_PROTOCOL:220 465 -> 553",
+        "outcome": "deferred, housekeeping"
+      },
+      {
+        "id": "test-210002",
+        "verdict": "no_result",
+        "gist": "engine-coverage scan did not return within the cycle budget; recorded as no proposal rather than backfilled",
+        "outcome": "deferred"
+      }
+    ],
+    "tl_approval": "APPROVED:corr-210002",
+    "tl_signoff": "REJECTED: no performance variable changed; the bar needs b1*b8 >= 1.0926 and all four perf lanes returned empty with explicit arithmetic"
+  },
+  "follow_ups": [
+    "gov-210002: append the 172002 erratum to docs/CLOSED_DOORS.md (text drafted and verified in the proposal)",
+    "doc-210002: README.md:252, README.md:284 and docs/TEAM_PROTOCOL.md:220 now say 504/504/465 against a 555-test suite",
+    "the engine-coverage lane timed out; re-run it as test-210002 next cycle rather than pretending it reported"
+  ]
+}

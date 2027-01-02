@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "220059",
+ "created_at": "2026-12-21T22:01:36+0800",
+ "branch": "bench-dev-improved-220059-agent1",
+ "proposal_id": "220059-reader-run-name-clock",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:220059-reader-run-name-clock",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (a gate must have finished after the round its directory is named for), timed path untouched",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/220059/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "66d8b4c1e135f2a3c1cf2bf0948b1015c2854232",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_cannot_finish_before_the_round_its_name_names.py",
+  "benchmarks/results/gates/220059/proposals.json",
+  "benchmarks/results/gates/220059/proposals_decision.json",
+  "benchmarks/results/gates/220059/no_gate.json",
+  "benchmarks/results/gates/220059/pytest.json",
+  "benchmarks/ledger/220059.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "a hundred-and-sixty-fifth reader arm: a gate's created_at must not precede the HHMMSS its directory names (74 gates, 0 violations, 6 s to 3290 s after start). No timed file is read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/220059/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope220059.txt)",
+  "passed": 3694,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 3368,
+   "failed": 0
+  }
+ },
+ "cycle": "220059"
+}

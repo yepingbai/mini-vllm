@@ -1,0 +1,21 @@
+{
+ "note": "The edited files are scripts/approval_binding.py (new), scripts/check_evidence.py, scripts/record_ledger.py, scripts/prelease_publish.py, tests/test_approval_binding_key.py and README.md. None is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: the three readers are post-hoc accounting tools that read the archive after a round, and the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`. They are not merely unimported by the timed path -- `mini_vllm/` never imports anything from `scripts/` at all, so the new module cannot reach a measured step.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "scripts/approval_binding.py",
+  "scripts/check_evidence.py",
+  "scripts/record_ledger.py",
+  "scripts/prelease_publish.py",
+  "tests/test_approval_binding_key.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "approval_id": 0,
+  "per": "one dict lookup plus one startswith on a per-row basis (1321 rows, once per scan)",
+  "note": "the readers run after the round, never inside it; no timing was taken and none is claimed."
+ },
+ "numeric_delta": "Three readers now call one resolver: A17 binder 586 -> 820 of 1321 archived rows ([1321,586,586,0] -> [1321,820,820,0], +234 bound, 0 unbound, 0 findings), 11 new tests, README 5322 -> 5333 and 520 -> 521 test files on both copies. Object-key-first precedence means the 586 rows that bind today bind to the same approval; the `<cycle>-` rail leaves 69 string-key records unbound (66 prose, 3 other-cycle)."
+}

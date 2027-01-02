@@ -1,0 +1,32 @@
+{
+ "run_id": "233326",
+ "agent": "agent1",
+ "base_sha": "f823ecb35a5c30c3c06ca2dc9216b184cf20013f",
+ "proposals": [
+  {
+   "id": "233326-reader-dirty-pass",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate cannot certify a pass over a dirty candidate worktree",
+   "why": "candidate.dirty is recorded by every recent gate and read by no arm, so a gate can declare passed over a tree the sha it names does not contain",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_pass_cannot_be_measured_on_a_dirty_tree.py"
+   ]
+  },
+  {
+   "id": "233326-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "233326-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

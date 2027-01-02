@@ -1,0 +1,58 @@
+{
+  "base_sha": "d09bea080310202e4fabef25e6974c7743203ef5",
+  "branch": "bench-dev-improved-150503-agent1",
+  "changed_files": [
+    "benchmarks/ledger/150503.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/150503/no_gate.json",
+    "benchmarks/results/gates/150503/proposals.json",
+    "benchmarks/results/gates/150503/proposals_decision.json",
+    "benchmarks/results/gates/150503/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_cpu_summary.py"
+  ],
+  "cycle": "150503",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 624 条臂：线程放置 run 汇总的 cpu 集合都是它探针见过的（150503，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads every cpu set a placement run summarises against the distinct_cpus its probes filed -- a summarised set no probe observed is a break -- so a run can no longer summarise an arrangement that never sat under a probe",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "150503-p1",
+    "filed": [
+      "150503-p1"
+    ],
+    "record": "benchmarks/results/gates/150503/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement run files distinct_cpu_sets, its summary of the cpu sets it went through, and rows, one record per probe with the distinct_cpus that probe saw; a summary entry no probe observed states an arrangement that never sat under a probe, while the rows beside it read fine. The round lands arm 624, _a_placement_run_summarises_sets_its_probes_observed_unbound, measured on the archive: 2 runs file both and all 23 summarised sets are observed by a probe (13 over 20 probes, 10 over 12), 0 breaks, no grandfather set. Arms 610-623 read the same records' cpus against the placement, thread counts, thread sets, movement, pin state, t_s order, probe numbering, the cpu list's shape, the cpu-vs-thread bound, the decode rate's sign, the change list against the movement each probe reports and the values series against the rates its probes read; this one reads membership between the run's cpu-set summary and the sets its probes filed, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 624 条臂：线程放置 run 汇总的 cpu 集合都是它探针见过的（150503，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/150503/pytest.json",
+    "failed": 0,
+    "files": 659,
+    "passed": 10336
+  },
+  "timed_path_proof": "`git diff --stat` against base d09bea080 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

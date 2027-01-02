@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-200750-agent1",
+ "cycle": "200750",
+ "filed_at": "2026-12-24T20:08:28+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T20:08:28+08:00",
+   "id": "200750-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/{no_gate,gate}.json approval.approval -> proposals.approved",
+   "title": "批准章必须点名它批准的那个提案",
+   "measured": {
+    "binds": 103,
+    "breaks": 7,
+    "detail": "103 份回执两侧俱全，96 份相符；7 份盖的是 032156 轮的章，按 id 记入 APPROVAL_STAMP_GRANDFATHERED"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:08:28+08:00",
+   "id": "200750-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json proposals[].lane -> 同一轮内唯一",
+   "title": "每轮每个 lane 只交一份提案",
+   "measured": {
+    "binds": 389,
+    "breaks": 178,
+    "detail": "178 轮同 lane 交多份（tooling/read-only/correctness 重复），不是约定"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:08:28+08:00",
+   "id": "200750-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gate_registry.json entries[].run_id -> 对应门禁目录存在",
+   "title": "登记表每条都要有门禁目录",
+   "measured": {
+    "binds": 1775,
+    "breaks": 36,
+    "detail": "36 条用旧的时间戳式 id（20261130-004831 等）没有同名目录，目录 1740 与条目 1775 本就不等，判不出来"
+   }
+  }
+ ]
+}

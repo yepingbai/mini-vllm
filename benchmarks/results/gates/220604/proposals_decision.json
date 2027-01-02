@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "220604-p1",
+  "title": "ledger 行的 metrics 方阵必须点名闸门测量的三个 case，且每个 case 都带 baseline 与 candidate 两侧读数"
+ },
+ "approved_proposal": "220604-p1",
+ "base_sha": "255c91e2c0dc684234a4ade23e365c9a46868b95",
+ "branch": "bench-dev-improved-220604-agent1",
+ "cycle": "220604",
+ "decided_at": "2027-01-02T22:06:42+08:00",
+ "filed": [
+  "220604-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}

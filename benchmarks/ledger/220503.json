@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "220503",
+ "cycle": "220503",
+ "created_at": "2026-12-22T22:06:57+08:00",
+ "branch": "bench-dev-improved-220503-agent1",
+ "proposal_id": "220503-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:220503-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reader arm only; no performance claim is made this round",
+ "notes": "no_gate 工具轮：只读读取臂，未跑门禁；test_suite 预填本轮 scoped 切片预测（308 文件 / 4848 用例），全量切片在合入后复算并写入 8.031。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/220503/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "d4ec852fdf37b11c252caf75f71b9788465d5a24",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_receipts_parse_as_objects.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "220503-p1",
+  "filed": [
+   "220503-p1",
+   "220503-p2",
+   "220503-p3"
+  ],
+  "record": "benchmarks/results/gates/220503/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 308,
+  "passed": 4848,
+  "failed": 0
+ }
+}

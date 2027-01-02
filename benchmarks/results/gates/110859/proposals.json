@@ -1,0 +1,47 @@
+{
+  "run_id": "110859",
+  "cycle": "110859",
+  "branch": "bench-dev-improved-110859-agent1",
+  "filed_at": "2026-12-23T11:11:07+08:00",
+  "proposals": [
+    {
+      "id": "110859-p1",
+      "lane": "correctness",
+      "title": "分支清单引用的行必须是它点名的账本行",
+      "relation": "inventory.ledger[field] == benchmarks/ledger/<run_id>.json[field]",
+      "measured": {
+        "binds": 2112,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T11:11:07+08:00"
+    },
+    {
+      "id": "110859-p2",
+      "lane": "correctness",
+      "title": "精度块的 exact 不得超过 total",
+      "relation": "accuracy.exact <= accuracy.total",
+      "measured": {
+        "binds": 301,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T11:11:07+08:00"
+    },
+    {
+      "id": "110859-p3",
+      "lane": "tooling",
+      "title": "有 gate.json 的轮次目录必须有 pytest.json",
+      "relation": "gate.json 存在 => pytest.json 存在",
+      "measured": {
+        "binds": 1660,
+        "breaks": 79
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T11:11:07+08:00"
+    }
+  ]
+}

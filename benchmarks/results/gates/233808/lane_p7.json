@@ -1,0 +1,28 @@
+{
+ "id": "233808-p7",
+ "lane": "Correctness / accuracy certificate",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The round's 12/12 token-identical certificate is the only thing standing between a fast patch and a merge; if the certificate does not actually cover the batch-8 limb, then a wrong 8-way change could pass the accuracy gate and be merged.",
+ "single_variable": "Whether the accuracy certificate covers every limb the perf index times -- one variable (the certificate's coverage), no perf change.",
+ "files": [],
+ "expected_effect": "No perf effect. The finding is a coverage hole, and the second half of the lane prices the only implementable correctness-side speedup it found (a dead single-sequence prefill mirror write) at an index of 1.0013, i.e. nothing.",
+ "risk": "The finding itself is the risk: ``benchmarks/check_accuracy.py:134`` sends ONE prompt per ``generate()`` call, so the 12/12 certificate is a batch-1 certificate. This round's b8 limb is therefore numerically uncertified, and a wrong-8-way-mirror candidate measured at r_b8=1.0927 would still score a product of 1.0300 and pass the bar with the accuracy gate green. Recorded as a debt for a future round; repairing it changes the certificate, not the engine, so it is not a single-variable perf round.",
+ "test_plan": "Read the certificate driver and count prompts per generate() call; then construct the adversarial case explicitly -- a deliberately wrong 8-way path, priced at the index a real win would produce -- and check whether the certificate would accept it. That is a paper exercise on the existing harness plus one arithmetic check against the 1.03 product.",
+ "ceiling_estimate": "Dead single-sequence prefill mirror write: 1.0013. The certificate hole has no perf value; it is a correctness debt, and its cost is that the b8 limb of every accepted round is trusted rather than verified.",
+ "measurements": {
+  "prompts_per_generate_call": 1,
+  "certificate_batch_size": 1,
+  "wrong_8_way_candidate_r_b8": 1.0927,
+  "wrong_candidate_product": 1.03,
+  "wrong_candidate_passes": true,
+  "dead_single_sequence_prefill_mirror_write_index": 1.0013
+ },
+ "evidence": [
+  "benchmarks/check_accuracy.py:134 - one prompt per generate() call, the hole itself",
+  "benchmarks/bench_gate.py:254 - the batch-8 limb the certificate does not cover",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL recorded p7's certificate hole as a debt for a future round"
+ ],
+ "patch_sketch": "none this round. The repair is to drive the certificate through the same batch shapes the gate times (batch 1 and batch 8) and compare per-sequence tokens, which is a harness/certificate change and belongs in its own round, ahead of any b8-only fast patch.",
+ "red_first": "The adversarial construction is the red test: assert that a token-divergent batch-8 path fails the certificate -- today it does not, and that is the defect.",
+ "transcribed": false
+}

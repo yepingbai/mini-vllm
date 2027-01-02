@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "140910-p1",
+  "landed": {
+   "commit": "670ddced8abdb411b9ce9c0fc7c2e9f70521af36",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_cites_filed_title.py"
+   ]
+  },
+  "title": "批准引用的是提案自己写下的标题"
+ },
+ "approved_proposal": "140910-p1",
+ "base_sha": "69029957c3898c5c95fb4a92092121dbae268729",
+ "branch": "bench-dev-improved-140910-agent1",
+ "cycle": "140910",
+ "decided_at": "2026-12-29T14:24:50+08:00",
+ "filed": [
+  "140910-p1",
+  "140910-p2",
+  "140910-p3",
+  "140910-p4",
+  "140910-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "140910-p2",
+   "reason": "1972 对相邻行里 931 对逆序，要一张 931 行的在案表，且时间戳读的是哪一轮已有臂读着"
+  },
+  {
+   "id": "140910-p3",
+   "reason": "1886 个里 878 个没有提案记录，要一张 878 行的在案表，而“一轮的文件齐不齐”已有臂读着"
+  },
+  {
+   "id": "140910-p4",
+   "reason": "371 份全部相等、0 份反向，但两边是 publish 从同一条记录抄的，已有臂读着套件文件数与用例数"
+  },
+  {
+   "id": "140910-p5",
+   "reason": "480 份全部带数字、0 份不带，但 detail 是自由文本，带一个数字测不到说的是哪件事"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,82 @@
+{
+  "branch": "bench-dev-improved-232038-agent1",
+  "cycle": "232038",
+  "filed_at": "2026-12-25T23:21:04+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T23:21:04+08:00",
+      "id": "232038-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 519,
+        "breaks": 4,
+        "detail": "4 份老记录两份名单连顺序都不同（152040/154001/153003 等），有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-25T23:21:04+08:00",
+      "id": "232038-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 625,
+        "breaks": 33,
+        "detail": "33 份老记录一边写 1 或 lane8、另一边写完整 id，口径不统一，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-25T23:21:04+08:00",
+      "id": "232038-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 898,
+        "breaks": 199,
+        "detail": "199 份老记录指向 .orchestrator/proposals/...，收录时改过路径，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-25T23:21:04+08:00",
+      "id": "232038-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 299,
+        "breaks": 3,
+        "detail": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected，有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "filed_at": "2026-12-25T23:21:04+08:00",
+      "id": "232038-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 83,
+        "breaks": 0,
+        "detail": "83 份提案把 expected_effect 写成字符串，全部非空单行、无首尾空白，没有一份等于自己的 title/why/hypothesis/risk，0 破；另有 23 份写成 dict、2 份写成数字，本轮不判；这个键此前没有任何臂读过"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/proposals.json 的 expected_effect -> 非空单行、无首尾空白、且不同于同一提案的 title/why/hypothesis/risk",
+      "title": "提案的 expected_effect 写的是它自己预期的那件事",
+      "why": "expected_effect 说的是押上这个变量应当换来什么；空的、带空白要裁的、折成两行的都不是预期，把标题、why、hypothesis、risk 原样抄一遍，是把同一句读成第二遍。"
+    }
+  ]
+}

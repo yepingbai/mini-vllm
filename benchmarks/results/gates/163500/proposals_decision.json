@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "163500",
+  "id": "block-boundary-needs-new-block",
+  "note": "文档记录：开新块判据按 len(seq)-1、决策点 bs*k+1、最后一块留空槽；块 4 与块 32 的块数差 5x；同 prompt 只共享填满块；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

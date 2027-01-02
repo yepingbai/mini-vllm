@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 780,
+  "passed": 12504
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope230903.txt)",
+ "cycle": "230903",
+ "failed": 0,
+ "files": 780,
+ "new_tests": 0,
+ "passed": 12504,
+ "recorded_at": "2027-01-02T23:15:38+08:00",
+ "scope": "the same 780 files and 12504 cases round 223735 ran, including tests/test_check_release_state_notes_arm.py; this round landed no source, test or checker change -- every probed relation was already read or carried legacy breaks needing a new grandfather set -- so it cut the same list with /tmp/scope230903.txt and the counts are the standing ones that round measured (780 files, 12504 cases) -- no new case was added",
+ "suite_size": 12504,
+ "published": {
+  "final_head": "c088b669753e1c842bdb65654f61b36b8c6aed3b",
+  "final_tree": "a0c4d62f112a1f4ae530b6bcf9dab7fae2adb78f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-230903-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

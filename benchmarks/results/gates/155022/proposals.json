@@ -1,0 +1,56 @@
+{
+ "run_id": "155022",
+ "agent": "agent1",
+ "base_sha": "97fb0e9e38a3a8bf06c6b8a6a44ba0ce84884d78",
+ "proposals": [
+  {
+   "id": "gate-argv-script-155022",
+   "lane": "read-only-checker",
+   "claim": "the script a gate says it ran is still on the tree",
+   "measured": {
+    "gates_with_a_repo_relative_py_entry_point": 65,
+    "entry_points_missing_from_the_tree": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_argv_script.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json provenance.argv[0] against the tree"
+  },
+  {
+   "id": "pytest-predicted-total-155022",
+   "lane": "read-only-checker",
+   "claim": "a pytest artifact's post-publish total equals the total it predicted",
+   "measured": {
+    "artifacts_with_both_counts": 26,
+    "totals_that_differ": 15
+   },
+   "outcome": "rejected",
+   "note": "15 of 26 artifacts record a predicted failed count that the post-publish run does not show (4 reds predicted, 0 recorded with the same pass count), so the totals disagree on the archive"
+  },
+  {
+   "id": "decision-approved-not-rejected-155022",
+   "lane": "read-only-checker",
+   "claim": "a decision never files its approved id among the rejections",
+   "measured": {
+    "decisions_with_an_approved_id_and_a_rejection_list": 181,
+    "ids_in_both": 3
+   },
+   "outcome": "rejected",
+   "note": "3 decisions (004012, 013036, 023039) carry the approved id in the rejected list too, so the partition is violated on the archive"
+  },
+  {
+   "id": "artifact-run-id-155022",
+   "lane": "read-only-checker",
+   "claim": "every gate artifact names the run it is filed under",
+   "measured": {
+    "gate_artifacts": 4367,
+    "naming_their_directory": 1084,
+    "without_a_run_id": 3277
+   },
+   "outcome": "rejected",
+   "note": "3277 gate artifacts record no run_id at all and 6 record an integer, so the field arrived late and the archive cannot carry the rule"
+  }
+ ]
+}

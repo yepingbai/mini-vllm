@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-070148-agent1",
+ "cycle": "070148",
+ "filed_at": "2026-12-30T07:02:58+08:00",
+ "proposals": [
+  {
+   "binds": 54,
+   "breaks": 0,
+   "detail": "本轮用「数字对 len(清单)」的机械扫描挖 branch_triage.json 的组块（每组写 n_branches、branches、run_ids 三样），并量掉同文件两个候选（顶层 n_branches 093001 写 356 对 82 条 branches，是整轮总数不是某一签名的组、顶层没有 run_ids；n_branches 对 signature，54 份里 44 份对不上），加第 609 条臂 `_a_branch_triage_group_count_is_its_branches_unbound`：n_branches 是数字、branches 与 run_ids 都是清单时三者相等；实测 54 个组块，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 608→609 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T07:02:58+08:00",
+   "filed_clock": "07:02:58",
+   "id": "070148-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "branch_triage 组块的 n_branches -> len(branches) 与 len(run_ids)",
+   "title": "第 609 条臂：分支清点的每组数字就是它列的 branch（070148，只读）",
+   "why": "一组自称查了 7 条分支却只列 6 条，读的人会去找一条这轮清点根本没看过的分支。"
+  }
+ ],
+ "run_id": "070148"
+}

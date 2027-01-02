@@ -1,0 +1,11 @@
+{
+ "baseline": 2612,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "A171 tests: scripts/check_evidence.py compares the accuracy summary a no_gate.json/gate.json copies with the accuracy.json beside it.",
+ "passed": 2624,
+ "raw": "2624 passed, 1 warning",
+ "skipped": 0
+}

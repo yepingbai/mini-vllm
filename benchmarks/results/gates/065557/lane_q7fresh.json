@@ -1,0 +1,25 @@
+{
+  "lane": "q7fresh",
+  "admissible": false,
+  "question": "Adversarial fresh-eyes scan: is any genuinely new lever visible that the prior lanes and closed-door registry missed?",
+  "new_lever_found": false,
+  "top_finding_is_a_closed_door": {
+    "finding": "enable the dormant CPU fusion path -- 15.8 ms of b8 elementwise, index ~1.029",
+    "why_closed": "torch.compile is in the closed-door table (docs/CYCLE_RUNBOOK.md:41439 and repeats), and mini_vllm/platform.py:116-128 makes compile_enabled() default to torch.cuda.is_available(), so all five @maybe_compile hot regions (layernorm.py:33,43; rotary_embedding.py:39; activation.py:15; sampler.py:158) are inert on the CPU gate host."
+  },
+  "legitimate_residue": "7.522.2's remainder list is b1-shaped and never prices the 15.8 ms b8 elementwise tail as a standalone item. Lane q1clock has now measured that tail at 12.303 ms in situ and shown it is dispatch-bound and at its floor (1-thread and 8-thread cost identical), so the residue is closed by measurement, not by policy.",
+  "unverified_items": [
+    {
+      "item": "sampler torch.nan_to_num(logits) copy",
+      "status": "unverified as a lever",
+      "detail": "mini_vllm/layers/sampler.py:204 materialises a new [B,151936] fp32 tensor before logits.max at :218 (~14.6 MB/step at b8, bit-exact, ~0.4 ms). It is unregistered in the closed-door list, but lane q2b1sum prices the b1 slice at 0.0145 ms and inventorying it at b8 is a ~0.4 ms item against an 8.6 ms bar."
+    },
+    {
+      "item": "bmm stride-0 operand",
+      "status": "unverified, not pursued to a measurement"
+    }
+  ],
+  "confidence": "medium",
+  "notes": "Read-only lane: no repo edits, no git writes, no benchmarks.",
+  "run_id": "065557"
+}

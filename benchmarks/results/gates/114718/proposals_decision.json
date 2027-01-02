@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "114718",
+    "id": "detokenizer-stream-contract-ledger",
+    "note": "文档记录：增量 detokenizer 的 delta 序列——多字节字符整窗重试、min_tokens 永久丢弃窗口内 stop、stop id 只在 reason=stop 时裁剪、重写型 tokenizer 的 delta 拼不回全文"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

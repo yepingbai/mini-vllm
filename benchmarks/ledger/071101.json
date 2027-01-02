@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "071101",
+  "created_at": "2026-12-17T07:44:21+0800",
+  "branch": "bench-dev-improved-071101-agent1",
+  "proposal_id": "071101-y3",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:071101-y3",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: A221's cycle axis was calibrated by extrapolating a 0.1 px-rounded tick-label pair across the whole page (0.40 cycle residual vs a bare 0.3 tolerance), which read three correctly plotted rows as misplaced; the axis is now inverted from the plot frame, which is the exact image of rows 1..N.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/071101/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

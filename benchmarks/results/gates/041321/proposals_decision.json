@@ -1,0 +1,37 @@
+{
+  "run_id": "041321",
+  "cycle": "041321",
+  "branch": "bench-dev-improved-041321-agent1",
+  "base_sha": "c2e5de32058f5bb67bf00ff5d6e7984edf3a48ce",
+  "filed": [
+    "041321-p1",
+    "041321-p2",
+    "041321-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "041321-p1",
+    "title": "决策的 branch 必须与同目录回执的 branch 一致",
+    "landed": {
+      "commit": "c16896b0",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_lane_count.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "041321-p2",
+      "reason": "7 处是中间插了几轮、上一行 clock 那轮并非真正基线（065835/071611/073234 等都停在 1404），关系方向对但取数口径不对"
+    },
+    {
+      "id": "041321-p3",
+      "reason": "48 处早期轮次把回执写在别的批次里、changed_files 里不列自己那份回执，历史形状缺口太大"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:041321-p1",
+  "decided_at": "2026-12-23T04:14:10+08:00"
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "012135-p1",
+  "title": "第 684 条臂：门禁比较的每一条首字时延读数都必须是时长（012135，只读）"
+ },
+ "approved_proposal": "012135-p1",
+ "base_sha": "c932edd415fbb1b37ff864237fd31b1606bc74db",
+ "branch": "bench-dev-improved-012135-agent1",
+ "cycle": "012135",
+ "decided_at": "2027-01-01T01:38:00+08:00",
+ "filed": [
+  "012135-p1"
+ ],
+ "landed": {
+  "commit": "5477b91fd",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_latency_reading.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

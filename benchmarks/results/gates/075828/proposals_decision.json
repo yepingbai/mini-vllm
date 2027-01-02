@@ -1,0 +1,63 @@
+{
+ "schema_version": 1,
+ "cycle": "075828",
+ "run_id": "075828",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-075828-agent1",
+ "base_sha": "cb4df567f365a921bc6aa217c54c2ec2b3bf2bcb",
+ "lane_count": 8,
+ "filed": [
+  "075828-y1",
+  "075828-y2",
+  "075828-y3",
+  "075828-y4",
+  "075828-y5",
+  "075828-y6",
+  "075828-y7",
+  "075828-y8"
+ ],
+ "approval": "APPROVED:075828-y1",
+ "approved": {
+  "id": "075828-y1",
+  "approval": "APPROVED:075828-y1",
+  "why": "Eight lanes, one approval. y1 is the only one that is red today and whose repair is a single anchor with no production byte: the file has failed on every run since b3ccafa4 because it pins a flag test that legitimately gained a conjunct, and a permanently red seed is exactly what makes \"pytest green\" unreadable as a gate. The remaining seven are filed with numbers and deferred: y2 is a test-only precision fix (8 -> 10 cases), y3/y8 are prose, y4 widens a validator (434 -> 505 claims), y5 needs a new publisher guard (medium risk, two-commit pattern), y6 is a rider, and y7 closes the decode-only axis at +1.76%, inside the null band.",
+  "landed": {
+   "commit": "354f85834dabeb550d4733a74c979872ecc2e6b3",
+   "files": [
+    "tests/test_prelease_g4_refusal_precedes_freeze.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "075828-y2",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "075828-y3",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "075828-y4",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "075828-y5",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "075828-y6",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "075828-y7",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "075828-y8",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  }
+ ],
+ "one_variable": "The anchor of one assertion: `source.index(\"if args.commit:\")` becomes `source.index('git(\"add\", \"-A\", \"benchmarks\")')`, with the ordering claims against the stamp and the freeze untouched.",
+ "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

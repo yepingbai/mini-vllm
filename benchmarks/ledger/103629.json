@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "103629",
+  "created_at": "2026-12-15T11:11:44+0800",
+  "branch": "bench-dev-improved-103629-agent1",
+  "proposal_id": "103629-lane6-readme-s8-stale-row",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:103629-lane6-readme-s8-stale-row",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "README.md:374-375 quoted TTFT 37.6 s and e2e p99 76 s from the superseded S8 row 37630.01/76068.62 that 7b388d4d removed, overstating the report it links by 1.14x/1.34x; rewritten to the published percentiles (p50 32.9 s, p99 53.2 s, e2e p99 56.9 s) and to name the pinned 128x32=4096-token pool, with no timed byte changed and no gate run.",
+  "notes": "kind=no_gate (docs-only). perf_index 1.0 = NOT MEASURED. One variable: one published S8 latency bullet in README.md (374-377). The 7 stale rate rows at README.md:359-365 are deliberately left to the core-tier regeneration round. No benchmark tier re-run, so summary.csv:19 and RESULTS.md:86-88 keep 7b388d4d's values and the 14 A185 warnings and RESULTS.md:107's 28.49 remain. No A319 credential claimed (no measurement producer moved). ver=- (engine bytes identical to base). Full suite 5124 passed, 1 xfailed with the gate dir absent; evidence audit PASS at 531 warnings.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/103629/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

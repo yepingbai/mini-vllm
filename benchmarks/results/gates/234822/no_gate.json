@@ -1,0 +1,61 @@
+{
+  "base_sha": "e099898810a44f68e1d2ef54aa3d664efb8fd801",
+  "branch": "bench-dev-improved-234822-agent1",
+  "changed_files": [
+    "benchmarks/ledger/234822.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/234822/no_gate.json",
+    "benchmarks/results/gates/234822/proposals.json",
+    "benchmarks/results/gates/234822/proposals_decision.json",
+    "benchmarks/results/gates/234822/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_deferred_findings.py"
+  ],
+  "cycle": "234822",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案 deferred_findings 只读臂：点名必须非空单行、无首尾空白，同一份清单内不得重名",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "deferred_findings: a proposal's deferred_findings names each deferred finding exactly once as non-empty single-line text with nothing to trim",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "234822-p5",
+    "filed": [
+      "234822-p1",
+      "234822-p2",
+      "234822-p3",
+      "234822-p4",
+      "234822-p5"
+    ],
+    "record": "benchmarks/results/gates/234822/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a proposal's deferred_findings must name what the round deferred -- 239 records list it, 1939 string entries are non-empty single-line text with nothing to trim and no duplicate within a record) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案的 deferred_findings 点名的是本轮真的推迟掉的那几件事：非空单行、无首尾空白、同一份清单内不重名（239 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/234822/pytest.json",
+    "failed": 0,
+    "files": 466,
+    "passed": 7238
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

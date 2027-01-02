@@ -1,0 +1,39 @@
+{
+ "id": "202905-c1",
+ "lane": "scheduler/batching + engine step loop (scheduler.py, llm_engine.py step, admission/exit)",
+ "verdict": "no_lever",
+ "hypothesis": "Scheduler/batching host work can be shrunk enough to move perf_index>=1.03.",
+ "single_variable": "Delete 100% of schedule()+postprocess()+admission host time per step (upper bound, not a real patch).",
+ "files": ["mini_vllm/engine/scheduler.py", "mini_vllm/engine/llm_engine.py"],
+ "expected_effect": "Delete-100% of this lane's per-step host path: perf_index ~1.0004 (generous prior bound 1.001390), i.e. 80-250x short of 1.092727.",
+ "risk": "None for the measurement (no code changed); a real patch in this lane cannot exceed the measured ceiling.",
+ "test_plan": "Measure the lane's host cost two ways: (a) model-free probe running the gate's exact Scheduler config for 120 reps x 16 steps on /tmp; (b) re-read archived per-step traces from the gate run. Convert to a ratio on the gate's own denominators (decode-only window for decode cases, TTFT for prefill), then cube-root. Also fuzz scheduler invariants 40 seeds x 400 steps with injected drop/abort.",
+ "ceiling_estimate": "Delete-100% perf_index ~1.00040 (probe) to 1.001390 (prior conservative upper bound); gate floor requires 1.092727, so this lane would need 80-250x more headroom than physically exists in it.",
+ "measurements": {
+  "decode_step_schedule_plus_postprocess_ms_b1": "0.0305 median (archived raw/S1_B1_L128_out32_T16_r0.jsonl, decode steps; 0.052% of 58.30 ms step)",
+  "decode_step_schedule_plus_postprocess_ms_b8": "0.0461 median (raw/S1_B8_..._r0.jsonl; 0.055% of 83.82 ms step)",
+  "model_free_schedule_plus_postprocess_ms_b1": "0.0042 (probe_hostpath.py, gate config, 120 reps)",
+  "model_free_schedule_plus_postprocess_ms_b8": "0.0214 (same probe)",
+  "admission_ms_b1": "0.0895 (1 seq, once per case)",
+  "admission_ms_b8": "0.639 (8 seqs, once per case)",
+  "decode_window_ms_b1": "920.9 (from 16.287 tok/s, gates/132037/comparison.json)",
+  "decode_window_ms_b8": "1493.0 (from 80.368 tok/s, same file)",
+  "prefill_ttft_ms": "1326.672 (same file)",
+  "delete100_index_range": "1.00040 .. 1.001390 vs required 1.092727",
+  "scheduler_fuzz": "40 seeds x 400 steps, 0 invariant violations (ownership, dup seqs, block refcounts vs used/free, cached/token caps)"
+ },
+ "evidence": [
+  "scheduler.py:22 MAX_CONSECUTIVE_PREFILL_ONLY_STEPS=8: the only tunable policy constant; changing it cannot remove step-count or host work already counted in the ceiling.",
+  "scheduler.py:283-303 postprocess tail (append_token, _finish_reason, deallocate, running.remove): all inside the 0.0305/0.0461 ms already deleted by the 100% bound.",
+  "llm_engine.py:130-160 step(): 3 perf_counter calls + schedule/run/postprocess; host slices measured above, forward holds >99.94% of step time.",
+  "benchmarks/results/raw/S1_B1_L128_out32_T16_r0.jsonl: decode-step schedule_ms+postprocess_ms median 0.0305 ms, step_ms 58.30.",
+  "benchmarks/results/raw/S1_B8_L128_out32_T16_r0.jsonl: decode-step schedule_ms+postprocess_ms median 0.0461 ms, step_ms 83.82.",
+  "scripts/run_gate.py:404-421 perf_index cube-root; :451-454 case_ratio; floor 1.03 => product 1.092727.",
+  "benchmarks/results/gates/132037/comparison.json: b1 16.287 tok/s, b8 80.368 tok/s, prefill ttft 1326.672 ms used as ratio denominators.",
+  "docs/CYCLE_RUNBOOK.md:46841-46842 prior conservative host-path ceiling 0.088/0.146 ms/step => perf_index 1.001390 (already 70x short).",
+  "git status --short clean: repo untouched by this lane."
+ ],
+ "patch_sketch": null,
+ "red_first": null,
+ "transcribed": false
+}

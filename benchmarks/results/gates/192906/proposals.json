@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-192906-agent1",
+ "cycle": "192906",
+ "filed_at": "2026-12-26T19:34:40+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上，立不住",
+   "filed_at": "2026-12-26T19:34:40+08:00",
+   "filed_clock": "19:34:40",
+   "id": "192906-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 915,
+   "breaks": 833,
+   "detail": "本轮实测 915 行台账 reason 与 failure_reasons[0]，833 行不同，立不住",
+   "filed_at": "2026-12-26T19:34:40+08:00",
+   "filed_clock": "19:34:40",
+   "id": "192906-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "915 行里 833 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 34,
+   "detail": "本轮实测 65 份带 --out 的命令，34 份把记录写到 /tmp/gate<id> 之类的临时路径，立不住",
+   "filed_at": "2026-12-26T19:34:40+08:00",
+   "filed_clock": "19:34:40",
+   "id": "192906-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 34 份写到别处，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 444,
+   "breaks": 444,
+   "detail": "本轮实测 444 个存档的用例侧，primary_tok_s 与同侧 primary_tok_s_values 的均值 444 侧 444 侧不等，立不住：存档发的是那串读数的中位数，不是均值",
+   "filed_at": "2026-12-26T19:34:40+08:00",
+   "filed_clock": "19:34:40",
+   "id": "192906-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 侧里 444 侧都不等于均值，存档发的是中位数",
+   "rel": "metrics.<case>.<side>.primary_tok_s -> mean(primary_tok_s_values)",
+   "title": "primary_tok_s 是它那串读数的平均",
+   "why": "一个汇总数就是下面那些读数的均值。"
+  },
+  {
+   "binds": 72,
+   "breaks": 0,
+   "detail": "本轮实测 72 趟门禁两处时长都在：精度这一趟占整趟的 4.8%~6.2%（最紧的 075232 是 12.45 秒 / 200.76 秒），72 趟 72 趟都装得进去，0 破；缺 comparison、缺 accuracy.json、时长缺失或不是实数的都不判",
+   "expected_effect": "这一臂立起来之后，精度件自报的时长不许超过它所在那趟门禁的总时长，把一趟从未发生过的精度写进档案会在提交前被拦下来。",
+   "filed_at": "2026-12-26T19:34:40+08:00",
+   "filed_clock": "19:34:40",
+   "id": "192906-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "rel": "gates/<id>/accuracy.json 的 duration_s -> 同目录 comparison.json 的 duration_s",
+   "title": "精度件的自报时长得装得进它那趟门禁：72 趟 0 破",
+   "why": "门禁目录里有两处时长：comparison.json 记整趟的 duration_s，accuracy.json 记精度这一趟自己的 duration_s。现成的时长臂读的是 comparison 里嵌的那份精度块，而档案重建读的是 accuracy.json 这份独立件，于是独立件自报的时长从没跟任何东西比过：它可以声称精度跑了四分钟、而整趟门禁只用了十秒，嵌块照样舒舒服服地待在总时长里。"
+  }
+ ]
+}

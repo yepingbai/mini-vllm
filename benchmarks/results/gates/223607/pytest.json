@@ -1,0 +1,21 @@
+{
+ "passed": 5077,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5075,
+ "raw": "5077 passed, 1 xfailed, 1 warning in 1272.09s (0:21:12)",
+ "command": "python3 -m pytest -q",
+ "duration_s": 1272.09,
+ "new_tests": 2,
+ "note": "full suite on branch bench-dev-improved-223607-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5077 = 5075 passed last round + 2 net new tests, all in tests/test_check_evidence_token_agreement.py (one inverted assertion, two added; collection 5076 + 2). The 1 xfailed is pre-existing. This is the run whose bytes ship. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "4bfec9c9c588086c3c6163507d0c2d4147252f39",
+  "final_tree": "aa492e8ca8b7d62ccd460de07838a2e930f5494a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-223607-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

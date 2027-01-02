@@ -1,0 +1,58 @@
+{
+  "base_sha": "810691c020d10dde7fc3407bd8ef30c5fe058cc2",
+  "branch": "bench-dev-improved-055002-r2-agent1",
+  "changed_files": [
+    "benchmarks/ledger/055002-r2.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/055002-r2/no_gate.json",
+    "benchmarks/results/gates/055002-r2/proposals.json",
+    "benchmarks/results/gates/055002-r2/proposals_decision.json",
+    "benchmarks/results/gates/055002-r2/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_flake_result_word.py"
+  ],
+  "cycle": "055002-r2",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 602 条臂：写了 flake 结果的块，结果得是一个词（055002-r2，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads how a flake block spells its own answer -- an empty, numeric or null result, a blank known_flake, or a non-positive count is a break -- so a block can no longer occupy the answer's field with nothing in it",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "055002-r2-p1",
+    "filed": [
+      "055002-r2-p1"
+    ],
+    "record": "benchmarks/results/gates/055002-r2/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the 65 flake blocks gate records carry, whose result, known_flake and runs_this_cycle spellings no arm in the checker reads. A reader testing flake.get(\"result\") == \"green\" reads an empty string as a failure, and a block that writes its result as a number or a null occupies the field without answering. Three prettier candidates from the same round were measured and rejected as not invariants: every *_clock field's format (16 of 1228 are empty strings), why_one_run / why_two_runs against runs_this_cycle (27 of 64 blocks disagree), and b1_clock against decided_clock (1 of 12 comparable records is inverted), each of which would need exemptions. What holds is the spelling: where a flake block states result it is a non-empty string, a non-null known_flake is a non-empty string, and runs_this_cycle is a positive integer. The round lands arm 602, _a_flake_block_that_reports_a_result_reports_a_word_unbound, measured on the archive: 65 blocks state a result, all 65 spell it in words, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 602 条臂：写了 flake 结果的块，结果得是一个词（055002-r2，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/055002-r2/pytest.json",
+    "failed": 0,
+    "files": 637,
+    "passed": 9941
+  },
+  "timed_path_proof": "`git diff --stat` against base 810691c02 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "这个仓库的'以后再说'写在哪个文件里？TODO/FIXME 记号账从没清点过，没有记号也不等于没有缺口。",
+  "id": "marker-debt-census",
+  "measured": "mini_vllm/、tests/、scripts/、benchmarks/ 的 .py 里 TODO/FIXME/XXX/HACK/WORKAROUND/OPTIMIZE/BUG 命中 0；NOTE 7 处里 6 处是常量名；NotImplementedError 3（model_runner.py:83 TP 需 CUDA、linear.py:135/:138 抽象）；带 unsupported/not supported 的硬失败 6 处；mini_vllm 内 assert 15 个（11 模块）；skipif 3（2 文件）、xfail 0；债记在 docs/CLOSED_DOORS.md（258 行 16 行台账）与 gitignored 的 .orchestrator/deferred/（7 份）。",
+  "variable": "文档：§7.126 记号债普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "零 TODO 是不是搜索姿势不对造成的。",
+  "id": "marker-debt-census-w2",
+  "measured": "不是：7 个词大小写不敏感扫全部 .py，0 命中；docs/ 的 5 处 XXX 全是 `xxx.py:NN` 占位写法，不是待办。",
+  "variable": "文档：§7.126（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "没有 TODO 是不是意味着缺口被静默吞掉。",
+  "id": "marker-debt-census-w3",
+  "measured": "相反：缺口全是硬失败——3 处 NotImplementedError、6 处 unsupported 硬失败、15 个 assert，覆盖并行、dtype、模型形状、激活函数。",
+  "variable": "文档：§7.126（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "测试里有没有'等着修'的跳过。",
+  "id": "marker-debt-census-w4",
+  "measured": "没有：skipif 3 个、xfail 0 个，两个理由都是环境缺失（config.json 不在本机、node 不在 PATH），不是已知坏。",
+  "variable": "文档：§7.126（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "真正未做的事记在哪，能不能引用。",
+  "id": "marker-debt-census-w5",
+  "measured": "分两处：docs/CLOSED_DOORS.md（258 行、16 行台账，可引用）+ .orchestrator/deferred/（7 份，被 gitignore，不可引用）。",
+  "variable": "文档：§7.126（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "零 TODO 是不是靠清理维持的。",
+  "id": "marker-debt-census-w6",
+  "measured": "不是：仓库 1855 个提交、首个提交 2026-11-29 的 9e4a2627，3 处 NotImplementedError 仍停在初始行上，一次没改写。",
+  "variable": "文档：§7.126（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "assert 能不能当硬失败用。",
+  "id": "marker-debt-census-w7",
+  "measured": "不能无条件依赖：python -O 会剥掉 15 个 assert，raise 那 80 条不受影响；所以边界在优化模式下会退化成静默。",
+  "variable": "文档：§7.126（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "软表述（later / for now）算不算债。",
+  "id": "marker-debt-census-w8",
+  "measured": "不算：源码里 24 处软表述多数是'后面的请求'这类正常语义，只有少数是范围声明，把它们当 TODO 会把 0 写成 24。",
+  "variable": "文档：§7.126（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

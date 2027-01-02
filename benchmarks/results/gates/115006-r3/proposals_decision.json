@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); no engine, gate or golden file moved this cycle.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a4b280b5",
+ "branch": "bench-dev-improved-115006-r3-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/115006-r3/proposals_decision.json",
+  "benchmarks/results/gates/115006-r3/pytest.json",
+  "benchmarks/results/gates/115006-r3/no_gate.json",
+  "benchmarks/ledger/115006-r3.json"
+ ],
+ "cycle": "115006-r3",
+ "decision": "rejected",
+ "failure_reasons": [
+  "timeout: no construction commit inside the T+6 window"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the three candidate copies worth binding were already bound: A40 re-derives each version README's case table, A41 each frozen dashboard's header badge and cycle count, and the versions index count/latest is re-derived by check_versions_index and A180. No unowned variable was left that could be built and tested inside the window.",
+ "one_variable": "none constructed",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "",
+  "filed": [],
+  "record": "benchmarks/results/gates/115006-r3/proposals_decision.json"
+ },
+ "reason": "no construction inside the T+6 window; three candidate invariants were probed read-only and all were already owned (A40 binds each version README's case table to its ledger row, A41 binds each frozen dashboard's header badge and cycle count to its own rows, and the versions index count/latest is re-derived by check_versions_index and A180); a fourth, manifest contract vs env.json, is not an identity (the env capture reports 16 torch threads and bf16 model metadata while the release contract pins 8 threads and float32)",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/115006-r3/pytest.json",
+  "baseline": 2877,
+  "delta": 0,
+  "failed": 0,
+  "note": "no test added this cycle; the suite is the one 114001 left green.",
+  "passed": 2877,
+  "raw": "2877 passed, 1 warning"
+ },
+ "timed_path_proof": "No file was edited this cycle; run_gate was never started and no file under mini_vllm/, benchmarks/golden/ or benchmarks/bench_gate.py was touched.",
+ "timed_path_untouched": true
+}

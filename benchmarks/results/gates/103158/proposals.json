@@ -1,0 +1,51 @@
+{
+  "run_id": "103158",
+  "agent": "agent1",
+  "base_sha": "1bb7b5d25ed706df295723b48e979aee87942dc8",
+  "proposals": [
+    {
+      "id": "scripts-define-once-103158",
+      "lane": "read-only-checker",
+      "claim": "a script defines each top-level function once, so no definition is silently replaced by a later one",
+      "measured": {
+        "script_modules": 11,
+        "top_level_def_names": 91,
+        "duplicate_definitions": 0,
+        "definition_shadowed_by_the_first_draft_of_this_round": 1
+      },
+      "outcome": "approved",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_scripts_define_once.py"
+      ],
+      "note": "no timed file is read or written; the arm reads scripts/*.py except run_gate.py"
+    },
+    {
+      "id": "scripts-define-once-tests-too",
+      "lane": "read-only-checker",
+      "claim": "the same rule over tests/*.py as well",
+      "measured": {
+        "test_modules": 608,
+        "modules_redefining_a_fixture_name": 18
+      },
+      "outcome": "rejected",
+      "note": "18 test modules redefine fixture names on purpose to build per-case fakes; extending the rule there would red them for a style the suite relies on"
+    },
+    {
+      "id": "scripts-define-once-run-gate",
+      "lane": "read-only-checker",
+      "claim": "include scripts/run_gate.py in the population",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "run_gate.py is a timed-path root; reading it would make the round's timed_path_untouched claim false, and the gate runner is already covered by the gate clauses"
+    },
+    {
+      "id": "scripts-define-once-classes",
+      "lane": "read-only-checker",
+      "claim": "a module also defines each top-level class and constant once",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "classes and constants are rebound by design in a few config modules; the function form is the one whose second definition silently discards the first body"
+    }
+  ]
+}

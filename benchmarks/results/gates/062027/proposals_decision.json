@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "062027-p1",
+  "title": "第 605 条臂：失败测试清单就是它自己数的那么多（062027，只读）"
+ },
+ "approved_proposal": "062027-p1",
+ "base_sha": "35dcc2cbf1c616e01a1cd7cb1e54e7eb0ca2704d",
+ "branch": "bench-dev-improved-062027-agent1",
+ "cycle": "062027",
+ "decided_at": "2026-12-30T06:22:09+08:00",
+ "filed": [
+  "062027-p1"
+ ],
+ "landed": {
+  "commit": "8d7492842",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_failed_test_list.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

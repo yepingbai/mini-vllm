@@ -1,0 +1,55 @@
+{
+  "approved_proposal": "161004-pre",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "0a62ae2",
+  "branch": "bench-dev-improved-161004-agent1",
+  "changed_files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_manifest_preflight.py",
+    "benchmarks/results/gates/161004/proposals_decision.json",
+    "benchmarks/results/gates/161004/pytest.json",
+    "benchmarks/results/gates/161004/no_gate.json",
+    ".orchestrator/proposals/161004/",
+    "benchmarks/ledger/161004.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "161004",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the limit 155005 and 160004 both recorded. Both boards refuse a corrupt versions/vNNN/manifest.json now, but they run as step 4 -- after version_snapshot froze the bundle, gate_registry rewrote the registry and make_trend redrew the trend -- so the refusal left half a publish on disk, which is the state the guard exists to prevent. main() now has a step 0c that asks both loaders before the first write (version_snapshot --latest, :656) and returns 1 with the loader's own message. Two details the lane caught before they bit: the loaders bind benchmarks/results/versions at import, so the preflight passes pp.VERSIONS explicitly (nine test files build a fake tree), and it prints nothing on success (several tests assert exact output). --check hits the preflight and --no-dashboard does not bypass it: the flag skips the boards, not the release manifests they read. Deviation stated on purpose: one lane, not eight; the seven performance lanes were re-closed against the corrected decode model in 152040 (linear at the M=8 fp32 sgemm ridge, attention zero-cost bound 1.0267, memory 1.0169/1.0042, sampler tail 0.50%, scheduling 1.0278 in situ) and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the release-manifest refusal happens before the first write or after steps 1-3 -- decided by the write ordering, four new tests and the nine main()-driving test files, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "161004-pre",
+    "approved_round": "release-safety",
+    "filed": [
+      "161004-pre"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/161004/proposals_decision.json"
+  },
+  "reason": "A guard that refuses after it has already published is not a guard. 155005 and 160004 made both readers of versions/vNNN/manifest.json fail loud, and both cycles had to record that the loudness arrived at step 4, with the frozen bundle, the rewritten registry and the redrawn trend behind it. The fix is a preflight: step 0c calls make_dashboard.load_versions and make_live_dashboard.collect_seed with pp.VERSIONS, returns the first ValueError plus a refusal line, and returns 1 before version_snapshot's first write. The lane verified line by line that everything ahead of it -- the --push branch refusal, the branch warning, read_ledger, unrecorded_gate_dir, unrecorded_run -- only reads, and that all nine tests driving main() survive because the preflight prints nothing on success and takes the directory as a parameter rather than relying on an import-bound default. Four tests: a readable tree passes silently, a corrupt manifest is refused before any write (py/run made hard failures), the message names which of the two readers refused, and --no-dashboard does not bypass the refusal. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/161004/pytest.json",
+    "baseline": 1310,
+    "delta": 4,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-161004-agent1 with the preflight in place (1314 = 1310 baseline + 4 new tests).",
+    "passed": 1314,
+    "raw": "1314 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/prelease_publish.py and the new tests/test_prelease_manifest_preflight.py, committed at 31549f9; git status --porcelain otherwise shows only .orchestrator/proposals/161004/, benchmarks/results/gates/161004/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

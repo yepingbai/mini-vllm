@@ -1,0 +1,38 @@
+{
+ "run_id": "122532",
+ "cycle": "122532",
+ "branch": "bench-dev-improved-122532-agent1",
+ "base_sha": "b9c929ef84ddc95ced4e5c26d89e6340681d2021",
+ "filed": [
+  "122532-p1",
+  "122532-p2",
+  "122532-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "122532-p1",
+  "title": "results 表的每一行必须是 raw 归档里有 summary 的一次运行，且归档里的每个配置都必须有一行",
+  "landed": {
+   "commit": "1285e8ea",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_results_row_archive.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "122532-p2",
+   "reason": "登记表自身已有一处不符（by_status.measured_clean=61，而 by_decision 四项合计 60），本轮只读臂要求 archive 全绿，先把这处不一致另案记下，不在本轮把一条会红的臂挂上去"
+  },
+  {
+   "id": "122532-p3",
+   "reason": "wall_s 与 n_requests 都是四舍五入后的列，商再取三位小数会漂（20 行里 4 行差最后一两位），关系里含舍入误差，不能作为不变式"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:122532-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T12:28:30+08:00"
+}

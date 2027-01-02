@@ -1,0 +1,84 @@
+{
+ "schema_version": 1,
+ "cycle": "071101",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-071101-agent1",
+ "base_sha": "eba059f41c3c6fb1e1b993d35dcacd4057577837",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "071101-y1",
+   "lane": "y1-correctness",
+   "file": "benchmarks/results/gates/071101/lane_p1.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "Reaches a real ceiling for this debt: correct bails (dirty start, exactly-one-row release) and the wipe regression are both pinned; no further false-negative class remains for these five fields. Not covered: tensor-level content (already owned by the 045120/051002 cases above), and a partial wipe (e.g. only `filled` reset) is caught by the diff but only via the generic per-field report.",
+   "risk": "Low. Test-only file, no production behaviour change. Residual risk: (i) the two new cases assume `_release_finished_mirror_rows` stays idempotent and is the only pre-bail mutation besides `_mirror_plan = None`; if a future prelude mutates another field, `_assert_bail_committed_nothing` will flag it (visible failure, not silent pass). (ii) If plan_kv_mirror is ever refactored to stop clearing `_mirror_plan`, case (a)'s `_mirror_plan is None` assertion would need updating (intentional: it documents the per-step field).",
+   "transcribed": false
+  },
+  {
+   "id": "071101-y2",
+   "lane": "y2-docs",
+   "file": "benchmarks/results/gates/071101/lane_p2.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "6/6 可改；零净行、零 WARN 位移；不需要任何后续轮次维护（计数不再随归档漂移）。",
+   "risk": "1) 六处数字在今天已经与实测不符（1299 行 / A52 30 条 / 1223 份 / 487·203·533），若只改时态不改数字，读者可能误以为仍是最新——文本已用「写这句的那轮」明示其为历史快照，但句子没有给出轮次 id，需要 git log -S 才能定位作者轮；2) 若某处数字从未在其父提交上成立，改写就会把「过期」洗成「说谎」，故四处均已逐一在父提交上复算通过；3) 与 CYCLE_RUNBOOK.md:315-316 同族，但那是独立变量，本 lane 不捆绑。",
+   "transcribed": false
+  },
+  {
+   "id": "071101-y3",
+   "lane": "y3-evidence",
+   "file": "benchmarks/results/gates/071101/lane_p3.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "1.0 / no_gate: an evidence arm on the WARN-only path, cannot clear the release bar; its value is -1 WARN plus the restored 3.3x sensitivity that lets cycle 3+ catch a real single-row misplot instead of three false positives.",
+   "risk": "The frame re-anchor assumes the renderer maps ledger row 1..N onto [x_left,x_right]. Guarded: the rebinding only happens when the frame-derived mapping reproduces every parsed tick label within 1.0 row, otherwise the old tick interpolation is kept verbatim (fail-open, no new WARNs). Residual risk is a renderer that adds x padding asymmetrically, which would move the frame in lockstep with the points anyway.",
+   "transcribed": false
+  },
+  {
+   "id": "071101-y4",
+   "lane": "y4-evidence",
+   "file": "benchmarks/results/gates/071101/lane_p4.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "Bounded and modest, and it should be priced honestly rather than sold on the +71. The +71 is mostly depth on rows that already have coverage: 172002 already has 35 bare citations, so it cannot go uncovered today; 033005 has 384. The genuinely NEW protection is 3 rows / 5 claims (035008, 041002, 091641) that are named as provenance only in full-path form -- if any of those three lost its metrics tomorrow, no arm would fire. So the true ceiling is 'close a whole spelling of the claim, add 3 rows to the guarded set', not 'catch 71 new bad numbers'. Confidence that the archive stays at 0 findings: high (simulated against all 1140 artifacts, 0 findings; the only unitless row reachable, 181004, is absorbed by the own-skip). Confidence the widened arm can fail for the right reason: proven by the fixture in test_plan step 1 vs 2.",
+   "risk": "Low. The change only adds ids to a set that is then read via `open(...)+json.load` inside a try/except (OSError, ValueError) -> `continue`, so a full path to a missing or malformed row cannot raise and cannot produce a new finding; existence of those ids is already covered by A113_BASIS_ANY, which matches the `ledger/<id>` substring inside a full path. Two residual shapes stay outside the claim and should be stated, not silently accepted: (a) a full path written without the `.json` suffix (`benchmarks/ledger/033005`) matches neither the widened alternation nor PROV, and (b) the widened alternation requires the literal segment `ledger/`, so a citation that names a row only as a bare six-digit number in prose is still invisible to the unit claim by design. The real ceiling risk is interpretive, not mechanical: widening makes the arm pass judgement on the 'accepted level = <path>' idiom, which 50+ artifacts use to say 'I reused this number' rather than 'I measured it' -- the unit check is the right question for both, but the message text says 'the number it explains has no measurement behind it', which reads slightly wrong for a reuse claim and may be worth rewording in the same commit.",
+   "transcribed": false
+  },
+  {
+   "id": "071101-y5",
+   "lane": "y5-protocol",
+   "file": "benchmarks/results/gates/071101/lane_p5.json",
+   "verdict": "closed",
+   "ceiling_estimate": "index 等价膨胀 +0.73pp（1.0222^(1/3)=1.007346）；bar 等价 1.0225 而非 1.03；判定力增益 0.00pp；b1 全清空的 sd 天花板 1.75→1.70pp；P(pass|+3%) 在任何 sd>0 下都 <=50%（bar 与真值同点）。",
+   "risk": "低（closed 不施工，零代码风险）；留着这条排队的风险是它继续占用第一顺位：它宣称能买判定力，但均值偏置≡bar 改口径，且 105009 自己的分解里更大的那一项是 pooled-median 聚合（1.0290 → 1.0158，约 1.3pp 的向上偏差，n=1），而 runbook 另一处又明令'换估计量本身是改口径，禁止'，于是这条债即使做成也只是一次被禁止方向上的 bar 重标。真正的方差来源（b8 5.07pp）它一点不碰。另外：真要做'两侧同树'，会引入 candidate 脏工作树被 baseline 看见的风险，必须钉住 baseline_sha 的干净检出，否则把单变量变成两变量。",
+   "transcribed": false
+  },
+  {
+   "id": "071101-y6",
+   "lane": "y6-docs",
+   "file": "benchmarks/results/gates/071101/lane_p6.json",
+   "verdict": "closed",
+   "ceiling_estimate": "0x on performance, 0 gate headroom, 0 new coverage. Realistic ceiling is 'the advisory WARN is clean on exactly this tree', worth ~1 WARN out of the audit's several hundred, and it survives only until the next test-count change. Cost side: the edit itself is ~2 minutes, but A119 pays 8.5-10.0 s of pytest collect on EVERY audit whenever README has a match, and that cost is unchanged by the fix. Compare: a perf lane's ceiling here is 1.03-1.09 on a gated ratio; this is 1.000.",
+   "risk": "LOW mechanically (one prose line), HIGH for staleness: the number is a snapshot that decays on any test change, and the last four recorded values are monotone-moving (5219 -> 5253 -> 5261 -> 5265), so a standalone bump is near-certain to be wrong again within one cycle. Secondary risk if rushed: README must keep exactly one '个测试' match (A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试'), scripts/check_evidence.py:29496); writing '个测试' into :284 would turn one claim into two and make A119 check both, and any hand-typed number that disagrees with collect re-fires the WARN under the other branch ('claims tests the tree does not hold').",
+   "transcribed": false
+  },
+  {
+   "id": "071101-y7",
+   "lane": "y7-evidence",
+   "file": "benchmarks/results/gates/071101/lane_p7.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "perf ceiling 1.0000 (validator + generator ordering only). Durability ceiling: the class 'artifact cites a SHA a reader cannot resolve' goes from possible-every-round to impossible, because the check runs on every publish. Priced at one round; the pre-existing ledger-projection gap is explicitly NOT bundled.",
+   "risk": "low. The defect is in generator ordering, not in data: rewrites of history are normal here (ffdb12ef and a63df43c have identical trees, same subject), so a naive 'SHA must equal HEAD' assertion would be a false-positive factory. The check must be written as 'resolvable + ancestor of the publish ref', not equality, and it must tolerate the self-reference that the publish commit cannot contain its own SHA. Do not hand-edit the three artifacts; do not rewrite docs/CYCLE_RUNBOOK.md's append-only prose (an errata line or a check is the sanctioned form).",
+   "transcribed": false
+  },
+  {
+   "id": "071101-y8",
+   "lane": "y8-perf",
+   "file": "benchmarks/results/gates/071101/lane_p8.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.0000 (no headroom). This lane produces no speedup and claims none: the observed +1.02% (rep1) / +1.76% (median) sits at 0.20 sd / 0.35 sd of the b8 null band, i.e. inside measurement noise. The one substantive finding is corroborative, not additive: the implied 99.81 ms/step independently reproduces the 99.69 ms/step (+0.12%) that the 1.0008 / 1.037 / 1.010 / 1.016 / 1.00000 lane ceilings are priced against, so those ceilings need no restatement.",
+   "risk": "Zero blast radius (read-only; `git status --short` verified empty before and after). The real risk is interpretive: treating a +1.02%/+1.76% single-run reading as a win when the b8 A/A null sd is 5.07pp and the machine was carrying a concurrent pytest (loadavg 2.55 -> 6.06 during the run). Second risk: 78.76 is a decode_tok_s (first-token-anchored), not out_tok_s (whole-wall, 32.42 today) - conflating the two makes an 8.46 ms delta appear out of nowhere.",
+   "transcribed": false
+  }
+ ],
+ "approved": "071101-y3",
+ "record": "8 份只读提案全部归档，TL 只批准 `071101-y3`。依据优先级：`065430` 交付后留下的唯一一条活体假阳性就在 A221 上——它把已交付的 `perf_trend.svg` 里三个画得完全正确的点读成错位，并把整档 WARN 从 566 顶到 567；而它是八条里唯一一条「缺陷已在真实归档上复现、修法只换一个标定量、改完归档总数一个数不动」的提案。y1 的`_assert_pristine` 是同一类假阴性（脏起点上正确代码反而不满足，补丁只碰测试文件、8 例变 10 例、红先 4 failed/17 passed），排下一轮；y2 的六处现在时活体计数已逐条对着作者提交核过（`5c03d9ba^` 的 818 行、`1ec28a13^` 的 772 轮、`7348e3e1^` 的744 份与 254/196/294/490），数字与命令逐字节一致，只差六个时态词；y4 的 A113 整路径形式能把 434 条来源引用放宽到 505 条、5 行到 8 行、0 条新发现；y5 证到基线 worktree 只买到 +0.73pp 的等价膨胀、判定力增益 0.00pp（bar 与空带一起动）；y6 的 README 仍写 5253 而实际收 5265，且 A119 夹具钉了 1664/7831 却没钉 1；y7 证到 `065430` 自己交付的产物引用的 `ffdb12ef` 不是 `origin/prerelease` 的祖先（cherry-pick 落地成 `a63df43c`，树相同）；y8 复测 B8 中位 80.152（+1.76%，落在 78.764 空带的 0.35 sd 内）。跨过 1.03 仍只剩结构改动，而快路被 token-identical fp32 贪心钉死。"
+}

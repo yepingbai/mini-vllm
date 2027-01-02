@@ -1,0 +1,212 @@
+{
+ "schema_version": 1,
+ "cycle": "190205",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "190205-lane1-start-receipt-ttl-echo",
+   "verdict": "approved",
+   "filed_clock": "19:04:07",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "190205-lane2-decode-block-table-alias-clamp",
+   "verdict": "defer",
+   "filed_clock": "19:04:16",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "190205-lane3-linear-anchor-content-pin",
+   "verdict": "defer",
+   "filed_clock": "19:04:32",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "190205-lane4-kv-blocks-sentinel-doc-alignment",
+   "verdict": "defer",
+   "filed_clock": "19:04:55",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "190205-lane5-sampler-support-set-pin",
+   "verdict": "defer",
+   "filed_clock": "19:04:54",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "190205-lane6-config-without-provenance",
+   "verdict": "defer",
+   "filed_clock": "19:05:57",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "190205-lane7-kv-mirror-headroom-bytes",
+   "verdict": "defer",
+   "filed_clock": "19:04:37",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "190205-lane8-a64-summary-row-absence",
+   "verdict": "defer",
+   "filed_clock": "19:04:22",
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "filed_after_decision": [],
+ "approved": "190205-lane1-start-receipt-ttl-echo",
+ "approved_lane": "lane1",
+ "record": "benchmarks/results/gates/190205/proposals_decision.json",
+ "note": "8 个车道各 1 份 JSON，全部早于裁决（tl/decision.json 落盘 19:08:06）也全部早于 B1 `0a9d672b`（19:09:26）：最晚一份是 lane6 的 19:05:57、最早一份是 lane1 的 19:04:07，8 份在 110 秒内落齐。TL 恰好批准 1 条（lane1），其余 7 条 deferred（lane2 的 worker 自评也是 DEFER），0 REJECT、0 DROP。本轮没有替换 worker、没有催稿，8 份提案都是各自 worker 写下的唯一一版，所以这一项与上一轮不同：proposals_written_after_decision 是空数组。",
+ "proposals": {
+  "lane1": {
+   "id": "190205-lane1-start-receipt-ttl-echo",
+   "role": "调度/批处理/守卫",
+   "worker_verdict": "BUILD",
+   "single_variable": "只改 start 收据里 lock_ttl_min 的取值来源（常量 30 -> args.ttl_min，scripts/cycle_guard.py:410 一行）。不改 acquire() 的过期判定/抢占语义，不改 argparse 默认值（--ttl-min default=30 保持），不改 owner.json 的字段集合，不改任何退出码。",
+   "files": [
+    "scripts/cycle_guard.py:410（emit 的 lock_ttl_min: 30 -> args.ttl_min；emit 块在 :404-412，args 在同一函数作用域内可用）",
+    "tests/test_cycle_guard_ttl_receipt.py（新增；沿用 tests/test_cycle_guard_start_exit.py:36-49 的 tmp_path/STATE/LOCK/OWNER + base_ref_refusal/git monkeypatch 夹具，断言 receipt['lock_ttl_min'] 等于传入的 ttl_min，并加一条默认值 30 不变的控制断言）"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane1/proposal.json",
+   "filed_clock": "19:04:07",
+   "verdict": "approved"
+  },
+  "lane2": {
+   "id": "190205-lane2-decode-block-table-alias-clamp",
+   "role": "Attention/KV cache",
+   "worker_verdict": "DEFER",
+   "single_variable": "The whole change is confined to that one expression at attention.py:343: obtain the clamped id window without ever writing through to context.block_tables. Option A (defensive, gate-inert): assert the no-alias precondition (block_tables.dtype != torch.int64 or ids is not a view) plus a comment naming model_runner.py:470 as the pin. Option B (real fix, gate-required): take the clamped ids out-of-place while preserving today's int32 allocation count, e.g. `ids = block_tables[:, :num_blocks].to(torch.long); if ids.untyped_storage().data_ptr() == block_tables.untyped_storage().data_ptr(): ids = ids.clone(); ids = ids.clamp_(min=0)`.",
+   "files": [
+    "mini_vllm/layers/attention.py:343（唯一处 .to(torch.long).clamp_(min=0)；别名写穿点；位于每 decode 步、每层的计时 tuple 内）",
+    "mini_vllm/engine/model_runner.py:470（prepare_block_tables 用 torch.int32，是当前唯一的安全原因；禁改动，仅作为断言/注释锚点）",
+    "tests/test_attention_ragged_decode.py:126-147（已存在 `block_tables`/`context_lens` 不被原地修改的断言，但 _block_tables() 只造 int32，故对本缺陷零覆盖）"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane2/proposal.json",
+   "filed_clock": "19:04:16",
+   "verdict": "deferred"
+  },
+  "lane3": {
+   "id": "190205-lane3-linear-anchor-content-pin",
+   "role": "Linear/量化禁区",
+   "worker_verdict": "BUILD",
+   "single_variable": "the (citation-site -> linear.py line) anchor map. Repoint edits and the new content-pin test are ONE variable, not two: the test's entire fixture is that map, it touches no runtime path, no numerics, no config. Correct map: 58/81 -> 99 (rows gate), 84-85 -> 126 (F.linear fall-through), 91 -> 109 (cache key), 93 -> 111 (entry is None), 94 -> 112 (cache stores weight), 95 -> 113 (entry[1]).",
+   "files": [
+    "docs/SCHEDULED_CYCLE_PROMPT.md:137",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md:28",
+    "tests/test_lm_head_last_token.py:19",
+    "tests/test_linear_layout.py:13",
+    "tests/test_linear_panel_plan_cache.py:3",
+    "tests/test_linear_panel_plan_cache.py:4",
+    "tests/test_linear_panel_plan_cache.py:8",
+    "tests/test_linear_panel_plan_cache.py:113",
+    "benchmarks/results/gates/151003/step_attribution.py:9",
+    "tests/test_doc_linear_anchor_content.py (new; 11 content assertions, no hardcoded pass-through)"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane3/proposal.json",
+   "filed_clock": "19:04:32",
+   "verdict": "deferred"
+  },
+  "lane4": {
+   "id": "190205-lane4-kv-blocks-sentinel-doc-alignment",
+   "role": "内存分配",
+   "worker_verdict": "BUILD",
+   "single_variable": "注释与文档对齐真实语义：0 与 -1 在 model_runner.py:233 的 `<= 0` 上逐位同义（同一分支、同样被重写），0 ≠ 按 max_model_len 精确开池；config.py:86 那句真话移到 num_kvcache_blocks 守卫处。",
+   "files": [
+    "mini_vllm/config.py:86",
+    "mini_vllm/config.py:93",
+    "mini_vllm/config.py:94",
+    "mini_vllm/config.py:95",
+    "mini_vllm/config.py:99",
+    "tests/test_engine_e2e.py:405",
+    "tests/test_engine_e2e.py:409",
+    "docs/CYCLE_RUNBOOK.md:7886",
+    "docs/CYCLE_RUNBOOK.md:7888"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane4/proposal.json",
+   "filed_clock": "19:04:55",
+   "verdict": "deferred"
+  },
+  "lane5": {
+   "id": "190205-lane5-sampler-support-set-pin",
+   "role": "Tokenizer/采样",
+   "worker_verdict": "BUILD",
+   "single_variable": "只新增一个测试文件 tests/test_sampler_support_set.py（不触碰 mini_vllm/ 任何实现），把 Sampler.forward(top_ks=..., seeds=...) 的输出限制在支持集内这一条不变量钉住。",
+   "files": [
+    "tests/test_sampler_support_set.py（新增，约 4 个用例）",
+    "mini_vllm/layers/sampler.py:10-33（_apply_top_k，只读参考）",
+    "mini_vllm/layers/sampler.py:82-104（_seeded_multinomial，只读参考）",
+    "mini_vllm/layers/sampler.py:144-207（forward 的 greedy/support 装配，只读参考）"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane5/proposal.json",
+   "filed_clock": "19:04:54",
+   "verdict": "deferred"
+  },
+  "lane6": {
+   "id": "190205-lane6-config-without-provenance",
+   "role": "基准方法学",
+   "worker_verdict": "BUILD",
+   "single_variable": "新增 arm（暂名 A313-provenance-orphan，接在 check_gate_script_identity / A73 之后，位于 scripts/check_evidence.py:29395-29422 的 run() 调度块）只判一条：任一台账行 `config` 为非空 dict 而 `provenance` 缺失或非 dict → 该行 ERROR/WARN（建议与 A73 同档，WARN + 归档不可变说明）；`config` 缺失的行（含 28 条历史行）既不 WARN 也不计入告警，只进计数器 `provorphan_counts=[rows_with_config, bound, orphan, legacy_skipped]`。零新增魔法日期、零改 run_gate/record_ledger 写路径。",
+   "files": [
+    "scripts/check_evidence.py:29395-29422（run() 的 A73/A74 调度块，新 arm 插入点）",
+    "scripts/check_evidence.py:7655-7734（A73 check_gate_script_identity 的写法范式：读行→判类型→add()）",
+    "scripts/check_evidence.py:166（add() 严重度语义）",
+    "scripts/record_ledger.py:499-502（config / provenance 同字典双写，静默 null 的源头）",
+    "scripts/check_evidence.py:31146-31158（hard=ERROR 才影响 bad/exit，WARN 不动退出码）",
+    "tests/test_check_evidence_config_without_provenance.py（新增：3 例——历史零命中、仿真新行命中、剥离真实行 provenance 后命中）"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane6/proposal.json",
+   "filed_clock": "19:05:57",
+   "verdict": "deferred"
+  },
+  "lane7": {
+   "id": "190205-lane7-kv-mirror-headroom-bytes",
+   "role": "正确性/测试",
+   "worker_verdict": "BUILD",
+   "single_variable": "把 tests/test_kv_mirror_budget.py:301 的一行常量自比较替换为字节域 headroom 区间断言（读实现常数 + 派生 per_token），其余不动。",
+   "files": [
+    "tests/test_kv_mirror_budget.py:301"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane7/proposal.json",
+   "filed_clock": "19:04:37",
+   "verdict": "deferred"
+  },
+  "lane8": {
+   "id": "190205-lane8-a64-summary-row-absence",
+   "role": "发布工程",
+   "worker_verdict": "BUILD",
+   "single_variable": "A64 的 §1 汇总行存在性：把 `for key, pattern, direction in STD_SUMMARY_PATTERNS:` 里 `if not m: continue`（check_evidence.py:6511-6514）的『匹配不到就跳过』改成『`| G3 |`/`| G4 |` 行缺失即 ERROR』——只加『行在不在』这一维，不动已有的值/方向比较，也不动 A103 的 WARN/ERROR 分工。以行标签 `^\\|\\s*G3\\s*\\|`、`^\\|\\s*G4\\s*\\|` 判在不在（不按四条值正则判存在性：实测删掉 G4 行后 max_cv 的 `CV ≤ N%` 正则仍能命中文档别处的散文，按值正则判会漏报）。",
+   "files": [
+    "scripts/check_evidence.py:6511-6514",
+    "scripts/check_evidence.py:6425-6438",
+    "scripts/check_evidence.py:30462-30464",
+    "tests/test_check_evidence_a64_summary_row.py:121-132"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/190205/lane8/proposal.json",
+   "filed_clock": "19:04:22",
+   "verdict": "deferred"
+  }
+ }
+}

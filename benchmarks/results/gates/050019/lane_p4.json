@@ -1,0 +1,99 @@
+{
+ "schema_version": 1,
+ "id": "050019-l4stack",
+ "lane": "l4stack",
+ "agent": "specialist-l4stack",
+ "read_only": true,
+ "source": "closing message of subagent session bd8af82b-c8b6-4a02-afff-e8c67d9fd59b (extracted verbatim)",
+ "verdict": "ADMISSIBLE",
+ "single_variable": "replace the 28 per-layer panel bmms of one projection with ONE torch.bmm over a [224,K,out/8] tensor built by stacking the 28 layers' [8,out/8,K].transpose(1,2) panel views (same panels, same K-order; 112 calls/step -> 4), applied only when rows>=2 so the b1 path is untouched",
+ "proposal": {
+  "id": "050019-l4",
+  "lane": "cross-layer-stack",
+  "single_variable": "cross-layer batch stack: batch dim = 28 layers x 8 panels = 224 in a single bmm per projection type (4 calls/step instead of 112); rows==1 keeps the existing exact path",
+  "expected_ms_saved_b8": 9.98,
+  "expected_perf_index": 1.1762,
+  "bit_exact": true,
+  "regression_b1": false,
+  "extra_resident_mib": 1680.0,
+  "one_time_build_ms": 700.0,
+  "risk": "b8 bit-exactness verified twice on all 2,752,512 elements of the four projections (torch.equal true), but M=1 is NOT exact (max abs diff 1.96e-05) and is slower (28.56 -> 30.50 ms per step for the 4 proj types, down_proj 5.93 -> 7.83), so the rows>=2 gate is mandatory, not cosmetic; also costs +1680 MiB resident (3360 MiB peak while both the per-layer flat weights, still needed for the prefill F.linear path, and the stack are alive) and the stack must be rebuilt if weights are ever reloaded/rebound (tied lm_head, weight_loader copy_). Gains were measured on a 32-core box shared with sibling benchmark lanes (loadavg 4.9-5.6, 117k involuntary context switches), so absolute ms carry a ~10% band while the A-vs-C ordering was stable across 3 interleaved runs."
+ },
+ "measurements": {
+  "baseline_ms": {
+   "qkv": 15.865,
+   "o_proj": 6.898,
+   "gate_up": 20.858,
+   "down": 9.519,
+   "total_112calls": 52.56,
+   "note": "28 layers x 4 proj = 112 bmm calls, repo-exact strided panel views, real Qwen3-0.6B weights, 8 threads, warm pages; a cold-page first-touch run read 79.4 ms and is an artifact (live 96.34 ms = 52.5 proj + ~29 lm_head + ~15 attention, which reconciles)"
+  },
+  "stacked_ms": {
+   "qkv": 11.244,
+   "o_proj": 5.596,
+   "gate_up": 16.861,
+   "down": 9.767,
+   "total_4calls": 42.58,
+   "saved_ms": 9.98,
+   "pct_of_projection_block": 19.0,
+   "pct_of_b8_step": 10.4
+  },
+  "bit_exact": {
+   "b8_all_true": true,
+   "qkv": {
+    "equal": true,
+    "max_abs_diff": 0.0,
+    "n_elems": 917504
+   },
+   "o_proj": {
+    "equal": true,
+    "max_abs_diff": 0.0,
+    "n_elems": 229376
+   },
+   "gate_up": {
+    "equal": true,
+    "max_abs_diff": 0.0,
+    "n_elems": 1376256
+   },
+   "down": {
+    "equal": true,
+    "max_abs_diff": 0.0,
+    "n_elems": 229376
+   },
+   "control_contiguous_per_layer_112calls": {
+    "total_ms": 55.26,
+    "verdict": "no gain, so the win is call-count/last-level-batch amortisation, not the unit-N-stride copy"
+   }
+  },
+  "rows1": {
+   "baseline_ms": {
+    "qkv": 7.5892,
+    "o_proj": 3.9985,
+    "gate_up": 11.0364,
+    "down": 5.931,
+    "total": 28.5551
+   },
+   "stacked_ms": {
+    "qkv": 7.3482,
+    "o_proj": 4.6113,
+    "gate_up": 10.7114,
+    "down": 7.828,
+    "total": 30.4989
+   },
+   "equal": {
+    "qkv": false,
+    "o_proj": false,
+    "gate_up": false,
+    "down": false
+   },
+   "max_abs_diff": 1.955e-05,
+   "b1_safe": false,
+   "b1_safe_if_gated_rows_ge_2": true
+  },
+  "step_estimate_ms": 86.36
+ },
+ "why": "At b8 the 112 repo-exact strided panel bmms cost 52.56 ms warm (qkv 15.87, o_proj 6.90, gate_up 20.86, down 9.52) and the same arithmetic as 4 stacked bmm calls over batch 224 costs 42.58 ms, i.e. 9.98 ms / 19% of the projection block / 10.4% of the 96.34 ms b8 step, putting the step at 86.36 ms and perf_index at 1.176 against 101.568782. The reconciliation is convincing: 52.6 proj + ~29 lm_head + ~15 attention = 96.5 ms, matching the live 96.34 ms, so this is the real in-situ block and not a synthetic shape. Bit-exactness holds at b8 for all 2,752,512 elements across two independent runs, because per output element the dot product is unchanged - only the number of batch entries in the bmm changes, and MKL keeps the same 8x N x K kernel per entry. A control arm with 112 calls but contiguous unit-stride panel weights was 55.26 ms (no gain), so the entire win comes from stacking, not from copying weights. At rows=1 the same stacked layout is both non-exact (1.96e-05) and slower (28.56 -> 30.50 ms), so the change must be gated to rows>=2, which is free because the existing _linear already branches on rows and b1 then executes the byte-identical current path. Cost is +1680 MiB resident (a one-time ~0.7 s build, box has 25-44 GiB available vs ~5.3 GiB peak RSS), well inside RAM. Why not larger: 28 separate GEMMs already come close on the K=3072 down_proj (9.52 -> 9.77, no gain), so most of the benefit is qkv (-4.6 ms) and gate_up (-4.0 ms), the two widest-N shapes where per-call pool wake-up dominates.",
+ "confidence": "medium",
+ "filed": true,
+ "approved": false
+}

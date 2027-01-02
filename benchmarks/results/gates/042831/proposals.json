@@ -1,0 +1,93 @@
+{
+ "schema_version": 1,
+ "cycle": "042831",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "dispatched_in_one_message": true,
+ "dispatched": 8,
+ "submitted": 8,
+ "admitted": 0,
+ "lanes": [
+  {
+   "id": "042831-l1",
+   "role": "hugepages-page-system",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the page system is not part of the gap, but this lane's own read control was under-threaded and its 'needs 32 threads' conclusion is not adopted",
+   "evidence": "lane_p1.json"
+  },
+  {
+   "id": "042831-l2",
+   "role": "numa-socket-placement",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "NUMA placement is structurally absent: one socket, one node, distance 10 to itself",
+   "evidence": "lane_p2.json"
+  },
+  {
+   "id": "042831-l3",
+   "role": "gemm-kernel-selection",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the shipped panel bmm is MKL sgemm, every bit-exact alternative is slower, and the only faster kernel (oneDNN brgemm) is not bit-exact and regresses rows=1",
+   "evidence": "lane_p3.json"
+  },
+  {
+   "id": "042831-l4",
+   "role": "pmu-attribution",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the deficit is a small-M GEMM issue-rate limit, not a memory-side limit: the identical 8-panel view streams at 62.3 GB/s the moment M drops to 1",
+   "evidence": "lane_p4.json"
+  },
+  {
+   "id": "042831-l5",
+   "role": "multi-token-verify",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "speculation is the only class that can break the byte wall, and it is structurally circular: the verify pass leaves the panel kernel at M>8",
+   "evidence": "lane_p5.json"
+  },
+  {
+   "id": "042831-l6",
+   "role": "weight-arena-layout",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "physical re-layout of the weights changes nothing (<=0.6 ms at rows=8) and the decisive datum is that the same bytes at rows=1 already run at 59-61 GB/s",
+   "evidence": "lane_p6.json"
+  },
+  {
+   "id": "042831-l7",
+   "role": "prefill-lever-census",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "prefill_512 is compute-bound at 92.6% of the 24-thread sgemm peak; there is no >=4.4 ms bit-exact single-variable lever, and no 41 ms one",
+   "evidence": "lane_p7.json"
+  },
+  {
+   "id": "042831-l8",
+   "role": "archive-audit-parity",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "parity holds, the archive is consistent, and the closed-door list is now complete enough to reject any future proposal framed as 'change a call or a layout'",
+   "evidence": "lane_p8.json"
+  }
+ ],
+ "note": "Eight read-only lanes against 5045f564, all no_admissible with single_variable null. The round's product is the attribution of the remaining gap: the M=8 weight stream falls 55.4 -> 26.4 GB/s as M rises over byte-identical work, while the same strided view reads at 55-62 GB/s at M=1, so the deficit is the small-M GEMM's issue rate (105 GFLOP/s against the 249.6 GFLOP/s that 62.4 GB/s would demand), not the memory system - page size, NUMA placement, arena layout and file mapping are all measured null. Prefill is separately at 92.6% of the 24-thread sgemm peak, so the prefill half of a two-case lever is empty."
+}

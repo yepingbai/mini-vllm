@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "103024",
+  "created_at": "2026-12-02T10:41:17+0800",
+  "branch": "bench-dev-improved-103024-agent1",
+  "proposal_id": "rel-103024-inflight-sentinel",
+  "agent": "tl",
+  "tl_approval": "Approved exactly 1 item, and it is not a performance proposal: the rel-103024 A15 in-flight sentinel (scripts/check_evidence.py + 2 pins in tests/test_check_evidence_scan_scope.py), landed under TEAM_PROTOCOL.md:139's '1 main proposal + 1 pure test/tooling supplement' slot. Zero timed-path approvals: all 8 falsification lanes returned confirmed/partially_refuted with no admissible lever, so no production line was written and no gate was burned.",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "No admissible performance variable: the falsification round shrank the map instead of promoting a lever. sched 1.00557 (full per-callable census, 0.000 ms unaccounted), kv 1.0157 (200.7 us/layer was a high-load figure; 162.1 quiet -> 4.54 ms of 99.69), lin 1.0148-1.0159 (P4->P8 = 1.2563, P8 at the 63.0 GB/s read wall; 1.0927 needs 88.5 GB/s), mem 1.010242 (offset is cbrt(1.022312); most-favourable reading 1.019088), samp 1.0020 (whole-argmax deletion), corr 1.03066 raw for #14 on the gate's own denominators (recorded 1.0296 used in-run ones; ~1.025 de-biased; patch no longer applies), meth sd 0.900 pp -> P 1.43%, threshold mu ~ 1.039. Highest surviving ceiling 1.019 vs a 1.039 threshold, so no gate. perf_index 1.0000 is a declaration, not a measurement: the diff touches only scripts/ and tests/, the runtime is byte-identical to 076a85a.",
+  "notes": "4th consecutive no-gate cycle. Deferred: CLOSED_DOORS #14 ceiling restated on the gate's denominators (corr), 231304's 12.97% false-accept should carry meth's matched sd 0.900 pp, CLOSED_DOORS #9 arena errata still unfixed after three cycles, and no shipped tool writes in_flight.json yet (run_gate/prelease_publish should, as a separate change).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/103024/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

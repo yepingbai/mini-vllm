@@ -1,0 +1,15 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "green_after": "991 passed, 1 warning in 35.14s",
+ "new_tests": [
+  "tests/test_async_engine_reissue_race.py::test_reissuing_request_id_immediately_after_the_final_chunk_is_accepted",
+  "tests/test_async_engine_reissue_race.py::test_stats_shows_no_active_request_once_the_final_chunk_is_published"
+ ],
+ "note": "989 on base 6d9429b -> 991. Targeted run with the hunk applied: 'tests/test_async_engine_reissue_race.py tests/test_async_engine.py 19 passed in 2.49s'. The pre-existing flakes (test_duplicate_live_request_id_is_refused_and_survivor_completes, test_unlimited_host_is_bit_identical_to_memavailable) did not fire in this run; test_async_engine.py:537's 'engine._requests == {}' assertion flakes ~2/13 on base and is unrelated to this hunk.",
+ "passed": 991,
+ "red_first": "2 failed in 0.50s (test file present, mini_vllm/engine/async_engine.py at base 6d9429b)",
+ "red_first_detail": "Both new tests hold the worker inside _emit AFTER the terminal publish (monkeypatched to time.sleep(0.05) when the item is _DONE or item.finished), so the ordering is deterministic rather than a timing accident. On the old order they fail with 'round 0: final chunk published while stats() still reports 1 active' and a ValueError('request_id ... is already in flight') from a legal same-id retry. The scratch repro also measured the natural rate on base: 30/300 refusals, 75% of them inside a tight retry loop."
+}

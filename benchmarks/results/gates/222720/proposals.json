@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-222720-agent1",
+ "cycle": "222720",
+ "filed_at": "2026-12-24T22:32:10+08:00",
+ "proposals": [
+  {
+   "id": "222720-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "裁决产物里引用的 verdict 必须重复它自己文件的 decision",
+   "relation": "gates/*/{no_gate,gate}.json verdict -> decision（同一份记录的两次表述）",
+   "measured": {
+    "binds": 22,
+    "breaks": 0,
+    "detail": "22 份同时写出两个词，22 份自我重复（全是 rejected）；其余 1683 份只写 decision，属旧 schema"
+   },
+   "filed_at": "2026-12-24T22:32:10+08:00"
+  },
+  {
+   "id": "222720-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "title": "轮次引用的 runbook_heading 必须是那一节的标题原文",
+   "relation": "gates/*/no_gate.json runbook_heading -> docs/CYCLE_RUNBOOK.md 同名节标题",
+   "measured": {
+    "binds": 168,
+    "breaks": 137,
+    "detail": "168 份可判，137 份标题是压缩改写（如 `engine/sequence.py` 简写、去掉加粗与括号注），标题不是原文，关系不成立"
+   },
+   "filed_at": "2026-12-24T22:32:10+08:00"
+  },
+  {
+   "id": "222720-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "台账行的时间必须随 id 递增",
+   "relation": "benchmarks/ledger/*.json 同日内 id 顺序 -> created_at 顺序",
+   "measured": {
+    "binds": 1550,
+    "breaks": 7,
+    "detail": "1550 对相邻行里 7 对倒序，全部是 +0800 无冒号时区串被当成 UTC 后的跨日假象，与既有 A306 时间戳建议项同源"
+   },
+   "filed_at": "2026-12-24T22:32:10+08:00"
+  }
+ ]
+}

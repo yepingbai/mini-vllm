@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "082002-test-suite-artifact-pointer",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "4a4a932c",
+ "branch": "bench-dev-improved-082002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/082002/proposals_decision.json",
+  "benchmarks/results/gates/082002/pytest.json",
+  "benchmarks/results/gates/082002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_test_suite_artifact_pointer.py",
+  "README.md",
+  ".orchestrator/proposals/082002/",
+  "benchmarks/ledger/082002.json"
+ ],
+ "cycle": "082002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A173 resolves the one path a gate record states about itself. 342 records name a suite artifact (338 gate.json, no_gate.json in the modern era); every one resolves to pytest.json in its own directory, so the pointer has held since the schema began -- it was simply never read.",
+ "one_variable": "one variable: the suite evidence a gate record names must be the file beside it. A173 reads test_suite.artifact from no_gate.json and gate.json and requires the stated path to be an existing file in the same gate directory. Records without a test_suite block, or with an absent or empty artifact, belong to an era that recorded its suite another way and are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "082002-test-suite-artifact-pointer",
+  "filed": [
+   "082002-test-suite-artifact-pointer"
+  ],
+  "record": "benchmarks/results/gates/082002/proposals_decision.json"
+ },
+ "reason": "one variable: the suite evidence a gate record names must be the file beside it. A173 reads test_suite.artifact from no_gate.json and gate.json and requires the stated path to be an existing file in the same gate directory. Records without a test_suite block, or with an absent or empty artifact, belong to an era that recorded its suite another way and are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/082002/pytest.json",
+  "baseline": 2636,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A173 (the suite evidence a gate record names must be the file beside it); the rest of the archive is unchanged.",
+  "passed": 2648,
+  "raw": "2648 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_test_suite_artifact_pointer.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

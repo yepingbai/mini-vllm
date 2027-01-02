@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "970 行明细全部 10 列，perf_index 919 个数字里 832 个是字面 1.000",
+  "id": "perf-trend-row-parseability",
+  "measured": "逐行解析 + 直方图",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "832 个 1.000 里 831 行三格案例列全空，只有 112001 是真测到 1.000",
+  "id": "perf-trend-row-parseability-w2",
+  "measured": "交叉检查",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "三格案例列有数字的只有 88 行（9.1%）",
+  "id": "perf-trend-row-parseability-w3",
+  "measured": "案例列解析",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "88 行用三格反推 perf_index 全部落在 1% 内，舍入包络最宽 0.0021",
+  "id": "perf-trend-row-parseability-w4",
+  "measured": "重算 + 包络",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "没有一行的舍入包络跨越 1.03，故这张表在 1.03 线上可判",
+  "id": "perf-trend-row-parseability-w5",
+  "measured": "包络与阈值交叉",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "88 行里 perf_index>=1.03 的有 28 行：11 accepted / 2 inconclusive / 15 rejected",
+  "id": "perf-trend-row-parseability-w6",
+  "measured": "按 decision 交叉",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "精度列 None 是字面插值，3 行 None/12 的 exact 是 null",
+  "id": "perf-trend-row-parseability-w7",
+  "measured": "make_trend.py:197 + ledger accuracy 对象",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "三格取值走 decode_tok_s 或 out_tok_s 的 or 链，跨行不是同一个量",
+  "id": "perf-trend-row-parseability-w8",
+  "measured": "make_trend.py:190-193",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.141 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

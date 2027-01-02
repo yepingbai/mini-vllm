@@ -1,0 +1,37 @@
+{
+  "run_id": "090151",
+  "cycle": "090151",
+  "branch": "bench-dev-improved-090151-agent1",
+  "base_sha": "581db9fa146473d355852bfce5b98706774c5b70",
+  "filed": [
+    "090151-p1",
+    "090151-p2",
+    "090151-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "090151-p1",
+    "title": "pytest 记录的 new_tests 必须是它自己报出来的增量",
+    "landed": {
+      "commit": "fa2ea572",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_new_tests.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "090151-p2",
+      "reason": "只有 40 处两侧都能读，且 180002 差 0.25s 是摘要按轮次取整与 duration_s 取精确值之差，绑定位太少、还得为取整口径写祖父"
+    },
+    {
+      "id": "090151-p3",
+      "reason": "588 处里 268 处没有 lane（早期提案形状），另有 lane1..lane8、read-only、read-only-checker 等多种合法拼法，词表本身就没定死，不该反过来判历史"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:090151-p1",
+  "decided_at": "2026-12-23T09:03:00+08:00"
+}

@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 718,
+  "passed": 11341
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope005823.txt)",
+ "cycle": "005823",
+ "failed": 0,
+ "files": 718,
+ "new_tests": 0,
+ "passed": 11341,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "b7a5bd458ad062bdaeb6083dc0368c58b1d12784",
+  "final_tree": "66d7bfde3cce2beb5eaebb50a3b0372b9156541f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-005823-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2027-01-01T00:59:22+08:00",
+ "scope": "the same 718 files round 235702 ran, including tests/test_check_release_state_comparison_accuracy_duration.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones the previous round measured and no new case was added",
+ "suite_size": 11341
+}

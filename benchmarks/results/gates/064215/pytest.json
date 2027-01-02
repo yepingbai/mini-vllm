@@ -1,0 +1,25 @@
+{
+  "artifact": "benchmarks/results/gates/064215/pytest.json",
+  "passed": 4978,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 4977,
+  "raw": "4978 passed, 1 xfailed, 1 warning in 1228.35s (0:20:28)",
+  "command": "python3 -m pytest -q",
+  "tree": "worktree at base bd8ae683 with 2 modified files (scripts/check_evidence.py, tests/test_check_evidence_trend_report.py), 0 lines in the TIMED set; the gate directory was created only after the suite finished, so no half-written artifact existed while it ran",
+  "new_tests": [
+    "tests/test_check_evidence_trend_report.py::test_a_wrapped_reason_cell_does_not_blind_the_arm"
+  ],
+  "new_tests_count": 1,
+  "note": "Base 4977 passed (051007-r2's count) + 1 net new test = 4978. The suite ran single-track on the final tree; no gate and no microbenchmark was alive. The first pass was green, so no re-run was needed.",
+  "doc_tests_rerun": "89 passed in 175.10s (0:02:55) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after prelease_publish.py regenerated the nine projections. A first attempt before the ledger row existed failed exactly two tests (test_repo_gate_dirs_pass, test_repo_gate_dirs_exit_zero) with `RESULT: FAIL (2 new error(s))` -- the gate directory was on disk and its ledger row was not, which is the documented A6 ordering, not a code defect; the row was written and the same four files then passed 89/89. check_evidence.py on that tree reported ERRORS: 0 (0 baselined, 0 new) / WARNINGS: 514 with `trend-report: 1 report(s) considered, 10986 value(s) re-derived from the ledger, 10986 matched, 0 unreadable` and `post-freeze-append: 1 calibration file(s) read, 14 identit(ies) replayed, 0 drift`, RESULT: PASS.",
+  "published": {
+    "final_head": "738b9802d858c5f8c52460eea474e4efa5a78a45",
+    "final_tree": "30c05e5e1d78b124d9bf406a4444ce369e70b6c4",
+    "refs_containing": [
+      "refs/heads/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

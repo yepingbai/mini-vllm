@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "041847",
+  "id": "sampler-multinomial-cost-cliff",
+  "note": "选采样器成本阶梯：multinomial 4.1 ms/行这一条可复算且填补 §7.163 的明账"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

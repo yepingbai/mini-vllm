@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "233007",
+  "created_at": "2026-12-07T23:31:39+0800",
+  "branch": "bench-dev-improved-233007-agent1",
+  "proposal_id": "failure-reasons-free-text-read-by-a132",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:failure-reasons-free-text-read-by-a132",
+  "tl_signoff": "SIGNED:failure-reasons-free-text-read-by-a132",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: failure_reasons has no enum - 115 of 750 base rows are non-empty and hold 184 distinct strings (bare tokens such as construction_timeout, key=value assertions such as perf_index=0.995<1.03, and prose sentences) - yet check_evidence.py:11700 A132_REASON parses the joined list with re.search and requires the quoted index to equal the recorded perf_index and the quoted bar to equal min_perf_index; 17 of 778 gate artifacts match the shape. Because the arm searches rather than iterates, only the first pair in a list is validated, which is a latent hole no artifact exercises today. Counted on base rows without a -rN suffix, with distinct strings counted exactly on str(element).",
+  "notes": "see docs/CYCLE_RUNBOOK.md 7.25",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/233007/proposals_decision.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

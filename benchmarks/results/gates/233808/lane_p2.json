@@ -1,0 +1,31 @@
+{
+ "id": "233808-p2",
+ "lane": "KV cache / attention",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The remaining KV work on the decode path is not the gather itself but the per-layer, per-step store of the freshly computed K/V row: if all layers' keys and values for one token were written in a single concatenated store instead of one small copy per layer, the decode step would lose a measurable slice of its 101.57 ms (b8).",
+ "single_variable": "Whether the per-token KV store can be hoisted from one copy per layer to one copy per step, for the timed path.",
+ "files": [],
+ "expected_effect": "Below the bar under both readings. The favourable reading (hoisting costs nothing) is an index of 1.0276; the profiler-faithful reading, which charges the pack/cat that hoisting needs, is 1.0054. The favourable number is the same residual already priced by closed door #1 (1.0278), so there is no second lever hiding behind it.",
+ "risk": "n/a -- no patch proposed. Three separate probes were run to rule out the neighbouring hypotheses (GQA head expansion, contiguity of the store target, run-slice assign) rather than assuming they are equivalent.",
+ "test_plan": "Time the per-step KV store region in situ on the base tree with the profiler (per-layer copy count, bytes, ms/step), then price the hoisted single-call form two ways: with the copy cost removed entirely (favourable bound) and with the pack cost charged at measured memcpy bandwidth (faithful bound). Separately probe whether GQA expansion, non-contiguity, or per-run slice assignment is the actual cost driver -- each probe refuted its own hypothesis, so the cost is the call count itself, not the memory layout.",
+ "ceiling_estimate": "1.0276 favourable / 1.0054 profiler-faithful for decode b8; the favourable bound duplicates closed door #1's measured 1.0278 residual, and both are far below the 1.0927 single-case bar and below the 4-round MDE 1.0423, so even a perfect implementation could not be certified.",
+ "measurements": {
+  "hoisted_store_index_favourable": 1.0276,
+  "hoisted_store_index_faithful": 1.0054,
+  "closed_door_1_residual": 1.0278,
+  "probes_refuted": [
+   "GQA head expansion",
+   "store-target contiguity",
+   "per-run slice assign"
+  ],
+  "probe": "/data/home/lucasbai/dsh_output/233808/ (in-situ KV store attribution, repo untouched)"
+ },
+ "evidence": [
+  "docs/CLOSED_DOORS.md - door #1 already priced the same 1.0278 residual; this lane's favourable bound lands on it",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL rejected p2 against this ceiling",
+  "benchmarks/results/gates/202905/lane_p2.json - the archived KV lane whose probes this round re-ran on the new base"
+ ],
+ "patch_sketch": "none -- a lane that proposes no patch and states why",
+ "red_first": "n/a: no code change proposed; the three refuting probes are read-only.",
+ "transcribed": false
+}

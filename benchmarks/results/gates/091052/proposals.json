@@ -1,0 +1,62 @@
+{
+ "cycle": "091052",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "l1pad",
+   "question": "can the rows>=8-conditional panel pad be written as a bit-exact single variable, and what does the padded copy cost?",
+   "filed": false,
+   "finding": "Diff delivered and bit-exact at b1 (padded=False returns HEAD's literal view expression on the same storage; new key (data_ptr, bias is None, padded) prevents cross-row leakage). Pad-only bytes are 10,366,976, but each padded buffer is a FULL [out, in+pad] copy: resident growth 2,394,304,512 B (2,283.44 MiB), footprint 2.0043x. Also found tests/test_linear_panel_plan_cache.py pins the 2-tuple key at :68-69,:88-90,:125,:132-133."
+  },
+  {
+   "lane": "l2risk",
+   "question": "case order, engine residency and whether the pad is reachable at head",
+   "filed": false,
+   "finding": "CASES = (decode_b8, decode_b1, prefill_512) at run_gate.py:77; serve() warms first; _PADDED_WEIGHTS is process-lifetime keyed by data_ptr with no eviction, so the copies are resident while b1/prefill are measured in the candidate only. Two traps: a row-blind plan-cache key makes the pad a no-op at b8 (false reject), and the warmup-time residency change contaminates the b1/prefill arms (false accept)."
+  },
+  {
+   "lane": "l3test",
+   "question": "what does building this actually cost in tests?",
+   "filed": false,
+   "finding": "NO existing test calls the panel path at rows==8 with a cache, so a row-blind key is invisible and numerics cannot catch it (padded vs unpadded bmm is torch.equal at rows 1..8 on all four shipped K=1024 shapes). Build needs 5 assertion repairs in test_linear_panel_plan_cache.py plus a new 6-function file."
+  },
+  {
+   "lane": "l4gate",
+   "question": "exact accept and reject protocol, gate duration, pin line, changed_files",
+   "filed": false,
+   "finding": "gate median 223 s / max 248 s; rejected branch needs tests/test_gate_registry.py:161 pin before publish or unstable_pin_problem refuses; accepted branch mints v012 and orders record_ledger -> merge --no-ff -> prelease_publish -> check_evidence -> artifacts commit -> push."
+  },
+  {
+   "lane": "l5power",
+   "question": "does the quiet-host window lift P(pass)?",
+   "filed": false,
+   "finding": "SPEND: 34 quiet gates clear CV 34/34 vs 12/28 loud; A/A pool n=13 mean 1.002870 sd 0.014719, P(draw>=1.03)=0.077, P(pass|1.031946)=0.466, 2.15 gates/accept."
+  },
+  {
+   "lane": "l6docs",
+   "question": "adversarial audit of the section appended last round (7.530)",
+   "filed": true,
+   "proposal_id": "l6docs",
+   "finding": "4 defects: (1) 7.530's P(pass) 0.27/0.22 is arithmetically wrong - a normal tail on its own mean 1.031942 gives 0.59 (sd 0.0083) and 0.55 (sd 0.0142), so 4.5 gates/78% discard are overstated 2.5x (correct: 1.7-1.8 gates, ~45%); (2) 7.530.1's 'only worktree difference is the untracked gates/084632' is false twice (tracked at HEAD, 15 files differ from base); (3) 'neither source change can land' contradicts e6docs having landed; (4) pre/post-append grep hit counts and the 74-vs-79 denominator. Plus: e7gate's A/A table has no artifact at this HEAD."
+  },
+  {
+   "lane": "l7pin",
+   "question": "pin mechanics and does the hint tool print the right instruction",
+   "filed": false,
+   "finding": "Hint is positionally correct for a fresh row (last member 075232 at :160, created_at 08:03:13 < now) and prints the exact literal at :161, but says 'at the END' unconditionally (never reads entry created_at) and omits the second mandatory edit: tests/test_record_ledger_pin_hint.py:152 hardcodes '\"075232\",' as the line above the closing paren and goes red in the same commit."
+  },
+  {
+   "lane": "l8red",
+   "question": "red-team: is spending the one gate defensible?",
+   "filed": false,
+   "finding": "DON'T SPEND: 1.031946 is 0.0019 above the bar = 0.14 clean-null sd, below the drift floor 1.0321 and far below MDE90 1.0507; the null has drawn 1.03164 (111224) and 1.02902 on byte-identical code; a pass at 1.03-1.035 mints v012 below the instrument's floor and 011820 is the precedent (padding accepted at 1.1308, removed by 042006). Also: the quiet/busy axis is retracted - all six recorded env_start values are 0.6-1.2, and comparison.loadavg is the gate's own servers."
+  }
+ ],
+ "filed": [
+  "l6docs"
+ ],
+ "approved": "l6docs",
+ "decision": "approved 1 main (l6docs: docs-only append, runbook 7.531 - the pad footprint finding, the retracted quiet-host premise, the construction-timeout record and the errata to 7.530's expected-value arithmetic -> no_gate row 091052). l1pad/l2risk/l3test/l4gate/l5power/l7pin/l8red filed no landable change: the conditional pad is legal and bit-exact but priced below the instrument's resolution and unbuildable inside the T+6min timebox; the pin-hint defects are recorded for a later test/tool supplement.",
+ "note": "8 read-only lanes dispatched in one message at 09:12 on base 0267b143. Two lanes reached opposite recommendations on the same field (l5power spend P=0.466, l8red don't-spend at 0.14 null sd above the bar) and 7.531.2 records both rather than resolving the disagreement by fiat. Lane deliverables live under /tmp/<lane>/ per the 082432 precedent."
+}

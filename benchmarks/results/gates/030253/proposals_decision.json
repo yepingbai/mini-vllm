@@ -1,0 +1,38 @@
+{
+ "run_id": "030253",
+ "cycle": "030253",
+ "branch": "bench-dev-improved-030253-agent1",
+ "base_sha": "dd294c2",
+ "lane_count": 1,
+ "filed": [
+  "030253-ledger-branch-exists"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "030253-ledger-branch-exists",
+  "kind": "release-safety",
+  "single_variable": "whether every `bench-dev-improved-*` branch a ledger row names still exists as a local ref -- five tests covering a loose ref, a packed ref, a deleted branch, a row that worked on prerelease and a tree without a git dir, no measurement.",
+  "why": "the ledger records the branch each cycle worked on, and the contract promises a failed round keeps its branch so the work stays reviewable. Nothing re-read the field -- the row is printed in dashboards, its files and numbers are bound elsewhere -- so a deleted or misnamed branch leaves the archive pointing at something that does not resolve, which is precisely the failure the kept-branch rule exists to prevent.",
+  "tl_approval": "approved as the cycle's single construction; a branch name is a claim about the repository and no checker resolved it against the refs.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger_branch.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "a row's bench-dev-improved-* branch must appear in refs/heads or packed-refs; rows naming prerelease are skipped",
+   "archive": "455 rows state a branch, 442 cycle branches cited, 441 exist, 1 missing (011820); check_evidence RESULT: PASS"
+  }
+ },
+ "carried": {
+  "branch-legal-deletion": "a human may legitimately delete a branch, so every miss stays advisory.",
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone.",
+  "timed-path-flag": "timed_path_untouched is still unread.",
+  "citation-content": "A54 reads line counts, not content.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

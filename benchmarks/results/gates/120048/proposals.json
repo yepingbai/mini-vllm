@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-120048-agent1",
+ "cycle": "120048",
+ "filed_at": "2026-12-30T12:21:36+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「去重列表自身是否重号/乱序」的机械扫描挖放置探针（每条 record 都有 `distinct_cpus`），量到 32 条探针都带这样的列表、32 条都每个 cpu 只报一次且升序、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数恒等已在臂 610-617 里读着（32/32/30/32/30/2/32/2，全 0 破），九句话不同。加第 618 条臂 `_a_placement_probe_names_its_cpus_once_in_order_unbound`：`distinct_cpus` 必须等于它自己的 `sorted(set(...))`；同时按 AST 重生成臂索引 617→618 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T12:21:36+08:00",
+   "filed_clock": "12:21:36",
+   "id": "120048-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 `distinct_cpus` -> 它自己的 `sorted(set(...))`（不许重号/乱序）",
+   "title": "第 618 条臂：线程放置探针的 distinct_cpus 每个 cpu 只报一次且升序（120048，只读）",
+   "why": "重复或乱序的列表不是它名字声称的去重集合，逐位比较的读者会读错。"
+  }
+ ],
+ "run_id": "120048"
+}

@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "043540-accuracy-invocation-pin",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a330ff11",
+ "branch": "bench-dev-improved-043540-agent1",
+ "changed_files": [
+  "docs/SCHEDULED_CYCLE_PROMPT.md",
+  "benchmarks/ledger/043540.json",
+  "benchmarks/results/gates/043540/no_gate.json",
+  "benchmarks/results/gates/043540/proposals_decision.json",
+  "benchmarks/results/gates/043540/pytest.json",
+  ".orchestrator/proposals/043540/"
+ ],
+ "cycle": "043540",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a `file:line` citation must land on the construct the sentence is about). SCHEDULED_CYCLE_PROMPT.md:120 argued that the gate cannot admit an approximate-mode run because `scripts/run_gate.py:501-511` calls benchmarks/check_accuracy.py without `--allow-approx`. :501-511 is Server._readline's poll and run_case ('server died during {case}'); the invocation is :760-768 (cmd list :760, check_accuracy.py :761, --repo/--model/--golden/--out/--threads :762-766, subprocess.run :768). `grep allow.approx scripts/run_gate.py` is empty and the flag exists only in benchmarks/check_accuracy.py:33, read at :158 with the exact branch at :161 — so the claim is true and only its pin was stale. Re-pointed to :760-768. The paragraph's other pointers (`RELEASE_STANDARD.md:108`, §3.3 110–117, `check_accuracy.py:156-161`) were checked and resolve. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "accuracy-invocation-pin",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/043540/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. docs/SCHEDULED_CYCLE_PROMPT.md:120 reads '而本文件第 19 行的门禁命令是固定的、不带任何开关；`scripts/run_gate.py:501-511` 调 `benchmarks/check_accuracy.py` 时也不传 `--allow-approx`'. At scripts/run_gate.py:501-511 there is no accuracy invocation: :495 select on the server pipe, :501 `if self.proc.poll() is not None: return None`, :504 `def run_case(...)`, :511 'server died during {case}'. The check_accuracy subprocess is built at :760-768 — `cmd = [` (:760), `sys.executable, str(ROOT / \"benchmarks\" / \"check_accuracy.py\")` (:761), `--repo/--model/--golden/--out/--threads` (:762-766), `subprocess.run(cmd)` (:768) — and it passes no `--allow-approx`; `grep -n 'allow.approx' scripts/run_gate.py` returns nothing, while benchmarks/check_accuracy.py declares the flag at :33 and branches at :158 (`approx`) / :161 (`passed = exact == total and agreement == 1.0 and not invalid`). So the clamp the paragraph argues for is real and only the citation was stale. Re-pointed to :760-768. Checked and left alone: `RELEASE_STANDARD.md:108` (token-identical), §3.3 :109-117 (explicit switch + 98%/10-of-12), `check_accuracy.py:156-161` (total, and the exact comparison). Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/043540/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat a330ff11..HEAD lists docs/SCHEDULED_CYCLE_PROMPT.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

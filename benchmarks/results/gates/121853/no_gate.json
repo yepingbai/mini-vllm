@@ -1,0 +1,59 @@
+{
+  "approval": {
+    "approval": "APPROVED:121853-p1",
+    "approved_by": "tl",
+    "at": "2026-12-24T12:19:36+08:00",
+    "one_variable": true
+  },
+  "base_sha": "52656918522f185699c3dd8bbcc27d5eb810504c",
+  "branch": "bench-dev-improved-121853-agent1",
+  "changed_files": [
+    "benchmarks/ledger/121853.json",
+    "benchmarks/results/gates/121853/no_gate.json",
+    "benchmarks/results/gates/121853/proposals.json",
+    "benchmarks/results/gates/121853/proposals_decision.json",
+    "benchmarks/results/gates/121853/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_sha_citations.py"
+  ],
+  "cycle": "121853",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": true,
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "121853-p1",
+    "filed": [
+      "121853-p1",
+      "121853-p2",
+      "121853-p3"
+    ],
+    "record": "benchmarks/results/gates/121853/proposals_decision.json"
+  },
+  "reason": "no_gate 工具轮：只加只读读取臂，不做 perf 主张",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "run_id": "121853",
+  "schema_version": 1,
+  "test_suite": {
+    "failed": 0,
+    "files": 391,
+    "passed": 6256,
+    "suite_size": 6256
+  },
+  "timed_path_untouched": true
+}

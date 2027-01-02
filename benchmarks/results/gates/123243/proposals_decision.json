@@ -1,0 +1,40 @@
+{
+ "approved_proposal": "runbook-ledger-field",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "88b5cdde",
+ "branch": "bench-dev-improved-123243-agent1",
+ "changed_files": [
+  "benchmarks/ledger/123243.json",
+  "benchmarks/results/gates/123243/no_gate.json",
+  "benchmarks/results/gates/123243/pytest.json",
+  "benchmarks/results/gates/123243/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "123243",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "CYCLE_RUNBOOK's failure step and its §8 table both told the reader to write the ledger field `accepted=false`. No ledger row has ever had that field: `grep -l '\"accepted\":' benchmarks/ledger/*.json` returns 0 files across ~801 rows, while `grep -l '\"decision\": \"accepted\"'` hits 11 -- `accepted` only ever appears as a *value* of `decision`, never as a key. `scripts/record_ledger.py --help` has no `--accepted` flag either, and `scripts/check_evidence.py:74-75` REQUIRED demands `decision`, so a row copied from the doc would be rejected with `A3-required` on the next command. The same table row invented a second vocabulary word: it called `inconclusive` a human decision, which TEAM_PROTOCOL §6 and RELEASE_STANDARD §6.1 refute (artifact value -> `B1-verdict` ERROR at check_evidence.py:279; row value -> permanent `A52-ledger-artifact-decision`). All three sites now name `decision` with the two legal verdicts `rejected` / `timeout`. Doc-only; perf_index stays 1.0.",
+ "one_variable": "runbook-ledger-field",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/123243/proposals.json"
+ },
+ "reason": "accepted doc repair, no perf variable: CYCLE_RUNBOOK's failure step and its §8 table both told the reader to write the ledger field `accepted=false`. No ledger row has ever had that field: `grep -l '\"accepted\":' benchmarks/ledger/*.json` returns 0 files across ~801 rows, while `grep -l '\"decision\": \"accepted\"'` hits 11 -- `accepted` only ever appears as a *value* of `decision`, never as a key. `scripts/record_ledger.py --help` has no `--accepted` flag either, and `scripts/check_evidence.py:74-75` REQUIRED demands `decision`, so a row copied from the doc would be rejected with `A3-required` on the next command. The same table row invented a second vocabulary word: it called `inconclusive` a human decision, which TEAM_PROTOCOL §6 and RELEASE_STANDARD §6.1 refute (artifact value -> `B1-verdict` ERROR at check_evidence.py:279; row value -> permanent `A52-ledger-artifact-decision`). All three sites now name `decision` with the two legal verdicts `rejected` / `timeout`. Doc-only; perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/123243/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4489 passed, 1 warning; re-run after the merge to confirm",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 88b5cdde..HEAD lists only docs/CYCLE_RUNBOOK.md, the ledger row and this gate directory: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

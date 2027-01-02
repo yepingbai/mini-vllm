@@ -1,0 +1,14 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_dashboard.py::test_headline_kpi_is_the_newest_accepted_sample",
+  "tests/test_dashboard.py::test_summary_names_the_cycle_decision_and_index"
+ ],
+ "note": "989 on base 2871205 -> 991. Two tests appended to the existing tests/test_dashboard.py, which is why the filename is not new. No existing test pinned the headline source (grep for latest_measured / latest_cycle / the literal 82.0 / 1317 in tests/: zero real hits; the existing dashboard tests assert structure only). Red-first measured on this tree: with benchmarks/make_dashboard.py checked back out to 2871205 and the new tests left in place, 2 failed / 19 passed in 1.16 s -- KeyError: 'latest_cycle_decision' and 'board headline is 050157 (rejected, perf_index 0.9936)'. With the fix: 21 passed, full suite 991 passed.",
+ "passed": 991,
+ "raw": "991 passed, 1 warning in 34.33s",
+ "skipped": 0
+}

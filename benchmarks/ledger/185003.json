@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-185003-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T18:56:30+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/185003/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the post-release bullet must name a file the repo has, or say it has none). Measured: 388 backticked file refs in docs/*.md and README.md; resolving each by basename against the whole tree leaves 6 that do not exist -- benchmarks/ledger/NNNNNN.json (a deliberate placeholder), /tmp/head125/probe.py, micro.json, bench.py, prerelease_publish.py (bare script names whose real paths do exist) and benchmarks/results/RELEASE_NOTES.md, the only one that is an instruction. Verified the publisher's real outputs from scripts/prelease_publish.py (gate_registry.json and GATE_REGISTRY.md, PERF_TREND.md, figs/*.svg, dashboard/index.html and live.html, versions/vNNN) and that --check exists. Refuted in the same pass (not edited): ANALYSIS_REDRAW_COST.md's 53-row snapshot arithmetic, BRANCH_INVENTORY.md's partition, and every doc section reference. Suite collects 4489, check_evidence 0 errors / 386 warnings, 50 doc tests green.",
+  "perf_index": 1.0,
+  "proposal_id": "185003-release-notes-instruction",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §8.3 told the operator to update benchmarks/results/RELEASE_NOTES.md after a release, but that file has never existed: no copy in the tree, and git log --all for the path is empty across 748 cycles and 11 landed versions. The bullet now says so and names what the publisher actually rewrites (gate_registry.{json,md}, PERF_TREND.md + figs, dashboard/index.html, and the versions/vNNN snapshot for accepted rounds), with --check as the post-release gate. A110 had exempted this name precisely because the standard told the operator to create it at publish time; with the instruction repaired that exemption is inert. No inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "185003",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:185003-release-notes-instruction",
+  "tl_signoff": "agent1 (TL)"
+}

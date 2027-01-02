@@ -1,0 +1,37 @@
+{
+ "cycle": "210005",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-210005-agent1",
+ "base_sha": "a8fd73d",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the ballot and decision packet must cite files that exist, and no proposal may be orphaned",
+ "one_variable": "whether the two documents the gate decision rests on (docs/DECISION_PACKET_GATE.md, docs/BALLOT_GATE.md) name only files that exist, and whether every docs/PROPOSAL_*.md is cited by at least one other document: the arm resolves every capitalised .md the packet and ballot cite by basename, and requires each proposal file to appear by name in some other .md (a document citing itself does not count); A110 resolves only the four cycle documents' references, so the packet/ballot could cite a removed analysis, or a proposal could sit in the tree that no document anywhere cites, invisible to the vote; 18 claims, 18 resolving, 0 drift; 8 tests; no measurement",
+ "reason": "whether the two documents the gate decision rests on (docs/DECISION_PACKET_GATE.md, docs/BALLOT_GATE.md) name only files that exist, and whether every docs/PROPOSAL_*.md is cited by at least one other document: the arm resolves every capitalised .md the packet and ballot cite by basename, and requires each proposal file to appear by name in some other .md (a document citing itself does not count); A110 resolves only the four cycle documents' references, so the packet/ballot could cite a removed analysis, or a proposal could sit in the tree that no document anywhere cites, invisible to the vote; 18 claims, 18 resolving, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_decision_references.py",
+  "benchmarks/results/gates/210005/proposals_decision.json",
+  "benchmarks/results/gates/210005/pytest.json",
+  "benchmarks/results/gates/210005/no_gate.json",
+  ".orchestrator/proposals/210005/",
+  "benchmarks/ledger/210005.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/210005/pytest.json",
+  "baseline": 2103,
+  "passed": 2111,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2111 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-210005-agent1 with the decision-references arm in place (2111 = 2103 baseline, which already carries A77-A110, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The ballot, the packet and the proposal docs were read, never written.",
+ "note": "release-safety lane: the ballot and decision packet still resolve all 13 references they name, and all 5 proposals are cited -- 18 claims, 18 resolving, 0 drift."
+}

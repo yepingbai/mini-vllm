@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "cycle": "132408",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:132408-c7",
+ "approved": {
+  "id": "132408-c7",
+  "approval": "APPROVED:132408-c7",
+  "landed": "8adc1035be6ec80cb211f797b74244d02700f669",
+  "why": "The only filing whose red state was produced before the vote and is a behaviour, not an argument. A117 reads the page's `N 个场景（S0–S<top>）` and compares `stated == len(keys)`, but the endpoint it captured is only membership-tested (`span = f'S{top}' in keys and 'S0' in keys`, check_evidence.py:29500), so the set the page describes is unpoliced: lane 7 measured 0 findings for `10 个场景（S0–S5）` against the ten-key harness (A117 counts [7,7,0]) and 0 findings for `11 个场景（S0–S9）` against a harness grown to S10, while a plain count drift still fires ([7,6,1]) -- the count half is alive, the span half is blind. Two red-first tests fail on HEAD (`2 failed, 8 passed`) and pass after one expression (`10 passed`), the live repo goes [15,15,0] with 0 findings, and the cost is one max() over an 11-key dict inside a checker that neither the gate nor mini_vllm imports. c8 is the bigger prize (234 archived rows cite an approval that only the string key `approved_proposal` records, and three readers drop it), but it touches three scripts and needs its own red-first harness; it goes to the head of the queue with its witness pair already located. c6 stays first in the docs queue: two cells, byte verifiable, but it corrects a number without narrowing a guard, so the same misprint can return."
+ },
+ "rejected": [
+  {
+   "id": "132408-c1",
+   "why": "no proposal: measured in situ on the gate engine, schedule 0.0214 + postprocess 0.0299 ms = 51.3 us per b8 decode step against a 100.96 ms step (0.051%), 1/88 of the 1.0927 bar; zeroing the whole file is perf_index 1.00034, and batching is already coalesced (8/8 sequences every step, no admission slack)."
+  },
+  {
+   "id": "132408-c2",
+   "why": "no proposal: attention is 13.39 ms of a 103.11 ms b8 step and 73% of it is one fused SDPA (8.60 ms, 28 calls); the mandatory 250.2 MiB of KV read per step (8*143*2*8*128*4*28) at the measured 46 GB/s wall puts the achievable-physics floor at perf_index 1.0262, still under 1.03, and the CUDA KV-mirror charge stays unscorable because bench_gate.py:227 pins num_kvcache_blocks=256 so model_runner.py:247 never runs in any gated case."
+  },
+  {
+   "id": "132408-c3",
+   "why": "no proposal: linear is 76.14 of 107.7 ms at b8 and 44.24 of 61.8 ms at b1, but the small weights already stream at 55.1-62.8 GB/s against a 56.87-68.32 GB/s wall; only the 622 MB head is off it, and its absolute floor is 10.94 vs 15.09 ms = perf_index 1.0234, reproducing the recorded 1.0239 and 1.24x short of the 1.04534 per-case ratio a 1.03 gate needs."
+  },
+  {
+   "id": "132408-c4",
+   "why": "no proposal: the residual per-step allocation and copy surface is 10 _to_device tensors, an out-of-place nan_to_num over [B,151936] and 56 int32->int64 index casts = 0.664 ms of a 109.604 ms b8 step (0.606%), perf_index <= 1.004274; deleting every non-GEMM memory op including the 3.699 ms duplicate KV scatter still only reaches 1.0257."
+  },
+  {
+   "id": "132408-c5",
+   "why": "no proposal: the whole Sampler.forward is 0.241/0.242 ms, so deleting sampling outright is perf_index 1.0021 (b8 0.25%, b1 0.38%); the residue it still lists (three host syncs 0.0308/0.0354 ms, nan_to_num elision 0.0145/0.0682 ms) is 7.9x-12.0x short of even a 3% floor, and tokenize/detokenize are exactly 0.000 ms in the timed window because bench_gate.py:148-153 passes list[int] (no encode) and step() has no detokenizer."
+  },
+  {
+   "id": "132408-c6",
+   "why": "docs truth fix, byte-verifiable and re-derived today (RELEASE_STANDARD.md:211 prints `| 1.000（A/A） | 0.003 | 0.000 |` where gates/065005/gate_resolution.json:34-36 says 0.0186 / 0.003; the then-and-now checker finds 2 of 14 cells wrong and 0 after the fix; CLOSED_DOORS.md:337 already prints 0.0186), but it corrects a number without narrowing any guard -- 0.003/0.000 sit below A183's six-decimal arm, so the class of misprint stays unpoliced -- and one round carries one variable. Stays first in the docs queue."
+  },
+  {
+   "id": "132408-c8",
+   "why": "the largest coverage win offered (585 -> 819 bindable approvals) and correctly diagnosed -- three readers (check_evidence.py:2110, record_ledger.py:384, prelease_publish.py:596) read only the object `approved.id`, so the 234 archived rows whose approval lives in the string key `approved_proposal` are dropped before comparison, with witness ledger/214357.json against gates/214357/proposals_decision.json -- but it edits three scripts and its safety depends on an id-shape rail that needs its own red-first harness (69 prose-era files must stay unbound). Filed to the queue with the witness pair and the A220 precedent (check_evidence.py:27152) preserved."
+  }
+ ],
+ "one_variable": "whether A117's scenario claim is policed on the endpoint as well as the count (the page's `S<top>` must equal the highest SCENARIOS key of benchmarks/bench_cpu.py) or, like HEAD, only membership-tested -- so a page may describe S0-S5 while the harness declares S0-S9 and the audit stays green",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. One checker change was approved (c7, A117's scenario endpoint). Every performance lane closed itself with a number again (c1 0.051% of the step, c2 floor 1.0262, c3 1.0234, c4 1.004274, c5 1.0021) -- the twenty-third consecutive round in which no measured lever reaches the 1.0927 single-case bar, and the four-round MDE of 1.0423 sits above every one of them."
+}

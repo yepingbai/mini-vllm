@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 777,
+  "passed": 12447
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope202002-r3.txt)",
+ "cycle": "202002-r3",
+ "failed": 0,
+ "files": 778,
+ "new_tests": 19,
+ "passed": 12466,
+ "recorded_at": "2027-01-02T20:24:24+08:00",
+ "scope": "the 777 files and 12447 cases round 190631 measured, plus tests/test_check_release_state_row_zone_names_suite_zone.py, the nineteen-case module this round added for arm 743; cut with /tmp/scope202002-r3.txt, so 778 files and 12466 cases",
+ "suite_size": 12466,
+ "published": {
+  "final_head": "08dbec0bf75f66776faab100faa10d95d44bbd71",
+  "final_tree": "d937671c07d5676f9d1c97f89e9a33c90a31300f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-202002-r3-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

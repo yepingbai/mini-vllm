@@ -1,0 +1,47 @@
+{
+ "run_id": "220939",
+ "cycle": "220939",
+ "branch": "bench-dev-improved-220939-agent1",
+ "filed_at": "2026-12-23T22:12:07+08:00",
+ "proposals": [
+  {
+   "id": "220939-p1",
+   "lane": "tooling",
+   "title": "summary 记录的分位数，必须是它自己那些请求记录的分位数",
+   "relation": "summary ttft/e2e p50 and p99 -> nearest-rank percentile of the request records the same trace files",
+   "measured": {
+    "binds": 132,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T22:12:07+08:00"
+  },
+  {
+   "id": "220939-p2",
+   "lane": "tooling",
+   "title": "summary 的 itl 分位数，必须是同一条 trace 里所有间隔的分位数",
+   "relation": "summary itl_p50/p99 -> nearest-rank percentile of every itl_ms gap in the trace",
+   "measured": {
+    "binds": 64,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T22:12:07+08:00"
+  },
+  {
+   "id": "220939-p3",
+   "lane": "tooling",
+   "title": "summary 的 tpot 中位数，必须是每条请求 (e2e-ttft)/(out_tokens-1) 的中位数",
+   "relation": "summary tpot_p50_ms -> median over requests of their own per-token decode time",
+   "measured": {
+    "binds": 32,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T22:12:07+08:00"
+  }
+ ]
+}

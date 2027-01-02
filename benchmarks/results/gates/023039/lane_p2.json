@@ -1,0 +1,39 @@
+{
+ "id": "023039-r2",
+ "agent": "lane-r2",
+ "role": "attention-kv",
+ "proposal": null,
+ "measured_ceiling": {
+  "perf_index": 1.003,
+  "derivation": "Best still-legal new attention/KV variable is a head-major decode mirror ([rows,Hkv,stride,D]) so that torch's CPU FLASH SDPA stops materialising an internal contiguous() of the transposed token-major slice: measured 0.1463 -> 0.1143 ms/layer at (B=8,L=143,Hkv=8,D=128,8 threads), i.e. 0.0320 ms x 28 = 0.896 ms/step, r_b8 = 101.57/100.674 = 1.0089 -> index 1.0030 (b1 gets 0.0038x28 = 0.106 ms, index 1.0006; prefill untouched). For scale, the ENTIRE remaining attention+KV residual in b8 after the mirror landed is SDPA 5.11 + paged store 5.33 + mirror append 2.643 = 13.08 ms = 12.9% of the 101.57 ms step, so deleting all of it (unrealisable: the SDPA compute and the paged write are required) is only r_b8 = 101.57/88.49 = 1.1478 -> index 1.047; b1's whole attention+KV is 3.45% (SDPA 2.19) + 0.53 store = 2.72 ms -> r_b1 1.0448, so deleting every attention/KV op in both decode cases is index (1.1478*1.0448)^(1/3) = 1.0625. The 1.03 bar needs 8.62 ms out of b8 alone (r_b8 1.0927) = 66% of that whole residual including required work.",
+  "confidence": "derived"
+ },
+ "reason_if_null": "No legal single variable in this lane can reach 1.03. b8 needs 8.62 ms (r_b8 1.0927) because b1/prefill can contribute at most 1.0448/1.010, and 8.62 ms is 66% of the entire 13.08 ms of remaining attention+KV work, of which 5.11 ms is unavoidable SDPA compute and 5.33 ms is the mandatory paged KV scatter. Even the illegal version of the best store-side variable - deleting the complete store (5.33) and mirror append (2.643) - is 7.97 ms -> r_b8 1.0849 -> index 1.0276 < 1.03. The only measured legal win left is the 0.90 ms SDPA contiguous-copy removal (index 1.0030), and the 0.11 ms b1 equivalent; both are inside the +/-2.6% per-round noise (4-round MDE 1.0423). The one lever whose size would matter (causal-aware prefill attention: the CPU FLASH kernel takes the same time for is_causal=True as for non-causal, 5.18 vs 5.26 ms/layer, i.e. ~2x the needed FLOPs) is already CLOSED_DOORS #12 (hand-blocked causal -6.2% TTFT -> index 1.020*), and it is not a small-new-test change.",
+ "new_findings": [
+  "b8 decode SDPA is fed the token-major mirror slice transposed to [B,Hkv,L,D] (stride (Hkv*stride*D, D, Hkv*D, 1)), so torch 2.15 CPU FLASH_ATTENTION internally copies it: 0.1463 vs 0.1143 ms/layer contiguous (B=8,L=143,Hkv=8,D=128,8 threads); the delta equals the explicit transpose copy (0.0283 ms, ~294 GB/s = L3-resident). A head-major mirror reads at contiguous speed (0.1143 vs 0.1134) and its write side costs the same (one 64-row index_copy_ instead of an 8-row one, 0.0094 ms/layer), so the variable is legal but worth only 0.896 ms/step (r_b8 1.0089).",
+  "b1 decode has the same strided-K/V penalty: 0.0291 (transposed _cache_view slice) vs 0.0253 ms/layer contiguous = 0.106 ms/step = 0.17% of 63.4455 ms.",
+  "In-place micro-cost of the whole b8 KV store (paged K, paged V, mirror K, mirror V = 4 index_copy_ per layer, source k/v are non-contiguous qkv-split views) is 0.0382 ms/layer = 1.07 ms/step, 7.4x below the frozen in-situ ablation (store 5.33 + append 2.643 = 7.97 ms); the gap is cold-cache/write-allocate on destinations spread over the 1.88 GB paged pool and the 293 MB mirror, not op overhead. Either way even the illegal full deletion lands at index 1.0276.",
+  "Post-mirror residual accounting: gather is already 0 for b8 (mirror live: enforce_eager gates _kv_mirror_plan; stride 160 covers 128 prompt + 32 steps, rows=8 fits the 300 MB budget for batch 8, mirror_rows is the identity at batch order), so the 3-segment 18.17 ms figure is now 5.33+2.643+5.11 = 13.08 ms = 12.9% of 101.57; cbrt(128.2/109.99)=1.0523 reproduces the archived 1.052 exactly, confirming that archived number is the pre-mirror 18.17 ms folded over the 133419 128.2 ms step-clock, not the 101.57 ms gate step.",
+  "Prefill attention is already on the fastest available backend: 512-token causal GQA costs 5.18 ms/layer with FLASH (strided in-situ 5.70), while MATH is 3.2x slower (16.3 ms/layer) and EFFICIENT/CUDNN are unavailable on this CPU build; a per-head Python loop is worse (6.23). Strided q/k/v (qkv-split views, row stride 4096) costs only 0.32-0.50 ms/layer ~= 9-14 ms of 876.6 ms (1.0-1.6%), and buying contiguity explicitly is a net loss (q,k,v .contiguous() = 2.08 ms/layer).",
+  "FLASH CPU attention ignores causality at L=512 (causal 5.18 vs non-causal 5.26 ms/layer, ~2x the necessary FLOPs at ~413 GFLOP/s = 65% of the 8-thread fp32 peak), which is exactly the prefill lever CLOSED_DOORS #12 measured at -6.2% TTFT (index 1.020*); no new work is justified there.",
+  "Prefill KV store is small: prefill_512 writes 512 rows x 2 x 28 layers = 3.6 ms of 876.6 ms (0.4%, 0.1296 ms per 1024-row index_copy_), and the mirror is correctly not planned for prefill_512 (end=512 > stride 160).",
+  "b1 is not a useful target for this lane: no mirror (plan_kv_mirror returns for len(seqs)<2), _cache_view hit 100% under --no-prefix-cache, SDPA 3.45% of step, so even deleting all of b1 attention+KV is index 1.014."
+ ],
+ "closed_doors_rechecked": [
+  "#1 dense/packed b8 mirror read (1.0278 in-situ / 1.0162 residual append) - not re-proposed; I priced only the *layout* of the mirror read, 0.896 ms, and confirmed the mirror is live in the gate geometry (enforce_eager, stride 160, rows 8).",
+  "#1 note: fusing the two mirror writes (attention.py:100-101) is still not a legal single variable (k_mirror/v_mirror are non-adjacent slices of model_runner.py:354-363).",
+  "#2 b8 paged zero-copy gather (0.78-0.83x; block table is not one ascending run) - the mirror already supersedes it for b8.",
+  "#8 b1 attention/_cache_view (SDPA 3.45%, 0 ms from _cache_view under the gate, ~1.5 ms only if fragmented) - confirms b1 upside <=1.0448 even at total deletion.",
+  "#12 prefill non-GEMM / hand-written blocked causal attention (1.020* ceiling) - my measurement shows the causal inefficiency is real (causal==non-causal) but it is that same closed variable.",
+  "#13 key_mask removal (mask always true, 0.0 ms) - not touched.",
+  "#14 decode prefix dispatch merge (mechanical merge is +1.77/+2.36 ms, bit-exact but negative) - not re-proposed; I deliberately left the q/k RMSNorm/RoPE prefix alone.",
+  "#16 b8 is GEMM/weight-bandwidth bound (linear 54.35 + head 17.20 of 101.3 ms, 70.7%), so attention/KV is a <=12.9% residual - any lane-sized win is structurally bounded here.",
+  "Counting-scope registry: no prefix-fragmentation / block-table-merge proposal made (gate is --no-prefix-cache, so that production-only effect is worth 0 in the gate)."
+ ],
+ "lane": "attention/KV-cache",
+ "verdict": "NO-PROPOSAL",
+ "transcribed": false,
+ "raw_text": "lanes/lane_r2_raw.txt",
+ "cycle": "023039",
+ "record": "benchmarks/results/gates/023039/lane_p2.json"
+}

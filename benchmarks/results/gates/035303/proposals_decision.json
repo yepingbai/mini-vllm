@@ -1,0 +1,86 @@
+{
+ "schema_version": 1,
+ "cycle": "035303",
+ "run_id": "035303",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-035303-agent1",
+ "base_sha": "e55f19ee29f2ee192c1bad5a415878ba39ed1a8d",
+ "lane_count": 8,
+ "filed": [
+  "035303-p1",
+  "035303-p2",
+  "035303-p3",
+  "035303-p4",
+  "035303-p5",
+  "035303-p6",
+  "035303-p7",
+  "035303-p8"
+ ],
+ "approval": "APPROVED:035303-p6",
+ "approved": {
+  "id": "035303-p6",
+  "approval": "APPROVED:035303-p6",
+  "what": "A215 (`check_version_readme_quotes`, `scripts/check_evidence.py:27466`) and A218 (`check_version_readme_identity`, `:27185`) open `benchmarks/results/versions/vNNN/README.md` with `encoding=\"utf-8\"` but catch only `OSError`, so a README that is not valid UTF-8 raises `UnicodeDecodeError` straight out of `run()`. `run()` wraps none of its arm list in a `try` (`:30931-31845`) and `main()` calls it bare (`:32153`), so the exception escapes with the already-recorded findings still in the local `rep` list: the two ERRORs A13/A40 had just pushed, the report loop, the `RESULT:` line (`:33266`) and the exit code (`:33267`) are all discarded, and arms 193-305 (113 of 305) never run -- the operator sees a traceback instead of a FAIL. A40 settled the shape for exactly this subject one round earlier (`:5205`, `except (OSError, ValueError)`, shipped as `7e099ad3`): a subject the audit cannot read is a finding, and here the finding is already made by A40, so these two arms must skip the bundle rather than abort the audit. The fix is that one closure mirrored into two sites, nothing else: no arm, no count, no message and no accepted bundle changes, because an accepted bundle's README is UTF-8 by construction.",
+  "reachability": "Reachable on any tree whose frozen version README is not decodable as UTF-8 -- a corrupted checkout, a partially written blob, or a bundle deliberately probed with garbage bytes (the shape A40's own test builds). Measured on a detached worktree of the pre-patch commit: the new case fails with `UnicodeDecodeError` from `check_version_readme_identity` (`:27184`), i.e. A218 aborts first in `run()`'s order only because the test calls it first -- in `run()` A215 is dispatched at `:31658` and A218 at `:31661`, so both sites are live and both must be patched; patching one is not a fix. On the patched tree the same case passes and both arms count 0 bundles while A40 still reports the one unreadable bundle.",
+  "why": "TL 逐条核对八条车道自报的 perf_index_max：p1 1.0055（整条调度/主机面全删的上界，车道自身算术 1.000368）、p2 1.0268（删掉 `_store_kvcache_mirror` 里重复的那对 `index_copy_`，2.643 ms/步；车道自己的 per-case 门槛算术把 1.03 当成 r 而不是 1.03³，故 index 数字偏保守，结论不变：仍低于单例所需 1.092727）、p3 1.0198（prefill 上界，`aten::mm` 已到裸 `torch.mm` 的 96.5-97%）、p4 1.0201（把 1847 次分配全部释放的上界，仍在 A/A 空带内）、p5 1.004（整条贪心采样面 34.5 µs/步）、p6/p7/p8 无 perf 维度（1.0）。八条没有一条能诚实地烧门禁：单例要 1.092727，最高的真实候选是 p2 的 1.0268，而它的 2.643 ms 里只有一部分可回收；按附录「有量测上限就放弃烧门禁」不烧。三个 perf-neutral 候选里选 p6：(1) 它是**审计器的 fail-open**——§7.456 修的是 A40 的同一族（自称报了却不报），而 p6 是「一崩就什么都不报」，代价更高：不是少一枚 WARN，而是把**已经判出来的 ERROR、RESULT 行与退出码**一起丢掉，CI 从 FAIL 变成 traceback；(2) 它能在施工窗口内红先绿后当场证伪/证实，不需要跑基准；(3) p7（`plan_kv_mirror` 的行绑定与 `_mirror_filled` 非原子提交，早期返回会留下「绑定到新序列、填充长度是旧的」的镜像行）是**静默算错**、严重度更高，但 r7 给的复现要构造特定的提前返回序列，红先至少两轮迭代，盒子装不下；p8（README 5219→5236 / 502→505）是 A119 已在报的文档真值项，改两行、零可测收益，排最后。**p7/p8 的残余都在下面 D 段写清，不当成已闭合。**",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_readme_unreadable.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "035303-p1",
+   "perf_index_max": 1.0055,
+   "filed_perf_index_max": 1.0055,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "035303-p2",
+   "perf_index_max": 1.0268,
+   "filed_perf_index_max": 1.0268,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "035303-p3",
+   "perf_index_max": 1.0198,
+   "filed_perf_index_max": 1.0198,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "035303-p4",
+   "perf_index_max": 1.0201,
+   "filed_perf_index_max": 1.0201,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "035303-p5",
+   "perf_index_max": 1.004,
+   "filed_perf_index_max": 1.004,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "035303-p7",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "车道自报 below_bar=false 但无 perf 维度（tooling/correctness）；本轮不批。"
+  },
+  {
+   "id": "035303-p8",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "车道自报 below_bar=false 但无 perf 维度（tooling/correctness）；本轮不批。"
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "every lane prices under 1.03 (highest real candidate p2 1.0268 -- and only part of its 2.643 ms is recoverable; highest ceilings p3 1.0198 / p4 1.0201 are prefill-whole-GEMM and delete-all-allocations, and p4's ceiling sits inside the measured A/A null band 0.9695-1.0290); the appendix forbids burning a gate whose own ceiling is under the bar, and the approved proposal is perf-neutral by construction (no engine path is read or timed).",
+ "timebox": {
+  "lock_acquired": "2026-12-17T19:53:03Z",
+  "deadline": "2026-12-17T19:59:03Z",
+  "construction_commit": "2026-12-17T19:56:39Z",
+  "overrun_s": -144,
+  "outcome": "inside the box: the two-site closure and its regression case were committed 144 s before the T+6min deadline, so this round is filed rejected (no gate burned), not timeout. What bought the margin over the two previous rounds: the red case was measured on a draft of the test before the patch was applied (1 failed, 1 passed), so the construction window contained only the two-line edit and the commit; the red-first proof itself was re-run afterwards on a detached worktree of the pre-patch commit (1 failed, 2 passed), which is exact because the worktree is built from the recorded parent sha rather than from a stash."
+ }
+}

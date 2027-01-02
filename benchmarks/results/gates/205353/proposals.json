@@ -1,0 +1,50 @@
+{
+  "run_id": "205353",
+  "round": "an artifact that measured nothing could declare that something passed",
+  "proposals": [
+    {
+      "id": "no-gate-verdict",
+      "kind": "construction",
+      "title": "a no-gate artifact cannot declare a pass",
+      "claim": "no_gate.json is the artifact of a round that measured nothing -- no timed comparison, no accuracy sweep -- so its passed field is always false; nothing read the pairing. Measured: 1297 no_gate artifacts, none claims a pass, and the only two true verdicts in the archive are gate.json files.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_no_gate_verdict.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "suite-never-shrinks",
+      "kind": "construction",
+      "title": "require test_suite passed >= baseline",
+      "claim": "A green round should not have fewer tests than the suite it was compared against.",
+      "status": "rejected",
+      "reason": "measured 44 rows carry both counts and none shrinks, so the rule holds -- but 44 rows is the whole population and the field names whichever suite the round chose as its baseline; the round's budget goes to the verdict that measured nothing, which has 1297 witnesses."
+    },
+    {
+      "id": "accuracy-pass-is-sweep",
+      "kind": "construction",
+      "title": "require accuracy.passed true to mean a clean sweep",
+      "claim": "A pass on accuracy should be 12/12.",
+      "status": "rejected",
+      "reason": "already judged on accepted rows (bad_accuracy requires a clean sweep beside G2_accuracy) and on artifacts (only 2 declarations of pass, both 12/12): a second arm would re-judge the same census without adding a witness."
+    },
+    {
+      "id": "token-agreement-range",
+      "kind": "construction",
+      "title": "require token_agreement to sit in [0, 1]",
+      "claim": "A fraction outside the unit interval is impossible.",
+      "status": "rejected",
+      "reason": "measured 126 rows state it and all 126 are inside the interval; a range rule on a field whose writer already clamps judges arithmetic that cannot be wrong, not a claim that can."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

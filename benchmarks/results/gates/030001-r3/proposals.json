@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "request-field-consumption-census: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "request-field-consumption-census",
+  "measured": true,
+  "variable": "request-field-consumption-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "stream-options-keys: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "stream-options-keys",
+  "measured": true,
+  "variable": "stream-options-keys",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "max-completion-tokens-alias: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "max-completion-tokens-alias",
+  "measured": true,
+  "variable": "max-completion-tokens-alias",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "n-candidate-seeding: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "n-candidate-seeding",
+  "measured": true,
+  "variable": "n-candidate-seeding",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "tokenize-endpoint-schema: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "tokenize-endpoint-schema",
+  "measured": true,
+  "variable": "tokenize-endpoint-schema",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "protocol-extra-allow: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "protocol-extra-allow",
+  "measured": true,
+  "variable": "protocol-extra-allow",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "chat-template-kwargs: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "chat-template-kwargs",
+  "measured": true,
+  "variable": "chat-template-kwargs",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "completion-vs-chat-drift: 候选审计项，量 21 个请求字段的消费路径",
+  "id": "completion-vs-chat-drift",
+  "measured": true,
+  "variable": "completion-vs-chat-drift",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

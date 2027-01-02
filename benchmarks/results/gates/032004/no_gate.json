@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "032004-line-source",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "e5d9b2ad",
+ "branch": "bench-dev-improved-032004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_line_source.py",
+  "README.md",
+  "benchmarks/ledger/032004.json",
+  "benchmarks/results/gates/032004/no_gate.json",
+  "benchmarks/results/gates/032004/pytest.json",
+  "benchmarks/results/gates/032004/proposals_decision.json"
+ ],
+ "cycle": "032004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A279, which requires every finding's line to be read by loc() out of the same file the finding names, so a mismatched pair can no longer render an offset that points into another artifact; no timed path is touched",
+ "one_variable": "line-source",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/032004/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/032004/pytest.json",
+  "baseline": 3999,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A279",
+  "passed": true,
+  "raw": "4013 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

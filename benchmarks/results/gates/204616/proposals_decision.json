@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "204616",
+    "id": "async-engine-claim-abort-shutdown-fatal",
+    "note": "文档记录：流式块累计值与 delta、request_id 认领与复用、abort/客户端离开/shutdown/fatal 四条收尾路径、stats 快照与活值口径"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

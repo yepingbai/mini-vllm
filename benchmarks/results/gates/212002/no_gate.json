@@ -1,0 +1,98 @@
+{
+  "cycle": "212002",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-212002-agent1",
+  "base_sha": "aa8c92bc43bbe7723831c92e74b5160ad76665c6",
+  "approved_proposal": "gov-212002",
+  "supplement_proposal": null,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 79.2357,
+  "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 (per GOV-E1). The tip was measured at 78.7567 tok/s in gates/204001/endpoint_ab.comparison.json.",
+  "one_variable": "the register's own account of b8_tok_s: an erratum bullet that retires 71.2455 (172002's baseline) as the stated current level and fixes the reporting rule",
+  "changed_files": [
+    "docs/CLOSED_DOORS.md",
+    "benchmarks/results/gates/212002/no_gate.json",
+    "benchmarks/results/gates/212002/pytest.json",
+    "benchmarks/ledger/212002.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat aa8c92b -- mini_vllm/ benchmarks/bench_gate.py is empty"
+  ],
+  "reason": "Six no_gate evidence files carried b8_tok_s 71.2455 as the current level while describing it as the accept-era/measured b8. 71.2455 is ledger/172002's BASELINE; that cycle's accepted candidate is 79.2357, so the stated level was 11.2% low, and three of the six files cite ledger/192001 for it, an entry with metrics null that never measured b8. The register now records the defect, the true value, and the rule future cycles must follow. No gate decision changes: all six are no_gate/rejected with the perf_index 1.0 sentinel.",
+  "defect_provenance": [
+    "benchmarks/results/gates/{200001,201005,203001,204001,205057,210002}/no_gate.json field b8_tok_s == 71.2455",
+    "benchmarks/ledger/172002.json metrics.decode_b8.baseline.primary_tok_s == 71.2454897290686, candidate == 79.23574815981877, decision == accepted",
+    "benchmarks/ledger/192001.json kind == no_gate, metrics == null, perf_index == 1.0 (cited by 200001/201005/203001 as the b8 source)",
+    "benchmarks/results/versions/v008/metrics.csv:3 shows 71.2455 in the baseline column and 79.2357 in the candidate column, ratio 1.1122"
+  ],
+  "correctness_evidence": {
+    "no_test_pins_the_value": "repo-wide grep for b8_tok_s and 71.2 across tests/, scripts/ and benchmarks/*.py returns no consumer; the field is documentation-only, so the erratum is the complete fix",
+    "scope_check": "71.2455 occurs in exactly 9 places: the six wrong no_gate.json files, versions/v008/metrics.csv:3 (correct, the baseline column), and gates/211001/no_gate.json where it is named as the retired value",
+    "register_style": "inserted as a `- **...**：` bullet at the end of the 作废登记 section, keyed on the en-dash anchor line, matching the surrounding bullets"
+  },
+  "test_suite": {
+    "result": "557 passed, 1 warning in 18.40s",
+    "baseline": 557,
+    "new_tests": 0
+  },
+  "proposals": {
+    "ran": 8,
+    "fresh": 8,
+    "lanes": [
+      {
+        "id": "kernel-212002",
+        "verdict": "empty",
+        "gist": "a TorchDispatchMode census of the whole decode elementwise/norm path: 985 dispatches at T=1 (3.965 ms) and 1013 at T=8 (6.404 ms), i.e. 4.03-6.32 us per dispatch; the only bit-exact deletable subset is 196 pure metadata ops = 0.440 ms (product 1.0111), and every larger win needs a 7-kernel-to-1 fusion that re-associates the dim=-1 mean, hence not bit-exact"
+      },
+      {
+        "id": "attn-212002",
+        "verdict": "no_result",
+        "gist": "the b1 attention discrepancy lane (in-engine 10.7 ms/step vs profiler 2.97 ms/step) did not return inside the cycle budget; recorded as no proposal rather than backfilled"
+      },
+      {
+        "id": "kv-212002",
+        "verdict": "empty",
+        "gist": "instrumented a real b8 decode: SDPA streams 2.7305 GB against an ideal 2.731 GB, i.e. 1.000x the required bytes (no padding, no GQA-expansion copy, no second read), and the only per-layer branches are the paged scatter plus the mirror append (0 gathers, 0 cache views, rebuild never fires), so the whole KV path is bounded at ~1.017"
+      },
+      {
+        "id": "torchrt-212002",
+        "verdict": "empty",
+        "gist": "measured the strongest remaining lever directly: swapping the 113 RMSNorms/step for native aten::rms_norm is bit-exact (maxdiff 0.0 at all three shapes) yet an interleaved in-engine A/B gives 72.556->71.947 ms at b1 (1.0085) and 110.433->110.809 at b8 (0.9966), product <=1.016"
+      },
+      {
+        "id": "corr-212002",
+        "verdict": "no_result",
+        "gist": "the correctness lane did not return inside the cycle budget; recorded as no proposal rather than backfilled"
+      },
+      {
+        "id": "gov-212002",
+        "verdict": "erratum",
+        "gist": "verified the b8_tok_s defect and produced the register bullet, including the finding that the six files cite three different sources and that three of them cite a metrics:null entry",
+        "outcome": "APPROVED and landed"
+      },
+      {
+        "id": "doc-212002",
+        "verdict": "fix",
+        "gist": "README.md:6 says 5.2k lines including tests (measured 4.69k source + 10.24k tests = 14.93k); README.md:252/284 still say 504 against 557; docs/TEAM_PROTOCOL.md:220 is an illustrative template and must NOT be numerically corrected",
+        "outcome": "deferred, housekeeping"
+      },
+      {
+        "id": "test-212002",
+        "verdict": "propose",
+        "gist": "reproduced the block_manager stale-owner bite proof four ways and produced the merge-ready test: mutant survives 16 existing tests, mutant + new test fails `assert [None, None] == [2, 3]`, clean + new test 17 passed, full suite 558 passed",
+        "outcome": "deferred, adopt next cycle"
+      }
+    ],
+    "tl_approval": "APPROVED:gov-212002",
+    "tl_signoff": "REJECTED: no performance variable changed; the bar needs b1*b8 >= 1.0926 and all four perf lanes returned empty with fresh measurement, including a direct in-engine A/B of the strongest remaining lever (native rms_norm, product <=1.016)"
+  },
+  "follow_ups": [
+    "test-212002: tests/test_prefix_index_ownership.py::test_recycled_stale_block_keeps_live_entry_for_reassigned_hash is verified and merge-ready",
+    "doc-212002: README.md:6, README.md:252 and README.md:284 carry stale counts; docs/TEAM_PROTOCOL.md:220 is a template placeholder and should stay illustrative",
+    "attn-212002: resolve the b1 attention cost (in-engine 10.7 ms/step vs profiler 2.97 ms/step) at low loadavg before any attention ceiling is trusted",
+    "corr lane has now missed once; re-run as corr-213001 rather than pretending it reported"
+  ]
+}

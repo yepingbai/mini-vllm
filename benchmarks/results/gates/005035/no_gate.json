@@ -1,0 +1,51 @@
+{
+ "cycle": "005035",
+ "run_id": "005035",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-005035-agent1",
+ "base_sha": "7fcf451b",
+ "approved_proposal": "row-agent-agreement",
+ "tl_approval": "APPROVED:row-agent-agreement",
+ "tl_signoff": "SIGNED:005035",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_row_agent.py",
+  "benchmarks/ledger/005035.json",
+  "benchmarks/results/gates/005035/proposals.json",
+  "benchmarks/results/gates/005035/proposals_decision.json",
+  "benchmarks/results/gates/005035/no_gate.json",
+  "benchmarks/results/gates/005035/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/005035/pytest.json",
+  "command": "python -m pytest -q <79 files>",
+  "passed": 1089,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1074
+ },
+ "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "a ledger row names the same agent as the artifact it sits beside: 444 pairs, 0 disagreements",
+ "reason": "tooling, zero tok/s. The row's agent is the field every later census groups by and the artifact's is what a reader of the evidence sees; nothing compared them, so a round attributed to another lane than its own artifact would still read as one round.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "notes": "Suite 1089 = 1074 + 15 new cases; timed roots untouched."
+}

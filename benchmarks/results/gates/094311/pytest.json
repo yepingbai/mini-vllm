@@ -1,0 +1,18 @@
+{
+ "cycle": "094311",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_trend_canonical_accepted.py tests/test_check_evidence_trend_report.py tests/test_chain_note_count.py tests/test_bench_trend_throughput_key.py tests/test_runbook_axis_prose.py",
+ "passed": 25,
+ "failed": 0,
+ "raw": "25 passed in 1.47s",
+ "note": "scoped to the report's blast radius: the two files that exercise make_trend's render and the checker arm that parses the page, plus the three doc/throughput tests that read the same generated artifacts (the runbook append included). A full pytest run does not fit the cycle.",
+ "published": {
+  "final_head": "ccd33c3ab3a96e71848657756a13cfcd6de13395",
+  "final_tree": "a56c71c975f42b49d41fbfba3db46119f5329dbd",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-094311-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

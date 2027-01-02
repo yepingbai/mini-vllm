@@ -1,0 +1,23 @@
+{
+ "id": "003052-p7",
+ "role": "correctness/tests",
+ "hypothesis": "the construction is already in the working tree (_A221_XLBL:18792 captures ([^<]+), new _A221_TICK/_a221_row:18794-18820, anchors rewritten to skip-unparseable / require >=2 distinct cycles / take min-max at 26881-26905). The 13 existing 200/400/600 assertions are numerically unchanged, so the only red is the new shortened-tick case, and that red is fixture coordinate precision (%.1f at a 500-cycle span) rather than detection logic.",
+ "single_variable": "A221 x-axis calibration's parse range and anchor derivation: fixed (200,600) -> any >=2 parseable ticks take min/max cycle as (c_lo,x_lo)/(c_hi,x_hi), _cycle = c_lo + (px-x_lo)*(c_hi-c_lo)/(x_hi-x_lo); the value axis (_A221_YGRID/_A221_YLBL) and claim construction are untouched.",
+ "files": [
+  "scripts/check_evidence.py:18792-18820",
+  "scripts/check_evidence.py:26881-26905",
+  "scripts/check_evidence.py:26907-26935",
+  "tests/test_check_evidence_trend_figure.py:11-31",
+  "tests/test_check_evidence_trend_figure.py:52-112",
+  "benchmarks/make_report.py:138-142",
+  "benchmarks/results/figs/perf_trend.svg"
+ ],
+ "expected_effect": "all 13 pre-existing assertions were re-derived one by one and pass. The important implicit contract is (9) without_cycle_ticks must stay [0,0,0,0] (proving figpt_counts[0] += 1 still sits behind the anchor gate) and (11) malformed_points_chunk must stay [1,0,0,0] (proving a later parse failure does not reset an already-counted figure). Red-first conditions: (a) counts==[1,6,6,0] -- before the change (\\d+) parsed '500' but not '1k', so ticks={500:276.6}, '200 not in ticks' returned with counts [0,0,0,0]; after the change both parse, c_lo=500/c_hi=1000, and the three points quantise to cycle 1/2/3 within ~0.11 cycle < 0.3. (b) the misplaced-point case must produce counts [1,6,5,1] -- before the change also [0,0,0,0]. (c) _a221_row unit cases (500->500, 1k->1000, 1.5k->1500, 2M->2000000, '1,000'->1000, 'bogus'/''->None) raise AttributeError before the change. Post-change the file is 16 passed.",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "read-only specialist: no file edited, no benchmark, no git write. perf_index is unmeasured so it is identically 1.0 and the verdict is below_bar=true by construction."
+ },
+ "risk": "(1) the 0.3-cycle tolerance is absolute while the anchor span is a variable: a 500-cycle span plus %.1f coordinates already pushes the error to 0.23 cycle per 0.1px (this round's only red), and if a real figure's labels ever span 2k/5k the same quantisation becomes 0.7-927 cycles, so a correct figure would be WARNed -- min/max endpoints put the tolerance at its worst span. (2) anchors are taken after sorting by cycle without checking that x is monotone in cycle; overlapping, clipped or duplicate-cycle labels would extrapolate from the wrong pair. (3) construction drifted from the spec: the spec said 'row 000500 drawn as 499', the landed test asserts a whole-cycle point at cycle 2, shrinking the proven offset from 499 to 1 cycle; the assertion was then written as two substrings ('row 000001 cycle is drawn as' / 'but the ledger holds 1.0') rather than pinning a 2.1 string, which keeps the 0.4-cycle error out of the contract. (4) _a221_row returns None silently for '#500', '1e3', '2k+', negative or full-width forms, and fewer than 2 parseable ticks makes the whole figure a no-op (fail-open), so a future label-format change degrades coverage silently. (5) the ordering of the counts[0] gate vs the anchor gate is an implicit contract with no test pinning intermediate states.",
+ "test_plan": "acceptance baseline is python -m pytest -q tests/test_check_evidence_trend_figure.py == 16 passed (verified this round). The 13 pre-existing assertions were reviewed individually, with emphasis on (9) and (11) above. Red-first for the three new assertions was verified against the base commit's check_evidence.py and against the changed tree. Suggested (not run this round, handed to construction): a precision guard (the same fixture with %.1f and %.3f coordinates must both give [1,6,6,0], or the tolerance becomes max(0.3, 0.5px*(c_hi-c_lo)/(x_hi-x_lo))); a wide-span guard ('500'/'2M' with 0.1px coordinates must not WARN); a monotonicity guard (decreasing x or x_lo==x_hi must early-return); a duplicate-label guard; and, after any make_trend.py re-render, a real-artifact regression that also updates the run-tree SHA tests tests/test_check_evidence_run_tree_sha.py and tests/test_prelease_publish_run_tree.py. Full tests/ and the benchmarks were not run (read-only, 3-minute lane budget)."
+}

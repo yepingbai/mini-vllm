@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "run_id": "040239",
+ "cycle": "040239",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-040239-agent1",
+ "base_sha": "6234a71ea8d0931554ded36103ee356bf37362e4",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED",
+ "approved": null,
+ "approved_proposal": null,
+ "filed": [],
+ "lane_count": 0,
+ "dispatched": 8,
+ "rejected": [],
+ "closed": [
+  {
+   "id": "040239-l1",
+   "lane": "lm-head-bandwidth",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The head is already on the 4-panel batched-mm path, and _panel_plan returns a pure view (weight.view(n,P,K).transpose(1,2)), so there is no copy to delete before the GEMM: the only copy in the path is the 0.030-0.130 ms out.transpose(0,1).reshape assembly, 1.90 ms per b8 step in total, which is index 1.0063 on its own. 4 panels is optimal for 593.5 MiB (larger P fragments the stream; the panel sweep is flat P=8..32 for the per-layer sizes). The measured in-situ rate is 26.9 GB/s against 36.2 GB/s isolated, and recovering that entire 5.98 ms gap gives r_b8 = 101.568782/95.59 = 1.0626, i.e. perf_index 1.0205, still 4.4 ms short. The head would have to stream at 43.6 GB/s in situ -- above its own isolated rate, above the 34.2 GB/s the per-layer matrices reach on the same kernel, and above every bit-exact variant measured in lane 8 -- to land 1.0309. The weights are tied to embed_tokens, so there is no second tensor to drop, and prefill already narrows to the last token."
+  },
+  {
+   "id": "040239-l2",
+   "lane": "in-situ-step-budget",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The budget is anchor-normalised and sums to 101.24 ms against the 101.568782 ms frozen anchor, so it accounts for the whole step. Only four lines exceed the 8.62 ms b8 bar, and all four are streams of the same 2.3842 GB of weights through the same 8-panel batched mm at 33-38 GB/s: gate_up 22.16, lm_head+logits 18.50, qkv 14.95, down 10.24. The remaining 46 ms is 15 lines of 0.04-8.06 ms, each individually below the bar, and the two largest of those (attention SDPA 8.06 and o_proj 7.52) are already the subject of lanes 3 and 8. Deleting the entire mirror attention path for free -- the largest single deletion available -- moves the step to 93.51 ms, r_b8 1.0862, still under the 1.0927 the b8-only lever needs; two such deletions do not exist. Every line is therefore either the kernel that lane 8 closes or too small to matter alone, which is the same conclusion 020028/025210/031204 reached from the other direction."
+  },
+  {
+   "id": "040239-l3",
+   "lane": "attention-mirror-shape",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The mirror is live at the gate shape: 15 of 15 decode steps, 28 of 28 layers, mirror_index.numel() == 8, and the read is the zero-copy stride-160 slice at :338-341, so the 5-line b1 bail-out deleted in 79294b0e was not hiding a dead path at b8. The attention block costs 13.35 ms normalised, of which the mirror read is only 0.99 ms and the fused SDPA 7.12 ms; the two store-side terms (paged scatter 2.86, duplicate mirror append 1.99) are the subject of lane 5 and their deletion is bounded there. Decomposing the fused kernel into manual QK/softmax/PV is neither exact nor faster: max abs diff 3.58e-07, only 71 of 128 tokens agree, and it runs 22.86 ms against 8.52 ms. There is no bit-exact single-line change inside the block worth 8.62 ms: the block is 13.35 ms and the two store terms are the only non-SDPA items above 1 ms."
+  },
+  {
+   "id": "040239-l4",
+   "lane": "norm-and-dispatch",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "113 norm sites per step cost 4.02 ms and 734 ATen dispatches. At the measured 1.5 us marginal dispatch price, deleting every dispatch in the family is worth at most 1.10 ms -- 12.7x short of the 8.62 ms bar -- and the best candidate that keeps the arithmetic identical (hoisting the qk_norm scale out of the layer loop) measured 0.347 ms at b8. The family is closed by arithmetic, not by measurement: even a zero-cost norm implementation cannot reach the bar, and the 4.02 ms total includes the real memory traffic of reading and writing hidden state 113 times."
+  },
+  {
+   "id": "040239-l5",
+   "lane": "duplicate-kv-traffic",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The mirror append is the only duplicated write: 1,835,008 B per step, identical to the paged write. Deleting it does not save 1.99 ms, it costs 9.4 ms, because _cache_view then has to fall back to the paged batched gather at :346-351 for every layer. Deleting the other side (the paged scatter at :75-77) does save 2.3-2.9 ms, index 1.023-1.029, but the paged tensor is the authority that prefix caching and _rebuild_mirror_row (:441-461) read from, so the saving is bought by breaking a correctness path the gate does not exercise. At b1 the paged write is 229,376 B and 0.86-1.68 ms, i.e. a b1-side duplicate that is already inside the b1 ceiling mapped in 031204. Neither direction is a single-variable, correctness-preserving win."
+  },
+  {
+   "id": "040239-l6",
+   "lane": "sampler-tail",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The entire post-GEMM tail -- logits.float(), nan_to_num, max(dim=-1), tolist -- is 0.545 ms at b8 and 0.303 ms at b1. Removing nan_to_num alone saves 0.143 ms and is unsafe: it is the only guard against a non-finite logit, and while 0 of 48 real steps produced one, the cost of a nan reaching argmax is a wrong token on every subsequent step of that request. Chunking the argmax per panel to avoid materialising the float view is 0.019 ms slower. The family is 16x short of the bar before any correctness argument."
+  },
+  {
+   "id": "040239-l7",
+   "lane": "host-and-dispatch-b8",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The b8 step is GPU-free and CPU-bound, but it is not host-bound: the measured step-level Python is 0.892 ms out of 101.568782, and the two math-identical hoists available (rotary cos/sin rebuilt per layer, 0.33 ms; block-table int64 cast+clamp per layer, 0.29 ms) total 0.87 ms -- exactly the Python share, i.e. 10% of the bar, and only if the rest of the loop becomes free. The lane's 8x512 measurements show a 1.41 GB/step padded paged gather at 13.1 GB/s, which is not the gate shape (8x128) and was not filed."
+  },
+  {
+   "id": "040239-l8",
+   "lane": "weight-stream-kernel",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "All four per-layer matrices ride the 8-panel batched mm at 33.1-38.4 GB/s (51.55 ms per step over 1.762 GB), while a pure read of the same strided view reaches 62.4 GB/s (28.23 ms) -- a 23.3 ms gap that would be r_b8 1.30 if it could be captured. None of the arrangements captures it: the panel sweep is flat from P=8 to P=32, transposing to materialised panel copies gains 5.92 ms at b8 but loses 7.80 ms at b1 and is not bit-equal at rows=1, and every interleaved/two-stream variant is slower. The isolated M=8 sgemm micro-kernel holds 24.63 GB/s, so the 33-38 GB/s is already the micro-kernel beating its own isolated shape by panel reuse; the deficit is inside the kernel, out of reach of any single-variable repo change."
+  }
+ ],
+ "note": "Zero filings. TL role was self-judged under TEAM_PROTOCOL.md because no proposal survived its own lane's bound; with an empty file there is nothing to approve and no dispatch. Approval bar was the standard one: one single-file mini_vllm/ change, verifiable by existing tests, >=3% expected on decode_b8 or decode_b1. No lane reached 3% on either case with a correctness-preserving single variable."
+}

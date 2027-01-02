@@ -1,0 +1,32 @@
+{
+ "run_id": "142844",
+ "agent": "agent1",
+ "base_sha": "3750fbb28688d4d53e713896d45287be874bccfb",
+ "proposals": [
+  {
+   "id": "142844-reader-embedded-cases",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate embeds the accuracy cases its own run archived",
+   "why": "the arm that ties comparison.json's embedded accuracy block to accuracy.json compares only the eight scalar verdict fields and never the case list, so the embedded copy could carry prompts or token lists the archived run does not hold while every scalar agrees",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_embedded_accuracy_cases_are_the_archived_ones.py"
+   ]
+  },
+  {
+   "id": "142844-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "142844-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

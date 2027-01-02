@@ -1,0 +1,21 @@
+{
+  "run_id": "201228",
+  "kind": "pytest",
+  "command": "python -m pytest -q <59 files>",
+  "passed": 790,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 778,
+  "new_tests_count": 12,
+  "scope_files": 59,
+  "notes": "59 scoped files; tests/test_check_evidence_ledger.py excluded (741s, not in scope).",
+  "published": {
+    "final_head": "53f87bd6ec3a94460f2deae6f7ee5209778d651b",
+    "final_tree": "9a0cf2a0854cc5d1a2b1d91a27d3a4e25ed4095e",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-201228-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

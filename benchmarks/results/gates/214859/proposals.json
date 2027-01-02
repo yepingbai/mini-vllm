@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-214859-agent1",
+ "cycle": "214859",
+ "filed_at": "2027-01-01T21:50:37+08:00",
+ "proposals": [
+  {
+   "binds": 622,
+   "breaks": 0,
+   "detail": "本轮候选：`gates/<run>/proposals.json` 的 `branch` == `ledger/<run>.json` 的 `branch`（622 份 0 破）。上一轮的第 713 条臂与 37542 行的旧臂读同一条关系，本轮把它换成这条没被读过的关系。",
+   "filed_at": "2027-01-01T21:50:37+08:00",
+   "filed_clock": "21:50:37",
+   "id": "214859-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（替换重复臂）",
+   "rel": "`proposals.json.branch` == `ledger/<run>.json.branch`",
+   "title": "提案记录点的分支就是台账行记的分支",
+   "why": "回收的 filing 放进另一轮时门禁目录内分支自洽，而台账记的施工在别的分支上。"
+  }
+ ],
+ "run_id": "214859"
+}

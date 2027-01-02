@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-034809-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T03:52:51+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/034809/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：03:48:09 取锁，03:52:45 提交 `56e1e0fd5`，按 `--mine --unread` 指出的 `correctness_evidence.positive_control` 加第 591 条臂 `_a_positive_control_is_stated_not_assumed_unbound`（写了这个字段时值必须是非空字符串，自由文本只判有没有写；实测 100 份回执、全部都写了东西、0 破），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（590→591 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 626 文件 9743 用例（上一轮 625/9725 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "034809-p1",
+ "proposals_record": "benchmarks/results/gates/034809/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round lowered the mining threshold to 40 records over every gate artifact (7584 records, 15206 leaf columns, 14 unread) and took correctness_evidence.positive_control, which 100 receipts state and no arm reads. The block argues why a round's evidence can move at all -- the control that proves the counter, the observation that would have caught a silent no-op -- and the arms that read it read the defect provenance and the quoted evidence, never this field, so a receipt can carry the key with an empty string while every reader stays green: the round says it ran a control without saying which. The round lands arm 591, _a_positive_control_is_stated_not_assumed_unbound, which requires a stated positive_control to be a non-empty string (the field is free text by design, so only its presence is judged); measured on the archive, 100 receipts carry the field, every one states something, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "034809",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 92e1d18cb lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:034809-p1",
+ "tl_signoff": "REJECTED"
+}

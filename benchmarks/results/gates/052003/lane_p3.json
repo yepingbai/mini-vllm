@@ -1,0 +1,17 @@
+{
+ "lane": "y3-linear",
+ "proposal_id": "052003-y3",
+ "hypothesis": "No remaining bit-exact GEMM-level lever exists in the linear path: the decode panel bmm already reads every weight once per step through a pure view (no per-step transpose/pack/copy) at 46-63 GB/s, and the prefill M=512 path can only be reshaped into panel-bmm GEMMs, which is bit-exact (max|diff|=0.0) but net-negative in aggregate (sum per layer 54.92 ms lin vs 56.55 ms bmm; qkv N=4096 panels are 22% slower).",
+ "single_variable": "replace prefill F.linear with the decode-style 8-column-panel bmm (linear.py:116-119) for M>8, and separately test preallocated contiguous B",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py"
+ ],
+ "expected_effect": "measured net negative: prefill per-layer sum 54.92 -> 56.55 ms (x28), i.e. -1.6 ms/layer worse; decode unchanged since the panel path is already the fast branch (M=8 bmm 1.402 ms/layer-sum x28=39.3 ms + head 16.7 ms = 56 ms of the 99.69 ms step)",
+ "risk": "LOW",
+ "test_plan": "pytest -q tests/test_linear_panels.py tests/test_layers.py if present; check_accuracy subset not needed since verdict is closed (nothing to merge). Re-run interleaved A/B with min-of-N on an unloaded box before any future proposal.",
+ "verdict": "closed",
+ "ceiling_estimate": "perf_index_max=1.0183: even a hypothetical 10% win on all body+head GEMMs (56 ms of the 99.69 ms b8 step) = 5.6 ms -> b8 +5.6% -> (1.056)^(1/3)=1.0183 < 1.03; a b8-only lever needs +9.2727% on that case. Prefill lever would need 74.4 ms of 876.6 and panel bmm is measured net-negative. Weight-packing (contiguous B) ceiling was 1.0063 and non-bit-exact (4.29e-06).",
+ "evidence": "linear.py:50-65 _panel_plan returns a [C,out/C,in].transpose(1,2) pure view (no copy); linear.py:99-127 decode bmm path + transpose/reshape of only [C,rows,panels]; linear.py:121-126 pad branch skipped for prefill; embed_head.py:69-74 head narrows M then calls _linear without cache. Measured (torch 8 threads, AMD EPYC 7K62, box loaded by peer lanes: load avg 2.9, other pythons at 90-250% CPU, so only ratios are usable): M=512 interleaved min-of-5 A/B -> qkv 14.63/17.86, o_proj 7.26/6.90, gate_up 22.68/21.94, down 10.35/9.85 ms; bit-exact sweep M=64/100/256/512 all torch.equal=True maxdiff 0.0. M=8 bmm vs F.linear: qkv .381/.574, o .183/.283, gate_up .563/1.165, down .275/.422; expand->repeat copy variant slower (.427 vs .381).",
+ "transcribed": false
+}

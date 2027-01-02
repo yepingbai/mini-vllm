@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "081952",
+  "created_at": "2026-12-17T08:23:16+0800",
+  "branch": "bench-dev-improved-081952-agent1",
+  "proposal_id": "081952-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:081952-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: prose-only variable (six live counts in docs/RELEASE_STANDARD.md dated at 5c03d9ba/1ec28a13/7348e3e1, integers unchanged), so perf_index 1.0 is parity-by-assumption; the page stops stating moving counts as present facts, +5/-5 lines, 34 passed, scan 567 -> 568 only via the previous cycle's delayed A317",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/081952/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

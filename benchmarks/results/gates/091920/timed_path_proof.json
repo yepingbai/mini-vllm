@@ -1,0 +1,13 @@
+{
+  "note": "The edited files are scripts/record_ledger.py, tests/test_record_ledger_changed_files.py and README.md. The writer is not imported by any gate shape: benchmarks/bench_gate.py and mini_vllm/ are untouched, so the timed path has no new byte in it. Nothing was timed this round; B8 reuses the frozen v011 value 78.7643590802359 tok/s (benchmarks/ledger/033005.json candidate decode_b8). perf_index 1.0 is parity-by-assumption, not a measurement.",
+  "measured": false,
+  "b8_tok_s": 78.7643590802359,
+  "timed_path_untouched": true,
+  "timed_path_intersection": [],
+  "changed_outside_timed_path": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_changed_files.py",
+    "README.md"
+  ],
+  "numeric_delta": "One refusal function, 4 new cases, README 5277 -> 5281."
+}

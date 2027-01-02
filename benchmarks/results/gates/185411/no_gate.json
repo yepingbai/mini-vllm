@@ -1,0 +1,60 @@
+{
+ "base_sha": "a4dd080c513b6fe0a411d6406bc2011ceab8aa2f",
+ "branch": "bench-dev-improved-185411-agent1",
+ "changed_files": [
+  "benchmarks/ledger/185411.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/185411/no_gate.json",
+  "benchmarks/results/gates/185411/proposals.json",
+  "benchmarks/results/gates/185411/proposals_decision.json",
+  "benchmarks/results/gates/185411/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_lane_change_scope.py"
+ ],
+ "cycle": "185411",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "每条写了改动范围的 lane 文件都真的点到了东西，不是空容器",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every lane filing that states a change_scope names what the change touches: a sentence with a word in it or a list with at least one item, never an empty container that leaves the extent of the change unnamed",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "185411-p4",
+  "filed": [
+   "185411-p1",
+   "185411-p2",
+   "185411-p3",
+   "185411-p4"
+  ],
+  "record": "benchmarks/results/gates/185411/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every lane filing that states a change_scope names what its change touches -- 30 filings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "30 份 change_scope 全都点了东西：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/185411/pytest.json",
+  "failed": 0,
+  "files": 538,
+  "passed": 8279
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "usage 每片都是累计快照，total_tokens 恒等于 prompt 加 completion",
+  "id": "usage-accounting",
+  "measured": "8 token 提示、max_tokens=4 时四片分别是 {8,1,9}、{8,2,10}、{8,3,11}、{8,4,12}",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（累计快照与恒等式）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "分块预填不拆分 prompt_tokens，第一片就是完整长度",
+  "id": "usage-accounting-w2",
+  "measured": "max_num_batched_tokens=4 时分四片，第一片 prompt_tokens 已是 8 且 completion 为 0",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（分块预填下的提示计数）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "completion_tokens 含 eos，而正文把 eos 剥掉，计数比正文词数多一个",
+  "id": "usage-accounting-w3",
+  "measured": "贪婪到 eos 的 ids 是 [6,80,26,115,67,58,105,1]，completion_tokens 为 8，正文 7 个词",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（eos 计入生成）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "前缀缓存命中不减免 prompt_tokens",
+  "id": "usage-accounting-w4",
+  "measured": "同一 8 token 提示连续两轮都报 {8,2,10}，两轮 ids 逐位相同，空闲块 64、哈希索引 2 条",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（缓存命中不减免）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "异步 stats 是 9 个键，比 Scheduler.stats 少了 preemptions",
+  "id": "usage-accounting-w5",
+  "measured": "两次请求后快照含 waiting/running/kv_cache_usage/两个块数与 requests/prompt_tokens/generation_tokens/active_requests，无 preemptions",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（异步统计的 9 个键）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "累计计数只在正常完成时加，requests 在准入时加",
+  "id": "usage-accounting-w6",
+  "measured": "两条串行请求各 2 提示 token、8 生成 token，累计 requests 2、prompt_tokens 4、generation_tokens 16，与单请求 usage 之和相等",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（累计与准入的时机）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "usage 来自 Sequence 的两个计数器而非本步计算量",
+  "id": "usage-accounting-w7",
+  "measured": "prompt_tokens 读 num_prompt_tokens、completion_tokens 读 num_completion_tokens，总计是相加",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（三个数的来源）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "分块预填与普通预填的差别只落在 completion_tokens 的起跳位置",
+  "id": "usage-accounting-w8",
+  "measured": "普通预填第一片 completion 为 1，分块预填第一片为 0，而 prompt_tokens 两组都是 8",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.171（两条路径的对照）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

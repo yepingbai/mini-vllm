@@ -1,0 +1,111 @@
+{
+ "run_id": "151152",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-151152-agent1",
+ "base_sha": "34248e666ba95aa49217ea8bdd6a401be7e4aa72",
+ "generated_at": "2026-11-30T15:16:41+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-inert correctness landing, no gate burned)",
+ "reason": "Eight read-only lanes reported; five were correctness/audit proposals and three were perf/measurement probes that all came back empty. perf-151152 closed the remaining arithmetic: with prefill_512 sgemm-pinned at ~1.00, the two decode cases must each supply the full 1.03^3 = 1.0927, and the entire non-GEMM budget at b8 is 128.207 - 99.2 = 29.01 ms, so deleting 100% of gather + store + SDPA + residual yields only 128.207/99.2 = 1.2924 on the case, i.e. cube root 1.0892 < 1.0927 -- the family cannot pass by construction, not merely unmeasured. Its one new observation (the mandatory panel-output interleave copy at linear.py:82, ~16.9 MB rewritten per b8 step) is 0.53% of the step = index 1.0018, six times below the bar and inside the 2.0pp A/A null sd. No admissible single variable exists this round, so the cycle lands the highest-value gate-inert defect fix instead of burning a gate for a documented ceiling.",
+ "approved": "sched-151152-max-num-seqs-counts-resident-running",
+ "gate_inert_proof": {
+  "claim": "The scheduler change cannot move any of the three gate cases.",
+  "argument": [
+   "benchmarks/bench_cpu.py:575 sets max_num_seqs=32 (CLI default :1208), while the largest gate case is decode_b8 at 8 requests and prefill_512/decode_b1 at 1.",
+   "benchmarks/bench_cpu.py:361-369 submits every request via add_request before the first engine.step(), so the prefill pass always runs with self.running empty for all three cases.",
+   "With running empty, num_active = len(self.running) = 0 and 'num_active < max_num_seqs' is exactly the old 'len(scheduled_seqs) < max_num_seqs', and num_active increments once per scheduled sequence exactly as scheduled_seqs grows. The predicate is therefore bit-identical on every in-gate call.",
+   "decode_b8 admits all 8 sequences in one prefill pass (8x128 = 1024 tokens <= max_num_batched_tokens = 4096), after which waiting is empty and no further prefill pass runs; the condition the fix changes (a non-empty waiting queue while sequences are already resident) does not exist in the gate.",
+   "The only added work is one len() and one integer compare inside a loop that schedule() already runs; schedule() plus postprocess measured 22 us (b1) / 41 us (b8) per step = 0.036% of the step, against a 1.75pp measurement noise band and a 1.03 threshold."
+  ],
+  "measured_cost": "22/41 us per step total scheduler time, unchanged by this fix."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/scheduler.py:69 _schedule() prefill admission loop",
+  "what": "The loop gated on len(scheduled_seqs), a list local to the call that restarts at 0 every step, so it never saw sequences already resident in self.running from earlier decode steps. With mid-run arrivals the running set grew until the KV pool refused: measured 2.0x the cap with max_num_seqs=2 and 3.0x (12 running vs cap 4) with waves of 3 arrivals, i.e. the documented bound was not enforced at all, only num_kvcache_blocks bounded it.",
+  "fix": "num_active = len(self.running) before the loop; gate on num_active < self.max_num_seqs; num_active += 1 once per admitted sequence in both branches (moved to running, and chunked-prefill head still queued). Decode pass untouched (it pops from running, so its counter was already correct). Preemption, token budget, chunking rule and KV accounting untouched.",
+  "rejected_alternative": "len(self.running) + len(scheduled_seqs) double-counts a sequence that is appended to self.running inside the same iteration (scheduler.py:88-92); measured to schedule 1 instead of 2 and fails tests/test_scheduler.py::test_max_num_seqs_caps_the_batch."
+ },
+ "bite": {
+  "method": "git checkout mini_vllm/engine/scheduler.py (revert only the fix, keep the new tests), run the two new tests, restore the fix.",
+  "result": "2 failed / 15 deselected with the fix reverted; 17 passed with it applied. Both new tests are model-free and deterministic (no threads, no timing)."
+ },
+ "proposal_lanes": {
+  "sched-151152": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "prefill admission counts resident running sequences against max_num_seqs",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Supersedes sched-150354, which was rejected on the claim that schedule() sits inside the timed region and therefore needed a perf gate. That claim conflated 'inside the timed region' with 'moves a metric': the gate has no mid-run arrivals and a cap of 32 against 8 requests, so the changed condition is unreachable in-gate. This resolves the open governance question from cycle 150354 without waiving the perf standard -- no gate is skipped because none is warranted."
+  },
+  "corr-151152": {
+   "verdict": "reject (deferred, real defect)",
+   "one_variable": "client disconnect must abort the engine sequence",
+   "effort": "S",
+   "why_deferred": "Real: generate()'s finally queues ('abort', request_id) then pops _requests[request_id] (async_engine.py:184-185), while _abort_request early-returns when the state is missing (:279-281), so the Sequence keeps decoding to max_tokens holding KV blocks and _seq_to_request leaks. Rejected only for slot count: it is a two-part refactor (delete the loop-thread pop, make _abort_request total via a _seq_to_request reverse scan, widen _submit's guard) needing worker-freezing tests on the tiny_model fixture, i.e. more surface than one cycle slot allows. Recipe recorded for the next correctness slot."
+  },
+  "samp-151152": {
+   "verdict": "reject (deferred)",
+   "one_variable": "ban eos/stop ids at the logit level while num_completion_tokens + 1 < min_tokens",
+   "effort": "S",
+   "why_deferred": "Real user-visible hole: min_tokens is plumbed end to end since 143001 but enforced only post-hoc in Scheduler._finish_reason (:144), which declines to finish while still appending the eos/stop token. Fix belongs in Sampler.forward between :85 and :86 with a separate ModelRunner.prepare_bans (do NOT widen prepare_sample's 6-tuple -- tests/test_repetition_penalty_below_one.py:95,:107 unpack it positionally); the ban set must fold in ignore_eos (ban stop_token_ids always, eos only when not ignore_eos) or ignore_eos=True rows change behaviour. Deferred behind the cap fix."
+  },
+  "meth-151152": {
+   "verdict": "reject (deferred)",
+   "one_variable": "copy the already-computed provenance block from comparison.json into the ledger entry",
+   "effort": "S",
+   "why_deferred": "Audit-only one-key change in record_ledger.py:119-154; it cannot change any verdict and is worth less than a live defect. Its own measurements are recorded here for the record: 0 of 62 ledger entries carry provenance; 8 of the 9 archived comparison.json files disagree with their gate directory name; 18 of 28 metric-bearing entries have no gates/<run_id>/ directory; the earlier 'record_ledger accepts accepted with G4=false' claim is FALSIFIED at this tip (7 accepted, all G4 true -- crosstab accepted/True 7, rejected/True 39, rejected/False 1, rejected/None 11, inconclusive/False 3, inconclusive/True 1). The surviving estimator hole is inside decide(): cv() returns None for <2 finite samples and decide() skips a None CV (run_gate.py:206) while collect() still feeds the single-sample median into the geometric index (:139-143) -- a governance item that must travel as its own proposal. Note: the comment at record_ledger.py:131-133 already claims the acceptance function and provenance are persisted alongside the number, but the 'provenance' key was never added to the entry dict -- the stale comment is the exact one-line gap this lane would close."
+  },
+  "test-151152": {
+   "verdict": "reject (deferred, cheap)",
+   "one_variable": "cover BlockManager.deallocate() on a shared block (ref_count>1 must decrement, not free)",
+   "effort": "S",
+   "why_deferred": "Pure insurance for a latent branch, no live bug: block_manager.py:134-141 is correct today and grep -rn ref_count tests/ returns nothing. Not taken as the TEAM_PROTOCOL:139 pure-test supplement because a coverage-only test would not strengthen this cycle's fix; recipe is exact and ready (8-step construction with ref_count assertions and the double-free/leak failure modes spelled out)."
+  },
+  "rel-151152": {
+   "verdict": "reject",
+   "one_variable": "check_release_state.py must fail closed when the dashboard git.head_sha is not a commit on the published ref",
+   "effort": "M",
+   "why_rejected": "The invariant is real (cafb9fb published non-ancestor 377fa8ae; git merge-base --is-ancestor returns 1) but nothing invokes the script: grep -rn check_release_state docs/ has zero hits, and wiring it into the cycle would contradict docs/SCHEDULED_CYCLE_PROMPT.md:27 ('git push origin prerelease（失败不阻塞）'). It would also force a rewrite of the 12-case fixture (tests/test_release_state.py:63-64 writes no git block), whose cheapest green path is exactly the fail-open it exists to remove. Cost with zero enforcement value."
+  },
+  "doc-151152": {
+   "verdict": "reject (one finding folded in)",
+   "one_variable": "README truth fixes",
+   "effort": "S",
+   "why_rejected": "Two claims are genuinely false at this tip: README:17 says the KV-block floor is enforced at config stage, but config.py:77 only rejects an explicitly small positive value and the default -1 sentinel surfaces later at model_runner.py:195-203; and README:226-228 implied a step can mix prefill and decode, while scheduler.py:92-93 returns immediately after any non-empty prefill pass. Only the second is adjacent to this cycle's change, so only it was folded in (rewritten to state the early return, the pure-prefill/pure-decode step, and that the cap counts resident sequences). The README:17 config-stage claim is left unchanged and remains open for a docs slot -- it is not made false by anything here and fixing it needs the model_runner/scheduler fallback path verified in the same pass."
+  },
+  "perf-151152": {
+   "verdict": "reject (no lever)",
+   "one_variable": "panel-output interleave copy at linear.py:82",
+   "effort": "S",
+   "plausible_index": 1.0018,
+   "why_rejected": "~16.9 MB of layer outputs + head output are rewritten per b8 step (12.0 MB + 4.86 MB) because the bmm result must be interleaved by reshape, but removing it needs a weight-column permutation that reorders logits (not bit-exact, touches sampler.py) and is worth 0.53% of the step. Everything else it re-measured is already registered: head block caps at index 1.018 at the 9.86 ms torch.sum read floor (CLOSED_DOORS #5/#5-b), and the last un-hoisted decode-metadata piece (attention.py:223) is 0.016% of the step."
+  }
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00: 77% sgemm at 435 vs 444-476 GFLOPS), so the two decode cases must each reach 1.0927.",
+  "b8_non_gemm_budget": "29.01 ms of the 128.207 ms step; 100% deletion of gather+store+SDPA+residual = case ratio 1.2924 = cube root 1.0892 < 1.0927.",
+  "b8_step_budget_ms": {
+   "gemm": 99.2,
+   "attention_core": 23.07,
+   "residual": 5.94,
+   "total": 128.207
+  },
+  "conclusion": "All four perf lanes remain structurally closed; no cycle should burn a gate until a lever of a different class (e.g. non-bit-exact kernel substitution, which needs its own accuracy case) is proposed."
+ },
+ "docs": {
+  "changed": [
+   "README.md:226-232 -- rewrote the schedule() bullet: prefill's early return, one step is pure prefill or pure decode, and the cap counts resident running sequences.",
+   "README.md:249,281 -- test count 390 -> 392.",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 392 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 150354 时点整套 390 条 -> 151152 时点整套 392 条."
+  ],
+  "deferred": "README.md:17 config-stage KV validation claim (see doc-151152)."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/151152/pytest.json (392 passed, 8.59 s, 2 new tests, baseline 390, bite 2/2 fail on reverted source)",
+  "benchmarks/results/gates/151152/no_gate.json (this file)",
+  "benchmarks/ledger/151152.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

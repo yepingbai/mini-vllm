@@ -1,0 +1,18 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_scheduler_finish_reason_precedence.py::test_eos_on_last_allowed_token_reports_stop",
+  "tests/test_scheduler_finish_reason_precedence.py::test_stop_token_id_on_last_allowed_token_reports_stop",
+  "tests/test_scheduler_finish_reason_precedence.py::test_min_tokens_window_still_suppresses_a_stop",
+  "tests/test_scheduler_finish_reason_precedence.py::test_plain_length_cap_is_unchanged",
+  "tests/test_scheduler_finish_reason_precedence.py::test_ignore_eos_still_generates_to_the_cap",
+  "tests/test_scheduler_finish_reason_precedence.py::test_model_len_cap_still_ends_a_min_tokens_window"
+ ],
+ "note": "989 on base 9637800 -> 995. New file, 6 tests. Red-first measured on this tree: with mini_vllm/engine/scheduler.py checked back out to 9637800 and the new tests left in place, 2 failed / 4 passed in 0.10 s -- exactly the two defect cases (EOS at the cap and stop_token_ids at the cap, both (3, 'length') instead of (3, 'stop')); the four over-reach guards were green before and after. With the hunk: 6 passed, full suite 995 passed, 0 failed. tests/test_engine_e2e.py::test_max_tokens_is_respected stays green for a measured reason, not an assumed one: the tiny fixture's eos is 1 and its greedy continuation is [15, 50, 21], so the cap is reached without an EOS. Measured on the code commit 9a0a5f2, i.e. before this cycle's evidence artifacts were regenerated. tests/test_prelease_check.py's six provenance-sensitive cases compare the committed dashboard against a live re-render, so on the feature branch they report benchmarks/results/dashboard/index.html stale once the artifacts there are regenerated with a feature-branch provenance header; after the republish on prerelease they are green again (989 passed there, which is prerelease's baseline count, since the code and its 6 tests stay on the branch). That is a property of the publishing order, not of this change, and the 6 new tests plus the 995 count are measured on the code commit where the suite is fully green.",
+ "passed": 995,
+ "raw": "995 passed, 1 warning in 33.97s",
+ "skipped": 0
+}

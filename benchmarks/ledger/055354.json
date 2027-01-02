@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-055354-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-27T06:09:16+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/055354/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "门禁轨迹每一侧覆盖比较档案用例集合的只读臂：raw.json.<side> 的用例集合必须等于同目录 comparison.json 的 metrics 键集合（70 份轨迹 140 个侧集合全对，0 破；比较档案无 metrics、轨迹侧非映射或为空都不判）；同轮否掉 tl_signoff 对 decision（333 破 333）、台账 reason 对 failure_reasons[0]（932 破 833）、argv 的 --out 父目录是本轮 gates/<id>/（65 破 63）、决策 filed 与 proposals 的 id 顺序（274 破 8）；",
+ "perf_index": null,
+ "proposal_id": "055354-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "055354",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:055354-p5",
+ "tl_signoff": "REJECTED"
+}

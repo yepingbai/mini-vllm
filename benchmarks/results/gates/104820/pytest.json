@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 524,
+  "passed": 8069
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope104820.txt)",
+ "cycle": "104820",
+ "failed": 0,
+ "files": 525,
+ "new_tests": 15,
+ "passed": 8084,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "12c434a7e461716dae62d68dfb53b69aded11c22",
+  "final_tree": "32b171af55929784b32e1d7427d05b5076b61183",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-104820-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-27T11:18:45+08:00",
+ "scope": "the 524 files the previous round ran plus tests/test_check_release_state_pytest_skipped_slice.py",
+ "suite_size": 8084
+}

@@ -1,0 +1,27 @@
+{
+ "passed": 19,
+ "summary": "19 passed in 0.70s",
+ "suite": [
+  "tests/test_kv_mirror_plan_atomic.py",
+  "tests/test_kv_mirror.py",
+  "tests/test_kv_mirror_budget.py",
+  "tests/test_kv_mirror_alloc.py",
+  "tests/test_kv_mirror_mixed_length.py"
+ ],
+ "red_first": {
+  "base": "6983a1e6^",
+  "run": "2 failed, 1 passed in 0.54s on a detached worktree of the pre-patch commit (`git worktree add --detach <dir> 6983a1e6^`, the committed test file copied in): the two bail-out cases see the half-committed state (_mirror_row_of={0: 0}, _mirror_row_seq=[seq, None], _mirror_step=1), while the success-case regression already passes on the parent, which is the point of keeping it.",
+  "after": "3 passed in 0.34s (the new file), 19 passed in 0.70s (the five kv-mirror suites)",
+  "note": "The two red cases are the single variable itself: a failed plan must be a no-op. The third case is the regression half -- a valid two-sequence plan still commits all five fields (plan, row_of, row_seq, filled, last_use) and still advances the step counter -- so the rewrite cannot turn into a mirror that silently never commits. Red was first measured on this worktree, then the fixed tree was re-run: 12 passed. No existing test pinned the partial-commit behaviour; the four sibling suites pin the neighbouring invariants (wholesale bail at 8-on-7 rows, budget rows, allocation, mixed-length fallback) and stay green."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-041554/pytest.log",
+ "scope_note": "model_runner.py is on the timed path but this edit changes only the failure branches' bookkeeping, not any op executed on a successful step; the five suites are every existing test that drives plan_kv_mirror or the mirror row accounting.",
+ "published": {
+  "final_head": "6983a1e6e206b77d914073fbe50e04f2c4cb3fc8",
+  "final_tree": "9939efa2ad6391b83c6703804ab53fe3a6bb4078",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-041554-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

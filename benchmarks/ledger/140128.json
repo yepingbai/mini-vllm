@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-140128-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T14:01:28+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/140128/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "CYCLE_RUNBOOK §5 told the reader to hand-write `proposals_decision.json` alongside `no_gate.json`, and every no_gate round in this archive wrote the second as a copy of the first. That makes the TL-approval cross-check skip the round: `scripts/check_evidence.py:2194-2198` treats a decision record without `run_id` or `filed` as pre-schema (`gate_counts[3] += 1; continue`), and 309 of the 424 `proposals_decision.json` files in the archive lack both keys. Where the schema is present (:2200-2235) the validator compares run_id, cycle, base_sha, branch, `approved.id` against the artifact's `proposals.approved`, the `filed` list against `proposals.filed`, `lane_count` against `len(filed)`, and requires `proposals.record` to point back at the decision file -- none of which the runbook documented, and none of which a copy can satisfy. §5 now states the record's own fields and the cost of copying. Doc-only; perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "decision-schema-gap",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: CYCLE_RUNBOOK §5 told the reader to hand-write `proposals_decision.json` alongside `no_gate.json`, and every no_gate round in this archive wrote the second as a copy of the first. That makes the TL-approval cross-check skip the round: `scripts/check_evidence.py:2194-2198` treats a decision record without `run_id` or `filed` as pre-schema (`gate_counts[3] += 1; continue`), and 309 of the 424 `proposals_decision.json` files in the archive lack both keys. Where the schema is present (:2200-2235) the validator compares run_id, cycle, base_sha, branch, `approved.id` against the artifact's `proposals.approved`, the `filed` list against `proposals.filed`, `lane_count` against `len(filed)`, and requires `proposals.record` to point back at the decision file -- none of which the runbook documented, and none of which a copy can satisfy. §5 now states the record's own fields and the cost of copying. Doc-only; perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "140128",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:decision-schema-gap",
+ "tl_signoff": "SIGNED:decision-schema-gap"
+}

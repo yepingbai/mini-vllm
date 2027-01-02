@@ -1,0 +1,105 @@
+{
+ "cycle": "142003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-142003-agent1",
+ "base_sha": "c8ae0fa",
+ "approved_proposal": "mem142003-cgroup-headroom-widen-memory-high: cgroup_memory_headroom_bytes() must treat memory.high as a ceiling when no numeric memory.max is armed on that level, and must not skip a lower level whose memory.max is absent but whose memory.high is already exceeded",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "one correctness variable at mini_vllm/platform.py:169-210 (cgroup_memory_headroom_bytes): the ceiling is now `memory.max` if numeric else `memory.high`, a level with both absent is skipped, and case E skips a level whose memory.high alone is already exceeded so a throttled process cannot be converted into a hard startup refusal by an ancestor's real memory.max. +17/-3 in mini_vllm/platform.py plus six cases in tests/test_platform_cgroup.py (+77). Off the timed path: the value only sizes the KV-cache budget once at startup; no benchmark input, threshold, golden file or measurement convention touched.",
+ "changed_files": [
+  "mini_vllm/platform.py",
+  "tests/test_platform_cgroup.py",
+  "benchmarks/results/gates/142003/no_gate.json",
+  "benchmarks/results/gates/142003/pytest.json",
+  "benchmarks/ledger/142003.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "cgroup_memory_headroom_bytes() has exactly one consumer, mini_vllm/engine/model_runner.py:246, which calls it once while sizing the KV cache at startup; it is never called per step, per token or per batch, so it cannot move decode_b8, b1 or prefill latency.",
+  "the change adds two file reads (memory.high, memory.current) per cgroup level to a function that already reads memory.max and memory.current per level and runs once per process start; there is no loop and no allocation on any timed path.",
+  "no benchmark input, golden file, threshold or measurement convention was touched: `git diff --stat c8ae0fa bfabe90` = 2 files, 99 insertions, 3 deletions, all in mini_vllm/platform.py and tests/.",
+  "`/sys/fs/cgroup` is mounted read-only in this environment (dr-xr-xr-x), so every cgroup number in the new tests is arithmetic over tmpdir fixtures, not a measurement of this host; the landing makes no performance claim."
+ ],
+ "reason": "A correctness landing on the startup memory sizer, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: mem142003-cgroup-headroom-widen-memory-high, the carry-over of mem141035 with its red->green already proven. The defect: cgroup_memory_headroom_bytes() read only memory.max, so a scope bounded by MemoryHigh=512M with no MemoryMax reported 'no limit', the KV sizer budgeted against host MemAvailable (~45 GiB), and the kernel's forced-reclaim throttle turned into a stall and an OOM kill instead of the named 'not enough memory' error. The fix widens the ceiling to `limit if limit is not None else high`, skips only when both are absent, and adds the case-E carve-out (memory.high alone and already exceeded: skip this level and let a real ancestor memory.max decide), so a live throttled process is never refused at startup while a genuinely killable scope still yields 0 headroom. memory.max keeps priority where both are present, so every scope that worked before is byte-identical. Proven in-repo: three of the six new cases fail against the unpatched module (3 failed, 14 passed) and all pass after (17 passed in 0.10s); the other three are positive controls. The honest limitation, stated in the artifact rather than glossed: /sys/fs/cgroup is read-only here, so this cannot be demonstrated against a real cgroup on this machine -- the fixtures are the evidence, and the perf_index is exactly 1.0 because nothing on the timed path changed.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_platform_cgroup.py asserts that memory.high alone is a ceiling (512 MiB high / 490 MiB current -> 22 MiB headroom), that it caps the host-wide MemAvailable fallback (high 1 GiB / current 256 MiB with MemAvailable monkeypatched to 45 GiB -> 768 MiB), that memory.max still wins when both exist (max 2048 / current 256, high 512 -> 1792 MiB), that a memory.max below memory.high is not inflated (max 256 / current 128, high 1024 -> 128 MiB), that case E skips an exceeded high-only level (high 256 / current 512, no max -> headroom None and available == 45 GiB), and that case E does not shadow an ancestor's real memory.max (child high 64 / current 128 exceeded; ancestor max 1024 / current 256 -> 768 MiB).",
+  "red_first": "With the six tests written and mini_vllm/platform.py unpatched: `python3 -m pytest -q tests/test_platform_cgroup.py` -> 3 failed, 14 passed, failing exactly on the high-only ceiling, the high-caps-MemAvailable case and the memory.max/memory.high interaction. After the patch: 17 passed in 0.10s. Both runs on this tree.",
+  "positive_control": "The three cases that are green before the patch are deliberate controls: memory.max wins where it is also present, a lower memory.max is never inflated by a higher memory.high, and an empty/absent table still raises. They pin the pre-existing behaviour so the widening cannot regress scopes that were already correct.",
+  "adjacent_regression": "tests/test_platform_cgroup.py + tests/test_engine_e2e.py: 40 passed in 1.18s; full suite: 1060 passed, 1 warning in 39.90s."
+ },
+ "rule7_note": "T0 14:20:00. All eight lane proposals were in and TL approved mem142003-cgroup-headroom-widen-memory-high; the construction commit 24a6218 on bench-dev-improved-142003-agent1 was made at 14:23:44 = T+3:44, inside the T+6 box, after a focused suite (40 passed). It was cherry-picked to prerelease as bfabe90 before any record work. Full suite green at 14:2x (1060 passed, 39.90s) on the landed tree. No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "mem142003-cgroup-headroom-widen-memory-high",
+   "lane": "memory/allocator",
+   "verdict": "ACCEPTED and landed",
+   "gist": "cgroup_memory_headroom_bytes() read only memory.max, so a MemoryHigh-only scope looked unlimited; ceiling = limit if limit is not None else high, skip only when both are absent, case E for an already-exceeded high-only level, memory.max still wins where present. +17/-3 at platform.py:169-210, 6 new cases, red 3 failed/14 passed -> 17 passed."
+  },
+  {
+   "id": "samp142003-ctxbudget-400",
+   "lane": "tokenizer/sampling",
+   "verdict": "proven red->green, deferred",
+   "gist": "An explicit max_tokens beyond the remaining context is silently shrunk at scheduler.py:149, so the client gets 200 + finish_reason=length instead of a refusal. _check_context_budget helper returning HTTP 400 at both endpoints, early-return when the client was not explicit. 5 cases, 3 red."
+  },
+  {
+   "id": "sched142003-round-window-provenance",
+   "lane": "scheduler/batching",
+   "verdict": "proven red->green, deferred",
+   "gist": "The per-round window is a fixed tail slice raw[tag][case][-2*args.reps:] while run_case returns line['reps'] unvalidated, so a short reply silently recycles the previous round's samples. Derive the window from a per-case anchor and assert run_case's rep count. 5 cases, 3 red / 2 green."
+  },
+  {
+   "id": "corr142003-cgroup-meminfo-bracket",
+   "lane": "correctness/tests",
+   "verdict": "proven red->green, deferred",
+   "gist": "tests/test_platform_cgroup.py compares two live /proc/meminfo reads for bit equality and flaked twice under full-suite load in cycle 141035. Replace the point comparison with a before/after MemAvailable bracket that collapses to a point when the cgroup limit binds. This cycle's full suite happened to pass without it, which is luck, not a fix."
+  },
+  {
+   "id": "lin142003-golden-dtype-provenance",
+   "lane": "gemm-linear",
+   "verdict": "real detection gap, deferred",
+   "gist": "benchmarks/check_accuracy.py:106 hardcodes dtype='float32' and never reads the golden's recorded generation.dtype that make_golden.py:164 writes, so a bf16 golden could pass the fp32 token-identical gate unnoticed. Fail-closed check plus a bf16 negative control; 6 cases, 6 red."
+  },
+  {
+   "id": "rel142003-push-branch-guard",
+   "lane": "release-engineering",
+   "verdict": "real, deferred",
+   "gist": "scripts/prelease_publish.py --push runs `git push origin prerelease` without checking HEAD's branch, so a publish from a cycle branch fast-forwards origin/prerelease to a bench commit. Return 2 with a named message when branch != prerelease; --push without --commit stays a no-op. 4 cases, 2 red."
+  },
+  {
+   "id": "meth142003-release-standard-noise-block",
+   "lane": "methodology/statistics",
+   "verdict": "real doc defect, deferred",
+   "gist": "docs/RELEASE_STANDARD.md:167-175 still quotes CV 2.0165% and the barred 10.30% / 4.5714 / 4.3951 family; replace with CV 1.73%, mean 1.0079487, sd 0.0174595, z 1.2629983, tail 0.1033, ceiling 1.0214, and state the single post-run gate-wide loadavg rule (+20/-9)."
+  },
+  {
+   "id": "attn142003-kv-table-cover",
+   "lane": "attention/kv-cache",
+   "verdict": "genuine silent hazard, deferred (needs soak)",
+   "gist": "attention.py:172 drops negative block-table entries instead of proving coverage, so a truncated table makes _gather_cached return fewer K/V rows than requested and _cache_view fabricates a contiguous view over blocks the sequence never owned. Raise inside the covered window only, keep tail -1 legal as batch padding; 7 cases, 4 red. Deferred: its oracle test at tests/test_attention_kv.py:51 encodes the defect."
+  }
+ ],
+ "deferred_findings": [
+  "samp142003: land the _check_context_budget HTTP 400 at both endpoints, firing only when the client set max_tokens explicitly; the silence itself lives at mini_vllm/engine/scheduler.py:149 and must stay as the internal backstop.",
+  "sched142003: derive the per-round window from a sample-list length captured before the round and make BenchServer.run_case refuse a wrong rep count.",
+  "corr142003: replace the two-point /proc/meminfo equality in tests/test_platform_cgroup.py with a before/after MemAvailable bracket -- this cycle's green full suite does not retire that flake.",
+  "lin142003: bind benchmarks/check_accuracy.py:106 to the golden's recorded generation.dtype (fail closed) and add the bf16 negative control.",
+  "rel142003: scripts/prelease_publish.py must refuse --push when HEAD is not prerelease; today a publish from a cycle branch is a clean fast-forward onto origin/prerelease.",
+  "meth142003: corrections to docs/RELEASE_STANDARD.md:167-175 (CV 1.73%, not 2.0165%; bar the 10.30%/4.5714/4.3951 family; add the 1.0214 ceiling). Line 250's start/end loadavg wording stays stale and is a separate follow-up.",
+  "attn142003: the block-table coverage invariant at mini_vllm/layers/attention.py:172 -- run the e2e/mirror suites first, and note that tests/test_attention_kv.py:51's oracle is _gather_cached itself.",
+  "Still open: dangling-symlink 'missing' labels at check_evidence.py:482/:839/:1319/:1415/:1727, the timeout regex at :255 accepting only (passed|rejected|timeout), the envelope max with no upper bound, run_gate.py 0755 without a shebang, and the dashboard head_sha one commit stale."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1060,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/142003/pytest.json",
+  "result": "1060 passed, 1 warning in 39.90s",
+  "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1060 passed, 0 failed. That is the base commit's 1054 plus the six new cgroup cases; the three that bite were run red first in-repo against the unpatched module (3 failed, 14 passed). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

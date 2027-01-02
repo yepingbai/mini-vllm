@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "083443",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "083443-lane8-refresh-clock-pin",
+ "record": "benchmarks/results/gates/083443/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/083443/lane*/proposal.json，时点取自各 proposal.json 的 mtime，8 条都早于裁决 2026-12-12T08:48:03+0800，且都早于 B1 08:52:49。approved 恰好 1 条（lane8：冻结看板的钟）。worker 自报数字一律标注为自报；TL 亲验的结论写在 §7.341.C/F/G。",
+ "proposals": [
+  {
+   "id": "083443-lane1-preempt-queue-residency",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Scheduler.preempt() never removes the sequence from the queue it is still in, so a resident request ends up in both `running` and `waiting` and can be admitted twice and decoded twice in one engine step.",
+   "claim": "mini_vllm/engine/scheduler.py:166-171 is `def preempt(self, seq): self.num_preemptions += 1; seq.status = SequenceStatus.WAITING; seq.is_prefill = True; self.block_manager.deallocate(seq); self.waiting.appendleft(seq)` -- it mutates status/blocks and push-fronts onto `waiting` but never removes `seq` from `self.running` (or from `self.waiting`). The invariant it silently relies on is 'the caller has already popped the sequence out of its queue'. Both in-module call sites do satisfy that (scheduler.py:113 `self.preempt(self.running.pop())` and scheduler.py:115 `self.preempt(seq)` where `seq` was taken by `self.running.popleft()` at scheduler.py:110), and that is pinned by tests/test_scheduler_tail_preempt.py:84 `assert a not in scheduler.waiting`. But `preempt` is a *public* method (no underscore, it is what `Scheduler.stats()['preemptions']` counts) and the repo's own tests call it on a sequence that is still resident: tests/test_scheduler.py:300 `scheduler.preempt(seq)` right after `assert seq.status == SequenceStatus.RUNNING`, and tests/test_benchmarks.py:453 `engine.scheduler.preempt(seq)`. With a resident sequence the deques diverge from the single-owner invariant: after `preempt` the same Sequence object is in BOTH `running` and `waiting`; the next `schedule()` re-admits it and `self.running.extendleft(...)` (scheduler.py:101/138) leaves TWO entries for one request, so the following decode pass pops it twice and returns a batch `[seq, seq]`. That is not cosmetic: model_runner.prepare_decode (model_runner.py:536-544) emits one row per list element, so the same request is forwarded twice for one step, `plan[seq.seq_id][0]` is looked up twice for the KV-mirror plan, and Scheduler.postprocess (scheduler.py:190-200) runs `seq.append_token` twice, i.e. one engine step generates two tokens for one request. Panel decision on the carried queue item: take the **lenient contract** branch, not the API-change branch. Adding 'remove me from whatever queue I am in, then push-front' does NOT change a public promise -- the promise 'preempt() puts the sequence back into `waiting` with its KV released and its generated tokens kept' is untouched, and the pop-first callers in `_schedule` see byte-identical behaviour (the removal is a no-op `ValueError`). What changes is only that the *precondition* 'caller must have popped it' disappears, which is a strict relaxation of an undocumented requirement, and it also makes a doubled `preempt(seq)` idempotent w.r.t. residency instead of pushing the same object onto `waiting` twice.",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane1/proposal.json",
+   "filed_clock": "08:39:55"
+  },
+  {
+   "id": "083443-lane2-kv-coverage-guard-view-arity",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "The b=1 decode KV fast path (attention.py:_cache_view) never checks that the block table covers context_lens, so a short table is read as blocks the request does not own",
+   "claim": "attention.py:196-216 `_cache_view` is the zero-copy read used by every batch-1 decode step (called at attention.py:300). It validates only that the first `num_blocks` ids are an ascending run, never that the table holds that many ids: `num_blocks = (length + block_size - 1) // block_size` (:205), `ids = block_ids[:num_blocks]` (:206), then `offset = first * block_size` (:213) and `k = k_cache.view(-1, k_cache.size(-2), k_cache.size(-1))[offset : offset + length]` (:214) — a flat slice that runs past the end of the ids it just validated. With a table one block short of `context_lens`, the returned view spans a block that is not in the request's table (proved below: 4 of 12 tokens came from block 2 of a table [0,1]). The fallback `_gather_cached` (:184-193) has the mirror-image hole: `ids = [b for b in block_ids[:num_blocks] if b >= 0]` (:188) then `[:length]` (:191) silently yields FEWER than `length` rows. Neither raises; prefill does (shape mismatch), decode does not. The defect is the absent check, not a live wrong-output bug: I found no in-repo producer of the mismatch (single producer model_runner.py:539 `context_lens.append(len(seq))`, and block_manager `_needs_new_block`/`may_append` keep `len(seq.block_table) == seq.num_blocks`).",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane2/proposal.json",
+   "filed_clock": "08:39:28"
+  },
+  {
+   "id": "083443-lane3-divide-assert-under-O",
+   "lane": "lane3",
+   "status": "dropped",
+   "verdict": null,
+   "one_variable": "Re-verified: divide()'s shard-divisibility guard is a bare assert that python -O deletes, but the guard is unreachable on the shipped CPU path (tp_size is always 1), so this is a latent style hazard, not a live defect",
+   "claim": "mini_vllm/layers/linear.py:11-13 is `def divide(numerator, denominator): assert numerator % denominator == 0, ...; return numerator // denominator`. The carried item is factually correct: under `python -O` the assert is compiled away and `divide(1024, 3)` returns `341` with rc 0, and the same erasure silently builds a truncated QKV shard (`QKVParallelLinear` with tp=3 gives `weight.shape == (1365, 1024)` instead of raising `AssertionError: 4096 not divisible by 3`). But it is not a reachable defect on the shipped engine: `divide` is called only from layer `__init__` (:154, :197, :198, :221), and on CPU `get_tp_size()` can only be 1, because ModelRunner refuses world_size > 1 without CUDA at model_runner.py:81-83 BEFORE it publishes the parallel state at :88. With denominator 1 the condition `n % 1 == 0` is trivially true, so the erased guard changes nothing that any real run can observe; and nothing in the repo's tooling invokes -O. This is the same class as the attn-kv lane's rejected 'assert that never fires' item (proposal 182416), not the block_manager case (proposal 173425) where a public in-process call could actually reach the bad state.",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane3/proposal.json",
+   "filed_clock": "08:38:49"
+  },
+  {
+   "id": "083443-lane4-kvblocks-zero-is-minus-one-alias",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "num_kvcache_blocks=0 is an exact alias of -1, but config.py states two contradictory contracts for it (:86 vs :94-95) and neither matches the allocator",
+   "claim": "config.py assigns num_kvcache_blocks=0 two mutually exclusive meanings ten lines apart in the same function, and both are wrong. (a) config.py:86, comment above the max_model_len check: '``0`` means \"size the pool from available memory\", so it is exempt.' (b) config.py:93-100: 'if self.num_kvcache_blocks < -1:' with the comment '-1 means \"size from available memory\" and 0 means \"size the pool / exactly from max_model_len\"'. The allocator has ONE branch for both sentinels -- model_runner.py:233 'if config.num_kvcache_blocks <= 0:' -- so 0 and -1 cannot differ. Even the CPU auto-size formula is not 'exactly max_model_len': model_runner.py:249-252 computes 'worst_case = ((config.max_model_len + self.block_size - 1) // self.block_size) * config.max_num_seqs' then 'config.num_kvcache_blocks = min(worst_case, budget // block_bytes)', i.e. max_num_seqs x ceil(max_model_len/block_size), then capped by the memory budget. The repo's own test names both values as one thing: tests/test_engine_e2e.py:233-236 '# The auto-size sentinels are exempt: the floor is checked after sizing.' / 'for sentinel in (-1, 0):'. So the carried queue item 'num_kvcache_blocks=0 has no stated contract' is wrong in the opposite direction: the contract IS stated, twice, contradictorily, and incorrectly.",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane4/proposal.json",
+   "filed_clock": "08:38:33"
+  },
+  {
+   "id": "083443-lane5-vocab-tail-mask",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Sampler can draw ids in [151669,151936) that the tokenizer cannot name (exit-side vocabulary bound) - re-measured reachable at T>0, fix is in layers/sampler.py and needs a perf lane",
+   "claim": "mini_vllm/layers/sampler.py:203-204 `if seeds is None:\\n            samples = torch.multinomial(probs, num_samples=1).squeeze(1)` and the greedy branch at :146 `return logits.argmax(dim=-1)` both draw over the FULL logits width handed over by mini_vllm/engine/model_runner.py:751-752 `logits = self.run_model(input_ids, positions, is_prefill)` / `token_ids = self.sampler(`. That width is mini_vllm/models/qwen3.py:168 `self.lm_head = ParallelLMHead(config.vocab_size, config.hidden_size)` = 151936 (config.json vocab_size=151936), while the tokenizer names only 151669 ids (len(tokenizer)==151669; convert_ids_to_tokens(151700) is None; decode([151700])==''). mini_vllm/config.py:163-188 token_id_upper_bound() exists for exactly this gap and is enforced only on the ENTRANCE (llm_engine.py:99, api_server.py:87), so nothing narrows the exit: a drawn id in [151669,151936) is appended, fed back, and counted in usage.completion_tokens, but contributes no text - the completion silently loses that position. The premise asserted in api_server.py:105-106 ('compared against sampled ids, and the sampler draws only inside [0, vocab_size)') is false: running the repo's own Sampler on a real Qwen3-0.6B logits row, 12 of 23040 draws landed in the hole (ids 151674/151710/151841/151907/151909 ...).",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane5/proposal.json",
+   "filed_clock": "08:45:57"
+  },
+  {
+   "id": "083443-lane6-consistency-threshold-unenforced",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "decide() judges the per-round median against a hardcoded 1.0 while the artifact records (and A71 cross-checks) CONSISTENCY_THRESHOLD: the recorded consistency bar is not the enforced one",
+   "claim": "scripts/run_gate.py:446 enforces the consistency rule against an inline literal -- `        elif median(values) <= 1.0:` -- while the same rule's threshold is declared at :45 `CONSISTENCY_THRESHOLD = 1.0`, copied into every artifact at :637 `                \"threshold\": CONSISTENCY_THRESHOLD,`, and cross-checked by A71 (scripts/check_evidence.py:7218 `((\"consistency\", \"threshold\"), r'CONSISTENCY_THRESHOLD\\s*=\\s*([0-9.]+)', 'float'),`). So the number the archive records as the bar, and which A71 certifies is 'the acceptance function scripts/run_gate.py ... states', is never read by the function that applies it: editing :45 is a silent no-op and every new comparison.json would claim a consistency threshold the gate did not enforce. The sibling case is already done the right way at :409 `    floors = CASE_FLOORS` (the recorded floor table IS consulted, and tests/test_gate_provenance.py:96-100 pins that). This is not a gate-semantics change: 1.0 == CONSISTENCY_THRESHOLD today, so the verdict is byte-identical.",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane6/proposal.json",
+   "filed_clock": "08:40:12"
+  },
+  {
+   "id": "083443-lane7-prelease-legacy-approval-reader-parity",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "prelease_publish.py:492 is the only one of the three approval-binding readers that rejects the documented legacy `<run_id>-<cited>` form; the carried queue's polarity is inverted (151003 passes A17 and the writer, fails only the publisher). Adopt the A17/writer rule and flip the pinned test -- one variable: prelease_accepts_legacy_prefix = true",
+   "claim": "There are exactly three readers of the prelease approval binding, and they do not agree. (1) STRICT -- scripts/prelease_publish.py:491-497:\n    cited = str(row.get(\"proposal_id\") or \"\")\n    if cited == approved:\n        return None\n    return (\n        f\"ledger row {run_id} cites proposal {cited or '(blank)'} but \"\n        f\"gates/{run_id}/proposals_decision.json approved {approved}\"\n    )\n(2) LENIENT -- scripts/record_ledger.py:334-336:\n    cited = str(proposal_id or \"\")\n    if cited == approved or approved == f\"{run_id}-{cited}\":\n        return None\n(3) LENIENT -- scripts/check_evidence.py:2115-2118 (A17, ERROR level):\n    cited = str(row.get(\"proposal_id\") or \"\")\n    if cited == approved or approved == f\"{cyc}-{cited}\":\n        approval_counts[2] += 1\n        continue\n\nSo the carried queue item is real but its polarity is INVERTED: the one legacy-only row (151003: row cites `profile-attribution`, decision file approved `151003-profile-attribution`) PASSES two readers (A17 and record_ledger, both accept the documented legacy prefix) and is REJECTED by one (prelease_publish). The queue's \"passes one reader while the other two would reject it\" is the wrong way round, and `tests/test_prelease_proposal_binding.py:79-82` does not pin leniency -- it pins the STRICT verdict:\n    79    monkeypatch.setattr(pp, \"GATES\", root / \"benchmarks\" / \"results\" / \"gates\")\n    80    monkeypatch.setattr(pp, \"LEDGER\", root / \"benchmarks\" / \"ledger\")\n    81    messages = pp.archive_proposal_mismatches()\n    82    assert len(messages) == 1\n    83    assert \"151003\" in messages[0]\n    84    assert \"profile-attribution\" in messages[0] and \"151003-profile-attribution\" in messages[0]\nThe leniency is pinned elsewhere, in two other files: tests/test_record_ledger_proposal_binding.py:63-66 (`test_the_legacy_run_id_prefixed_approval_is_accepted`) and tests/test_check_evidence_approval.py:77-83 (`test_the_legacy_prefix_convention_is_accepted`) plus :124-135 (`test_the_reported_151003_mismatch_is_the_legacy_convention`). Two green test files therefore certify opposite verdicts for the same input shape. The observable cost is not only the permanent warning line (scripts/prelease_publish.py:1295-1303 prints `! proposal binding: 1 archived row(s) cite an approval their decision file never recorded` on EVERY run, --check included, for a row that A17's own docstring calls bound), it is that the writer accepts a shape the publisher refuses: a row recorded with a legacy-spelled --proposal-id is accepted by record_ledger, refused by prelease_publish, and -- the ledger being append-only -- cannot be repaired (only a fresh -r2 row). DECISION the next round must take, as one variable: `prelease_accepts_legacy_prefix` = true (align the publisher to A17 + writer, flip the pinned test) or false (keep strict equality, keep the pinned test, and document the three-way divergence as permanent). I would ship TRUE: leniency is the normative behaviour (A17 is the ERROR-level, whole-archive reader, its docstring at :2065-2069 says the legacy era names an approval `<run_id>-<proposal>` and that this is `one prefix convention ... rather than ... a defect of the row`), the writer already implements it, and I measured that the widening covers EXACTLY ONE archived row, not a policy-sized set.",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane7/proposal.json",
+   "filed_clock": "08:39:55"
+  },
+  {
+   "id": "083443-lane8-refresh-clock-pin",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "Pin a frozen bundle's dashboard.html \"生成于\" badge to its manifest snapshot_at so --refresh-dashboards stops re-dating immutable release evidence",
+   "claim": "scripts/version_snapshot.py:462-471 renders every frozen bundle board through build_model() without passing a generation time, and benchmarks/make_dashboard.py:874 fills that field with the current wall clock: `\"generated_at\": time.strftime(\"%Y-%m-%dT%H:%M:%S%z\"),`. The refresh loop at scripts/version_snapshot.py:675-682 then rewrites the board in place, `html = _version_dashboard(cycles, match, manifest)` / `(versions_dir / manifest[\"_dir\"] / \"dashboard.html\").write_text(html)` (:681), so every run of the documented `--refresh-dashboards` flag (CLI help at :721: 'rewrite dashboard.html inside existing bundles (template fixes only)') re-stamps all 11 immutable, already-pushed benchmarks/results/versions/vNNN/dashboard.html files with TODAY's clock. Measured now: 11/11 frozen boards differ from what a refresh would write, every one of them only-or-partly because of that badge (refresh badge would be 2026-12-12T08:39:1x for all 11; on-disk badges are each bundle's own 2026-11-30/12-02/12-03 stamp). The same bundle's README.md footer already stamps the freeze time (:456: `_由 scripts/version_snapshot.py 生成于 {manifest.get('snapshot_at', '')}，内容不可回改。_`), so after a refresh two files inside one immutable bundle state two different generation times and the board contradicts the bundle's own 'content cannot be rewritten' promise. No test and no checker covers this: `grep -rn refresh_dashboards tests/*.py` is empty, and scripts/check_evidence.py has zero occurrences of generated_at/生成于 (A98 check_bundle_dashboard only reads <title>, run_id, perf_index and case candidates).",
+   "filed_at": "/data/home/lucasbai/dsh_output/083443/lane8/proposal.json",
+   "filed_clock": "08:40:57"
+  }
+ ]
+}

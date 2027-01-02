@@ -1,0 +1,56 @@
+{
+ "approved": {
+  "id": "200457-p5",
+  "landed": {
+   "commit": "210f85f5dd6dd53dfd5be80d0ca4ce8067b7deb7",
+   "files": [
+    "benchmarks/ledger/200457.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/200457/no_gate.json",
+    "benchmarks/results/gates/200457/proposals.json",
+    "benchmarks/results/gates/200457/proposals_decision.json",
+    "benchmarks/results/gates/200457/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_balanced_cells.py"
+   ]
+  },
+  "title": "原始读数里每个用例侧读一样多次：70 份 420 格 0 破"
+ },
+ "approved_proposal": "200457-p5",
+ "base_sha": "067321d9de6b308a300d939b761f08776f19b526",
+ "branch": "bench-dev-improved-200457-agent1",
+ "cycle": "200457",
+ "decided_at": "2026-12-26T20:08:20+08:00",
+ "filed": [
+  "200457-p1",
+  "200457-p2",
+  "200457-p3",
+  "200457-p4",
+  "200457-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "200457-p1",
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词"
+  },
+  {
+   "id": "200457-p2",
+   "reason": "916 行里 833 行不同，reason 是折叠过的类别"
+  },
+  {
+   "id": "200457-p3",
+   "reason": "65 份里 34 份写到别处，档案是 publish 搬进来的"
+  },
+  {
+   "id": "200457-p4",
+   "reason": "444 侧里 444 侧都不等于均值，存档发的是中位数"
+  }
+ ],
+ "run_id": "200457",
+ "tl_approval": "APPROVED:200457-p5",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,19 @@
+{
+ "run_id": "162030",
+ "round": "is the record every artifact reader anchors on checked against itself",
+ "proposals": [
+  {
+   "id": "decisionreceipt",
+   "kind": "construction",
+   "title": "bind a decision file's own tl_approval receipt to its own approved block",
+   "claim": "966 proposals_decision.json files exist; 79 carry their own tl_approval receipt and no arm compared the two halves of the same file (the artifact readers read the artifact, the ledger readers read the row). 62 receipts name the id their approved block names, 16 are signoff verdicts (bare NONE / NONE (TL selected ...)) that belong to the artifact readers, and 1 -- 080544, APPROVED:c7docs with approved null -- is an approval recorded with no approved block. Bind 62, red 0 with that one grandfathered by run id.",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_approval_binding.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  }
+ ],
+ "note": "160105 read the signoff on the artifact; this round closes the other end of the same chain: the decision file itself. Its receipt and its approved block are two halves of one answer and nothing had ever compared them."
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "130008-p1",
+  "title": "第 661 条臂：门禁比较产物每侧的 ttft p50 必须等于它自己那批样本的中位数（130008，只读）"
+ },
+ "approved_proposal": "130008-p1",
+ "base_sha": "2d1a93c103801ddf1fadf4a5212b72771e1cf39b",
+ "branch": "bench-dev-improved-130008-agent1",
+ "cycle": "130008",
+ "decided_at": "2026-12-31T13:17:51+08:00",
+ "filed": [
+  "130008-p1"
+ ],
+ "landed": {
+  "commit": "f0cef285c",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_ttft_p50.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

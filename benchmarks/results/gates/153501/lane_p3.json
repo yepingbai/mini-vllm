@@ -1,0 +1,233 @@
+{
+ "id": "153501-l3",
+ "lane": "guard-and-validation-cost",
+ "kind": "no_admissible",
+ "hypothesis": "The defensive guards and input-validation/rebuild work accumulated after the anchor tree on the decode path cost more than 4.6 ms per step at b1 or b8 and can be deleted while keeping the emitted tokens bit-identical.",
+ "single_variable": "Per removal separately: the named function/branch is replaced by an identity/no-op (or an equivalent constant-tensor cache) in the child process via monkeypatch, nothing on disk; control and stripped arms run interleaved in the same process at b1 and b8, L=128 prompts, 200-token greedy equality.",
+ "files": [
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/sequence.py",
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/layers/attention.py"
+ ],
+ "expected_effect": {
+  "verdict": "hypothesis refuted",
+  "sum_pure_deletions_ms": {
+   "b1": 0.1203,
+   "b8": 0.311
+  },
+  "plus_prepare_decode_rewrite_ms": {
+   "b1": 0.2096,
+   "b8": 0.3998
+  },
+  "max_single_item": "sampler nan_to_num 0.0731 ms b1 / 0.2311 ms b8",
+  "delete_all_index_estimate": {
+   "b1": 1.00341,
+   "b8": 1.00398
+  },
+  "guard_statement_cost_us": 0.036,
+  "check_block_size_agrees_us_per_step": [
+   0.18,
+   0.2
+  ]
+ },
+ "risk": "Removals 1-6 and 9 are safe at the frozen config but not in general: check_block_size_agrees/bans/seeds/hash_blocks/block_tables become live again for min_tokens>0, seeded or mixed-temperature requests, prefix caching on, or when the mirror plan bails out and the paged gather path is used. nan_to_num is purely defensive against non-finite logits and should be kept or made debug-only; plan_kv_mirror_shadow_copies buys exception-atomicity worth 0.5 us/step only if that invariant is not otherwise enforced.",
+ "test_plan": "Per removal: 200-token greedy equality against a control reference at b1 and b8 (1600 tokens), same process, control recomputed each time; a negative control patches ModelRunner.run to add +1 to token 0 and must fail (it does). Landing gate: b1/b8 gate comparison must reproduce 16.2315 / 79.2357 tok/s within noise and 200-token outputs must be token-identical; only then read the index.",
+ "measurements": {
+  "method": "one process, real LLMEngine step() path, CPU fp32, torch 2.15.0+cpu, 8 threads / interop 1, Qwen3-0.6B, L=128 prompts, prefix caching off, enforce_eager, max_num_seqs 16, kvcache_block_size 32. Per removal: 200-token greedy equality then interleaved control/stripped arms, 2 rounds x 9 decode steps, min per arm; separately one instrumented pass that self-times each site with the prefill step excluded.",
+  "prices_are": "self-timed site cost per decode step, scaled by gate_step_ms / observed_step_ms of the pass it came from (b1 0.97-1.05, b8 0.98-1.01); upper bounds on a shared box",
+  "noise_floor": {
+   "interleaved_delta_resolution_ms": 4.6,
+   "note": "control-identical rows show deltas between -9.28 and +2.65 ms at b1 and -4.56 and +2.25 ms at b8, so a 0.2 ms effect is invisible in the interleaved arms; the ms columns are self-timed prices"
+  },
+  "environment": {
+   "loadavg_start": [
+    17.69,
+    38.61,
+    49.38
+   ],
+   "loadavg_end": [
+    10.57,
+    16.82,
+    34.09
+   ],
+   "threads": 8,
+   "prefix_cache": false,
+   "gate_step_ms": {
+    "b1": 61.607,
+    "b8": 100.965
+   },
+   "observed_step_ms": {
+    "b1": 63.51,
+    "b8": 100.42
+   }
+  },
+  "nan_census": {
+   "sampler_calls": {
+    "b1": 200,
+    "b8": 200
+   },
+   "nan": 0,
+   "posinf": 0,
+   "neginf": 0,
+   "max_logit": {
+    "b1": 35.85,
+    "b8": 40.67
+   }
+  },
+  "negative_control": {
+   "what": "token 0 of every step +1",
+   "verdict": "equality harness is not vacuous",
+   "b1_tokens": 200
+  },
+  "per_removal": [
+   {
+    "name": "check_block_size_agrees",
+    "ms_b1": 0.0002,
+    "ms_b8": 0.0002,
+    "bit_exact": {
+     "b1": true,
+     "b8": true
+    }
+   },
+   {
+    "name": "prepare_bans",
+    "ms_b1": 0.0029,
+    "ms_b8": 0.0043,
+    "bit_exact": {
+     "b1": true,
+     "b8": true
+    }
+   },
+   {
+    "name": "prepare_seeds",
+    "ms_b1": 0.0007,
+    "ms_b8": 0.0016,
+    "bit_exact": {
+     "b1": true,
+     "b8": true
+    }
+   },
+   {
+    "name": "prepare_sample",
+    "ms_b1": 0.0432,
+    "ms_b8": 0.041,
+    "bit_exact": {
+     "b1": true,
+     "b8": true
+    }
+   },
+   {
+    "name": "hash_blocks",
+    "ms_b1": 0.0002,
+    "ms_b8": 0.001,
+    "bit_exact": {
+     "b1": true,
+     "b8": true
+    }
+   },
+   {
+    "name": "nan_to_num",
+    "ms_b1": 0.0731,
+    "ms_b8": 0.2311,
+    "bit_exact": {
+     "b1": true,
+     "b8": true
+    },
+    "standalone_floor_us": {
+     "b1": 17.3,
+     "b8": 55.3
+    },
+    "note": "identity on these trajectories (0 NaN, 0 +-inf in 400 calls, max logit 40.7) but it is the only NaN tripwire"
+   },
+   {
+    "name": "prepare_block_tables_mirror_dead",
+    "ms_b8": 0.022,
+    "bit_exact": {
+     "b8": true
+    }
+   },
+   {
+    "name": "release_finished_mirror_rows",
+    "ms_b8": 0.0093,
+    "bit_exact": {
+     "b8": true
+    }
+   },
+   {
+    "name": "plan_kv_mirror_shadow_copies",
+    "ms_b8": 0.0005,
+    "bit_exact": {
+     "b8": true
+    }
+   },
+   {
+    "name": "prepare_decode_to_device_rebuild",
+    "kind": "rewrite_not_deletion",
+    "ms_b1": 0.0893,
+    "ms_b8": 0.0888
+   }
+  ],
+  "totals": {
+   "pure_deletions_ms": {
+    "b1": 0.1203,
+    "b8": 0.311
+   },
+   "plus_rewrite_ms": {
+    "b1": 0.2096,
+    "b8": 0.3998
+   },
+   "delete_all_index": {
+    "b1": 1.00341,
+    "b8": 1.00398
+   },
+   "pure_deletion_index": {
+    "b1": 1.00196,
+    "b8": 1.00309
+   },
+   "share_of_prior_host_work_budget": {
+    "b1": 0.374,
+    "b8": 0.625
+   }
+  },
+  "sites_not_removable_us_per_step": {
+   "plan_kv_mirror": {
+    "b1": 10.66,
+    "b8": 28.6
+   },
+   "postprocess": {
+    "b1": 24.4,
+    "b8": 61.3
+   },
+   "_schedule": {
+    "b1": 26.48,
+    "b8": 28.95
+   },
+   "_requeue_unaccounted": {
+    "b1": 3.81,
+    "b8": 3.69
+   }
+  },
+  "cross_check_prior_total_non_kernel_host_work_ms": {
+   "b1": 0.56,
+   "b8": 0.64
+  }
+ },
+ "bound": "Hard bound: 0.311 ms/step (b8) of pure bit-exact deletion, 0.400 ms/step if the prepare_decode tensor rebuild is rewritten. Normalised to the frozen gate step that is index 1.0040 at b8 and 1.0034 at b1, and it is an upper bound because every price was taken on a live decode step of a box also running other lanes. The threshold this lane had to clear was 4.6 ms in one case; nothing on the guard/validation path comes within 20x of it. What remains is not cheap-but-deletable validation, it is the input-prep rebuild itself: 4-5 fresh torch.tensor(list) allocations per decode step (85-91 us) plus 4 constant sampling tensors rebuilt every step (41 us).",
+ "verdict": "no_admissible",
+ "note": "Measured n=1 process, 9 real removals plus 1 negative control, 200-token equality at b1 and b8, then a 6-step instrumented attribution pass per case with the prefill step excluded (the earlier prefill-polluted numbers, e.g. 3.0 ms for nan_to_num, were an artifact of counting the 1024x151936 prefill logits and are withdrawn). The nan_to_num item should stay: it is bit-exact to delete here only because these trajectories never overflow, and it converts a silent garbage token into a NaN-index token.",
+ "evidence": [
+  "benchmarks/results/gates/172002/comparison.json (gate step 100.965 ms b8, 61.607 ms b1 - the normaliser)",
+  "benchmarks/results/gates/132408/lane_p1.json (scheduler+postprocess 51.3 us b8 / 31.3 us b1, NO-PROPOSAL, names prepare_block_tables dead work; this lane prices that item at 21.9 us b8 and bit-exact over 1600 tokens)",
+  "benchmarks/results/gates/012114/lane-d/result.json (archived profiler prices overstate per-step cost ~10x; nan_to_num's 2.128 ms archive price is 9x the 0.230 ms here)",
+  "/tmp/r153501/l3/results.json (9/9 removals bit-exact over b1 200 + b8 1600 tokens, negative control fails as required)",
+  "/tmp/r153501/l3/nan_census.py (400 sampler calls, 0 NaN, 0 +-inf, max logit 35.85 / 40.67)"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}

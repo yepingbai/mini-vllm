@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "The pytest stubs record the suite's growth in a free-text field while the structured field stays empty for most cycles.",
+  "id": "pytest-stub-growth-census",
+  "measured": "883 pytest.json files: suite_size is None 706, 4490 119, 4489 58, yet raw holds 416 distinct strings and 350 distinct passed counts spanning 992, 993, 1291 to 1295, 3789, 4363, 4419, 4489 and 4490; 177 files carry both and all agree; 9 stubs preserve real failure lines such as 20 failed 1275 passed.",
+  "variable": "pytest-stub-growth-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether suite_size and raw ever disagree.",
+  "id": "pytest-stub-growth-census-w2",
+  "measured": "They do not: the 177 files where both are present match exactly, so the gap is coverage, not accuracy.",
+  "variable": "pytest-stub-growth-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether the suite ever failed in recorded cycles.",
+  "id": "pytest-stub-growth-census-w3",
+  "measured": "Yes: nine stubs hold failure lines, each with a pass count in the 1275 to 1293 range.",
+  "variable": "pytest-stub-growth-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether empty raw means the suite did not run.",
+  "id": "pytest-stub-growth-census-w4",
+  "measured": "Indistinguishable: 242 stubs carry an empty raw and two say explicitly that no pytest ran this cycle.",
+  "variable": "pytest-stub-growth-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "Whether 4490 is the only suite size in use.",
+  "id": "pytest-stub-growth-census-w5",
+  "measured": "No: the same tree also records 4489 in 58 stubs, so the headline number is the latest, not the constant.",
+  "variable": "pytest-stub-growth-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether the growth is monotone.",
+  "id": "pytest-stub-growth-census-w6",
+  "measured": "Not verified: I ordered the counts by frequency, not by created_at, so a shrink would not have been visible.",
+  "variable": "pytest-stub-growth-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether today's suite still reports 4490.",
+  "id": "pytest-stub-growth-census-w7",
+  "measured": "Not checked this cycle: a full pytest run was outside the time box.",
+  "variable": "pytest-stub-growth-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "pytest-stub-growth-census-w8",
+  "measured": "Every perf lane is closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "pytest-stub-growth-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

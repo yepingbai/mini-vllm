@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "aa-gate-noise-floor-versus-1-03",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a34aec27",
+ "baseline": null,
+ "branch": "bench-dev-improved-001008-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/001008.json",
+  "benchmarks/results/gates/001008/no_gate.json",
+  "benchmarks/results/gates/001008/pytest.json",
+  "benchmarks/results/gates/001008/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "001008",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "aa-gate-noise-floor-versus-1-03",
+  "filed": [
+   "aa-gate-noise-floor-versus-1-03",
+   "aa-gate-noise-floor-versus-1-03-w2",
+   "aa-gate-noise-floor-versus-1-03-w3",
+   "aa-gate-noise-floor-versus-1-03-w4",
+   "aa-gate-noise-floor-versus-1-03-w5",
+   "aa-gate-noise-floor-versus-1-03-w6",
+   "aa-gate-noise-floor-versus-1-03-w7",
+   "aa-gate-noise-floor-versus-1-03-w8"
+  ],
+  "record": "benchmarks/results/gates/001008/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: 29 ledger rows measured A/A, meaning baseline.sha equals candidate.sha, and none of them was accepted - 27 rejected and 2 inconclusive across 29 distinct shas - yet 15 of those rows still record a perf_index whose range 0.9862 to 1.0316 and median 1.0017 bracket the 1.03 acceptance bar from both sides, with 111224 recording 1.0316 on identical code and still being rejected. The consequence is that the gate's 3 percent margin is smaller than the measured same-code noise amplitude of 3.16 percent, so a perf_index near the bar cannot by itself distinguish a speedup from drift. The baseline/candidate blocks are perfectly paired at 102 rows each, the ref field is prerelease in only 100 of them (104009 records a full sha and 20261130-004831 records prerelease~1), and the candidate dirty flag is true in just 3 rows, all rejected. Counted over all ledger rows with no sampling.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/001008/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only a34aec27..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:aa-gate-noise-floor-versus-1-03",
+ "tl_approved": true,
+ "tl_proposal_id": "aa-gate-noise-floor-versus-1-03",
+ "tl_signoff": "SIGNED:aa-gate-noise-floor-versus-1-03"
+}

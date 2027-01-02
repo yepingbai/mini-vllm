@@ -1,0 +1,38 @@
+{
+ "run_id": "204040",
+ "cycle": "204040",
+ "branch": "bench-dev-improved-204040-agent1",
+ "base_sha": "4de5be835b3644a138f84508407435c962c6d0fb",
+ "filed": [
+  "204040-p1",
+  "204040-p2",
+  "204040-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "204040-p1",
+  "title": "页面把口径推给 BENCHMARK.md，那份文档写的重复次数与缓存要求就得是这次跑记录下的参数",
+  "landed": {
+   "commit": "63709831",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_protocol.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "204040-p2",
+   "reason": "这条实测就有 1 处不符（S8 只跑了一次却不在文档的例外清单里），但它的读法就是已落地的「页面说重复几次、归档就得有几份」（191214 那条臂），只是换成读文档；同一读法不重复占名额，且它一旦落地就要连带改文档口径，超出只读轮范围"
+  },
+  {
+   "id": "204040-p3",
+   "reason": "3 个上界都能重算，但与既有「一个数必须能从它概括的输入重算」同一读法（MFU 列、利用率百分比各有臂）；留作后续候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:204040-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T20:43:03+08:00"
+}

@@ -1,0 +1,34 @@
+{
+ "approved": {
+  "id": "000755-p4",
+  "title": "332 份 proposals_decision.json 的 approved.title 得是它批准的那条提案的标题（000755，只读）"
+ },
+ "approved_proposal": "000755-p4",
+ "base_sha": "33615818f16c4c32282d355bac2084e10fed2ae0",
+ "branch": "bench-dev-improved-000755-agent1",
+ "cycle": "000755",
+ "decided_at": "2026-12-29T00:27:20+08:00",
+ "filed": [
+  "000755-p1",
+  "000755-p2",
+  "000755-p3",
+  "000755-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "000755-p1",
+   "reason": "327 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份（122855、085243、133528、102132）"
+  },
+  {
+   "id": "000755-p2",
+   "reason": "1350 份里 7 份的 test_suite.artifact 是裸文件名不带目录，按“指针得是仓库相对路径”判会判破 7 份：指针的形状按轮次变过"
+  },
+  {
+   "id": "000755-p3",
+   "reason": "1006 份 0 破，但重复：既有臂已经读过同一对 base_sha（决定 vs 邻座回执），不能再立一条"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

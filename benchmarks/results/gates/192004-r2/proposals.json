@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "一次 step 异常会钉死整个异步引擎，公开面里只有 shutdown 与只读同步入口还能用",
+  "id": "async-engine-fatal-blast-radius",
+  "measured": "AsyncLLMEngine 519 行 / 28 def / 9 公开入口 / 18 私有；_fatal 置位 2 处、守卫 3 处；tiny 模型注入一次 step 异常后：generate 与 abort 抛 RuntimeError、shutdown 正常且幂等、stats/fatal_error/is_fatal 与 3 个属性照常返回；归档 85 份产物只有定性叙述",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.145",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "fatal 之后应该允许重建引擎实例恢复服务",
+  "id": "async-engine-fatal-blast-radius-w2",
+  "measured": "本节只测到 fatal 不可复位，重建路径未实现也未测",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "abort 不该在 fatal 之后抛错",
+  "id": "async-engine-fatal-blast-radius-w3",
+  "measured": ":255 守卫使 abort 在 fatal 后无条件抛；改语义属引擎行为变更",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "把 85 份归档里的 fatal 叙述汇总成表能替代实测",
+  "id": "async-engine-fatal-blast-radius-w4",
+  "measured": "归档只有定性句，没有逐入口清单；实测才能给出这张表",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "fatal 后 _fail_pending 会通知在飞请求",
+  "id": "async-engine-fatal-blast-radius-w5",
+  "measured": "本节未构造出故障时仍有请求在跑的时序，无法断言",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "HTTP 层会把 fatal RuntimeError 映射成 503",
+  "id": "async-engine-fatal-blast-radius-w6",
+  "measured": "未测 api_server 错误封装；映射关系只读代码",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "工作线程在 fatal 置位时会立刻退出",
+  "id": "async-engine-fatal-blast-radius-w7",
+  "measured": "实测置位瞬间 is_alive 仍为真（finally 未跑完），结论未定",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "补齐 3 处守卫能降低 fatal 影响面",
+  "id": "async-engine-fatal-blast-radius-w8",
+  "measured": "守卫数量与影响面无因果；改代码不在本轮范围",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

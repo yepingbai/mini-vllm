@@ -1,0 +1,57 @@
+{
+ "run_id": "152953",
+ "agent": "agent1",
+ "base_sha": "5c13d108f32c61eccf208432ad1bc71c8788c4ae",
+ "proposals": [
+  {
+   "id": "gate-model-identity-152953",
+   "lane": "read-only-checker",
+   "claim": "a gate's accuracy block certifies the same weights it timed",
+   "measured": {
+    "gates_with_a_model_path_in_both_halves": 72,
+    "path_mismatches": 0,
+    "gates_with_a_sha256_in_both_halves": 72,
+    "sha256_mismatches": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_model_identity.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json model/model_sha256 against its own accuracy block"
+  },
+  {
+   "id": "gate-script-hash-152953",
+   "lane": "read-only-checker",
+   "claim": "a gate records the script that produced it at the hash now in the tree",
+   "measured": {
+    "gates_with_gate_script_sha256": 65,
+    "matching_current_run_gate_py": 3,
+    "current_sha256": "4ae64c8d9f83"
+   },
+   "outcome": "rejected",
+   "note": "only 3 of 65 recorded script hashes equal the current scripts/run_gate.py (first 12 hex 4ae64c8d9f83); the harness was edited after most runs, so pinning it would red on the archive"
+  },
+  {
+   "id": "gate-env-snapshot-152953",
+   "lane": "read-only-checker",
+   "claim": "a gate records the machine environment it ran in",
+   "measured": {
+    "gates_with_an_env_start_dict": 0,
+    "gates_with_an_env_end_dict": 0
+   },
+   "outcome": "rejected",
+   "note": "no archived gate records an env_start or env_end mapping at all, so there is nothing to judge"
+  },
+  {
+   "id": "gate-accuracy-threads-152953",
+   "lane": "read-only-checker",
+   "claim": "the accuracy block ran under the thread count the perf block configured",
+   "measured": {
+    "gates_recording_accuracy_threads": 0
+   },
+   "outcome": "rejected",
+   "note": "neither half records an accuracy thread count, so the two statements do not exist to compare"
+  }
+ ]
+}

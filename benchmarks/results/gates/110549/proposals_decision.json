@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "cycle": "110549",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:110549-y7",
+ "approved": {
+  "id": "110549-y7",
+  "approval": "APPROVED:110549-y7",
+  "why": "Three lanes filed a defect and this is the only one whose damage lands on another caller's data. `LLMEngine` has two entry points over one scheduler: the batch API `generate()` and the low-level `add_request()`/`step()` loop that `AsyncLLMEngine` (:340) and both benchmark harnesses drive. `generate()`'s step loop indexes a per-call detokenizer table by `seq.seq_id` for every output (:242) and its `except BaseException` rollback aborts every resident sequence, not the `admitted` list (:269). Measured at the base commit: with one `max_tokens=8` request admitted through `add_request`, `generate()` raised a bare `KeyError: 8` and the request came back `FINISHED`/`abort` after 1 completion token -- 7 tokens of budget and the answer gone. The fix is one predicate at the door (16 added lines, one file, no call-site edits, no step or batch change), it is red before green (`3 failed` -> `3 passed`), and the timed path is `add_request`/`step`, so no tok/s number can move. Skipping foreign outputs instead would leave two owners co-stepping one KV pool; refusing is the only shape that also makes the rollback's scope true.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/llm_engine.py",
+    "tests/test_generate_owns_only_its_own_batch.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "110549-y1",
+   "why": "NO-PROPOSAL: the scheduler's carried leads are measured shut. A model-free invariant fuzz over the real Scheduler/BlockManager ran 120 seeds x 80 steps (1785 adds, 2879 steps, 1070 preemptions, 596 aborts) with 0 failures; at 500 x 120 exactly one flag appeared, a capacity error reachable only by calling `preempt()` on a waiting sequence, which no library path does (both call sites are on `running`). A 5-prompt tiny-Qwen3 differential (ref / chunk8 / preempt / chunk_preempt / prefix_preempt) is byte-identical to each other and to HF greedy, and a public-API-only stress of 480 requests / 158 preemptions raised nothing and stranded nothing."
+  },
+  {
+   "id": "110549-y2",
+   "why": "NO-PROPOSAL: no wrong KV row is reachable. A provenance oracle compared every resident row of every block against a cache-free reference forward -- 38 configs, 748 steps, 16,212 (seq, block, layer) row-set comparisons, 0 stale rows, worst deviation 1.43e-06 against a 1e-2 bar; the negative control (one poisoned row) fired at 100.0, so the zero is a measurement. The mirror read path (the one the paged oracle cannot see) is bit-exact against the paged rows over 100 published plans / 262 rows, and five adversarial workloads including unaligned chunk sizes gave token-identical completions."
+  },
+  {
+   "id": "110549-y3",
+   "why": "filed, not this round: `model_runner.py:112-113` still sets the process default dtype/device above the `try` whose `finally` restores them, so a raise in the setter window leaks the ambient dtype (measured float32 -> bfloat16, and it outlives a later successful fp32 engine). Red-first is done and the patch is a 2-line move (0 added lines), but its only in-repo consumer of the leaked default is a CUDA-only `torch.zeros`, i.e. unreachable on this host -- it is next round's hygiene candidate, not the one destructive defect on the table."
+  },
+  {
+   "id": "110549-y4",
+   "why": "NO-PROPOSAL: 25,692 randomized engine-shaped scheduler steps (`schedule()` -> `postprocess()`) produced 0 violations across 9 invariant families (partition, refcount==holders, free<=total, cross-seq slot uniqueness, table coverage, queue uniqueness/status, prefix-chain integrity), 0 duplicate frees, 0 negative refcounts and 0 end-state leaks; the last invariant it filed (block-table extent) is not re-filed: only `_deallocate_block` clears a table and it zeroes `num_cached_tokens` on the same line, so no flow truncates without raising."
+  },
+  {
+   "id": "110549-y5",
+   "why": "NO-PROPOSAL: the stopping surface is clean. 576/576 fuzz cells agreed with an independent detokenizer oracle (after fixing the oracle's own truncation bug), stops placed mid-token and on token boundaries fire with `finish_reason=stop`, `max_tokens` is exact at 1/2/5, `min_tokens` is honoured at 0/1/4/8, `repetition_penalty` is position-invariant and per-row, and `n>1` candidates each carry their own detokenizer and params. The two flagged cells are the documented `min_tokens` floor with no retraction, not a leak."
+  },
+  {
+   "id": "110549-y6",
+   "why": "filed, not this round: A119 reads one of the three suite numbers on the README page; `README.md:284` says 509 modules / 5,253 cases against 515 and 5,301, and extending the same rule to `个 test_*.py` / `个用例` gives 0 -> 2 warnings on the uncorrected page (694 vs 692 total) and 0 after the page fix. Real and cheap, but this round already touches README for the collected count, and a checker extension is a second variable."
+  },
+  {
+   "id": "110549-y8",
+   "why": "filed, not this round: A317 subtracts `regenerated_artifacts_by_publish` without filtering it through `prelease_publish.is_projection`; 163 of 866 entries on 52 records are not projections (134 own gate dirs, 23 own ledger rows, 6 runbook), none of which the publisher can write. Filtering changes 0 verdicts and +0 warnings today, so it is preventive hardening of the reader, not a defect this round needs."
+  }
+ ],
+ "one_variable": "whether `LLMEngine.generate()` refuses to start unless the scheduler is idle (it owns the whole scheduler or says so at the door) -- or, like HEAD, silently co-steps every resident sequence, dies at its per-call detokenizer lookup with a bare `KeyError: <int>` and then aborts those requests in its failure rollback.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. Three lanes filed a real defect (y3 dtype leak, y6 A119 coverage, y7 generate() ownership) and one was approved, so the queue keeps two filed candidates for the next rounds."
+}

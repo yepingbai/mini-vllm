@@ -1,0 +1,16 @@
+{
+ "passed": 1084,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1081,
+ "summary": "1084 passed, 1 warning in 40.12s",
+ "raw": "1084 passed, 1 warning in 40.12s",
+ "command": "python3 -m pytest -q",
+ "new_tests": [
+  "tests/test_loader_refuses_nonfloat_dtype.py::test_int8_codes_are_refused",
+  "tests/test_loader_refuses_nonfloat_dtype.py::test_bool_mask_is_refused",
+  "tests/test_loader_refuses_nonfloat_dtype.py::test_float16_checkpoint_still_loads_as_a_cast"
+ ],
+ "note": "Full suite on the patched prerelease tree: 1084 passed, 0 failed, 0 errors -- the base commit's 1081 plus three new cases. Red-first: with the base mini_vllm/utils/loader.py swapped in the same file gives '2 failed / 1 passed' (int8 codes and a bool mask load silently); the landed tree gives 3 passed, the fp16 cast control staying green on both sides. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

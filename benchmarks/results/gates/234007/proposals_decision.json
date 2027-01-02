@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "234007",
+  "id": "rounds-field-is-per-round-evidence-not-a-count",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/234007/no_gate.json",
+ "base_sha": "cecf3c51",
+ "branch": "bench-dev-improved-234007-agent1",
+ "cycle": "234007",
+ "decision": "rejected",
+ "filed": [
+  "rounds-field-is-per-round-evidence-not-a-count",
+  "rounds-field-is-per-round-evidence-not-a-count-w2",
+  "rounds-field-is-per-round-evidence-not-a-count-w3",
+  "rounds-field-is-per-round-evidence-not-a-count-w4",
+  "rounds-field-is-per-round-evidence-not-a-count-w5",
+  "rounds-field-is-per-round-evidence-not-a-count-w6",
+  "rounds-field-is-per-round-evidence-not-a-count-w7",
+  "rounds-field-is-per-round-evidence-not-a-count-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/234007/proposals.json",
+ "run_id": "234007"
+}

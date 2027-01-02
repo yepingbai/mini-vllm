@@ -1,0 +1,20 @@
+{
+  "run_id": "205315",
+  "cycle": "205315",
+  "passed": 1291,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1284,
+  "summary": "1291 passed, 1 warning in 45.27s",
+  "tree": "05025bf",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_loader_refuses_fp8_dtype.py::test_fp8_codes_are_refused[dtype0]",
+    "tests/test_loader_refuses_fp8_dtype.py::test_fp8_codes_are_refused[dtype1]",
+    "tests/test_loader_refuses_fp8_dtype.py::test_fp8_codes_are_refused[dtype2]",
+    "tests/test_loader_refuses_fp8_dtype.py::test_the_refusal_names_the_dtype_and_the_missing_scale",
+    "tests/test_loader_refuses_fp8_dtype.py::test_the_raw_codes_would_have_been_64x_too_large",
+    "tests/test_loader_refuses_fp8_dtype.py::test_float16_checkpoint_still_loads_as_a_cast",
+    "tests/test_loader_refuses_fp8_dtype.py::test_bfloat16_checkpoint_still_loads_as_a_cast"
+  ]
+}

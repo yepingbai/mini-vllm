@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "cycle": "065430",
+ "run_id": "065430",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-065430-agent1",
+ "base_sha": "34098d0fb377cf712a9cb8c75193ada774b70b33",
+ "lane_count": 8,
+ "filed": [
+  "065430-y1",
+  "065430-y2",
+  "065430-y3",
+  "065430-y4",
+  "065430-y5",
+  "065430-y6",
+  "065430-y7",
+  "065430-y8"
+ ],
+ "approval": "APPROVED:065430-y6",
+ "approved": {
+  "id": "065430-y6",
+  "approval": "APPROVED:065430-y6",
+  "why": "同一条臂上的两半句：`A113` 只读 `ledger/<id>`/`row <id>` 形式的引用，于是 794 个六位行号里有 289 个从未被打开——其中 271 条写的是「measured 78.76 tok/s at cycle 025001」，而 `ledger/025001.json` 是 `metrics`/`candidate`/`baseline` 全 null 的拒绝轮；存在性被查了，而「这个行号就是数字的来源」这句更强的话从来没被查。修法不是新增祖父，而是按引用形式拆谓词：存在性覆盖 `cycle <id>`（时间线引用也必须可打开），「引用行必须持有它解释的那个单元」只覆盖 `ledger/<id>`/`row <id>`，并把`benchmarks/ledger/<id>.json` 这种整路径排除在单元断言之外。放宽后 794/794 全部可解析、434 条来源引用、434 条全部持有单元、0 条新发现，归档总数与 566 条 WARN 逐条不变，`frozen_at` 保持 null、基线一条不加。",
+  "landed": {
+   "commit": "ffdb12efdf27e328ee8d396bad51310c622dabcd",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_basis_citations.py"
+   ]
+  },
+  "numeric_delta": "0 个新 finding、0 条基线条目：整档扫描（1297 个 gate 目录）改前 `basis-citations: 505 row id(s), 505 resolving, 0 missing` → 改后 `794 row id(s), 794 resolving, 0 missing; 434 named as the row the number came out of, 434 of those holding a unit, 0 holding none`，两遍都是 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 566; RESULT: PASS`（写作前的最后一遍——已含本轮产物与 runbook 小节——是 `ERRORS: 0; WARNINGS: 567; RESULT: PASS`；多出的那一条是 `A221-trend-figure`，由 `prelease_publish.py` 重渲染 `perf_trend.svg` 后 A221 重读横轴插值引起，advisory，不改变任何 `ERRORS`）。只有两行被动到：这一行计数，以及`call-signature: 12436` → `12448`（测试文件新增 12 处调用）与 A119 的收数（5261 → 5265，本文件新增 4 例）。没有任何 float、dtype、采样或引擎路径被改动。"
+ },
+ "rejected": [
+  {
+   "id": "065430-y1",
+   "why": "1.00047 composite for the whole host tail (runbook 45344-45345); prepare_decode-only 1.00034; block-table packing only 1.00012; harness term 1.000014. Needed: 1.092727. Short by 120.9x (8.46 ms / 0.0700 ms), so even an infinite-speed scheduler cannot pass a single case."
+  },
+  {
+   "id": "065430-y2",
+   "why": "1.0000 as written (mask bytes 0). Counterfactual ceilings, if the mask were built at full n^2 every layer: bool 0.050 ms/layer x28 = 1.40 ms -> 1.0016; float additive 0.131 ms/layer x28 = 3.67 ms -> 1.0042; triu(ones)+bool 0.673 ms/layer x28 = 18.85 ms -> 1.0215. Even the pathological triu arm is 3.9x short of the 1.0927 single-case bar (876.6 -> 802.2 ms)."
+  },
+  {
+   "id": "065430-y3",
+   "why": "1.0000 for the double-touch question (0 ms recoverable). For reference, the head's single stream is 17.196 ms of a 99.69 ms b8 step; even making the head free only gives 99.69/82.49 = 1.208, and the reachable part of that is already priced at CLOSED_DOORS #5 (index 1.0085-1.0147) and #5-b (contiguous operand, not bit-exact)."
+  },
+  {
+   "id": "065430-y4",
+   "why": "index 1.0000000 (0 ms of a 99.69 ms b8 step). Upper bound on the whole family of step-index growth in this window: +0.5 us = 5e-6 of a step, i.e. ~6 orders of magnitude below the 8.46 ms gap."
+  },
+  {
+   "id": "065430-y5",
+   "why": "1.00000 (0 ms, 0 index). Not a speedup candidate: the sampling/accuracy path was closed last cycle at 246.5 us/step = 0.247% of a step; this lane prices the measurement instrument at 0 and does not reopen it. Any reopening would need a token-flip measurement, not a timing one."
+  },
+  {
+   "id": "065430-y7",
+   "why": "Test-only ceiling: 0 production bytes, 0 us on any of the three timing cases, 0 gate movement. The only movable quantity is detection: for a 'bail wipes all five fields' regression this file goes from 4/8 to 6/10 detectors, and the two `_assert_pristine` cases stop being pass-through. Anything beyond that needs model_runner.py, outside this lane."
+  },
+  {
+   "id": "065430-y8",
+   "why": "无性能上限可言（docs-only，perf_index=null）：收益是 0 毫秒，耐久性上限是这六句从此不能被『下一轮追加』证伪——只要新散文不再写『今天』，跨 100+ 轮的过期概率为 0（数字与命令都没变，只变了它们的时间归属）。"
+  }
+ ],
+ "one_variable": "「一条 B8 引用属于哪种形式」这一个判定：`cycle <id>`（时间线）只承担存在性，`ledger/<id>` 与 `row <id>`（来源）还承担「所引行必须持有它解释的那个单元」。不改冻结值、不改基线文件、不改任何一个数字、不新增基线条目、不改任何一条既有检查的语义。",
+ "note": "TL 裁决写在 proposals.json 的 `record` 里；施工只碰被批准的两处。"
+}

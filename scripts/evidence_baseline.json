@@ -1,0 +1,5 @@
+{
+  "_doc": "Grandfather list for scripts/check_evidence.py. Entries are '<cycle>:<check>' pairs for hard findings that predate the validator and are deliberately left uncorrected; a cycle newer than frozen_at may never be added, it must fix the evidence instead. Empty on purpose: the two findings this validator first raised (192001's test count and its perf_index range) were corrected in the same cycle that landed it, so nothing needed grandfathering. Warnings are never listed.",
+  "frozen_at": null,
+  "known": []
+}

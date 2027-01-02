@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "cycle": "091920",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:091920-y1",
+  "approved": {
+    "id": "091920-y1",
+    "approval": "APPROVED:091920-y1",
+    "why": "One variable, no timed path, and it is the writer's half of the rule the last round wrote: the omission becomes unrecordable while it is still fixable, and its verification is mechanical (four cases; all 71 existing recorder / gate-registry cases still green). The other seven are filed with measurements: y2/y3 price the A183 laundering channel and its page-scoping exit (119 unbacked decimals, 116 frozen history), y4 records that a cycle-branch sha stays unreachable from prerelease, y5 prices the A119 ratchet (three rounds bitten now), y6/y7 are the two large immutable historical classes (A57 123, A56 69) that must not be silenced, and y8 stays blocked on the counter-example convention.",
+    "landed": {
+      "commit": "f60d6504885a71577bbc64f6ec782fddc5f3ca57",
+      "files": [
+        "scripts/record_ledger.py",
+        "tests/test_record_ledger_changed_files.py",
+        "README.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "091920-y2",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "091920-y3",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "091920-y4",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "091920-y5",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "091920-y6",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "091920-y7",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "091920-y8",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    }
+  ],
+  "one_variable": "What `record_ledger.py` refuses: a comparison whose `changed_files` names only the code the round edited and omits the paths every round is guaranteed to ship -- its own `gates/<run_id>/` artifacts, its own `benchmarks/ledger/<run_id>.json` and `docs/CYCLE_RUNBOOK.md`.",
+  "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

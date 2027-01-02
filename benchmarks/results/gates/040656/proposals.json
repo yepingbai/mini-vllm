@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "cycle": "040656",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-040656-agent1",
+ "base_sha": "41d80c74c2b0fd137753fcb7b547cb5b52876a8a",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "040656-p1",
+   "lane": "scheduling / batching / step assembly",
+   "file": "benchmarks/results/gates/040656/lane_p1.json",
+   "perf_index_max": 1.0025,
+   "below_bar": true,
+   "single_variable": "scheduler.py:76-145 _schedule() + :147-182 _schedule_decode() + :247-274 postprocess() + block_manager.py:141-161 can_allocate()/hash_blocks() + llm_engine.py:144-167 step() overhead -- the entire lane taken as ONE variable and set to zero cost (an upper bound no real edit can beat)."
+  },
+  {
+   "id": "040656-p2",
+   "lane": "attention_kv_cache",
+   "file": "benchmarks/results/gates/040656/lane_p2.json",
+   "perf_index_max": 1.001,
+   "below_bar": true,
+   "single_variable": "In mini_vllm/layers/attention.py _naive_decode, replace the per-layer `key_mask = torch.arange(max_len, device=q.device).unsqueeze(0) < context_lens.unsqueeze(1)` with a memoized `key_mask` cached in _step_memo(context) (same tensor reused across the layers of one decode step; no numerical change because the mask is a pure function of max_len and context_lens, both constant within a step)."
+  },
+  {
+   "id": "040656-p3",
+   "lane": "Linear / GEMM / prefill fusion (mini_vllm/layers/linear.py, model forward)",
+   "file": "benchmarks/results/gates/040656/lane_p3.json",
+   "perf_index_max": 1.0216,
+   "below_bar": true,
+   "single_variable": "Replace the allocating `out.transpose(0, 1).reshape(rows, out_features)` at mini_vllm/layers/linear.py:119 with a copy into a per-module cached (rows_max, out_features) buffer held in the existing `_linear_cache` entry, i.e. buffer reuse only; the bmm, the panel plan, the weight view and every arithmetic operation stay byte-identical."
+  },
+  {
+   "id": "040656-p4",
+   "lane": "memory/residency/allocator (model_runner.py, block_manager.py, KV mirror rows)",
+   "file": "benchmarks/results/gates/040656/lane_p4.json",
+   "perf_index_max": 1.005,
+   "below_bar": true,
+   "single_variable": "MINI_VLLM_KV_MIRROR_MB (mirror budget -> mirror rows), i.e. the strongest available memory knob; the bound also covers any block_manager/allocator constant since those change zero per-step FLOPs or bytes on the B8 decode path."
+  },
+  {
+   "id": "040656-p5",
+   "lane": "tokenizer / sampling / decode tail (mini_vllm/layers/sampler.py and callers)",
+   "file": "benchmarks/results/gates/040656/lane_p5.json",
+   "perf_index_max": 1.00034,
+   "below_bar": true,
+   "single_variable": "Replace the per-step device-side greedy reduction + host read (greedy = temperatures <= 1e-5; if bool(greedy.all())) with a Python-level all_greedy boolean computed once per step in ModelRunner.prepare_temperatures (mini_vllm/engine/model_runner.py:596-618) and passed into Sampler.forward, leaving every downstream op untouched."
+  },
+  {
+   "id": "040656-p6",
+   "lane": "benchmark methodology / gate integrity / audit tooling (scripts/check_evidence.py)",
+   "file": "benchmarks/results/gates/040656/lane_p6.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "Widen the page-read handler at the four strict-UTF-8 dashboard sites from `except OSError:` to `except (OSError, ValueError):` (UnicodeDecodeError subclasses ValueError); no change to any other line, no change to errors= or to what each arm does after the read."
+  },
+  {
+   "id": "040656-p7",
+   "lane": "correctness / KV mirror bookkeeping",
+   "file": "benchmarks/results/gates/040656/lane_p7.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "Whether plan_kv_mirror's row binding (_mirror_row_of/_mirror_row_seq) and its fill length (_mirror_filled) are committed atomically; only that pairing is inspected, nothing else in the mirror path changes."
+  },
+  {
+   "id": "040656-p8",
+   "lane": "release engineering / docs truth",
+   "file": "benchmarks/results/gates/040656/lane_p8.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "The advertised test inventory in README.md (:252 count, :284 file count and case count) and nothing else -- no other README line, no code, no gate config."
+  }
+ ],
+ "note": "Eight read-only lanes filed their own files; the TL picked exactly one (perf-neutral audit-tooling correctness) because every throughput lane is below the 1.092727 single-case product bar and no gate was worth burning."
+}

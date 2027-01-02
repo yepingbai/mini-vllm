@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-143506-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T14:35:20+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/143506/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "决定只能否掉自己 filed 的提案只读臂：refuted 里的 id 必须出现在同轮 filed（77 份决定 0 破；该键此前从未被读过），另测 transcribed 布尔形状 383 处 0 破（同族留待下轮）、patch_sketch 274 处里 8 处非字符串、ceiling_estimate 319 处里 6 处非字符串；只读工具轮，无 perf 主张；新增 12 用例",
+  "perf_index": null,
+  "proposal_id": "143506-p1",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "143506",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:143506-p1",
+  "tl_signoff": "REJECTED"
+}

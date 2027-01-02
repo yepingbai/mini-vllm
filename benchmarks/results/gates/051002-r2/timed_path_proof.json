@@ -1,0 +1,9 @@
+{
+ "note": "本轮改的是 `mini_vllm/engine/model_runner.py` 的 `plan_kv_mirror`，它在计时路径上并且每一步都执行：新增的 `_can_rebuild_mirror_row` 是对 `seq.block_table` 前缀的纯 Python O(1) 检查（同一份 gather 本来就要切的切片），在合法表上接受集与旧守卫完全相同，所以成功路径的镜像写入、`plan`/`row_of`/`filled`/`last_use`/`step` 与张量内容逐字节不变；第二趟新增的 bool 检查只在 `_rebuild_mirror_row` 返回 False 时进入，而`_can_rebuild_mirror_row` 已使该返回不可达。没有计时结论（正确性修复，perf 中性），未跑门禁；B8 复用 v011 的冻结值 78.7643590802359 tok/s（源行 benchmarks/ledger/033005.json 的 candidate decode_b8）",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "mini_vllm/engine/model_runner.py"
+ ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "221001-r2",
+  "created_at": "2026-12-04T22:11:48+0800",
+  "branch": "bench-dev-improved-221001-r2-agent1",
+  "proposal_id": "221001-r2-documented-defaults",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:221001-r2-documented-defaults",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether the defaults README.md publishes still equal the code's defaults: the sampling table, the API cap, --reps and the scenario set are claims about code that nothing re-read; the arm normalises both sides and compares; 15 defaults, 15 matching, 0 drift; 8 tests; no measurement.",
+  "notes": "Release-safety lane, no gate: every default README.md states about the sampling knobs, the API cap, --reps and the scenario set matches the code. Post-publish archive is 519 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/221001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

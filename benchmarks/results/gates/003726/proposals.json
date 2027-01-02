@@ -1,0 +1,53 @@
+{
+ "cycle": "003726",
+ "run_id": "003726",
+ "branch": "bench-dev-improved-003726-agent1",
+ "base_sha": "8bebe2de",
+ "agent": "agent1",
+ "proposals": [
+  {
+   "id": "artifact-suite-baseline",
+   "title": "the baseline an artifact quotes is the one its suite holds",
+   "lane": "read-only",
+   "status": "approved",
+   "tl_approval": "APPROVED:artifact-suite-baseline",
+   "measured": "476 artifacts whose citation resolves and both sides state an integer; 0 disagree",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_baseline.py"
+   ]
+  },
+  {
+   "id": "landed-files-vs-commit",
+   "title": "the decision's landed.files must be the files the commit changed",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "89 decisions name a commit whose files can be read; 81 agree and 8 differ -- four commits also touched README.md the decision omits, one decision lists the runbook the commit did not change, and three list files a later squash dropped",
+   "rejected_because": "a rule with 8 findings on the day it is introduced would need a grandfather table keyed by run id, which is a lie about the rule"
+  },
+  {
+   "id": "deferred-membership",
+   "title": "every deferred/rejected id must appear in proposals.json",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "500 rejected entries, only 87 are ids of filed proposals: 413 are prose descriptions of lanes that filed nothing",
+   "rejected_because": "the bucket carries two shapes; a membership rule would judge prose as a missing id"
+  },
+  {
+   "id": "pytest-branch-in-scope",
+   "title": "fold pytest.json's branch into the branch rule",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "31 pytest records state a branch; 3 say prerelease, the branch the suite finally ran on after the cherry-pick",
+   "rejected_because": "that field answers a different question"
+  },
+  {
+   "id": "perf-gate",
+   "title": "clear the 1.03 perf bar",
+   "lane": "perf",
+   "status": "rejected",
+   "measured": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "rejected_because": "no configured change clears the bar"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-085144-agent1",
+ "cycle": "085144",
+ "filed_at": "2026-12-30T09:13:25+08:00",
+ "proposals": [
+  {
+   "binds": 30,
+   "breaks": 0,
+   "detail": "本轮用「跨记录对计数」的机械扫描挖放置探针（同一份 run 里每条 record 既有 placement（线程→cpu 的映射）又有 n_threads_moved_since_last（自称比上一条换了 cpu 的线程数）），量到 30 对相邻探针同时写了这两样、30 对都相符、0 条破；同 record 的 distinct_cpus 与 threads_seen 已经在臂 610/611 里读着（各 32 个 0 破），三句话不同。加第 612 条臂 `_a_placement_probe_counts_the_threads_it_moved_unbound`：i 与 i+1 两条探针都映射到整数 cpu 时，后一条的计数等于两侧共有线程里 cpu 变了的个数；同时按 AST 重生成臂索引 611→612 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T09:13:25+08:00",
+   "filed_clock": "09:13:25",
+   "id": "085144-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 n_threads_moved_since_last -> 相邻两条 placement 里换了 cpu 的共有线程数",
+   "title": "第 612 条臂：线程放置探针的移动线程数就是相邻两次映射之差（085144，只读）",
+   "why": "自称一个线程没动而实际动了两个，读的人就看不见眼前的抖动。"
+  }
+ ],
+ "run_id": "085144"
+}

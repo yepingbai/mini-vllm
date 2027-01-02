@@ -1,0 +1,18 @@
+{
+  "lane": "y4-memory",
+  "proposal_id": "052003-y4",
+  "hypothesis": "FALSIFIED by instrumented measurement. The premise 'after a 128-token prefill filled[row]==128 but the first decode step uses start=len(seq)-1=127, so model_runner.py:514 fires a redundant _rebuild_mirror_row of [0,127)' is wrong: scheduler.postprocess (scheduler.py:260 seq.append_token) runs before the next decode step, so at the first decode step len(seq)=129 (measured lens [129,...]) and start=128==filled -> the guard does not fire. Guard is at :514 and :528, not :502 (502 is 'start = len(seq) - 1').",
+  "single_variable": "NONE worth applying: no variable. Nothing to change. If an implementer still wanted the semantically tighter form it is mini_vllm/engine/model_runner.py:514 and :528, both 'if filled[row] != start' -> 'if filled[row] < start' (row holds [0,filled), needs [0,start), so coverage test is filled < start; NOT '< end', which would rebuild every decode step since filled==start<end). Measured as an exact no-op: identical 8 calls/22,020,096 B and bit-exact outputs. Everything else (reserve-then-commit, _can_rebuild_mirror_row bail, filled[row]=end at :544) must stay unchanged.",
+  "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/sequence.py"
+  ],
+  "expected_effect": "Zero. Measured 0 rebuild calls / 0 bytes / 0.0 ms in a full decode_b8 generate under gate config (enforce_eager, prefix caching off, 8x128 prompt, max_tokens=16: 1 prefill + 15 decode steps). Per-generate saving 0.0 ms, per-step saving 0.0 ms. The change is behaviourally inert at HEAD: the only reachable rebuild in this pipeline is a required fill on a prefix-cache hit.",
+  "risk": "LOW",
+  "test_plan": "No patch proposed, so no regression surface. Evidence run in-process from /tmp scripts (no repo writes): chatty engine identical to benchmarks/bench_gate.py build_engine, monkeypatched ModelRunner._rebuild_mirror_row/plan_kv_mirror/run to count calls, bytes (2*28 layers*start*128*4) and wall; plus an in-memory source substitution of plan_kv_mirror compared against HEAD for call count and bit-exact token ids. If anyone revives the idea, the regression test is: cold decode_b8 must keep rebuild_calls==0, and a prefix-cache-hit repeat must keep exactly 8 calls at start=96 with identical outputs.",
+  "verdict": "closed",
+  "ceiling_estimate": "perf_index_max = (1 + 0.0/99.69)^(1/3) = 1.000000, i.e. +0.0%. The bar needs product 1.092727 => x = 9.2727% on decode_b8 => 9.243 ms saved per 99.69 ms b8 step. Saving is 0.000 ms, so 1.03 is unreachable by this change; it is not merely small, it is null. No amount of accumulation helps: repeated application cannot exceed 1.0000.",
+  "evidence": "model_runner.py:514 guard, :528 rebuild gate, :502-503 start=len(seq)-1/end=len(seq), :544 filled[row]=end, :427 _rebuild_mirror_row, :400 _can_rebuild_mirror_row; scheduler.py:260 append_token runs before the next step. MEASURED gate config, prefix cache off: rebuild calls=0, bytes=0, 15 decode steps, dec median 100.6 ms (box loaded). MEASURED prefix-cache-hit repeat: 8 calls, 22,020,096 B (start=96, not 127; brief's 233,046,016 B was 8x too big), 46.2-50.9 ms inside the single prefill step, 0 calls in all 15 decode steps => once per generate. Chunked prefill (max_num_batched_tokens=64, 16 prefill steps) = 0 rebuilds; preemption gives start=0, early-return at :436. In-memory substitution to 'filled[row] < start': same 8 calls, bit-exact. Rebuild runs at 22.0 MB/49 ms = 449 MB/s, gather-bound, and sits in prefill.",
+  "transcribed": false
+}

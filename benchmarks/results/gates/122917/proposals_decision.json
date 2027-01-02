@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "cycle": "122917",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:122917-c1",
+ "approved": {
+  "id": "122917-c1",
+  "approval": "APPROVED:122917-c1",
+  "why": "First item in the debt queue and the only filing this round whose damage is measured, not argued. `_fail_with` already returns the Sequence (`async_engine.py:164`), so the missing call on `_fail` and on `_abort_all -> _finish` is a contract hole rather than a design question: a clean shutdown leaves `running=1` with 63 of 64 KV blocks free, a fatal step leaves `62 free of 64, running=1`, `scheduler.is_finished()` stays false for the rest of the process, and the next `LLMEngine.generate` refuses with 'requires an idle engine' instead of 'engine has been shut down'. Verified red on the base tree with the new test file alone (`2 failed in 0.70s`, both on `len(scheduler.running) == 0`), green after the two-line change, and the twelve-file neighbourhood is `94 passed`.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/async_engine.py",
+    "tests/test_async_engine_teardown_release.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "122917-c2",
+   "why": "no proposal: it settled the consequence question the fix depends on. The leak is a permanent capacity loss, not a dangling block -- a leaked block never re-enters the free list (`block_manager.py:114-115` allocates from it, `:138` is the only return), so no stale hash or torn KV can be served and the only symptoms are the stats lie and the 'requires an idle engine' refusal. It also corrected the debt note's file: the leak is in `async_engine.py`, not `llm_engine.py`."
+  },
+  {
+   "id": "122917-c3",
+   "why": "no proposal: the linear/quant lane re-measured every gated assertion in `tests/test_linear_layout.py` (rows=1/8 `torch.equal`, rows=5/6/7 within 1e-3, rows=512 fall-through, forced 4-panel) and found the worst residual 1.45e-4 at rows 5/6/7 against a 1e-3 bound, so no red test can be built. It also confirmed the c28c37a1 sampler mask leaves the head width at 151936 and changes no shape."
+  },
+  {
+   "id": "122917-c4",
+   "why": "filed, not this round: the per-leak byte account (7,340,032 B per block, 112 MiB for a 512-token request, no reserve in the 256-block pool) is the pricing for c1 and stays in its lane record. It also filed a second, CUDA-only gap -- `allocate_kv_cache`'s CUDA auto-size branch (`model_runner.py:245-255`) never charges the dense mirror that the CPU branch charges at `:274` -- which is a different variable on a path the CPU gate cannot reach."
+  },
+  {
+   "id": "122917-c5",
+   "why": "no proposal: audited the four remaining wide-interval id sites in `sampler.py` (degenerate-row fallback, `_first_admissible_token`, repetition scatter, `prepare_bans`) and showed none is reachable on the frozen fp32 greedy gate -- grep plus line references in its record. The c28c37a1 scope is complete for the measured path."
+  },
+  {
+   "id": "122917-c6",
+   "why": "filed, not this round: the gate power table at `docs/RELEASE_STANDARD.md:211` prints the 8-round column in both columns, so 2 of its 14 cells disagree with `benchmarks/results/gates/065005/gate_resolution.json` (`0.003` vs `0.0186`, and a `0.000` with no archive source at all): the 4-round null pass rate is understated 6x. Eight characters of doc-only repair, but a second variable against an engine fix."
+  },
+  {
+   "id": "122917-c7",
+   "why": "filed, not this round: A119's claim regex needs the literal suffix `个测试`, so it structurally cannot see the other two suite-size declarations on `README.md:284` (`个 test_*.py`, `个用例`) -- the blindness is the suffix, not a missing line number. Its `/tmp`-copy mutation test shows the unpublished copy drifting silently today and both copies caught after the fix. This round moves both copies by hand (519/5313 -> 520/5315) because it adds a test file; the structural repair is a checker change."
+  },
+  {
+   "id": "122917-c8",
+   "why": "filed, not this round: A317 trusts every path a record declares as publish-regenerated (`check_evidence.py` `skip = set(regenerated)`) while `prelease_publish.py` only rewrites the dashboard/figs/versions prefixes plus three named files, so 163 of 902 exempted paths are not projections and one of them (`gates/211602/pytest.json`) is genuinely exempted while missing from its record's `changed_files`. Real, but it is a checker change that shifts a historical row's WARN text and needs a cross-script constant test -- a second variable."
+  }
+ ],
+ "one_variable": "whether a request retired outside the step loop returns its Sequence to the scheduler (`AsyncLLMEngine._fail` and `_abort_all -> _finish` must call `engine.abort_request(seq.seq_id)` the way `_fail_with` already does) or, like HEAD, drops only its bookkeeping and leaves the Sequence resident in `scheduler.running` with its KV `block_table` still charged.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. One lane was approved (c1, the teardown release), four refuted or completed their audits with numbers (c2-c5), and three filed debt this round could not carry (c6-c8)."
+}

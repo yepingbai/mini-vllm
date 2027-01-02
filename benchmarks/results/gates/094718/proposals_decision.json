@@ -1,0 +1,37 @@
+{
+  "run_id": "094718",
+  "cycle": "094718",
+  "branch": "bench-dev-improved-094718-agent1",
+  "base_sha": "4c4cb3cfd100cc5c48e7b9b83250aabcf3298bee",
+  "filed": [
+    "094718-p1",
+    "094718-p2",
+    "094718-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "094718-p1",
+    "title": "回执块里的 suite_size 必须是它自己几项件数之和",
+    "landed": {
+      "commit": "dddf9a60",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_receipt_suite_size.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "094718-p2",
+      "reason": "这条关系其实已被行的 suite 回声臂读到（同样的 001511/010139/024007/065557/214206 五个祖父），再写一遍只是换个文件读同一对数字"
+    },
+    {
+      "id": "094718-p3",
+      "reason": "86 处 artifact 根本不是路径：有的是 glob（benchmarks/ledger/*.json）、有的是分号分隔的一串、有的就是 pytest.json 这个裸文件名，字段一名多形，判历史不公平"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:094718-p1",
+  "decided_at": "2026-12-23T09:50:03+08:00"
+}

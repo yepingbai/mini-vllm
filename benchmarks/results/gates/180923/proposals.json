@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-180923-agent1",
+ "cycle": "180923",
+ "filed_at": "2026-12-24T18:11:44+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T18:11:44+08:00",
+   "id": "180923-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json decision 非 accepted -> gates.G6_merge 不得为真",
+   "title": "未合的轮次不许声明自己合了",
+   "measured": {
+    "binds": 1733,
+    "breaks": 0,
+    "detail": "1733 份台账行同时有 decision 与 gates.G6_merge；既有臂只读合并条款的引用，没人读「没合的行不许说合了」"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T18:11:44+08:00",
+   "id": "180923-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/timed_path_proof.json measured:false -> 必须带 note",
+   "title": "未测量的时间路径证明必须写明理由",
+   "measured": {
+    "binds": 224,
+    "breaks": 12,
+    "detail": "12 处 measured:false 却无 note，属历史写法，需另立 grandfather 集合"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T18:11:44+08:00",
+   "id": "180923-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/no_gate.json approval.approved_by == 'tl'",
+   "title": "批准人必须是 tl",
+   "measured": {
+    "binds": 97,
+    "breaks": 0,
+    "detail": "97 处均为 tl，0 破；但该字段从不被读，主张只是词汇层面的，取值无判别力"
+   }
+  }
+ ]
+}

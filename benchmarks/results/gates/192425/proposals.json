@@ -1,0 +1,50 @@
+{
+  "run_id": "192425",
+  "round": "a proposal file could mark two lanes approved",
+  "proposals": [
+    {
+      "id": "single-approval",
+      "kind": "construction",
+      "title": "a round approves one proposal",
+      "claim": "The proposal file records what each lane proposed and marks one approved, but no arm counted the marks: the decision reader compares ids, never how many are called approved. Measured: 63 files give their entries a status, 62 mark exactly one approved (one marks none), and no file marks two.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_single_approval.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "require-one",
+      "kind": "construction",
+      "title": "require every file to mark exactly one approved",
+      "claim": "A round that lands work has one approved proposal.",
+      "status": "rejected",
+      "reason": "one judged file marks none (a round that landed nothing), and the 242 prose-schema files never carry a status; requiring one reds both shapes."
+    },
+    {
+      "id": "status-vocabulary",
+      "kind": "construction",
+      "title": "require the status to be one of the observed words",
+      "claim": "A closed vocabulary keeps the counts honest.",
+      "status": "rejected",
+      "reason": "the archive uses ten words (deferred, declined, refuted, recorded, dropped, read_only, no_proposal, needs_design, rejected, approved); pinning the list is a wording rule that reds the next well-formed lane that answers differently."
+    },
+    {
+      "id": "approved-must-have-scope",
+      "kind": "construction",
+      "title": "require an approved entry to carry a scope",
+      "claim": "Approval means the TL named the files to change.",
+      "status": "rejected",
+      "reason": "scope lives in the decision file for most of the archive; older approved entries name none, so the rule would red published rounds for a field their writer put elsewhere."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+ "id": "080507-y7",
+ "lane": "y7-b8-wall",
+ "verdict": "CLOSED (no perf door)",
+ "hypothesis": "B8's wall leaves 8.46 ms/step only if a decode-only win of 1.03^3 exists; the re-measurement is +1.76% over the frozen 78.764, inside the A/A null band (mean 1.0080, sd 1.75pp).",
+ "single_variable": "None this round: read-only, no edit.",
+ "files": [],
+ "expected_effect": "Closes the decode-only axis with a number.",
+ "risk": "None (measurement only).",
+ "test_plan": "Four rounds of the B8 case, median taken.",
+ "ceiling_estimate": "perf_index_max 1.0 for the measured delta.",
+ "measurements": {
+  "b8_median_tok_s": 80.152,
+  "ms_per_step": 99.81,
+  "delta_vs_frozen": "+1.76%"
+ },
+ "evidence": [
+  "benchmarks/results/gates/071101/lane_p8.json"
+ ],
+ "patch_sketch": "none",
+ "red_first": "Not applicable (measurement lane).",
+ "transcribed": false
+}

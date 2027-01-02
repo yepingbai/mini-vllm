@@ -1,0 +1,24 @@
+{
+ "id": "032353-p3",
+ "agent": "r3-032353",
+ "lane": "linear/prefill/fusion",
+ "hypothesis": "The linear lane is empty: body linear and LM head already run at 93-104% of the 139.2 GFLOP/s M=8 sgemm platform, qkv/gate_up are fused, and the surviving prefill/fusion candidates cap below the bar. In-place SwiGLU (remove the out-of-place activation copies) is capped at 1.0198 total; the only unregistered branch left (gate 025005's prefill packing) prices at ~1.01; the b8 panel widening is a memory-shape change already refused.",
+ "single_variable": "none proposed. Strongest surviving: in-place SwiGLU activation, cap 1.0198.",
+ "files": [
+  "mini_vllm/layers/activation.py",
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/models/qwen3.py"
+ ],
+ "expected_effect": "0.0% -- no change. In-place SwiGLU cap 1.0198; unregistered branch ~1.01.",
+ "perf_index_max": 1.0198,
+ "below_bar": true,
+ "ceiling_basis": "docs/CLOSED_DOORS.md:26 GEMM platform 139.2 GFLOP/s; body linear 129.6 (93%), LM head 145 (104%); prefill aten::mm 66.5% within 3.0-3.5% of bare torch.mm.",
+ "measurements": [
+  "body linear 129.6 GFLOP/s = 93% of platform; LM head 145 GFLOP/s = 104%",
+  "prefill 66.5% aten::mm within 3.0-3.5% of bare torch.mm",
+  "in-place SwiGLU cap 1.0198; only unregistered branch 025005 ~1.01"
+ ],
+ "risk": "No change. In-place SwiGLU would alias the residual stream for <2% total.",
+ "test_plan": "No test: empty lane. bf16/quant remain banned (RELEASE_STANDARD.md:108).",
+ "transcribed": true
+}

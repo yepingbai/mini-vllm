@@ -1,0 +1,29 @@
+{
+  "base_sha": "945f1ad7f49c43b197311ec9d290256107c564dc",
+  "baseline": {
+    "files": 447,
+    "passed": 6988
+  },
+  "branch": "bench-dev-improved-131056-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope131056.txt)",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "files": 448,
+  "new_tests": 15,
+  "note": "新增 1 个模块 15 个用例：文件数 447 -> 448，用例 6988 + 15 = 7003",
+  "passed": 7003,
+  "predicted": 7003,
+  "published": {
+    "contract": "run-tree-sha/1",
+    "final_head": "4d902b08bdaf18c46ec88dc98c663f9097d3e71b",
+    "final_tree": "e7d889bcca15fb4493daca09a907abee4a474427",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-131056-agent1"
+    ]
+  },
+  "run_id": "131056",
+  "scope_file": "/tmp/scope131056.txt",
+  "skipped": 0,
+  "suite_size": 7003
+}

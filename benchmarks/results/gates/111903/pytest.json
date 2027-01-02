@@ -1,0 +1,7 @@
+{
+  "artifact": "benchmarks/results/gates/111903/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning in 1056.65s (0:17:36)",
+  "suite_size": 4490
+}

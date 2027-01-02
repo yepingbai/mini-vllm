@@ -1,0 +1,50 @@
+{
+ "id": "115119-c6",
+ "lane": 6,
+ "verdict": "PROPOSED",
+ "hypothesis": "The published gate-power table in docs/RELEASE_STANDARD.md §4.2 is a hand-copied second source of benchmarks/results/gates/065005/gate_resolution.json, which is a deterministic artifact (fixed seed 20261203, gate_resolution.py:25). At HEAD the 1.000 row prints 0.003 / 0.000 where the artifact holds 0.0186 / 0.003: the printed 4-round cell is literally the artifact's 8-round cell, and 0.000 matches no cell at all, so the null false-accept a reviewer reads is 6.2x too small. The same quantity is published in three mutually incompatible forms across live docs (0.003 here, 0.185 at SCHEDULED_CYCLE_PROMPT.md:77,180 = 9.95x, 0.27% at ANALYSIS_GATE_POWER.md:31), while CLOSED_DOORS.md:337 already prints the correct 4-round reading (0.0186). Pinning every §4.2 cell to the artifact turns the table from prose into a recomputable claim; the only edit that makes the pin green is the 1.000 row.",
+ "single_variable": "The numbers published in docs/RELEASE_STANDARD.md §4.2 -- the 7 P(pass) rows (14 cells) and the 5 prose cells (MDE 4-round 1.0423, MDE 8-round 1.0393, Student-t(3) P(pass|1.03) 0.5012, MDE t3 1.0382, MDE Gaussian 1.0422) -- must equal benchmarks/results/gates/065005/gate_resolution.json. No code, no threshold, no load, no golden, no run_gate.py.",
+ "files": [
+  "tests/test_gate_power_doc_cells.py",
+  "docs/RELEASE_STANDARD.md",
+  "README.md"
+ ],
+ "expected_effect": "No tok/s: perf_index is 1.000 by construction, since mini_vllm/, benchmarks/bench_gate.py, benchmarks/golden/ and every gate threshold are byte-identical. The effect is on the decision input: the null false-accept moves 0.003 -> 0.019 (artifact 0.0186) and the 8-round cell 0.000 -> 0.003, and 19/19 published cells become recomputable instead of 0 checked. The direction is conservative (a no-op gate is 6.2x more likely to pass than the table said), so 0 archived verdicts flip; the MDE 1.0423/1.0393 is unchanged, so the '1.01-1.02 is the blind spot' discipline and the §4.2 conclusion both stand.",
+ "risk": "docs/RELEASE_STANDARD.md is TL-protected (TEAM_PROTOCOL.md:213-214), so this needs approval for that one line; the edit is derived from the artifact the doc already names (:224) and makes it agree with CLOSED_DOORS.md:337. Deliberately out of scope: SCHEDULED_CYCLE_PROMPT.md:77,180 (0.185 / 0.59) and ANALYSIS_GATE_POWER.md:31 (0.27%) come from different noise models (115006's index-level sd 2.604pp vs the artifact's 2.59%/round -> 1.30pp on a 4-round median), so reconciling them decides the still-open estimator question and would be a second variable. Also checked, not proposed: perf_index = cbrt(r_b1*r_b8*r_pre) still matches RELEASE_STANDARD.md:248-251 and run_gate.py:418, and the pooled-median vs per-round-geomean estimator question stays open (changing it is a 口径 change and the artifact's own model already uses round medians, so it cannot ride along). Adding 2 tests makes the collection 5308 -> 5310, so README.md:252 must move in the same commit or A119 WARNs (check_evidence.py:29582-29634).",
+ "test_plan": [
+  "red first, before touching the doc: python -m pytest -q tests/test_gate_power_doc_cells.py -> expect the row test to fail on RELEASE_STANDARD.md:211 (0.003 vs 0.0186) and the MDE/robustness test to pass",
+  "with the 1.000 row corrected: same file -> 2 passed in ~0.02 s",
+  "python -m pytest --collect-only -q -> 5310 collected, equal to the README.md:252 claim (A119)",
+  "python scripts/check_evidence.py -> A103/A105 unchanged; A119 must read 5310 and raise no new WARN",
+  "G1 at merge still runs pytest -q; the new file imports only json/re/os/pathlib and reads two files"
+ ],
+ "ceiling_estimate": "Bookkeeping lane: tok/s ceiling 1.000 (no timed path touched, timed_path_intersection empty). Coverage ceiling 19/19 published cells, with residual only Monte-Carlo noise -- measured 0.0181 at 40k draws vs the artifact's 0.0186 at 200k -- so the arm can neither flake nor over-fit, and 0 of the 6 wrong printed cells changes an archived decision.",
+ "measurements": [
+  "14 printed cells in the §4.2 table, 2 wrong at HEAD (1.000 row prints 0.003 and 0.000; artifact holds 0.0186 and 0.003) -- python /data/home/lucasbai/dsh_output/l6-115119/verify_power_cells.py (exit 1)",
+  "provenance of the wrong cells: the printed 0.003 is exactly the artifact's 8-round @1.000 cell; the printed 0.000 matches no cell -- same script, 'provenance' section",
+  "5 prose cells all match: MDE 1.0423 / 1.0393, P(pass|1.03) 0.5012, MDE t3 1.0382, MDE Gaussian 1.0422 -- same script",
+  "23 printed cells parsed across both live docs, 6 wrong; the prior lane's narrower 17-cell frame (14 table + 3 robustness) reproduces as 3 wrong -- same script",
+  "docs/SCHEDULED_CYCLE_PROMPT.md: 4 sites / 2 distinct numbers wrong: 0.185 vs artifact 0.0186 (9.95x) and 0.59 vs 0.5014 (1.18x) -- same script",
+  "independent re-run of the artifact's own model at 40k draws: 0.0181 (4-round) and 0.0029 (8-round) at effect 1.000, 0.5026 at 1.030, sigma 2.59%/round -- python /data/home/lucasbai/dsh_output/l6-115119/mc_recheck.py (2.0 s)",
+  "red on HEAD: 1 failed, 1 passed in 0.32 s -- MINI_VLLM_REPO=/data/home/lucasbai/code/mini-vllm python -m pytest -q /data/home/lucasbai/dsh_output/l6-115119/test_gate_power_doc_cells.py",
+  "green on a scratch copy with the row corrected to 0.019 | 0.003: 2 passed in 0.02 s -- same command with MINI_VLLM_REPO=/data/home/lucasbai/dsh_output/l6-115119/green_tree",
+  "no existing test pins these cells: grep -rn '0.0186|0.185|gate_resolution' tests/ -> 0 hits",
+  "suite collects 5308 tests at HEAD (README.md:252 says 5308); this file adds 2 -> 5310 -- python -m pytest --collect-only -q (2.80 s)"
+ ],
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:203-217 (the power table; the 1.000 row is :211), :224 (names gate_resolution.json as its evidence)",
+  "benchmarks/results/gates/065005/gate_resolution.json:32-37 (1.000 row: 0.0186 / 0.003), :94-95 (MDE 1.0423 / 1.0393)",
+  "benchmarks/results/gates/065005/gate_resolution.py:25 (random.seed(20261203) -> deterministic), :27-39 (the Monte Carlo), :58 (decision_rule string claims case floors and CV that its own model does not implement)",
+  "docs/CLOSED_DOORS.md:337 ('真实效应 1.000 时 P(pass)=**0.0186**（4 轮判决规则下的读数；8 轮那一列才是 0.003，旧文把 8 轮数写进了 4 轮句子，低估噪声风险 6 倍）')",
+  "docs/SCHEDULED_CYCLE_PROMPT.md:77,180 ('零改动有 ~0.185 通过率' / '零改动通过率 ~0.185')",
+  "docs/ANALYSIS_GATE_POWER.md:31,41 (0.27% at effect 1.000, a third value from an analytic model)",
+  "benchmarks/results/PERF_TREND.md:387 (112156: empirical over-bar rate 2.3%-7.2% vs the analytic 0.27%)",
+  "scripts/check_evidence.py:11011-11073 (A103 pins a doc threshold table to run_gate.py), :11155 (A105 pins documented gate parameters), :29582-29634 (A119 README count)",
+  "tests/test_check_evidence_release_thresholds.py:1 (precedent that a doc table is pinned against its writer)",
+  "README.md:252 ('5308 个测试', the A119 ratchet)",
+  "scripts/run_gate.py:418 (perf_index = (r_b1*r_b8*r_pre)**(1/3)), :726-731 (per-side pooled medians feed the ratio), :446 (median(round perf_index) > 1.0)"
+ ],
+ "patch_sketch": "docs/RELEASE_STANDARD.md:211\n-| 1.000（A/A） | 0.003 | 0.000 |\n+| 1.000（A/A） | 0.019 | 0.003 |\n(0.019 is 0.0186 at the column's 3-decimal rounding, same convention as 0.083/0.244/0.501; the exact artifact value is 0.0186. No other line of the doc contains 0.003 or 0.000.)\n\nREADME.md:252\n-| 测试 | 无 | 5308 个测试，...\n+| 测试 | 无 | 5310 个测试，...\n\ntests/test_gate_power_doc_cells.py (new, 2 tests, ~0.02 s) -- parser is a regex over the 7 table rows:\n  TABLE_ROW = re.compile(r'^\\|\\s*\\*{0,2}(1\\.\\d{3})[^|]*\\|\\s*\\*{0,2}([\\d.]+)\\*{0,2}\\s*\\|'\n                         r'\\s*\\*{0,2}([\\d.]+)\\*{0,2}\\s*\\|')\n  for each row: assert abs(printed_4 - rows[eff]['p_pass_4_rounds']) <= 5.1e-4   # half a printed unit\n                assert abs(printed_8 - rows[eff]['p_pass_8_rounds']) <= 5.1e-4\n  assert seen == 7  # a deleted row is a silent pass, so the row count is pinned too\n  plus one prose test over 'MDE = <a>（4 轮）/ <b>（8 轮）' and 'P(pass\\|1.03) 仍是 <a>、MDE <b>（高斯 <c>）' vs robustness{student_t3_round_noise,gaussian}\n  repo root = os.environ.get('MINI_VLLM_REPO') or Path(__file__).resolve().parents[1]\n\nNo change under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or any threshold.",
+ "red_first": "tests/test_gate_power_doc_cells.py::test_published_power_rows_match_the_artifact fails on HEAD with 'RELEASE_STANDARD.md:211 prints P(pass), 4-round = 0.003 for true effect 1.000, but gate_resolution.json holds 0.0186 (0.16x off)' and 'assert 0.0156 <= 0.00051' -- a behavioural (number) failure, not a missing import. The sibling test (MDE + Student-t(3) robustness) passes on HEAD and is the regression nail. Measured on HEAD: 1 failed, 1 passed in 0.32 s; with the single row corrected on a scratch copy: 2 passed in 0.02 s.",
+ "transcribed": false
+}

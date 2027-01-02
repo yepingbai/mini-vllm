@@ -1,0 +1,34 @@
+{
+ "cycle": "151458",
+ "run_id": "151458",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (a timing proof must name the round it is filed under), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_timing_proof_is_filed_under_its_round.py",
+  "benchmarks/results/gates/151458/proposals.json",
+  "benchmarks/results/gates/151458/proposals_decision.json",
+  "benchmarks/results/gates/151458/no_gate.json",
+  "benchmarks/results/gates/151458/pytest.json",
+  "benchmarks/ledger/151458.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 3183,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/151458/pytest.json"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

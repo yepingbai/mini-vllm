@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-180024-agent1",
+ "cycle": "180024",
+ "filed_at": "2026-12-30T18:19:44+08:00",
+ "proposals": [
+  {
+   "binds": 23,
+   "breaks": 0,
+   "detail": "本轮用「`distinct_cpu_sets` 自去重」的机械扫描挖放置 run（同一集合出现两次即破，排序后比较），量到 2 个 run 共 23 个集合、23 个互不相同、0 条破；第 629 条读汇总对探针集合的覆盖，本条读汇总自身的集合去重。同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等已在臂 610-629 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32，全 0 破），十七句话不同。加第 630 条臂 `_a_placement_run_lists_each_set_it_summarises_once_unbound`：`distinct_cpu_sets` 里没有哪个 cpu 集合出现两次（排序后比较）；同时按 AST 重生成臂索引 629→630 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T18:19:44+08:00",
+   "filed_clock": "18:19:44",
+   "id": "180024-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "run 的 `distinct_cpu_sets` -> 每个成员集合只出现一次",
+   "title": "第 630 条臂：线程放置 run 汇总里每个 cpu 集合只记一次（180024，只读）",
+   "why": "同一集合记两遍，等于把一次放置算成两次，汇总条数虚高。"
+  }
+ ],
+ "run_id": "180024"
+}

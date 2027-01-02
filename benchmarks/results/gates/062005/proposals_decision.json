@@ -1,0 +1,58 @@
+{
+  "run_id": "062005",
+  "cycle": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1",
+  "recorded_at": "2026-12-19T06:35:00+08:00",
+  "approved": null,
+  "approved_proposal": "",
+  "lane_count": 1,
+  "filed": [
+    "062005-a2"
+  ],
+  "rejected": [
+    "062005-m1",
+    "062005-m2",
+    "062005-a1",
+    "062005-a3",
+    "062005-a4",
+    "062005-a5",
+    "062005-a6"
+  ],
+  "tl_approval": "NONE (TL self-judged; nothing was built, so no approval line was issued)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "tl_judgement": {
+    "m1kvgather": {
+      "verdict": "NOT FILED",
+      "reason": "Structural kill. `_gather_cached` is not on the batch-1 decode path at this HEAD: instrumented counters over a full 6-token b1 run read {gather:0, view:140}, because 622c4159 already landed the zero-copy `_cache_view` and the mirror plan bails for b1. Forcing the gather back on and swapping in index_select gives 61.080 -> 61.084 ms/step (ratio 1.0001, own A/A null 0.9996, n=60/arm paired per step), so the 2.88-2.95 ms in 052240-l6 predates 622c4159 and is no longer recoverable. Bit-exactness of the index_select form is proven (33/33 logits torch.equal through the real engine, plus -1-padded block tables at lengths 1/4/9/17) but it is redundant. This closes 7.521.7's 'last lawful un-built lever'."
+    },
+    "m2prefill": {
+      "verdict": "NOT FILED",
+      "reason": "No single-variable >=10% change: 511 GFLOP at M=512 against 532 GFLOP/s effective, i.e. 0.78 of the 686 GFLOP/s 24-thread peak and already above the 504 GFLOP/s that the 512x1024x3072 shape itself sustains; the ~215 ms roofline gap is small-M GEMM inefficiency, reachable ~2-5% total, not 10%. lm_head is not a prefill term (embed_head slices to the last row)."
+    },
+    "a1b1census": {
+      "verdict": "NOT FILED",
+      "reason": "Nothing >=5.02 ms (8.6% of the 58.4 ms b1 step). Largest single bit-exact item 2.95 ms, and the sum of every known one (gather 2.95 + in-place RMSNorm 0.53 + cached cos/sin 0.31 + host hoists 0.62 + sampler 0.14) is 4.58-4.72 ms, below the bar even if stacking were allowed. The live A/A this session was 0.675 under loadavg 30-33 and every absolute ms in it is discarded; only the frozen low-load phase map is used."
+    },
+    "a2headb1": {
+      "verdict": "FILED",
+      "reason": "The one new positive result of the round: the 622 MB lm_head at rows==1 is under-panelled. Shipped 4 panels reaches 39-54 GB/s while 8 panels reaches 68.5 GB/s (paired min ratios 0.782/0.787/0.763 over three runs, A/A null 1.0016), worth 3.4 ms of the 58.4 ms b1 step = 5.9%, ceiling index 1.0202. Bit-exact: panel splitting never changes K-order, and panel counts 1/2/4/8/16/32 are all torch.equal to the pinned F.linear(rows=1) reference at both rows=1 and rows=8. It must stay rows-conditional (8 panels is 1.394x slower at rows=8), and it collides with two existing pins (tests/test_linear_layout.py:140,157 assert _BMM_PANELS_LARGE at rows==1). Filed for a future cycle, NOT approved here: alone it cannot clear 1.03, and team protocol forbids bundling it with anything else."
+    },
+    "a3b8audit": {
+      "verdict": "NOT FILED",
+      "reason": "PROVEN NONE with arithmetic. 2.3839 GB at 26.8 GB/s effective; the 8.6 ms bar needs the 61.05 ms GEMM window at 156.3 GFLOP/s, i.e. +12-15% over the 139.2 GFLOP/s M=8 platform (97.4% utilisation of it at these shapes) and 58% of the 269 GFLOP/s in-cache ceiling, while the stream wall itself would need 268 GFLOP/s at AI=4 FLOP/byte = 100% of the in-cache best. The latency-bound tail is 27.3 ms and would need -31.5%. Every legal remainder is <=4.22 ms and is a different already-closed door."
+    },
+    "a4rules": {
+      "verdict": "NOT FILED",
+      "reason": "Ruling, not a candidate: one variable is a mechanism unit (multiple hunks inside one subsystem are fine, two subsystems are not); no stacking and no carry-over without a new paired measurement exceeding the recorded ceiling; the 1.03 bar sits at P(pass|true 1.03)=0.501 against an MDE of 1.0423, so no compliant single lever can be certified from here. The only landing channels are a TL/human protocol amendment or the draft non-perf landing channel."
+    },
+    "a5g1budget": {
+      "verdict": "NOT FILED",
+      "reason": "Budget, not a candidate: a candidate must keep the suite near 46 s / 466 tests; 055236's 13x slowdown is the counter-example that killed that round. The ownership suite run did not complete inside this cycle's window and is not counted."
+    },
+    "a6guard": {
+      "verdict": "NOT FILED",
+      "reason": "Guard rails confirmed: tree clean, HEAD == base == prerelease tip, main untouched at 882232ae, single-file construction surface mini_vllm/layers/linear.py, gate command and signing rule restated verbatim from run_gate.py:42/:418/:420-448."
+    }
+  }
+}

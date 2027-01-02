@@ -1,0 +1,29 @@
+{
+ "id": "081952-y2",
+ "lane": "y2-a183-witness-laundering",
+ "verdict": "PROPOSABLE (deferred, analysed)",
+ "hypothesis": "A183 counts a doc decimal as carried when *any* float under benchmarks/results lands within half a unit of the printed last digit, and its walk also harvests decimals out of arbitrary JSON strings. So quoting the warning's own message into an artifact adds exactly the numbers the warning is about, and the warning disappears without the doc changing: 080507's lane file quoted `(0.99929297, 0.99950004, 0.0078125, 1.116071)` into a `measurements` note, and A183 went from 13 findings to zero.",
+ "single_variable": "Would be: A183's witness set or the lane-file rule that forbids quoting another arm's finding.",
+ "files": [
+  "scripts/check_evidence.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "expected_effect": "Removes a free silencer: a warning can no longer be retired by copying its numbers into an artifact.",
+ "risk": "Medium: measured this round, every narrow rule costs a lot. Witness from floats only -> 116 unbacked doc decimals instead of 0; skipping strings longer than 40/80/120/200/400 chars -> 113/100/90/69/50; skipping strings that carry an arm id (`A\\d{3}-`) -> still 0, because the same numbers also sit in non-quoting strings. So the repair is a docs cleanup of roughly a hundred decimals, not a one-line predicate.",
+ "test_plan": "Fixture: a temp docs page printing a decimal, a results JSON whose only mention of it is a narrative string -> must still be reported after the fix; then the archive scan must not exceed the current WARN count.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "unbacked_today": 0,
+  "unbacked_floats_only": 116,
+  "unbacked_len_40": 113,
+  "unbacked_len_400": 50,
+  "unbacked_skip_arm_id_strings": 0
+ },
+ "evidence": [
+  "scripts/check_evidence.py:17039-17090 (the walk harvests floats and string fragments)",
+  "benchmarks/results/gates/075828/lane_p6.json:5 (the quoted warning)"
+ ],
+ "patch_sketch": "either restrict the witness to structured floats (and clean ~116 doc decimals), or forbid artifacts quoting an arm's own message.",
+ "red_first": "Replay: floats-only harvest reports 116, the shipped harvest reports 0 -- the gap is the laundering channel.",
+ "transcribed": false
+}

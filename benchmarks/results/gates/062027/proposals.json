@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-062027-agent1",
+ "cycle": "062027",
+ "filed_at": "2026-12-30T06:22:09+08:00",
+ "proposals": [
+  {
+   "binds": 18,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 pytest.json 的 failed_tests（18 份写了这张清单，检查器读了 failed / passed / skipped / errors / per_file，没读它），并量掉四个不成立的候选（numstat 逐文件增删对 insertions/deletions，14 份里 6 份格式不同；collected 对 passed+failed+skipped，34 份里 4 份把 passed 写成 1；submitted/returned 对 lanes 条数，105 份里 10 份本来就有 worker 没交提案；accuracy 的 exact/total 对 token_agreement 已被 1331/2034/9136 三条臂读着），加第 605 条臂 `_a_failed_test_list_names_the_count_it_reports_unbound`：failed 是数字且 failed_tests 是清单时，清单条数必须等于 failed；实测 18 份，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 604→605 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T06:22:09+08:00",
+   "filed_clock": "06:22:09",
+   "id": "062027-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "pytest.json 的 failed_tests 条数 -> failed 数字",
+   "title": "第 605 条臂：失败测试清单就是它自己数的那么多（062027，只读）",
+   "why": "一份数着 1 条失败的记录，清单里却列着另一条用例，读的人会去查错的 case，两半各自读都通顺。"
+  }
+ ],
+ "run_id": "062027"
+}

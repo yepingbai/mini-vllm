@@ -1,0 +1,9 @@
+{
+ "passed": 995,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "995 passed, 1 warning in 33.95s",
+ "baseline": 995,
+ "note": "full suite on branch bench-dev-improved-233337-agent1, green, after this gate directory and its ledger row were complete. Two-phase by construction: the first run (986 passed / 9 failed) happened while benchmarks/results/gates/233337/ had no pytest.json and benchmarks/ledger/233337.json did not exist, which reds exactly the A0/A6/A7 family -- 2 in tests/test_check_evidence.py, 6 in tests/test_check_evidence_ledger.py, 1 in tests/test_check_evidence_scan_scope.py -- all of them assertions about the archive being complete rather than about the change. Those two artifacts were then written and the identical invocation returned 995 passed, 0 failed, so the round adds 0 failures and the total is unchanged at 995 (the pre-round count)."
+}

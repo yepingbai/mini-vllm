@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "205838-p1",
+  "landed": {
+   "commit": "21c14fbdb",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_filing_order.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "批准章不能早于它批准的提案落纸"
+ },
+ "base_sha": "3d2e4b0a75a05d0ec0be430c6e70f20f6c50ef22",
+ "branch": "bench-dev-improved-205838-agent1",
+ "cycle": "205838",
+ "decided_at": "2026-12-24T20:59:53+08:00",
+ "filed": [
+  "205838-p1",
+  "205838-p2",
+  "205838-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "205838-p2",
+   "reason": "284 份 id 是自由命名，不是位置把手"
+  },
+  {
+   "id": "205838-p3",
+   "reason": "5 轮两侧清单不同，不是同一份约定"
+  }
+ ],
+ "run_id": "205838",
+ "tl_approval": "APPROVED:205838-p1",
+ "tl_signoff": "APPROVED"
+}

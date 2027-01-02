@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "cycle": "121459",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:121459-c5",
+ "approved": {
+  "id": "121459-c5",
+  "approval": "APPROVED:121459-c5",
+  "why": "The only filing this round whose damage reproduces at model scale on a shipped path. `Sampler.forward` masks banned ids and top-k/top-p and then draws over the whole lm_head row, which is 151936 ids wide, while the tokenizer names 151669; `token_id_upper_bound` already bounds prompt ids and stop ids, and `llm_engine.add_request` even documents the sampler as staying inside that bound. Measured on HEAD with the real tokenizer and the real Sampler: a temperature=0.7 draw returned id 151743, `convert_ids_to_tokens` returned None and `decode` returned the empty string -- a silent empty completion. The fix threads the bound to the sampler and masks only the temperature>0 branch, so the frozen fp32 greedy path is untouched by construction (the all-greedy case returns before the mask exists and mixed batches still re-select greedy rows from `greedy_tokens`).",
+  "landed": {
+   "files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/llm_engine.py",
+    "tests/test_sampler_vocab_bound.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "121459-c1",
+   "why": "no proposal: the gate geometry never enters the branch any policy variable would change (all requests are added before step 0, 1024 <= 2048 batched tokens, 1152 KV tokens against 8192 capacity), so the whole host-side loop is only 0.504 ms/case and deleting every byte of it is index 1.00455 -- 23x short of the 1.0927 product. Refuted with numbers, not with prose."
+  },
+  {
+   "id": "121459-c2",
+   "why": "no proposal: after the dense mirror landed, the only un-closed item in the KV path is the residual 2.643 ms mirror append, worth index 1.0090 (registered ceiling 1.0162); deleting 100% of the b8 KV store and 100% of decode SDPA together is still only 1.0375 and is required per-token work, not one variable."
+  },
+  {
+   "id": "121459-c3",
+   "why": "no proposal: b1 head is at 97-100% of the same-byte read wall (21.474 -> 14.393 ms with 8 panels, 12.072 ms wall), so the residual is index <= 1.0263 and only reachable by reassociating K, which RELEASE_STANDARD.md:108 forbids; b8's 33-35 GB/s is M=8 sgemm efficiency and panel/oneDNN/transpose all sit inside +-3% noise."
+  },
+  {
+   "id": "121459-c4",
+   "why": "no proposal: the allocation lane re-measured outside the b1 slot already booked last round and found no single allocation site worth the 1.0927 single-case line; details in its lane record."
+  },
+  {
+   "id": "121459-c6",
+   "why": "filed, not this round: the 4.2 gate power table in docs/RELEASE_STANDARD.md:211 prints the 8-round column in both columns, so 2 of its 14 cells disagree with benchmarks/results/gates/065005/gate_resolution.json (0.003 vs 0.0186 and 0.000 vs 0.003); the 4-round null pass rate is understated 6x. Real, doc-only, and a second variable against an engine fix -- it stays filed with the cells measured one by one."
+  },
+  {
+   "id": "121459-c7",
+   "why": "filed, not this round: `_finish`/`_fail` are the only retirement paths that never call `engine.abort_request`, so a request retired by `_abort_all` (shutdown) or `_fail_pending` (fatal) keeps its Sequence resident with its KV blocks charged -- measured `62 free of 64, running=1, waiting=0` after the facade already reported the request finished. Two lines in `async_engine.py`, red-first verified, but this round already spends its one variable in a different subsystem; it is first in the queue."
+  },
+  {
+   "id": "121459-c8",
+   "why": "filed, not this round: A119 reads one of the two copies of the suite size, so README.md:284 (509 modules / 5,253 cases) is unpoliced and had drifted from the tree (518 modules / 5310 cases at base). This round moves both copies anyway because it adds a test file (519 / 5313), but the structural repair -- a second reader arm over `个 test_*.py` / `个用例` -- is a checker change and a second variable."
+  }
+ ],
+ "one_variable": "whether the temperature>0 sampler draw is bounded by the ids the tokenizer can name (`token_id_upper_bound`, already enforced for prompt and stop ids) -- masking the logits at ids >= vocab_size before top-k/top-p, on the non-greedy branch only -- or, like HEAD, samples over the full lm_head width, so an id in [151669, 151936) can be drawn, appended, and rendered by `decode` as the empty string.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. Three lanes refuted their candidates with numbers (c1-c3), one had nothing new (c4), three filed debt this round could not carry (c6/c7/c8) and one was approved (c5)."
+}

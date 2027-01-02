@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "122819",
+ "base_sha": "96c137b70604ac6c1693ba1905f49c685689fd75",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/server/api_server.py": {
+   "why": "adds the inner transcript_or_raise helper (raises when the tokenizer carries a chat template, otherwise builds the same transcript), routes the no-kwargs TypeError arm, the failed retry and the catch-all arm through it, and leaves the successful call, the successful retry and the tokenisation downstream byte-identical",
+   "added": 25,
+   "removed": 14
+  },
+  "tests/test_api_server_chat_template_failure.py": {
+   "why": "new eight-test module, model-free except for the three API tests that reuse the tiny_model fixture; reached by no timed process",
+   "added": 178,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "The moved statements live in mini_vllm/server/api_server.py _apply_chat_template, a request-admission helper reached only from create_chat_completion (and the completions path's template use). It runs once per HTTP request, before any prompt token is queued. No timed loop calls it: benchmarks/bench_gate.py and benchmarks/bench_cpu.py drive LLMEngine.generate/step directly and import no server module, and scripts/run_gate.py times step()/prefill, not request handling.",
+  "The happy path is unchanged: a successful apply_chat_template(...) returns at the same point with the same string, and the successful kwargs retry still returns the retry's result. The added work is one function definition (module import time), one getattr and one 'is not None' test -- and both happen only after an exception has already been raised, so on every non-failing request the executed instruction sequence is identical to before.",
+  "The semantic difference only appears when a tokenizer that carries chat_template raises: before, the round returned a 200 transcript; after, it raises and the error middleware answers 500 server_error. The gate's tokenizer is loaded from a local model directory whose template applies without error, and the gate workload never speaks HTTP, so no timed reading can differ -- the round is inert on the gate by construction, not by measurement.",
+  "No file under benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden/ or benchmarks/results/ moved, so the gate's cases, its golden tokens and its published trend are untouched."
+ ],
+ "compensating_proof": "tests/test_api_server_chat_template_failure.py"
+}

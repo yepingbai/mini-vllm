@@ -1,0 +1,58 @@
+{
+ "lane": "a2win",
+ "question": "Were host conditions during the 07:53:34-07:57:07 A/A gate (rounds 4, --accuracy) quiet and stable enough that the 12-cell CV veto result (decode_b1.candidate.primary_tok_s_cv=0.087>0.08) can be attributed to a known load level, and is the gate's own load separable from co-tenant load?",
+ "answer": "Quiet at gate start (load1=0.68, well under the <9 definition) and never above 10.89, so the box was NOT externally disturbed and the reading is interpretable - but the run did NOT execute at load<9: the gate's own servers drove load1 from 3.0 to a 10.9 plateau, so the rounds ran in the 8.8-10.9 band. 89% of busy CPU was the gate's own python3 workers (10.0 of 11.1 cores); pre-existing co-tenants contributed ~1.1 cores, dominated by the DSH node web server (MainThread, peak 403%). The gate's load is therefore separable and self-generated. Consequence: if 'quiet' is judged by load at gate start, this run is a counterexample to the 'clears 34/34 when load<9' claim (quiet start, CV veto still tripped); if judged by load during the rounds, it falls in the 9-12 band the prior claim never separated, so it can neither confirm nor refute the load-meter hypothesis. Do not count it as a clean load<9 confirmation.",
+ "window": {
+  "start": "2026-12-19T07:53:59+08:00",
+  "end": "2026-12-19T07:57:07+08:00",
+  "loadavg_1m": {
+   "min": 3.01,
+   "mean": 8.81,
+   "max": 10.89
+  },
+  "loadavg_5m": {
+   "min": 2.19,
+   "mean": 4.64,
+   "max": 6.05
+  },
+  "cpu_user_pct": 31.73,
+  "cpu_sys_pct": 2.96,
+  "iowait_pct": 0.48
+ },
+ "co_tenants": [
+  {
+   "pid": 2781604,
+   "comm": "MainThread",
+   "peak_pct": 403.5
+  },
+  {
+   "pid": 188,
+   "comm": "kcompactd0",
+   "peak_pct": 100.0
+  },
+  {
+   "pid": 1285856,
+   "comm": "sap1008",
+   "peak_pct": 17.0
+  }
+ ],
+ "other_gate_running": false,
+ "quiet_by_definition": true,
+ "stable_throughout": true,
+ "filed": false,
+ "confidence": "high on the sampled host facts (210 samples @2s + 42 ps snapshots); the CV-vs-load causal reading is the lead's call, outside my lane",
+ "notes": [
+  "Sampling window actually covered 07:53:59-08:00:57 (420s, 210 samples @2s, 42 ps snapshots); figures in 'window' are restricted to the gate sub-window 07:53:59-07:57:07.",
+  "Pre-gate manual reading 07:53:22: loadavg 0.62 1.79 4.37, 32 cores, no run_gate.py present. Gate's own record /tmp/gate_075319/loadavg_start.txt at 07:53:33: '0.68 1.76 4.33 3/1075'. Both give load1<9 => quiet_by_definition=true on the round's own criterion.",
+  "Gate timeline for per-round alignment: dir created 07:53:34; run_gate.py first seen 07:53:59; timing rounds 200.8s => 07:53:34-07:56:55; accuracy phase started 07:56:54 for 12.45s => ends 07:57:07; comparison.json reports its own loadavg [10.895, 5.990, 5.516].",
+  "load1 track: 07:53:59=3.01 -> 07:54:19=6.41 -> 07:54:39=8.01 -> 07:54:59=8.83 -> 07:55:19=10.08 -> 07:56:19=10.37 -> peak 10.89 @07:56:31 -> 07:56:59=9.56 -> 07:57:19=7.53 -> 07:58:19=4.15 -> 2.88 floor by 08:00. Load crossed 9 at ~07:55:05, i.e. early in round 3 of 4.",
+  "Full sampling window (07:53:59-08:00:57) for contrast: load1 min/mean/max 2.88/6.29/10.89, load5 2.19/4.82/6.05, cpu user 18.03% sys 2.00% iowait 0.58%.",
+  "Separability: gate-born python3 workers peaked at 1627%, 1834%, 1672%, 1839% and 939% of one core-equivalent (i.e. 9-18 cores each, in overlapping pairs as baseline/candidate servers plus clients); they average 996% (10.0 cores) vs 34.8% total busy (11.1 of 32 cores) => 89% of busy CPU is the gate itself. Pre-existing co-tenants average ~91% sum (~1.1 cores) across the gate window.",
+  "MainThread (pid 2781604) is the DSH node web server ('dsh web --host 21.6.114.32 --port 3080', started Dec 18 14:57) hosting this very session and its sibling agents - it is our own agent fleet, not a foreign tenant. During the gate it averaged 39.5% (max 346%); after the gate it rose to a 226% mean / 403.5% peak, so its heavy phase is post-gate and did not drive the gate's peak.",
+  "kcompactd0 (kernel thread, pid 188, 30.5% mean) ran memory compaction intermittently; kernel-side, 1 core max, not a user co-tenant.",
+  "Two expected loopback mini_vllm servers (pids 15700 on :8311, 15729 on :8312) were alive before and after, untouched, at 0.3-0.4% lifetime CPU; they never entered the top-6 CPU lists. No process was killed or signalled.",
+  "No second gate: only /tmp/gate_075319 was created/modified in the window; no other run_gate.py process ever existed; other_gate_running=false.",
+  "stable_throughout=true means no unexplained external CPU burst and load1 never exceeded 12 (max 10.89, 9.2% headroom to 12), so the CV reading is not contaminated by a foreign tenant. Caveat: load1 was NOT stationary - it ramped 3.0->10.9 across rounds 1-2 and plateaued ~10 in rounds 3-4, so round-to-round CV remains partly confounded with the gate's own load ramp, not with co-tenants.",
+  "Caveat on method: 'ps %CPU' is a lifetime average and understates spikes; the per-process figures above come from /proc/<pid>/stat jiffy deltas (CLK_TCK=100) over each 2s interval, clamped to 3200% (32 cores), with the first sample dropped (dt=0 produced a 17e6% artifact for pid 443957)."
+ ]
+}

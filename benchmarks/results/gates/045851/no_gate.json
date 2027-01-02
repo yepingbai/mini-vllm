@@ -1,0 +1,114 @@
+{
+  "cycle": "045851",
+  "run_id": "045851",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-045851-agent1",
+  "base_sha": "e1e8fd4b474b63dc2c8382ae2aba1e9e8485fb60",
+  "approved_proposal": "045851-l8-aa-estimator-findings-errata",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run and no accuracy pass was run, so this is the frozen level, not a reading.",
+  "one_variable": "Whether the four derived numbers that justify the 1.03 acceptance bar are the numbers the calibration file actually holds, and whether the block that holds them is cited to the artifact that has it. Only docs/CLOSED_DOORS.md (one citation line, kept at a two-line footprint so no ':NNN' citation shifts, plus one registration at EOF) and one new test module move. The archived summary.json, the archived 072010 script, the estimator, the threshold, the engine and every timed path are untouched.",
+  "reason": "no_gate round (measurement-provenance variable): perf_index 1.0 means NOT MEASURED. All eight lanes returned -- four abstained inside their own arithmetic (l1 1.0006, l2 1.0162, l4 1.0198, l5 1.00225) and four filed landable zero-tok work (l3, l6, l7, l8); TL approved exactly one. Approved l8 because it is the only proposal that repairs a load-bearing false claim -- the four derived figures in gates/aa_calibration/summary.json's findings are what the 1.03 bar is argued from, and three of them disagree with that file's own estimator_comparison, all in the direction that understates the harness's false-pass rate -- and converts the claim into a recomputed check at zero cost to any measured number. l6 was carried for the fourth time because the host is not quiet (load 3.50/2.60/2.30, two 13-day mini_vllm serve processes, a foreign pytest at 79% CPU) and baking load 3.5 into the canonical benchmarks table would replace one methodological defect with a worse one; l3 was carried because its ninth hunk (platform.py:255-257) is code, not prose, and the measurement-only declaration class licenses exactly one file, benchmarks/bench_cpu.py; l7 was carried as smaller value than the approved item. No tok/s variable exists this round, so no gate was burned and no accuracy pass was run.",
+  "changed_files": [
+    "docs/CLOSED_DOORS.md",
+    "tests/test_aa_calibration_findings_errata.py",
+    "benchmarks/ledger/045851.json",
+    "benchmarks/results/gates/045851/proposals.json",
+    "benchmarks/results/gates/045851/proposals_decision.json",
+    "benchmarks/results/gates/045851/no_gate.json",
+    "benchmarks/results/gates/045851/pytest.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat e1e8fd4b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` prints nothing: no file on the measured path moved. The round's two edits are docs/CLOSED_DOORS.md and tests/test_aa_calibration_findings_errata.py.",
+    "Neither file is imported by the engine or by the gate harness: tests/ is not on the import path of mini_vllm/, scripts/run_gate.py or benchmarks/bench_gate.py, and CLOSED_DOORS.md is prose. The test module reads two archived artifacts and one doc, writes nothing, and loads no model.",
+    "The archive was read, never written: gates/aa_calibration/summary.json and gates/072010/calibration_options.py keep their bytes, which is exactly why the correction of record is a registration (AA1-E1) instead of an edit, and why the new test pins the frozen prose as a latch (it fails if the archive is ever re-derived, so the registration cannot rot)."
+  ],
+  "defect_provenance": {
+    "proposal_id": "045851-l8-aa-estimator-findings-errata",
+    "source": "lane 8 (release engineering) proposal; the base reading was carried in four earlier rounds (030427, 020726, 040840 and the runbook's own deferred list) as 'the calibration findings block's rounding and z value' plus 'a citation defect at CLOSED_DOORS.md:304 and gates/072010/calibration_options.py:5,63'.",
+    "first_seen": "030427 (carried); computed, registered and pinned this round",
+    "defect_class": "unfalsifiable load-bearing claim: the numbers used to argue that the 1.03 bar sits inside the instrument's own noise are not the numbers the instrument's calibration file holds, and the block is cited to an artifact that does not contain it"
+  },
+  "correctness_evidence": [
+    "Red first: the module was written before the doc was touched. Unpatched tree -> `3 failed, 1 passed`; the pass is the negative control, which asserts the archived findings still carry the four superseded statements (i.e. the registration is still needed).",
+    "Green after: `4 passed in 0.12s`. Both halves of the change bite separately: restoring the old '115006' attribution in the doc gives `1 failed` (the citation test), and deleting the EOF registration gives `2 failed` (the derived-numbers test and the frozen-attribution test). Both were checked against a file backup and the restored tree re-runs at 4 passed.",
+    "The numbers are recomputed, not echoed: range 4.2365 pp -> 4.24, sd 1.8969884 pp -> 1.90, z = (1.03-1.005002205889986)/0.018969883977340368 = 1.3178 -> 1.32, one-sided tail 9.38%. The test compares the doc's stated values against values it derives from summary.json on every run.",
+    "Negative control on the citation: gates/115006/ holds only no_gate.json and pytest.json, and the test counts zero occurrences of 'estimator_comparison' in it, so the misattribution is provable from the tree rather than asserted.",
+    "Audit is required to be identical cell for cell, because scripts/check_evidence.py is not touched: `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`, `measurement-only: 0 ... 0 ... 0`, `aa-calibration: 1 file, 67 identities, 0 drift`. The one warning whose TEXT moves is A119 (README advertises 4489; the suite collects 5116 at base and 5120 with the four new tests) -- same warning, same count, different number, declared rather than described as byte-identical."
+  ],
+  "test_suite": {
+    "baseline": 5115,
+    "passed": 5119,
+    "xfailed": 1,
+    "result": "5119 passed, 1 xfailed, 1 warning",
+    "failed": 0,
+    "errors": 0,
+    "command": "python -m pytest -q",
+    "duration_s": 1294.84,
+    "artifact": "benchmarks/results/gates/045851/pytest.json",
+    "raw": "5119 passed, 1 xfailed, 1 warning in 1294.84s (0:21:34)",
+    "gate_dir_absent": true
+  },
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "045851-l8-aa-estimator-findings-errata",
+    "filed": [
+      "045851-l1-sched-python-price-abstain",
+      "045851-l2-mirror-baseline-ceiling",
+      "045851-l3-ast-strip-docs-truth",
+      "045851-l4-copy-class-cap-reverify",
+      "045851-l5-greedy-argmax-residue-verify",
+      "045851-l6-bench-rep-independence",
+      "045851-l7-kwarg-ast-guard",
+      "045851-l8-aa-estimator-findings-errata"
+    ],
+    "viable": [
+      "045851-l3-ast-strip-docs-truth",
+      "045851-l6-bench-rep-independence",
+      "045851-l7-kwarg-ast-guard",
+      "045851-l8-aa-estimator-findings-errata"
+    ],
+    "abstained": [
+      "045851-l1-sched-python-price-abstain",
+      "045851-l2-mirror-baseline-ceiling",
+      "045851-l4-copy-class-cap-reverify",
+      "045851-l5-greedy-argmax-residue-verify"
+    ]
+  },
+  "deferred_findings": [
+    {
+      "lane": "benchmark",
+      "finding": "`bench_cpu`'s repetitions are still not independent and the fix plus the re-baseline is still the queue head (fourth carry). It did not land because the host is not quiet: load 3.50/2.60/2.30, two 13-day `mini_vllm serve` processes, a foreign weengine pytest at 79% CPU. The recipe (engine per rep, prompts rebuilt per rep, enable_prefix_caching=False with a CLI switch, true median, three ratio columns re-derived from the wall_s actually written into the table) and 10 hunks are ready."
+    },
+    {
+      "lane": "linear",
+      "finding": "the docs-truth work is 9 hunks, not six: 8 prose (linear.py:40-43, :82-83, :84-94, :96-97, :101-105, config.py:63/:86/:94-97) plus platform.py:255-257, which is a dead `if is_cuda():` guard and therefore code. The AST-docstring-stripped identity proof is prepared (linear.py sha de61bf26..., config.py 29642b47...)."
+    },
+    {
+      "lane": "correctness",
+      "finding": "`LLMEngine.__init__` still drops unknown kwargs silently (llm_engine.py:35-37 filters by the Config field set). The AST guard shape is ready: tests/test_llm_engine_kwarg_contract.py, ~110 lines, 3 tests (2 green + 1 strict xfail pinning the desired TypeError), 0 source edits, 83 call sites / 26 spreads / 0 violations in the tree."
+    },
+    {
+      "lane": "release",
+      "finding": "three items stay open on purpose: A243's three-state rule (517 -> 551, the +34 is not re-derivable from the archive and is a contract amendment, not a defect); the attribution inside the archived gates/072010/calibration_options.py:5,63 (frozen, so registered as AA1-E1 rather than edited); and gates/230536's attention arm, which still converts its saving against a stale 1336 ms TTFT when the real prefill TTFT is about 876.6 ms."
+    },
+    {
+      "lane": "attention",
+      "finding": "the exact-token b8 KV gather is still bit-exact and still dominated by closed door #1; this round re-measured the post-mirror residual as a 2.643 ms/step append, ceiling 1.0162, which is inside the 1.0423 four-round MDE. CLOSED_DOORS.md:10 row 1 still describes the mirror as closed while it shipped at 172002."
+    }
+  ]
+}

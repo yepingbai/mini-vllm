@@ -1,0 +1,40 @@
+{
+ "approved_proposal": null,
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3833754d",
+ "branch": "bench-dev-improved-103942-agent1",
+ "changed_files": [
+  "benchmarks/ledger/103942.json",
+  "benchmarks/results/gates/103942/no_gate.json",
+  "benchmarks/results/gates/103942/pytest.json",
+  "benchmarks/results/gates/103942/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "103942",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "timebox kept the round to one doc repair. CYCLE_RUNBOOK §5 printed the gate commands and then told the operator to write `no_gate.json` / `proposals_decision.json` / `pytest.json` by hand, without ever saying the target directory does not exist: `run_gate.py` mkdirs its own `--out` (scripts/run_gate.py:569), but the three hand-written artifacts are plain `open()` calls, so a round that starts by writing them dies with FileNotFoundError -- which is what cost 075806 and 092025 their boxes. The new paragraph says mkdir -p first and names both directories. Doc-only: no engine file, script, test, threshold, golden case or 评测口径 touched, so perf_index stays 1.0 and G3 cannot be attempted.",
+ "one_variable": "runbook-gate-dir-mkdir",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/103942/proposals.json"
+ },
+ "reason": "accepted doc repair, no perf variable: `docs/CYCLE_RUNBOOK.md:116-121` now tells the operator to `mkdir -p benchmarks/results/gates/<run_id>` before writing the hand-written gate artifacts, and says why the directory is not free -- `run_gate.py --out` creates its own (scripts/run_gate.py:569) while the three artifacts this runbook asks for are plain writes. The gap is first-hand: 075806 and 092025 each lost their box to that FileNotFoundError, and every later round paid a mkdir it was never told to make. Nothing measured, nothing to measure: the diff touches one markdown file, `/tmp` gate output is unchanged, perf_index stays 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/103942/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite run on 101846's tree (identical to this cycle's base except this round's one markdown paragraph, which no test reads): 4489 passed, 1 warning; re-run after the merge to confirm on the merged tree",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 3833754d..HEAD lists only docs/CYCLE_RUNBOOK.md, the ledger row and this gate directory: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,25 @@
+{
+ "id": "075828-y5",
+ "lane": "y5-published-sha-ancestor",
+ "verdict": "PROPOSABLE (deferred)",
+ "hypothesis": "065430 published artifacts that cite `ffdb12ef`, which is not an ancestor of origin/prerelease: the cycle branch is cherry-picked, so the recorded sha is the branch commit and never survives onto the publish ref. Any reader who follows the recorded sha lands on nothing.",
+ "single_variable": "One guard in scripts/prelease_publish.py: a `landed.commit` must be an ancestor of the ref being published (or be rewritten to the cherry-picked sha).",
+ "files": [
+  "scripts/prelease_publish.py"
+ ],
+ "expected_effect": "The recorded sha becomes resolvable from the publish ref; today it is resolvable only from a local branch.",
+ "risk": "Medium: the guard must not break the two-commit pattern (code commit, then artifacts commit citing it).",
+ "test_plan": "Fixture: a fake `landed.commit` not reachable from the publish ref must be refused before the freeze; the cherry-picked equivalent must pass.",
+ "ceiling_estimate": "perf_index_max 1.000 (publisher only).",
+ "measurements": {
+  "stale_sha": "ffdb12ef -> a63df43c on prerelease",
+  "sites": 2
+ },
+ "evidence": [
+  "benchmarks/results/gates/065430/proposals_decision.json:25",
+  "docs/CYCLE_RUNBOOK.md:45455"
+ ],
+ "patch_sketch": "`git merge-base --is-ancestor <commit> <ref>` before the freeze, with the cherry-pick rewrite as the repair.",
+ "red_first": "Measured: `git merge-base --is-ancestor ffdb12ef origin/prerelease` exits 1.",
+ "transcribed": false
+}

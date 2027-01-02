@@ -1,0 +1,115 @@
+{
+ "cycle": "025020",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-025020-agent1",
+ "base_sha": "54cb5cf",
+ "approved_proposal": "verification-025020",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: seven code lanes abstained and the approved scope was a read-only archive census, so no tree that could be timed exists.",
+ "one_variable": "none built. The approved scope was read-only: classify every failure_reason in the archive by whether the metric behind it can enter perf_index, then test the standing claim that the ten widen refusals were 'CV-only'. The census constrains one variable from the other side -- the gate's own false-positive rate -- rather than changing the engine.",
+ "changed_files": [
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/results/gates/025020/no_gate.json",
+  "benchmarks/results/gates/025020/pytest.json",
+  "benchmarks/ledger/025020.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 54cb5cf -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing: no runtime, harness, or benchmark file changed this cycle",
+  "git status --porcelain on the branch shows exactly one modified file, docs/FINDING_THREAD_REACHABILITY.md, which is documentation and is not imported by anything",
+  "no gate was launched: `pgrep -f scripts/run_gate.py` was empty for the whole round and benchmarks/results/gates/025020/ contains no comparison*.json",
+  "the whole suite on this tree is 1291 passed (benchmarks/results/gates/025020/pytest.json), equal to the base count because no test file changed"
+ ],
+ "reason": "The round settles a premise the archive had been drifting on, and the premise was wrong. Every widen refusal for ten consecutive runs had been described in prose as a CV veto, i.e. a run that beat the 1.03 bar and was refused for noise on an unordered metric. A full census of 65 comparison artifacts (147 failure_reasons, 12 distinct identical-arm runs) shows the opposite distribution: 36 reasons (24.5%) sit on zero-weight metrics -- 24.5% of the archive's refusals are on decode ttft_cv (22) and prefill primary_tok_s_cv (14), metrics that are veto-only because run_gate.py:436-439 scores decode cases on decode_tok_s and prefill on ttft_p50 -- but 107 reasons (72.8%) are weight-bearing: 45 `perf_index<1.03`, 20 `rounds_not_consistent`, 24 per-case floor breaches, 18 CV on a scored metric. Re-reading the ten widen dirs one by one: only TWO were refused purely on zero-weight metrics (011837 with perf_index 1.0800 and 1.1006, whose sole reason is decode_b8.baseline.ttft_cv 0.082; and 021313 at 1.0813 with three zero-weight reasons). SIX carry an explicit decode floor breach (001005 b8 0.952 b1 0.977; 002004 b8 0.971; 003246 b8 0.975; 004224 b1 0.954 and 0.960; 010202 b1 0.948 b8 0.973; 013045 b8 0.980) and TWO carry CV on a scored metric (014232 b1 primary_tok_s_cv 0.101; 015313 b1 0.085). So 'the widen is only ever refused for noise' is false at the artifact level, and the correction changes what should be proposed next: not another widen variant, but the predicate experiment already pre-registered in .orchestrator/prereg/025020.json. The census also produced a harder number than any of the ten runs: across the 12 distinct identical-arm runs the gate's own null never reached the 1.03 bar (perf_index 0.9695, 0.9891, 0.9950, 1.0017, 1.0037, 1.0037, 1.0074, 1.0076, 1.0177, 1.0189, 1.0274, 1.0290; mean 1.0059; 0/12 >= 1.03) and the 0.98 decode floor fired on byte-identical code four times, as low as decode_b8 0.901 (aa_calibration/gate_aa). With that null, a decode-only lever must clear b1*b8 >= 1.0926 -- the best measured fp32 linear-layout ratio anywhere in the archive is 1.019 case-level -- and no lane could propose a single variable above it, which is why all seven abstained rather than spending the round's one gate slot on a known outcome. Not merged, branch kept, no gate charged.",
+ "defect_provenance": [
+  "scripts/run_gate.py:366 -- --max-cv 0.08 is enforced on BOTH primary_tok_s_cv and ttft_cv on BOTH arms of all three cases, but :436-439 gives decode cases a ttft ratio of nothing and prefill a tok/s ratio of nothing, so 24.5% of the archive's refusals are vetoes on metrics that cannot enter the objective",
+  "scripts/run_gate.py:42 + :394-404 -- the 1.03 bar and the 0.98/0.95 floors are absolute, calibrated against nothing; the 12-run identical-arm null tops out at 1.0290 with mean 1.0059, so the bar sits above the null's own maximum",
+  "the round's own record -- docs/FINDING_THREAD_REACHABILITY.md sections 10-12 described the widen streak as a CV phenomenon; sections 11 and 12 already withdrew one structural claim, and section 13 now corrects the CV-only summary against the artifacts themselves",
+  "carry queue -- four items were re-checked at 54cb5cf and are stale: tests/test_gate_registry.py already lists 20 MEASURED_UNSTABLE ids and equals the derived registry; no test_only_a_long_single_sequence_widens exists; platform.py:74-79 already fails fast on MINI_VLLM_PREFILL_THREADS; the '--threads' flag named in model_runner.py:669/674 is the real scripts/run_gate.py:96 option"
+ ],
+ "correctness_evidence": {
+  "bite": "The census is reproducible from the archive alone: 65 comparison*.json under benchmarks/results/gates/, 147 failure_reasons, classified by reading run_gate.py:436-439 to decide whether the metric behind each reason is in a case's score. The two numbers that make it bite are 0/12 identical-arm runs at or above 1.03 (so the bar is above the null's maximum) and 6/10 widen refusals carrying a decode floor breach (so the streak was not a CV artifact).",
+  "before_after": "before (record): ten above-bar widen runs refused, described as 'CV-only, zero floor breaches'. after (artifacts): 2/10 zero-weight-only, 6/10 decode floor breach, 2/10 scored-metric CV; 36/147 (24.5%) of all archive refusals zero-weight, 107/147 (72.8%) weight-bearing.",
+  "positive_control": "The 12-run identical-arm null is the control the streak was missing: same code on both arms, so any spread is instrument. It spans 0.9695-1.0290 and never reaches the bar, which means the five widen runs that landed between 1.05 and 1.10 did move something real -- the census does not argue the widen has no effect, only that its refusals were not all noise, and it prices the noise floor at 1.0059 mean rather than at 0.",
+  "red_first": "The claim under test was documented, not coded, so the red-first analogue is that the previous record was checked against the artifacts it summarised and failed: docs/FINDING_THREAD_REACHABILITY.md section 13 now carries the corrected composition and the verified null values (including that 120804 pre-commit 1.0146 is a thirteenth artifact of the same run_id and is not counted in the 12).",
+  "regression_matrix": [
+   "no runtime file touched, so the suite is unchanged at 1291 passed; nothing to regress",
+   "the four re-checked carry-queue items are corrected in section 13, so a later cycle cannot spend time re-proposing a test that does not exist or an env fix already present at platform.py:74-79",
+   "the pre-registered E1 predicate (wide = total_q >= 256) records its predictions and decision rule before any data, so the next gate cannot be reinterpreted after the fact",
+   "the deferred release-engineering proposal was verified real at 54cb5cf (loadavg present in 55/55 artifacts but only 2/311 ledger rows; RELEASE_STANDARD.md:250,253 already requires it) and is carried rather than silently dropped"
+  ]
+ },
+ "test_suite": {
+  "passed": 1291,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1291 passed, 1 warning in 46.02s",
+  "artifact": "benchmarks/results/gates/025020/pytest.json",
+  "note": "Full suite on branch bench-dev-improved-025020-agent1, which is 54cb5cf plus one documentation edit. No test file changed, so 1291 = base count."
+ },
+ "proposals": [
+  {
+   "id": "verification-025020",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "Failure-reason census over 65 comparison artifacts, 147 reasons, 12 distinct identical-arm runs: 36 zero-weight (24.5%; decode ttft_cv 22, prefill primary_tok_s_cv 14), 107 weight-bearing (72.8%; perf_index<1.03 45, rounds_not_consistent 20, floor breach 24, scored CV 18), 4 candidate_worktree_dirty. Corrects the record: only 2 of 10 widen refusals were zero-weight-only; 6 carry a decode floor breach and 2 carry scored-metric CV. Identical-arm null 0.9695-1.0290, mean 1.0059, 0/12 >= 1.03."
+  },
+  {
+   "id": "gemm-linear-025020",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "decode rows 1-8 already take the 8-panel bmm and 0<M<=8 sits exactly on the dispatch boundary (linear.py:81); P8->P32 ceilings at 1.019, resident packed weights cost +2.38 GB, panel copy measures 0.939 and is not bit-exact, head gap worth index 1.0123. Cause is M=8 sgemm inside torch at 33 GB/s, not layout. Note: rows 9-16 fall to plain F.linear (:109) and are unmeasured, but no gate case exceeds 8 rows."
+  },
+  {
+   "id": "runtime-threads-025020",
+   "lane": "runtime-threads",
+   "verdict": "no_lever",
+   "gist": "<=0.4%/case headroom. Closed two fresh negatives: the fill_(-1)/context_lens.zero_() memset block (model_runner.py:656-660) is inside the CUDA-graph branch and unreachable under enforce_eager; the KV mirror rebuild branch never fires because plan_kv_mirror already fills prompt positions during prefill (filled==start==128 at the first decode step)."
+  },
+  {
+   "id": "decode-sampling-025020",
+   "lane": "decode-sampling",
+   "verdict": "no_lever",
+   "gist": "tail is dead: greedy returns at sampler.py:144-146, prepare_bans returns (None,None), no wasted head rows (embed_head.py:66-69 slices last_indices). Deleting the entire post-head tail is index 1.00454; argmax itself 1.0020; CLOSED_DOORS #11 caps the host tail at 1.0081. A decode-only lever needs b1*b8 >= 1.0926."
+  },
+  {
+   "id": "memory-capacity-025020",
+   "lane": "memory-capacity",
+   "verdict": "no_lever",
+   "gist": "all four capacity sub-hypotheses <=0.1% of a step; per-step memset is graph-branch-only, no per-layer allocation in slot prep, and block_tables is rebuilt every decode step but never read by the shipped b8 mirror (attention.py:300-321), so it is dead weight under 0.1%."
+  },
+  {
+   "id": "prefill-sched-025020",
+   "lane": "prefill-sched",
+   "verdict": "no_lever",
+   "gist": "the only per-step Python is 0.504 ms (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + schedule 0.024), which is CLOSED_DOORS #11 with a 1.0081 index ceiling even if fully deleted; prefix caching, chunking and fairness cannot pay at 1 prefill + ~15 decode steps per case."
+  },
+  {
+   "id": "attention-kv-025020",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "late": true,
+   "gist": "arrived after the TL decision and did not change it. The strongest remaining candidate -- collapsing the per-layer RoPE (chunk + 4 mul + 2 add/sub + cat) and the two pre-attention RMSNorm dispatches into one pre-laid-out [cos,cos]/[-sin,sin] table call -- is bit-exact but is CLOSED_DOORS #14 (b1 1.029-1.056, b8 1.021-1.034, closed for index<1.03, perturbs prefill). Per-op cost is ~6-8 us (from the dead K/V index_copy_ merge measuring 0.9967 at gate 063006), so the ~350+ dispatches/step a 2.7 ms b1 win needs do not exist. b8 body GEMM closed by #3/#6; the KV path is at its floor (dense mirror shipped, measured 1.0278 in situ; deleting gather+store entirely is an unimplementable 1.052 bound; paged gather executes 0 times at the gate; b1 SDPA 3.45% of the step). Remaining nits -- int32->int64 slot conversion ~0.7-0.9 ms at b8, host tail 1.0081, torch.compile 1.009, THP, prefill non-GEMM 1.028 -- are all <=1%.",
+   "note": "the ledger reason for this cycle says 'seven code lanes abstained' counting the seven proposals the TL ruled on; with this late eighth lane the accurate statement is six code lanes abstained (gemm-linear, runtime-threads, decode-sampling, memory-capacity, prefill-sched, attention-kv) and release-engineering was deferred as a harness change with no performance variable."
+  },
+  {
+   "id": "release-engineering-025020",
+   "lane": "release-engineering",
+   "verdict": "deferred",
+   "gist": "the artifact's only load signal is one os.getloadavg() taken AFTER the last measured round (run_gate.py:700-703) and record_ledger.py:396 copies only provenance, so loadavg is in 55/55 artifacts but 2/311 ledger rows, while RELEASE_STANDARD.md:250,253 already requires start/end loadavg. Real and additive (provenance env_start/env_end, two sub-ms calls off the measured path), but it is a harness change with no performance variable, so a performance gate cannot certify it. Carried."
+  }
+ ],
+ "deferred_findings": [
+  "The 1.03 bar and the 0.98/0.95 floors are uncalibrated: the 12-run identical-arm null spans 0.9695-1.0290 (mean 1.0059, 0/12 >= 1.03) and the 0.98 decode floor fires on identical code as low as 0.901. Recalibration is human-blocking and must not be self-approved.",
+  "run_gate.py:366 vetoes on zero-weight metrics: decode ttft_cv and prefill primary_tok_s_cv cannot enter perf_index yet can refuse a run. 36/147 archive refusals (24.5%) are of this kind. Also human-blocking.",
+  "E1 widen predicate (wide = total_q >= 256) is pre-registered in .orchestrator/prereg/025020.json with predictions P1/P2/P3 and a decision rule, and is the next constructive experiment: at 54cb5cf _run_prefill widens for every prefill with no length predicate, so each decode sample pays one 8->24->8 resize whose cost cannot enter decode_tok_s.",
+  "release-engineering-025020: provenance env_start/env_end for loadavg, verified real; needs a free gate slot or a human-approved tooling path. Subsumed by unlanded .orchestrator/proposals/mth-190244.json if that lands first.",
+  "Four carry-queue items are stale at 54cb5cf and are corrected in docs/FINDING_THREAD_REACHABILITY.md section 13: registry literal (already 20, equals derived), test_only_a_long_single_sequence_widens (does not exist), platform.py env fail-fast (already at :74-79), the '--threads' flag (it is the real run_gate.py:96 option).",
+  "003246's ledger recorded decode_b8 0.9747 at 20 threads vs 0.9709 at 24, a width-dependent decode cost that conflicts with a pure-noise reading; E1 is the experiment that discriminates it, not another widen run.",
+  "rows 9-16 of the panel dispatch (linear.py:109 fall-through) are unmeasured and would need their own lane plus an amended dispatch pin; no gate case reaches them."
+ ],
+ "main_touched": false
+}

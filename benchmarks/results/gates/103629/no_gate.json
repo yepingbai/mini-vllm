@@ -1,0 +1,135 @@
+{
+ "cycle": "103629",
+ "run_id": "103629",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-103629-agent1",
+ "base_sha": "a4f3c17e835df525eebde92f6dfb7d0ff56b2ec5",
+ "approved_proposal": "103629-lane6-readme-s8-stale-row",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "one published S8 latency bullet: README.md:374-377 quotes the percentiles the linked report publishes (TTFT p50 32.9 s, p99 53.2 s, e2e p99 56.9 s) and names the pinned 128 x 32 = 4096-token pool instead of reading it as the engine ceiling",
+ "reason": "Zero-tok/s round: the approved unit is a single stale published latency bullet in README.md, so there is no variable to measure and no gate to run. README.md:374-375 quoted TTFT 37.6 s and e2e p99 76 s for the S8 B=32 point from the superseded summary row 37630.01 / 76068.62 that commit 7b388d4d removed; the row that replaced it, benchmarks/results/summary.csv:19, publishes ttft_p50 32893.01, ttft_p99 53243.27 and e2e_p99 56920.36, so the bullet overstated the report it links by 1.14x and 1.34x. The rewrite quotes those three percentiles, names the harness-pinned 128 x 32 = 4096-token pool that the same README already documents at :348, and says num_kvcache_blocks=-1 (mini_vllm/config.py:46) is the engine's auto-sizing default, so the sentence no longer reads the harness pin as an engine ceiling. It cannot move perf_index: the three numbers are percentiles written by bench_cpu.py:486-492, not the wall-derived rates the 094245 round corrected, and no file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/ changed. No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "README.md",
+  "benchmarks/ledger/103629.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/103629/no_gate.json",
+  "benchmarks/results/gates/103629/proposals.json",
+  "benchmarks/results/gates/103629/proposals_decision.json",
+  "benchmarks/results/gates/103629/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat a4f3c17e835df525eebde92f6dfb7d0ff56b2ec5 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/` prints nothing: no engine module, no gate harness and no golden file moved. The only shipped file this round edits is README.md, which no timed process reads.",
+  "The three replacement numbers are percentiles, not rates: benchmarks/bench_cpu.py:486-492 writes ttft_p50_ms / ttft_p99_ms / e2e_p99_ms straight from the per-request timestamps, so the 094245 fix to the wall the rate columns divide cannot change any of them, and conversely quoting them cannot move a gate ratio. perf_index is computed by benchmarks/bench_gate.py from its own cases and never reads README.md.",
+  "No benchmark tier was re-run and no file under benchmarks/results/raw/, benchmarks/results/summary.csv or benchmarks/results/RESULTS.md changed, so every shipped reading this round is byte-identical to the one 094245 published; the 14 A185 warnings are pre-existing and are neither cleared nor added to."
+ ],
+ "defect_provenance": {
+  "proposal_id": "103629-lane6-readme-s8-stale-row",
+  "source": "README.md:374-375 is prose that cites the report the same README links, and that report's own table is generated from benchmarks/results/summary.csv, so the claim is falsifiable by reading two shipped files and no measurement is needed to settle it.",
+  "defect": [
+   "README.md:374-375 published TTFT 37.6 s and e2e p99 76 s for the S8 B=32 point; those are the ttft_p50 and e2e_p99 of the superseded row 37630.01 / 76068.62, which commit 7b388d4d removed from the summary.",
+   "benchmarks/results/summary.csv:19 now carries ttft_p50 32893.01, ttft_p99 53243.27 and e2e_p99 56920.36 for that point, and benchmarks/results/RESULTS.md:86-88 plus :153 publish 32,893 ms / 32.9 s from it, so the README overstated its own linked report by 1.14x and 1.34x while claiming to summarise it.",
+   "The bullet also said capacity was the ceiling of the scenarios without naming which pool: the pool in play is the harness pin at README.md:348 (128 blocks x 32 = 4096 tokens), while mini_vllm/config.py:46 leaves num_kvcache_blocks=-1, i.e. the engine auto-sizes. The sentence therefore read a benchmark pin as an engine limit."
+  ],
+  "blast_radius": "one bullet in the top-level README that is the first thing a reader sees about the S8 scenario; the 7 rate rows at README.md:359-365 are stale against the same regeneration and are explicitly left for the core-tier round that owns the A183 decimals.",
+  "fix": "a 4-line rewrite of the bullet: quote the published percentiles (TTFT p50 32.9 s, p99 53.2 s, e2e p99 56.9 s), name the pinned 128 x 32 = 4096-token evaluation pool, and state that num_kvcache_blocks=-1 is the engine's auto-sizing default so the saturation is the pool's, not the engine's."
+ },
+ "correctness_evidence": [
+  "Docs-only round, so correctness is textual and byte-checkable: every number in the new bullet appears in the shipped table it summarises -- 32893.01, 53243.27 and 56920.36 are the ttft_p50 / ttft_p99 / e2e_p99 columns of benchmarks/results/summary.csv:19, and 32.9 s also appears at benchmarks/results/RESULTS.md:153.",
+  "The values the bullet replaced are gone from the tree: `grep -n \"37\\.6\\|76068\" README.md` returns nothing, so the superseded row cannot be re-quoted by a later edit without re-adding it deliberately.",
+  "No new test is added, and none is needed: the round changes no code, so the full suite is expected to stay at the base reading (5124 passed, 1 xfailed); a docs edit that broke a test would be a real failure, not a compile artefact.",
+  "The 094245 tests still pin the writer the rates come from (tests/test_benchmarks.py:163 and :189), and tests/test_benchmarks.py is unchanged here."
+ ],
+ "test_suite": {
+  "passed": 5124,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5124,
+  "raw": "5124 passed, 1 xfailed, 1 warning in 1339.97s (0:22:19)",
+  "command": "python -m pytest -q",
+  "duration_s": 1339.97,
+  "new_tests": 0,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/103629 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5124 is the 094245 reading; this round is docs-only (README.md) and adds no test, so the expected total stays 5124 passed plus 1 xfailed.",
+  "artifact": "benchmarks/results/gates/103629/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "103629-lane6-readme-s8-stale-row",
+  "filed": [
+   "103629-lane1-gather-hole-parity",
+   "103629-lane2-host-tail-ceiling-erratum",
+   "103629-lane3-head-rows-pin",
+   "103629-lane4-kv-pool-arithmetic-erratum",
+   "103629-lane5-vocab-tail-clip",
+   "103629-lane6-readme-s8-stale-row",
+   "103629-lane7-unknown-kwarg",
+   "103629-lane8-ledger-core-schema"
+  ],
+  "viable": [
+   "103629-lane6-readme-s8-stale-row",
+   "103629-lane7-unknown-kwarg",
+   "103629-lane8-ledger-core-schema"
+  ],
+  "abstained": [
+   "103629-lane1-gather-hole-parity",
+   "103629-lane2-host-tail-ceiling-erratum",
+   "103629-lane3-head-rows-pin",
+   "103629-lane4-kv-pool-arithmetic-erratum",
+   "103629-lane5-vocab-tail-clip"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling",
+   "finding": "The host-tail ceiling is published four inconsistent ways (CLOSED_DOORS.md:20 1.0081; CYCLE_RUNBOOK.md:42114 1.0020/1.0037; :42201 1.00366; :40771 1.00435) and benchmarks/results/gates/133419/no_gate.json:67-68 stores perf_index 1.004306 although its own factors give 1.008059^(1/3) = 1.002662. Correct pair: 1.00454/1.00151 for the legal argmax-kept shape, 1.00801/1.00266 for the illegal all-delete shape.",
+   "cost": "25 min docs across two files plus one gate-row erratum; the next queue head"
+  },
+  {
+   "lane": "memory",
+   "finding": "CYCLE_RUNBOOK.md:6192 claims 256-slot blocks / 58,720,256 B / 32,768 slots / 14 sequences / 43.8% occupancy, but the shipped block_size=32 gives 7,340,032 B / 4,096 slots / 1 sequence / 3.1%; benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl:1 (kv_usage_peak=1.0, one preemption at B=8x512=4096) proves it. The same paragraph also mislabels the 128-block bench_cpu pool as the gate pool (the gate uses 256).",
+   "cost": "20 min docs; third in queue"
+  },
+  {
+   "lane": "correctness",
+   "finding": "LLMEngine.__init__ (mini_vllm/engine/llm_engine.py:36) filters **kwargs against fields(Config) before Config(...) and drops the rest silently, so a mistyped engine option vanishes; A299 cannot see it (bare-ast.Name receivers only, **kwargs receivers exempt). Census at this head: 12 literal + 12 spread constructor sites in product scope, 56 + 26 tracked, 0 offending keywords; the guard would be a forward-only TypeError with an allow-list of model and trace, pinned by 5 tests.",
+   "cost": "40 min, new test module"
+  },
+  {
+   "lane": "release",
+   "finding": "benchmarks/ledger holds 1244 rows; 1227 carry the 11-key identity core and the 17 exempt rows are all `rejected`, so a read-only A320 arm requiring 11 identity keys on all rows and 9 measurement keys on non-rejected rows has 0 current errors and needs no name allowlist -- unlike the frozen 17-name exception list 094245 had to reject.",
+   "cost": "35 min, tests + one audit arm"
+  },
+  {
+   "lane": "sampling",
+   "finding": "The sampler writes self.logits_upper_bound, so its clip exits at token_id_upper_bound=151669 while a probe returned id 151900, whose decode is the empty string: a tail id the clip cannot see. Speed bound 1.000184, so it is a latent correctness unit, queued six rounds without landing.",
+   "cost": "30 min sampler + config tests"
+  },
+  {
+   "lane": "attention",
+   "finding": "_gather_cached (mini_vllm/engine/attention.py:188-192) compacts cached rows across `-1` holes while _cache_view (:210-212) refuses the same state, so two readers disagree on a state that is currently unreachable (not a live bug). Perf is impossible here: the whole b8 attention block is 6.63-6.68 ms against the 8.72 ms a 1.0927 case needs.",
+   "cost": "35 min attention + kv-cache tests"
+  },
+  {
+   "lane": "linear",
+   "finding": "Lane mass bounds every linear-layer schedule at index <= 1.0291, under the 1.0927 a single case needs. Test-only unit available: extend tests/test_linear_layout.py:48 EXACT_ROWS=(1,8) to (1,2,3,4,8) and apply the existing tolerance branch to the head test at :130-141; rows 2/3/4 are bit-exact and 5/6/7 differ by <= 9.92e-05.",
+   "cost": "20 min test-only"
+  }
+ ]
+}

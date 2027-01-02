@@ -1,0 +1,37 @@
+{
+ "cycle": "214003-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-214003-r2-agent1",
+ "base_sha": "10a1575",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a document's gate-cycle citations must resolve",
+ "one_variable": "whether every gate cycle a document under docs/ points a reader at still exists: the five analysis/proposal documents and the cycle docs cite gate directories by six-digit id (benchmarks/results/gates/<id>/, some with the -rN rerun suffix), and the arm resolves each id against the archive; A110 resolves the *.md names those documents cite and A111 the names in the decision documents, but a path that carries a cycle id is a different reference -- the directory is named by a run id, not a file, and nothing resolved one, so a digit typed wrong, or an id cited after its directory was folded into another run, leaves a reader at a path that was never there; 72 claims (115 occurrences), 72 resolving, 0 missing; 8 tests; no measurement",
+ "reason": "whether every gate cycle a document under docs/ points a reader at still exists: the five analysis/proposal documents and the cycle docs cite gate directories by six-digit id (benchmarks/results/gates/<id>/, some with the -rN rerun suffix), and the arm resolves each id against the archive; A110 resolves the *.md names those documents cite and A111 the names in the decision documents, but a path that carries a cycle id is a different reference -- the directory is named by a run id, not a file, and nothing resolved one, so a digit typed wrong, or an id cited after its directory was folded into another run, leaves a reader at a path that was never there; 72 claims (115 occurrences), 72 resolving, 0 missing; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_doc_gate_ids.py",
+  "benchmarks/results/gates/214003-r2/proposals_decision.json",
+  "benchmarks/results/gates/214003-r2/pytest.json",
+  "benchmarks/results/gates/214003-r2/no_gate.json",
+  ".orchestrator/proposals/214003-r2/",
+  "benchmarks/ledger/214003-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/214003-r2/pytest.json",
+  "baseline": 2128,
+  "passed": 2136,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2136 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-214003-r2-agent1 with the doc-gate-ids arm in place (2136 = 2128 baseline, which already carries A77-A113, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The documents and the gate listing were read, never written.",
+ "note": "release-safety lane: all 72 gate cycles the docs cite resolve to a directory in the archive -- 72 claims, 72 resolving, 0 missing."
+}

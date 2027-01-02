@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-054317-agent1",
+ "cycle": "054317",
+ "filed_at": "2026-12-29T06:00:26+08:00",
+ "proposals": [
+  {
+   "binds": 722,
+   "breaks": 0,
+   "detail": "本轮实测 722 份 proposals_decision.json 的 filed 名单里没有重复的提案 id（0 重复）；旁边的臂读 approved id 是否在名单里、读提案自己的 id 是否唯一、读 landed.files 有没有重复路径，却没读决定自己的 filed 名单",
+   "filed_at": "2026-12-29T06:00:26+08:00",
+   "filed_clock": "06:00:26",
+   "id": "054317-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "722 份名单 0 重复、不要任何在案表，而“决定的 filed 名单每个 id 只出现一次”这层没有任何臂读着",
+   "rel": "proposals_decision.json 的 filed[] -> 同一份名单内不得重复",
+   "title": "决定记录的 filed 名单里每个提案 id 只出现一次",
+   "why": "filed 名单是“这一轮回答了哪几份提案”的卷宗：重复的 id 让只提交过一个 lane 的轮次看起来像是两份，而依赖这份名单的顺序读 approved id 的读者会被带偏。"
+  },
+  {
+   "binds": 196,
+   "breaks": 0,
+   "detail": "本轮实测 196 份决定记录的 approved_proposal 与 approved.id 相等（0 破），但 approved_proposal 与 approved.id 的对应关系已由决定侧的其他臂读着，够不上一个新变量",
+   "filed_at": "2026-12-29T06:00:26+08:00",
+   "filed_clock": "06:00:26",
+   "id": "054317-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "196 份 0 破，但 approved_proposal 与 approved.id 是同一条记录里的两个别名，读着它的臂已经存在",
+   "rel": "proposals_decision.json 的 approved_proposal -> approved.id",
+   "title": "决定的两个批准字段指向同一条提案",
+   "why": "两个字段分裂时读者不知道批的是哪一条。"
+  },
+  {
+   "binds": 817,
+   "breaks": 12,
+   "detail": "本轮实测 817 份回执的 proposals.approved 落在同记录的 proposals.filed 名单里，12 份不在（早期轮次写法不同），成不了不变式",
+   "filed_at": "2026-12-29T06:00:26+08:00",
+   "filed_clock": "06:00:26",
+   "id": "054317-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "817 份里 12 份批准 id 不在 filed 名单里（早期写法不同），要一张 12 行的在案表",
+   "rel": "no_gate.json 的 proposals.approved -> 同记录 proposals.filed[]",
+   "title": "回执批准的那条提案就在它列的名单里",
+   "why": "回执说它批准了某条提案，那条却不在它自己列的名单里时，这份回执无法自洽。"
+  },
+  {
+   "binds": 1033,
+   "breaks": 210,
+   "detail": "本轮实测 1033 条回执的 proposals.record 指向 proposals_decision.json，210 条指向别的名字（早期记录名不同），成不了不变式",
+   "filed_at": "2026-12-29T06:00:26+08:00",
+   "filed_clock": "06:00:26",
+   "id": "054317-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1033 条里 210 条指向别的文件名（早期记录名不同），要一张 210 行的在案表",
+   "rel": "no_gate.json 的 proposals.record -> proposals_decision.json",
+   "title": "回执指向的决定记录就是决定记录",
+   "why": "指针指向别的文件名时，读者无法确认它引的是哪份决定。"
+  },
+  {
+   "binds": 1527,
+   "breaks": 79,
+   "detail": "本轮实测 1527 份决定记录的 lane_count 等于 filed 名单长度，79 份不等（早期 lane_count 口径不同），成不了不变式",
+   "filed_at": "2026-12-29T06:00:26+08:00",
+   "filed_clock": "06:00:26",
+   "id": "054317-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1527 份里 79 份 lane_count 与 filed 长度不符（早期口径不同），要一张 79 行的在案表",
+   "rel": "proposals_decision.json 的 lane_count -> filed[] 的长度",
+   "title": "决定报的通道数就是它归档的提案数",
+   "why": "通道数是“这一轮开了几条只读通道”的记账，和归档名单对不上时没人知道哪边是真的。"
+  }
+ ],
+ "run_id": "054317"
+}

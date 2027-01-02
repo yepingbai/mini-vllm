@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "133031-trace-median",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "edfce735",
+ "branch": "bench-dev-improved-133031-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trace_median.py",
+  "README.md",
+  "benchmarks/results/gates/133031/no_gate.json",
+  "benchmarks/results/gates/133031/proposals_decision.json",
+  "benchmarks/results/gates/133031/pytest.json",
+  ".orchestrator/proposals/133031/",
+  "benchmarks/ledger/133031.json"
+ ],
+ "cycle": "133031",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a summary prints ttft_p50_ms, e2e_p50_ms and itl_p50_ms, but A185 only bounds each inside the range its requests span, so a mean or a maximum would pass and a report would quote it as the median. 34 traces read, 98 medians recomputed, 0 disagreeing.",
+ "one_variable": "one variable: a median a trace summary prints must be the median of its own requests. A202 recomputes with the standard library's median the p50 of each request's ttft_ms and e2e_ms and the p50 of the union of every request's itl_ms, and compares each to the summary within half a printed unit plus a relative thousandth. A185 only bounds the printed p50 inside the sample, so a wrong order statistic passes there. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "133031-trace-median",
+  "filed": [
+   "133031-trace-median"
+  ],
+  "record": "benchmarks/results/gates/133031/proposals_decision.json"
+ },
+ "reason": "one variable: a median a trace summary prints must be the median of its own requests. A202 recomputes with the standard library's median the p50 of each request's ttft_ms and e2e_ms and the p50 of the union of every request's itl_ms, and compares each to the summary within half a printed unit plus a relative thousandth. A185 only bounds the printed p50 inside the sample, so a wrong order statistic passes there. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/133031/pytest.json",
+  "baseline": 2973,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A202 (a summary's medians must be its own requests' medians); the rest of the archive is unchanged.",
+  "passed": 2985,
+  "raw": "2985 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trace_median.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,32 @@
+{
+ "run_id": "150232",
+ "agent": "agent1",
+ "base_sha": "35c5f345d5dbebbf5061cb55ea4c8693008d6660",
+ "proposals": [
+  {
+   "id": "150232-reader-pytest-raw",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a pytest record's quoted summary must be the counts it files",
+   "why": "every gate archive quotes the pytest summary line beside its counts, and nothing parsed that sentence, so a record can quote a green run above a failed count and every arm that reads the numbers stays green",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_raw_summary_is_the_counts_it_records.py"
+   ]
+  },
+  {
+   "id": "150232-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "150232-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

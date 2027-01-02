@@ -1,0 +1,19 @@
+{
+  "lane": "m1-kv-gather",
+  "admissible": false,
+  "verdict": "LEVER ALREADY IN TREE",
+  "finding": "_gather_cached is not on the batch-1 decode path at this HEAD. Call counters over a full 6-token b1 run: {gather:0, view:140}. Commit 622c4159 already landed the zero-copy _cache_view for contiguous-ascending block tables, and the mirror plan bails for batch-1 decode. Forcing the gather back on (monkeypatch _cache_view->None) and swapping in index_select gives 61.080 -> 61.084 ms/step (ratio 1.0001, own A/A null 0.9996, n=60/arm, interleaved per-step paired), i.e. no effect; total gather cost on that path is ~1.7 ms/step and the list-build slice is <0.5 ms.",
+  "logits_bit_identical": true,
+  "logits_note": "32 greedy tokens through the real LLMEngine, 33 per-step logits tensors all torch.equal (max_abs 0.0), id sequence identical; index_select gather also equal for lengths 1/4/9/17 with a -1-padded block table. The formulation is a valid bit-exact drop-in, it is simply redundant.",
+  "measured": {
+    "b1_baseline_ms": 61.08,
+    "b1_candidate_ms": 61.084,
+    "b1_ratio": 1.0001,
+    "aa_null_ratio": 0.9996
+  },
+  "confidence": "low-on-absolute-ms (loadavg 20.7-22.2), high-on-structural-kill",
+  "closes": "7.521.7's claim that the b1 KV-gather index_select is the last lawful un-built lever",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1"
+}

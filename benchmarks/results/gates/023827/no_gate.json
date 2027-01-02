@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "023827",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-023827-agent1",
+  "base_sha": "dd3627a8c671967cd70c2d496549e166fa0b5c94",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:multibyte-stop-holdback-units",
+  "tl_signoff": "SIGNED:023827",
+  "tl_approved": true,
+  "tl_proposal_id": "multibyte-stop-holdback-units",
+  "approved_proposal": "multibyte-stop-holdback-units",
+  "one_variable": "文档记录：多字节 stop 串的 holdback 按字符计、被切开的字符由 _commit 压住；_safe_prefix 剥 U+FFFD 只在整段重解兜底分支可观测",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/023827/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/023827/no_gate.json",
+    "benchmarks/results/gates/023827/proposals.json",
+    "benchmarks/results/gates/023827/proposals_decision.json",
+    "benchmarks/results/gates/023827/timed_path_proof.json",
+    "benchmarks/results/gates/023827/pytest.json",
+    "benchmarks/ledger/023827.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/023827/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1021.68s (0:17:01)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.246",
+  "runbook_heading": "多字节 stop 串 × `_safe_prefix`：holdback 按字符算（`\"中文\"` 扣 1 个字符，不是 5 个字节），被切开的字符先被 `_commit` 压住、从不进流；剥 `U+FFFD` 那一步只在整段重解兜底分支里可观测",
+  "probe_dir": "/data/home/lucasbai/dsh_output/023827/fffd_stop",
+  "note": "release-safety record: no perf lane is open; runbook §7.246 added（多字节 stop 串 × _safe_prefix 的 holdback 计量）。桩 tokenizer 的 id 装原始 UTF-8 字节片段（1→e4、2→b8 ad 单独解 U+FFFD、合起来是 中），所以'一个字符切到两个 token 上'是真发生的。（1）holdback 单位实测（stop / len 字符 / UTF-8 字节 / holdback / 按字节会是多少）：'w5 w5 w5' 8/8/7/7，'中' 1/3/0/2，'中文' 2/6/1/5，'中文。' 3/9/2/8，'中a文' 3/7/2/6——即 _holdback = max(len(s))-1 是字符口径。（2）stop='中文'（holdback 1）四步 _text：''→中→中→中文；第 3 步只到 文 的首字节 e6，_decode_pending 解出 '中'+U+FFFD，_commit 因尾部 U+FFFD 拒收；第 4 步补齐 96 87 才收进 文 并立即命中。四帧全空、finalize 空、frozen、by_stop=True。（3）六条臂（另加 literal U+FFFD stop）的 frames_with_fffd 全空：没有一帧含 U+FFFD 或停串首字符。（4）正常流式路径 _text 从不以 U+FFFD 结尾（_commit 的 final=False 守卫），所以 _safe_prefix 的剥字符分支只有整段重解兜底能到达：桩让 decode([1])='a'、decode([1,2])='b\\ufffd'、decode([1,2,3])='bc'，第 2 步 _text='b\\ufffd'；stop='bc' holdback 1 时旧算式 len-1=1 会发 'b'（停串首字符），新算式先剥 U+FFFD 再扣 1 得空串；第 3 步 _text='bc' 命中停串、joined=''。（5）stop='。'（holdback 0）帧序列 ''/中/''/文/''、joined='中文'：靠 update 的 commit→扫→发前缀顺序，不是 holdback；stop='a中' 则说明 holdback=1 会多压一个字符（第 1 步 'a' 就发不出）。（6）nonmatching_multibyte（stop='中文'、文本 中z）帧 ''/''/中、finalize 'z'，延迟正好一个字符；literal_fffd_stop（stop='\\ufffd'、id7=孤立 0xff）第 1 步空、第 2 步 _text='\\ufffdz' 在 0 命中切空；只喂 [7] 时 finalize 在 length/stop/None 三种 reason 下都返回空、by_stop=True（字符串停条件在 finalize 不按 reason 门控）。探针落 /data/home/lucasbai/dsh_output/023827/fffd_stop/{fffd_stop_probe.py,fffd_stop_probe.json}；不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1021.68s (0:17:01), EXIT=0。"
+}

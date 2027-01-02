@@ -1,0 +1,44 @@
+{
+ "id": "115119-c5",
+ "lane": 5,
+ "verdict": "PROPOSED",
+ "hypothesis": "The sampler's output domain is the 151936-row lm_head table, but the tokenizer names only 151669 ids; nothing narrows the draw, so a legal request can emit an id in [151669, 151936) that decodes to '' and that the engine's own admission surface then refuses. Measured: with temperature=1e4 the gap carries 1.757e-3 of the mass per token, the sampler emitted 37 unnameable ids in 20000 real-logit draws (rate 1.85e-3) and a plain engine.generate() emitted 2 in 2400 tokens (first 151762, decode ''). The id is not merely ugly: re-feeding it as a prompt or as stop_token_ids raises 'outside the model vocabulary [0, 151669)'. Greedy never reaches it (best gap rank 7388 of 151936 over 12 prompts), which is why it has stayed latent.",
+ "single_variable": "The candidate domain handed to the sampler: logits are sliced to [0, token_id_upper_bound) once per step before sampling, instead of the full lm_head width.",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/config.py"
+ ],
+ "expected_effect": "Correctness only: zero expected change to the timed metric (one slice view per step, O(1) pointer arithmetic, no copy, no extra kernel). It removes a shipped path on which the engine emits a token id it cannot name and then rejects on input.",
+ "risk": "Narrowing changes the softmax denominator by up to 1.757e-3 (uniform ceiling, T=1e4) / 2.7e-4 (T=1), redistributing that mass onto named ids, so temperature>0 token streams differ from HEAD by construction. Greedy output is unchanged unless a gap id was the argmax: measured never over 12 prompts (best rank 7388), and any golden step where it did would have recorded an unnameable id in the golden itself, so G2 golden 12/12 stays the hard check. The ban filter at model_runner.py:735 must move to the same bound, otherwise a stop id inside the gap would index past the narrowed width (IndexError instead of refusal); admission already rejects such ids at llm_engine.py:132-137, so the filter change is defensive. Untouched: KV cache, prefix caching, detokenizer, sampling_params.",
+ "test_plan": "1) Red test first, sampler unit level: build logits of width 151936 whose argmax is 151769, call Sampler.forward with temperature=1 -> HEAD returns 151769 (a tokenizer.unnameable id); the fix must return a named id. 2) Engine level: generate 6 prompts x 400 tokens at temperature=1e4, ignore_eos, unseeded -> assert every emitted id < token_id_upper_bound (HEAD emits 2 of them in 2400 tokens). 3) Golden G2 must stay 12/12 exact. 4) Timing: A/B the decode step with the slice to confirm it is inside noise (expected O(1)).",
+ "ceiling_estimate": "0% on perf_index (this is not a speed path; the slice costs on the order of a microsecond per step against a ~105 ms b8 decode step, i.e. <0.01%, far under the gate's +/-4-6% resolution). Correctness ceiling is exact: the sampler can no longer emit any of the 267 unnameable ids, whose measured draw rate is 1.85e-3 per token at the uniform ceiling and 2.7e-4 total mass at T=1.",
+ "measurements": [
+  "151936 table rows vs 151669 tokenizer-named ids -> gap 267; bound_from_hf_vocab = 151669 (python probe_gap_draw.py)",
+  "gap softmax mass over 6 prompts: 2.736e-4 total at T=1, 9.04e-3 at T=5, 1.016e-2 at T=20, 1.054e-2 at T=1e4 (per-prompt ceiling 1.757e-3 = 267/151936) (python probe_gap_temp.py)",
+  "20000 sampler draws on real Qwen3-0.6B logits at T=1e4 emitted 37 unnameable ids, rate 1.85e-3 vs expected 1.757e-3; ids 151857/151934/151839/151770/151846 all decode to '' and convert_ids_to_tokens -> None (python probe_gap_draw.py)",
+  "20000 sampler draws on the same logits at T=1 emitted 0 unnameable ids (python probe_gap_draw.py)",
+  "engine.generate(temperature=1e4, top_p=1, ignore_eos, max_tokens=400, 6 prompts, unseeded) emitted 2 unnameable ids in 2400 tokens, first 151762 decoding to '' (python probe_gap_draw.py)",
+  "re-feeding that emitted id is refused by the same engine: ValueError 'prompt token id 151762 is outside the model vocabulary [0, 151669)' and ValueError 'stop token id 151762 is outside the model vocabulary [0, 151669)' (python probe_gap_draw.py)",
+  "greedy never draws a gap id: best gap rank 7388 of 151936, 0 gap ids in top-50 across 12 prompts, best gap logit 1.6644 vs top1 14.19-20.04 (python probe_gap_ids.py)",
+  "sampler unit check: logits whose argmax is 151769 -> Sampler.forward returns 151769, i.e. sampler_returns_unnameable_id = true (python probe_gap_temp.py)",
+  "detokenizer streaming contract is clean, so the damage is the id and not the text path: 4000 differential-fuzz cases, R1_stream=0 (no retraction), R2_fab=0 (no fabricated text), R3_leak=0 (python probe_detok_fuzz2.py)",
+  "gap-id fuzz of the engine-visible text: tokenizer.decode([151669]) == tokenizer.decode([151935]) == '' (python probe_gap_ids.py)"
+ ],
+ "evidence": [
+  "mini_vllm/config.py:172-197",
+  "mini_vllm/layers/sampler.py:10",
+  "mini_vllm/layers/sampler.py:33",
+  "mini_vllm/layers/sampler.py:153",
+  "mini_vllm/layers/sampler.py:285",
+  "mini_vllm/engine/model_runner.py:723",
+  "mini_vllm/engine/model_runner.py:735",
+  "mini_vllm/engine/model_runner.py:848",
+  "mini_vllm/engine/llm_engine.py:116",
+  "mini_vllm/engine/llm_engine.py:123",
+  "mini_vllm/engine/llm_engine.py:132-137"
+ ],
+ "patch_sketch": "# mini_vllm/config.py: new field next to `eos` (Config is dataclass(slots=True), so it must be\n# a declared field, not an ad-hoc attribute)\n    eos: int = -1\n+   token_upper_bound: int = -1  # exclusive; 0/-1 means 'use the lm_head width'\n\n# mini_vllm/engine/llm_engine.py: beside the existing `self.config.eos = tokenizer.eos_token_id`\n  from mini_vllm.config import token_id_upper_bound\n+ self.config.token_upper_bound = token_id_upper_bound(\n+     self.config.vocab_size, self.tokenizer)\n\n# mini_vllm/engine/model_runner.py:848, immediately before `token_ids = self.sampler(`\n+ bound = self.config.token_upper_bound\n+ if 0 < bound < logits.size(-1):   # a view, no copy, no kernel\n+     logits = logits[:, :bound]\n  token_ids = self.sampler(logits, ...)\n\n# mini_vllm/engine/model_runner.py:735, keep the ban index space equal to the narrowed width\n- banned = {token_id for token_id in banned if 0 <= token_id < vocab_size}\n+ limit = self.config.token_upper_bound if self.config.token_upper_bound > 0 else vocab_size\n+ banned = {token_id for token_id in banned if 0 <= token_id < limit}\n- if not banned or len(banned) >= vocab_size:\n+ if not banned or len(banned) >= limit:\n",
+ "red_first": "tests/test_sampler_vocab_domain.py (new): build logits = torch.full((1, 151936), -20.0) with logits[0, 151769] = 20.0 and call Sampler()(logits, temperature=1, top_k=-1, top_p=1.0). On HEAD this asserts the returned id is 151769 -- a tokenizer-unnameable id (measured: sampler_returns_unnameable_id = true, tokenizer.decode([151769]) == '') -- and the assertion the fix must satisfy, `assert token_id_upper_bound(151936, tokenizer) > int(out[0])`, fails on HEAD with AssertionError. Engine-level companion: generate 6 prompts x 400 tokens at temperature=1e4 and assert max(token_ids) < 151669; HEAD fails with 2 ids >= 151669 out of 2400 (first 151762).",
+ "transcribed": false
+}

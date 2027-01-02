@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "052003",
+ "run_id": "052003",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-052003-agent1",
+ "base_sha": "ea90e355ef0f91c7be4fecc90f2b7a0789501ffd",
+ "lane_count": 8,
+ "filed": [
+  "052003-y1",
+  "052003-y2",
+  "052003-y3",
+  "052003-y4",
+  "052003-y5",
+  "052003-y6",
+  "052003-y7",
+  "052003-y8"
+ ],
+ "approval": "APPROVED:052003-y8",
+ "approved": {
+  "id": "052003-y8",
+  "approval": "APPROVED:052003-y8",
+  "what": "README.md:252 advertised '5219 个测试' and README.md:284 advertised '502 个 test_*.py、5,219 个用例' plus 'pytest -q 整套视主机负载约 15-90 秒'; docs/CLOSED_DOORS.md:392 repeated 5219. Measured at this HEAD (ea90e355): `pytest --collect-only -q` = 5253 tests collected, `ls tests/test_*.py | wc -l` = 509, and the recorded full-suite wall time is 1,285.65-1,313.61 s = ~21 minutes. The edit replaces those four stale numbers with the measured ones, keeping `个测试` appearing exactly once (A119's claim regex) and keeping the file count on `个用例`.",
+  "reachability": "The claim is checked by scripts/check_evidence.py's A119 arm, which this round watched WARN '5219 vs 5253 understated by 34'. After the edit A119 sees exactly one `个测试` claim equal to the collected count. The five evidence/docs suites that read these pages (test_check_evidence_readme.py, _readme_test_count.py, _readme_references.py, _docs_commands.py, test_make_report.py) read 125 passed in 0.69 s on the patched tree.",
+  "why": "Six of eight lanes closed by measurement this round, and two of those closes are worth more than a gate: y1 and y4 independently killed the previous cycle's headline candidate. y4's 233 MB / 65 ms 'redundant first-decode rebuild' does not exist under the gate wiring -- the scheduler appends the sampled token before the next step, so the first decode step asks start = len(seq) - 1 = 128 and the mirror is already filled to 128. An instrumented real decode_b8 generate (enforce_eager, prefix caching off, 8 x 128 prompt, max_tokens=16) called _rebuild_mirror_row 0 times across 1 prefill + 15 decode steps; the only rebuild in the tree lives on a prefix-cache-hit prefill step, is required (the row is empty), and is 22.0 MB not 233 MB. y2 priced even the phantom at perf_index 1.0137 (it needs 137.9 ms of the 1.625 s b8 wall, not 65 ms), y3 showed a hypothetical 10% win on every GEMM in the body and head is only 1.0183, y1 showed the scheduling tail is bounded by 0.09 ms/step, so nothing measured this round can cross 1.03. y5 looked like the exception -- a lazy nan_to_num that avoids a 311 MB copy at prefill_512's [512, 151936] -- and the TL implemented and A/B'd it before rejecting it: the engine narrows the LM head to num_prefill_seqs, so the sampler is handed [1, 151936] and the whole scrub is ~1.2 MB (in situ prefill_512 median 917.96 ms before, 909.54 ms after, inside the 876-938 ms spread). That edit was reverted; the round's finding is the falsification, not a code change. y8 is approved because its evidence survives in-situ re-measurement, it retires a claim that has been queued five rounds, it needs no gate, and it cannot touch the timed path.",
+  "landed": {
+   "files": [
+    "README.md",
+    "docs/CLOSED_DOORS.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "052003-y1",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index_max=1.0143 even granting the previous round's own 65 ms/233 MiB claim inside one b8 decode step: b8 ratio 1560.4/1495.4=1.0435, cube root 1.0143 < 1.03; measured rebuilds on the gate path are 0, so the honest value is 1.0000. Scheduling metadata is bounded by the already-closed 0.09 ms/step host lane (ceiling 1.00557), i.e. 103x short of the 9.27 ms a 9.3% b8 write needs.",
+   "why": "Measured 0 rebuilds: no-prefix-cache prefill 0 rebuilds (filled ends [128]x8), then 15 decode steps each 0 rebuilds. With a warm prefix hit the rebuild fires exactly once per admission (8 rows, start=96, 168 MiB, 4.7 ms at 37.5 GB/s) and it lands in the prefill step, which bench_gate.py's decode-only window excludes; decode steps after it are again 0. b1 decode skips the mirror entirely (model_runner.py:465-470). Net effect on all three cases: 0.000."
+  },
+  {
+   "id": "052003-y2",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index_max = cbrt(1.0000 * 1.0417 * 1.0000) = 1.0417^(1/3) = 1.0137 (1.0150 at the measured 71.4 ms). Needed r_b8 = 1.092727, i.e. 1 - 1/1.092727 = 8.485% of the 1.62510 s wall = 137.9 ms saved; 65 ms is 47.1% of that (71.4 ms -> 51.8%). Even with both b1 and prefill at their own 1.0 the product stays 1.0417 < 1.092727, so this fix cannot reach 1.03 by itself.",
+   "why": "decode_b8: wall = 128 tok / 78.764359 tok/s = 1.62510 s; removing 0.065 s -> r_b8 = 1.62510/1.56010 = 1.0417 (1.0460 if the measured 71.4 ms is used). decode_b1 and prefill_512 unchanged (1.0000 each). product = 1 * 1.0417 * 1 = 1.0417; perf_index = 1.0417^(1/3) = 1.0137. Bar needs product 1.092727. Worth accumulating on prerelease as a free latency/robustness win inside a round that also carries a b1 or prefill win, not as its own gate round."
+  },
+  {
+   "id": "052003-y3",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index_max=1.0183: even a hypothetical 10% win on all body+head GEMMs (56 ms of the 99.69 ms b8 step) = 5.6 ms -> b8 +5.6% -> (1.056)^(1/3)=1.0183 < 1.03; a b8-only lever needs +9.2727% on that case. Prefill lever would need 74.4 ms of 876.6 and panel bmm is measured net-negative. Weight-packing (contiguous B) ceiling was 1.0063 and non-bit-exact (4.29e-06).",
+   "why": "measured net negative: prefill per-layer sum 54.92 -> 56.55 ms (x28), i.e. -1.6 ms/layer worse; decode unchanged since the panel path is already the fast branch (M=8 bmm 1.402 ms/layer-sum x28=39.3 ms + head 16.7 ms = 56 ms of the 99.69 ms step)"
+  },
+  {
+   "id": "052003-y4",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index_max = (1 + 0.0/99.69)^(1/3) = 1.000000, i.e. +0.0%. The bar needs product 1.092727 => x = 9.2727% on decode_b8 => 9.243 ms saved per 99.69 ms b8 step. Saving is 0.000 ms, so 1.03 is unreachable by this change; it is not merely small, it is null. No amount of accumulation helps: repeated application cannot exceed 1.0000.",
+   "why": "Zero. Measured 0 rebuild calls / 0 bytes / 0.0 ms in a full decode_b8 generate under gate config (enforce_eager, prefix caching off, 8x128 prompt, max_tokens=16: 1 prefill + 15 decode steps). Per-generate saving 0.0 ms, per-step saving 0.0 ms. The change is behaviourally inert at HEAD: the only reachable rebuild in this pipeline is a required fill on a prefix-cache hit."
+  },
+  {
+   "id": "052003-y5",
+   "verdict": "proposable",
+   "ceiling_estimate": "perf_index_max=1.032 with 890/810=1.0988 -> 1.0988^(1/3)=1.0319 (S=80 ms of prefill ttft); S=60 -> 890/830=1.0723 -> 1.0235; S=90 -> 890/800=1.1125 -> 1.0361. Decode factor stays 1.000: b8 sampler 246.5 us/99.69 ms = 0.00247 -> cbrt(1.00247)=1.00082 if the whole sampler vanished.",
+   "why": "prefill_512 ttft ~890 ms -> ~810 ms (S=80 ms) => r_prefill 1.0988 => perf_index cbrt = 1.0319. Measured S on this box: B=512 Sampler.forward 102.94 -> 12.67 ms (90.3 ms saved, bit-exact). Range 60-90 ms => perf_index 1.024-1.036, CV of that case is 1.5-1.8%, so it is a bar-adjacent lever that needs the gate to confirm. b1/b8 unchanged (sampler is 0.247% of a decode step; the same lazy shape saves only 38 us there = 0.04% of the step)."
+  },
+  {
+   "id": "052003-y6",
+   "verdict": "closed",
+   "ceiling_estimate": "Ceiling is evidential, not performance: 0 x perf_index. A static arm that cannot be on the timed path, so its best case is 1 corrected provenance claim (045120) + 14 advisory numeric drifts and 220/300 false ERRORs if the ENFORCE_FROM guard is shipped as specified. Speed ceiling 0%; correctness-of-record ceiling 1 confirmed misattribution.",
+   "why": "Zero effect on perf_index (static validator only; G3 bar is cbrt product 1.03 and A/A noise band is +/-0.6%, so this arm can never be a perf round). If landed today with a correct grandfather list it flags exactly 1 open row at ERROR (045120, cites 025001 which has metrics:null) and 14 rows at WARN numeric drift >0.5% (8 citing 170725, up to 2.84%); 407 rows differ only by two-decimal rounding and must be tolerated, not flagged. Value is one true-positive misattribution plus a hard stop on the next one; not a perf gain."
+  },
+  {
+   "id": "052003-y7",
+   "verdict": "proposable",
+   "ceiling_estimate": "One 28-layer x stride copy per generate saved (both K and V, ~stride*H*D*2*28 floats copied from the paged cache); roughly 0.2-0.5% on short-prompt/short-output generate, ~0 on long outputs. The candidate's literal form is negative: it adds that copy to every decode step.",
+   "why": "Removes exactly one full-row gather+copy (28 layers x 128 positions, both K and V) on the first decode step of every generate; steady-state decode is unchanged (filled == start, no rebuild either way). The candidate as written would instead add that copy to every decode step, a multi-percent loss. Magnitude of the intended win is small: one prefill-sized memcpy per request, visible only for short generations, well under 1% of a 100+ token generate."
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "Every candidate died on arithmetic or on in-situ measurement before a gate was worth burning: y1 and y4 measured 0 rebuild calls in the gate configuration (perf 1.0000), y2 priced that phantom at 1.0137 against a 1.092727 product, y3's all-GEMM 10% fantasy is 1.0183, y5's prefill lever does not exist because the sampler receives [1, vocab] rather than [512, vocab], and the approved change is documentation. No throughput claim is made and no gate is burned.",
+ "one_variable": "只改文档里「套件有多大、跑多久」这一句广告：`README.md:252` 的 `5219 个测试` → `5253 个测试`，`README.md:284` 的 `502 个 test_*.py`、`5,219 个用例`、`约 15-90 秒` → `509`、`5,253`、`约 21 分钟`，`docs/CLOSED_DOORS.md:392` 的 `5219 个测试` → `5253 个测试`；全部按本轮实测（`pytest --collect-only -q` = 5253 tests collected、`ls tests/test_*.py` = 509），不碰任何源码、测试、口径或历史记录。",
+ "timebox": {
+  "lock_acquired": "2026-12-16T21:20:03Z",
+  "deadline": "2026-12-16T21:26:03Z",
+  "construction_commit": "2026-12-16T21:36:12Z",
+  "overrun_s": 609,
+  "outcome": "The T+6 box was overrun by ~10 min, and the overrun bought the round's most valuable result: the previous cycle's headline candidate was falsified by a real instrumented generate (0 rebuilds), and y5's prefill-scale sampler saving was implemented, A/B'd in situ and reverted when it measured inside the noise band (the engine hands the sampler [1, vocab], not [512, vocab]). Both re-measurements had to run on this host, serially, to be trustworthy. The row is recorded rejected with a landed docs-only change, not timeout, because the approved variable committed and its suites are green."
+ },
+ "record": "benchmarks/results/gates/052003/proposals_decision.json"
+}

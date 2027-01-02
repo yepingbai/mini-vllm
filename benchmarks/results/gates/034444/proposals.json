@@ -1,0 +1,32 @@
+{
+  "run_id": "034444",
+  "agent": "agent1",
+  "base_sha": "75b1af77d9d1cf417359e7dded9dc58c456478cc",
+  "proposals": [
+    {
+      "id": "034444-reader-stamp-contract",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a publish stamp must declare a contract a reader implements and a full ref",
+      "why": "published.contract and published.refs_containing are read by no arm, so a stamp can name a contract nobody implements or a ref that is not a full ref name",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_publish_stamps_declare_their_contract_and_refs.py"
+      ]
+    },
+    {
+      "id": "034444-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "decode sampler fast path",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "034444-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate warm-up witness",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+ "base_sha": "990dc9e0bb84f761bec58d4f96dee65e0fd009fc",
+ "branch": "bench-dev-improved-222541-agent1",
+ "changed_files": [
+  "benchmarks/ledger/222541.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/222541/no_gate.json",
+  "benchmarks/results/gates/222541/proposals.json",
+  "benchmarks/results/gates/222541/proposals_decision.json",
+  "benchmarks/results/gates/222541/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_lane_transcription_note.py"
+ ],
+ "cycle": "222541",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "每份转录备注都先说明这是谁的转述，不是被转述的原文",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every lane filing that carries a transcription note opens by naming whose words it carries, so the lane’s own claim and a digest of it stay two different things on the record",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "222541-p4",
+  "filed": [
+   "222541-p1",
+   "222541-p2",
+   "222541-p3",
+   "222541-p4"
+  ],
+  "record": "benchmarks/results/gates/222541/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every lane filing that states a note states it in words -- 50 filings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "7 份 transcription_note 全都先点了名：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/222541/pytest.json",
+  "failed": 0,
+  "files": 544,
+  "passed": 8369
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

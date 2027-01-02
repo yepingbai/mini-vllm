@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "182109",
+  "created_at": "2026-11-30T18:27:35+0800",
+  "branch": "bench-dev-improved-182109-agent1",
+  "proposal_id": "rel-182109",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:rel-182109",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "gate-inert release tooling: publish step now rebuilds the derived gate registry from the append-only ledger (was hand-regenerated after 180002 and 181001); no timed path touched",
+  "notes": "gate_registry.render_artifacts() is the single serializer for write/check/publish; --check byte-compares the registry (nothing masked, no clock/git in it) and now names every stale derived artifact; registry_blocks_publish() fails the publish only for this run's own invariant violation, older immutable rows stay warnings. Docs: cycle prompt step 9 + fallback, runbook P7, release standard G6. Queue unchanged: mth leg-materialisation bias (b1 +2.19% same-code), corr duplicate request_id, samp min_tokens-vs-stop-string, samp per-request seed, mem mirror budget + platform.py:88 dead branch, attn zero-copy mirror read under a hole, lin head panel rows==1.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/182109/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

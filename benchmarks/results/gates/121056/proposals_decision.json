@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "121056-machine-envelope",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "ba7c16a",
+ "branch": "bench-dev-improved-121056-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_machine_envelope.py",
+  "README.md",
+  "benchmarks/results/gates/121056/no_gate.json",
+  "benchmarks/results/gates/121056/proposals_decision.json",
+  "benchmarks/results/gates/121056/pytest.json",
+  ".orchestrator/proposals/121056/",
+  "benchmarks/ledger/121056.json"
+ ],
+ "cycle": "121056",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "env.json, hw.json and every gate's provenance describe the machine the archive ran on, and nothing compared them. 61 blocks read, 242 claims compared, 0 the three snapshots disagree on.",
+ "one_variable": "one variable: the three snapshots of the machine must describe one machine. A195 reads benchmarks/results/env.json, benchmarks/results/hw.json and each gate's provenance block, requires env.json's cpus.logical and threads.torch to equal hw.json's logical_cpus and torch_threads, and each gate block's cpu_count/python_version/torch_version to equal env.json's values with its platform beginning 'Linux-<env kernel>-'. A missing document or provenance block is skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "121056-machine-envelope",
+  "filed": [
+   "121056-machine-envelope"
+  ],
+  "record": "benchmarks/results/gates/121056/proposals_decision.json"
+ },
+ "reason": "one variable: the three snapshots of the machine must describe one machine. A195 reads benchmarks/results/env.json, benchmarks/results/hw.json and each gate's provenance block, requires env.json's cpus.logical and threads.torch to equal hw.json's logical_cpus and torch_threads, and each gate block's cpu_count/python_version/torch_version to equal env.json's values with its platform beginning 'Linux-<env kernel>-'. A missing document or provenance block is skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/121056/pytest.json",
+  "baseline": 2889,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A195 (the three snapshots of the machine must describe one machine); the rest of the archive is unchanged.",
+  "passed": 2901,
+  "raw": "2901 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_machine_envelope.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

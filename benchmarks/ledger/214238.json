@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-214238-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T21:44:31+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/214238/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a bucketed table must enumerate every unit its prose counts). docs/PROPOSAL_GATE_CALIBRATION.md 2.8 reads '20 个窗口里各线程的 CPU 落点共出现 13 种不同组合' and then buckets the windows by how many threads moved, printing 0:6, 1:6, 2:4, 3:3 -- 19 rows' worth of windows, with the 20th silently dropped. benchmarks/results/gates/082007/b1_step_placement_summary.json has a fifth bucket: by_moved['4'] = {n: 1, mean: 17.221, sd_pct: null}. The table now carries it as '| 4 | 1 | 17.22 | —（单窗口，无窗口内 sd） |' plus a 合计 20 row, so the enumeration closes against the prose. Verified exact in the same pass: the four printed buckets (n/mean/sd all match by_moved after rounding), windows=20, distinct_cpu_sets=13, 14 of 19 post-first transitions nonzero, the 20-value series and corr_moved_vs_toks=-0.381. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "214238-bucket-completeness",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. Section 2.8 argues that thread placement drift, not a step change, explains the b1 dip, and its supporting table groups 20 windows by move count while printing buckets that add up to 19: the single window with four moved threads was omitted. The artifact the section cites carries that bucket (n=1, mean 17.221, sd_pct null), so the row was lost in transcription, not unavailable. The table now lists bucket 4 and a 20-row total, which closes the enumeration against the sentence directly above it. Every printed cell, the 13 distinct CPU sets, the 14-of-19 transitions, the series and the correlation were re-derived and are untouched. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "214238",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:214238-bucket-completeness",
+  "tl_signoff": "agent1 (TL)"
+}

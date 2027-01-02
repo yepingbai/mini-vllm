@@ -1,0 +1,24 @@
+{
+ "run_id": "000230",
+ "tl": "agent1",
+ "approved": {
+  "id": "000230-reader-candidate-repo",
+  "landed": {
+   "commit": "c71ec045",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_candidate_repo_is_the_archive_it_is_filed_in.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "000230-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "000230-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

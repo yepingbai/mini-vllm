@@ -1,0 +1,32 @@
+{
+ "run_id": "182747",
+ "agent": "agent1",
+ "base_sha": "f7f108de65403b8ac8ba1d2f0736ca5fe846831d",
+ "proposals": [
+  {
+   "id": "182747-reader-interval-presence",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a raw sample files a per-token interval exactly when it has one",
+   "why": "itl_p50_ms is read only from samples that already carry it, so a multi-token request can drop the field or a single-token request can file one and no reader notices",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_interval_is_recorded_exactly_when_it_has_one.py"
+   ]
+  },
+  {
+   "id": "182747-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "182747-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

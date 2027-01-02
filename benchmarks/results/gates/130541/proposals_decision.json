@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "130541-p1",
+  "title": "第 620 条臂：线程放置探针报的去重 cpu 不多于它的线程数（130541，只读）"
+ },
+ "approved_proposal": "130541-p1",
+ "base_sha": "c3119c78e03ce6c0e0af8601ade902ef36fa4e30",
+ "branch": "bench-dev-improved-130541-agent1",
+ "cycle": "130541",
+ "decided_at": "2026-12-30T13:26:39+08:00",
+ "filed": [
+  "130541-p1"
+ ],
+ "landed": {
+  "commit": "ad8725ac3",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_cpu_bound.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

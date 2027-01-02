@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "230007",
+  "created_at": "2026-12-07T23:01:35+0800",
+  "branch": "bench-dev-improved-230007-agent1",
+  "proposal_id": "a74-covers-3-of-11-accepted",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:a74-covers-3-of-11-accepted",
+  "tl_signoff": "SIGNED:a74-covers-3-of-11-accepted",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: A74 (check_evidence.py:7639) compares accuracy.git_commit to candidate.sha and accuracy.model_sha256 to model.sha256, but by its own docstring it skips rows that recorded neither. Of the 11 accepted base rows only 3 (033005, 082254, 091641) carry mode/git_commit/model_sha256/golden_sha256; the other 8 carry passed/exact/total/token_agreement with the four provenance keys null, so A74's real coverage is 3/11. The three recorded rows share model_sha256 f47f7117...874b and golden_sha256 654aaf2a...3f85 and differ only in git_commit, so the gap is unrecorded bookkeeping rather than a different model or golden set. Counted over decision==accepted base rows, with 'has digest' meaning all four keys non-empty.",
+  "notes": "see docs/CYCLE_RUNBOOK.md 7.22",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/230007/proposals_decision.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

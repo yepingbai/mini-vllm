@@ -1,0 +1,39 @@
+{
+ "approved_proposal": "205454-suite-artifact-resolution",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3a0360048644199104f7d9fe88cad0e7fb631c5d",
+ "branch": "bench-dev-improved-205454-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_suite_artifact_resolution.py",
+  "benchmarks/results/gates/205454/pytest.json"
+ ],
+ "cycle": "205454",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3509 to 3523 tests with the A244 arm, which resolves the artifact each gate record credits its suite to",
+ "one_variable": "suite-artifact-resolution",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/205454/proposals.json"
+ },
+ "reason": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A244 resolves the test_suite.artifact each gate record names against the directory the record lives in, closing 407 of 407 rows, so a row can no longer credit its numbers to a sibling cycle's artifact or to a path that never existed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/205454/pytest.json",
+  "baseline": 3509,
+  "delta": 14,
+  "failed": 0,
+  "note": "A244 and its 14 tests",
+  "passed": 3523,
+  "raw": "3523 passed, 1 warning"
+ },
+ "timed_path_proof": "no file under benchmarks/, mini_vllm/ or scripts/run_gate.py was modified",
+ "timed_path_untouched": true
+}

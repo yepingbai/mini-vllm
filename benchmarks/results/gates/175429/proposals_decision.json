@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "175429-p1",
+    "landed": {
+      "commit": "c96e010bd",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_slice_skips.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    },
+    "title": "绿切片不许带跳过的用例"
+  },
+  "base_sha": "c2f20a835b821f1e89ba6be70eab34c1da60fd46",
+  "branch": "bench-dev-improved-175429-agent1",
+  "cycle": "175429",
+  "decided_at": "2026-12-24T17:54:55+08:00",
+  "filed": [
+    "175429-p1",
+    "175429-p2",
+    "175429-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "175429-p2",
+      "reason": "7 处历史 predicted 漂移，需另立 grandfather 集合"
+    },
+    {
+      "id": "175429-p3",
+      "reason": "2 处已入 PYTEST_SCOPE_GRANDFATHERED，既有臂已覆盖"
+    }
+  ],
+  "run_id": "175429",
+  "tl_approval": "APPROVED:175429-p1",
+  "tl_signoff": "APPROVED"
+}

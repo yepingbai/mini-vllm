@@ -1,0 +1,31 @@
+{
+ "approved": null,
+ "approved_proposal": "",
+ "base_sha": "a705d4f1277e0eff20257fc0d32b2346b3e2e893",
+ "branch": "bench-dev-improved-081120-agent1",
+ "cycle": "081120",
+ "decided_at": "2026-12-25T08:11:43+08:00",
+ "filed": [
+  "081120-p1",
+  "081120-p2",
+  "081120-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "081120-p1",
+   "reason": "metrics.csv 已被 17 处臂读，关系已覆盖"
+  },
+  {
+   "id": "081120-p2",
+   "reason": "README 的 42.3 tok/s 是另一台机器的探测，归档里没有可比条目，无判读口径"
+  },
+  {
+   "id": "081120-p3",
+   "reason": "407 条臂里只剩 8 条无专门用例且已被相邻模块间接覆盖，\"每条臂都有用例\"会 8 处误报，不成不变式"
+  }
+ ],
+ "run_id": "081120",
+ "tl_approval": "NONE (timeout: nothing buildable, no gate)",
+ "tl_signoff": "NONE (perf_index never measured)"
+}

@@ -1,0 +1,50 @@
+{
+ "run_id": "050601",
+ "cycle": "050601",
+ "branch": "bench-dev-improved-050601-agent1",
+ "filed_at": "2026-12-24T05:06:40+08:00",
+ "proposals": [
+  {
+   "id": "050601-p1",
+   "lane": "release",
+   "title": "Prompt 引的 `路径:行号` 必须在树里还答得上",
+   "relation": "docs/SCHEDULED_CYCLE_PROMPT.md 的 `路径:行号` -> 文件存在且行号在文件内",
+   "measured": {
+    "binds": 36,
+    "breaks": 0,
+    "detail": "36 处带路径引用，0 缺失、0 越界"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T05:06:40+08:00"
+  },
+  {
+   "id": "050601-p2",
+   "lane": "methodology",
+   "title": "CLOSED_DOORS 每条编号行的证据列必须非空且带反引号",
+   "relation": "编号行最后一格 -> 至少一个反引号 token",
+   "measured": {
+    "binds": 16,
+    "breaks": 0,
+    "detail": "16 行全部带反引号证据；但已被 014845 的证据解析臂覆盖（空证据会让解析臂同样报错），是同一关系的子集"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T05:06:40+08:00"
+  },
+  {
+   "id": "050601-p3",
+   "lane": "release",
+   "title": "Prompt 里每个反引号 token 都必须是树里的路径",
+   "relation": "Prompt 反引号 token -> 树内路径",
+   "measured": {
+    "binds": 128,
+    "breaks": 74,
+    "detail": "74 个反引号 token 是命令片段、字段名、判决词（如 `--rounds`、`APPROVED:<id>`），不是路径"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T05:06:40+08:00"
+  }
+ ]
+}

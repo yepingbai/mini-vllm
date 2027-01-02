@@ -1,0 +1,213 @@
+{
+ "id": "153501-l6",
+ "lane": "weight-page-tlb-tax",
+ "kind": "no_admissible",
+ "hypothesis": "The 2.38 GB fp32 weight stream sustains only 28-32 GB/s in-engine against a 52-64 GB/s same-process read control not because of arithmetic but because the weights live on 4 KiB pages: 2.38 GB = 582,080 PTEs versus 1,137 with 2 MiB pages, and the 2048-entry L2 dTLB covers 8 MiB at 4K (284x over-subscribed) but 4 GiB at 2M. If that page/TLB tax is real, mapping the same, unchanged weight bytes onto 2 MiB pages at load time should lift the stream rate without touching arithmetic, hence bit-exactly.",
+ "single_variable": "The page size backing the weight bytes only: 4 KiB (as the loader produces today) vs 2 MiB (THP), with tensor values, shapes, strides, dtypes, GEMM shapes, thread count and step structure identical. Four constructions: (a) in-situ MADV_HUGEPAGE on the live parameters, (b) first-touch pre-fault warm pass, (c) contiguous 2 MiB-aligned torch.empty arena copy, (d) same arena copy under MADV_HUGEPAGE. Every variant verified bit-identical before any timing is believed.",
+ "files": [
+  "mini_vllm/utils/loader.py (load_model: safetensors safe_open, then Phase 2 param.data.copy_ into torch.empty params - the only place a load-time page construction could be added; inspected, not modified)",
+  "mini_vllm/layers/linear.py (_linear/_panel_plan, _BMM_PANELS=8, _BMM_PANELS_LARGE=4, _LARGE_WEIGHT_ELEMS=64_000_000; plan cache keyed by data_ptr; no mmap, no madvise, no prefault)",
+  "mini_vllm/config.py (_resolve_dtype forces bf16 checkpoint -> fp32, which makes the stream 2,384,199,680 B)",
+  "mini_vllm/engine/model_runner.py (torch.set_default_dtype)",
+  "mini_vllm/utils/parallel.py",
+  "docs/CLOSED_DOORS.md row 9 (THP 2 MB pages is already a closed door)"
+ ],
+ "expected_effect": {
+  "best_case": "the weight stream leaves the TLB-thrash regime and approaches its own read control: 28.72 -> up to 62.4 GB/s on the 76.1 ms stream, i.e. up to 41 ms of a 105.95 ms b8 step (index 1.63)",
+  "realistic_case": "a few percent",
+  "lane_pass_bar_ms": {
+   "per_case": 4.595,
+   "b8": 8.990741
+  }
+ },
+ "risk": "None to numerics by construction (page size is not part of any arithmetic), confirmed empirically: torch.equal on b8 and M=1 GEMM outputs is true for all four variants with max|abs diff| 0.0, and sha256 over the raw weight bytes is unchanged. Cost is load-time only: MADV_COLLAPSE converts 86% of the 2384 MB in ~1.6 s with zero data movement and zero extra memory (the arena variants cost a transient 2.38 GB copy). Residual risk is operational: the effect is too small to pay for even that.",
+ "test_plan": "(1) Census every tensor's mapping via /proc/self/smaps before touching it, recording AnonHugePages and pagesize, and read /proc/meminfo and /sys/kernel/mm/transparent_hugepage/{enabled,defrag,shmem_enabled}. (2) Measure the in-situ baseline stream in b8 M=8 shapes and the M=1 lm_head shape, interleaved with a pure-read control over the identical byte count. (3) Apply each construction and re-census. (4) Gate every timing on bit-exactness first (torch.equal b8 + M=1, max|abs diff|, sha256 of weight bytes). (5) Statistics: tight A/B alternation with the order flipped every rep; report per-pair ratios, medians, IQR, faster-count and a two-sided sign test, and convert the median ratio into ms/step using the frozen stream share (76.1 ms of 105.95 ms at b8, ~44.4 ms of 63.4455 ms at b1).",
+ "measurements": {
+  "environment": {
+   "threads": "torch 8, OMP 8, interop 1",
+   "host": "AMD EPYC 7K62, 32 logical CPUs, 64 MiB L3, NUMA 1, 62 GB RAM, kernel 6.6.119-49.27.tl4.x86_64, no perf binary, perf_event_paranoid=2",
+   "load1_during_v5": [
+    59.74,
+    61.04,
+    51.23
+   ],
+   "note": "a load1<20 window never arrived in ~90 min"
+  },
+  "thp_availability": {
+   "enabled": "always [madvise] never",
+   "defrag": "always defer defer+madvise [madvise] never",
+   "shmem_enabled": "always within_size advise [never] deny force",
+   "hpage_pmd_size": 2097152,
+   "meminfo": "MemTotal 65312408 kB, MemAvailable 29146320 kB, AnonHugePages 4427776 kB, HugePages_Total 0",
+   "conclusion": "THP is available in madvise mode and works on demand: a 512 MB buffer filled under MADV_HUGEPAGE reports 510-512 MB AnonHugePages, the same buffer without advice reports 0 MB. No hugetlbfs pages exist."
+  },
+  "hugepage_census": {
+   "before_any_advice": "huge_mb 0.0, every sampled tensor pages ['4 kB'], Rss == tensor bytes -> a first-touch pre-fault pass is a structural no-op",
+   "after_madvise_hugepage_only": "huge_mb 0.0 - MADV_HUGEPAGE on already-faulted anon pages converts nothing on this kernel",
+   "after_madvise_collapse": "huge_mb 2048 of 2384 (86%), 0 collapse failures, 1616 ms, zero data movement",
+   "arena_huge": "2274 / 2274 MB = 100% huge",
+   "arena_4k": "0% huge, same 2 MiB-aligned construction without advice"
+  },
+  "bit_exactness": {
+   "in_situ": {
+    "gemm_equal_m8": true,
+    "gemm_equal_m1": true,
+    "max_abs_diff_m8": 0.0,
+    "weight_bytes_identical": true
+   },
+   "in_situ_collapsed": {
+    "gemm_equal_m8": true,
+    "gemm_equal_m1": true,
+    "max_abs_diff_m8": 0.0,
+    "weight_bytes_identical": true
+   },
+   "arena_4k": {
+    "gemm_equal_m8": true,
+    "gemm_equal_m1": true,
+    "max_abs_diff_m8": 0.0,
+    "weight_bytes_identical": true
+   },
+   "arena_huge": {
+    "gemm_equal_m8": true,
+    "gemm_equal_m1": true,
+    "max_abs_diff_m8": 0.0,
+    "weight_bytes_identical": true
+   },
+   "verdict": "PASS on every variant - the construct is admissible in principle; only its size is at issue"
+  },
+  "per_variant_per_shape_min_of_40_not_admissible": {
+   "why": "the identical pure-read control spanned 34.26 / 37.00 / 87.63 / 301.95 ms across variants measured minutes apart - an 8.8x spread in the control alone",
+   "in_situ": {
+    "b8_ms": 458.4,
+    "b8_gbs": 5.2,
+    "b1_ms": 243.02,
+    "b1_gbs": 9.8,
+    "read_ms": 301.95
+   },
+   "in_situ_collapsed": {
+    "b8_ms": 398.72,
+    "read_ms": 37.0,
+    "read_gbs": 64.4
+   },
+   "arena_4k_contig": {
+    "b8_ms": 264.59,
+    "read_ms": 34.26
+   },
+   "arena_hugepage": {
+    "b8_ms": 400.06,
+    "read_ms": 87.63
+   }
+  },
+  "paired_ab_v5_admissible": {
+   "design": "n = 60 reps, baseline and variant alternated every rep with the order flipped each rep, same process, same weights, load1 51-65; stat = per-pair ratio, median, IQR, faster-count, two-sided sign test",
+   "in_situ_collapsed_vs_gemm8": {
+    "ratio_med": 1.0066,
+    "iqr": [
+     0.859,
+     1.1133
+    ],
+    "faster": "30/60",
+    "sign_p": 1.0,
+    "ci95": [
+     0.947,
+     1.066
+    ]
+   },
+   "in_situ_collapsed_vs_gemm1": {
+    "ratio_med": 1.0176,
+    "faster": "28/60",
+    "sign_p": 0.69888
+   },
+   "in_situ_collapsed_vs_read": {
+    "ratio_med": 1.0123,
+    "faster": "28/60",
+    "sign_p": 0.69888
+   },
+   "arena_4k_vs_gemm8": {
+    "ratio_med": 1.0489,
+    "faster": "25/60",
+    "sign_p": 0.24506
+   },
+   "arena_4k_vs_gemm1": {
+    "ratio_med": 0.9833,
+    "faster": "35/60",
+    "sign_p": 0.24506
+   },
+   "arena_huge_vs_gemm8": {
+    "ratio_med": 1.0281,
+    "faster": "24/60",
+    "sign_p": 0.155
+   },
+   "arena_huge_vs_gemm1": {
+    "ratio_med": 1.0061,
+    "faster": "27/60",
+    "sign_p": 0.51896
+   },
+   "arena_huge_vs_read": {
+    "ratio_med": 0.9956,
+    "faster": "33/60",
+    "sign_p": 0.51896
+   },
+   "result": "every comparison is null: no sign test below p = 0.155, no faster-count outside 24-35 of 60, ratio medians 0.983-1.049"
+  },
+  "mechanism_micro": {
+   "control": "512 MB pure-read / sum / dot over 4K-backed vs 2 MiB-backed bytes, min-of-25 plus paired ratios",
+   "pages_thp": "100% huge",
+   "pages_4k": "0%",
+   "sum_ratio_min": 0.8823,
+   "sum_ratio_med": 0.9614,
+   "dot_paired_ratio_med": 1.0189,
+   "reading": "even a memory-only kernel with no GEMM sees ~0-3% with inconsistent sign at 512x fewer PTEs"
+  },
+  "implied_ms_per_step": {
+   "b8": {
+    "in_situ_collapsed": {
+     "delta_ms": 0.5,
+     "index": 1.0047
+    },
+    "arena_huge": {
+     "delta_ms": 2.08,
+     "index": 1.02
+    },
+    "arena_4k": {
+     "delta_ms": 3.55,
+     "index": 1.0346
+    },
+    "caveat": "sign unresolved (p >= 0.155); magnitudes from a null distribution"
+   },
+   "b1": {
+    "in_situ_collapsed": {
+     "delta_ms": 0.77,
+     "index": 1.0122
+    },
+    "arena_huge": {
+     "delta_ms": 0.27
+    },
+    "arena_4k": {
+     "delta_ms": -0.75
+    }
+   },
+   "against_the_bar": "best point estimate anywhere is 3.55 ms with p = 0.2451 in the wrong direction half the time; the b1 column does not exceed 0.77 ms"
+  },
+  "cross_check_prior_art": "231304's huge-page weight arena realised 1.0177 raw (b1 1.0329, b8 1.0247, prefill 0.9959, 12/12 exact, 989 green tests) = 1.0103 after the candidate-side +0.736 pp bias, i.e. 1.84 ms raw / 1.08 ms de-biased at b8",
+  "loader_already_does": "no madvise, no MADV_HUGEPAGE/MADV_COLLAPSE, no THP hint, no explicit prefault, no persistent arena anywhere in mini_vllm/ (grep for madvise|transparent_hugepage|hugepage|prefault|tlb returns nothing outside tests and docs) - the construction is genuinely absent, it is simply not worth adding"
+ },
+ "bound": "Only same-process, interleaved, order-balanced paired ratios are admissible, and they are converted into ms/step through the frozen stream share. Under that restriction the whole lane sits at a 0.50-3.55 ms b8 point estimate with sign tests p >= 0.155, so its 95% CI includes both a slowdown and an improvement; the honest ceiling is the already-realised 1.84 ms raw / 1.08 ms de-biased of 231304 plus at most the difference between collapse and arena, and both are below the 4.595 ms per-case and 8.990741 ms b8 bars. The null is mechanism-level, not noise-level: with 2 MiB pages the whole 2.38 GB fits in 1,137 pages (0.55x the 2048-entry dTLB) and the stream does not move (p = 1.0, 30/60), while coverage is already maximal where it matters (86% collapse, 100% arena) and neither beats 4 KiB pages.",
+ "verdict": "no_admissible",
+ "note": "The exact edit exists and is named only for the record, not proposed: in mini_vllm/utils/loader.py::load_model, after Phase 2 of the weight copy, walk model.named_parameters() and issue ctypes madvise(MADV_COLLAPSE=25) page-aligned inward (data_ptr is only 64-byte aligned and an unaligned call returns EINVAL, which cost one false start). It is bit-identical, needs no extra memory, converts 86% of the 2384 MB in ~1.6 s of load time, and buys nothing measurable. The 28-32 vs 52-64 GB/s gap is the M=8 sgemm micro-kernel (GB/s decays 49.5 -> 28.7 -> 14.4 -> 11.3 -> 7.1 with increasing M; the 112-GEMM chained-vs-flat ratio is 1.0096), which is where a future round must go. Consistent with, and does not reopen, docs/CLOSED_DOORS.md row 9 and gate 233808's lane_p4 (THP at 1.0103 de-biased against a 1.0423 four-round MDE).",
+ "evidence": [
+  "/tmp/r153501/l6/out5.json (per-tensor smaps census, bit-exactness, paired A/B n=60)",
+  "/tmp/r153501/l6/micro.json (512 MB 4K vs THP control)",
+  "/tmp/r153501/l6/out4.json (per-shape min-of-40 pool, control spread)",
+  "/tmp/r153501/l6/probe_thp.py, probe2.py (THP feasibility)",
+  "mini_vllm/utils/loader.py",
+  "mini_vllm/layers/linear.py",
+  "docs/CLOSED_DOORS.md row 9",
+  "benchmarks/results/gates/233808/lane_p4.json",
+  "benchmarks/results/PERF_TREND.md rows 27/188/221/245"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}

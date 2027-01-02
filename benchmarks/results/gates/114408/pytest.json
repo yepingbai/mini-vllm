@@ -1,0 +1,18 @@
+{
+ "command": "python -m pytest tests/ -q",
+ "result": "1 failed, 905 passed, 1 warning in 24.43s",
+ "passed": 905,
+ "failed": 1,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 904,
+ "delta": 1,
+ "new_tests": "tests/test_api_server.py::test_detokenize_rejects_out_of_vocabulary_ids (+1): /v1/detokenize returns the shaped 400 for a negative id, an id at vocab_size and an id far above it, names the id and the valid range, refuses a mixed list, and leaves the valid list and the empty list byte-identical.",
+ "known_failure": {
+  "node": "tests/test_models.py::test_llama_batched_generation_is_consistent",
+  "status": "passes in isolation on this tree (1 passed in 0.27s) and on the pristine base (9 passed for the whole tests/test_models.py module on both trees); fails under full-suite load on the patched tree (2 of 2 consecutive full runs) AND on pristine 3015d8a (git archive of 3015d8a -> /tmp/base114408, full suite, same node failed). Pre-existing and load-dependent, not attributable to this cycle's diff, which touches only the /v1/detokenize handler.",
+  "pristine_control": "git archive 3015d8a | tar -x -C /tmp/base114408; python -m pytest -q -> 7 failed, 897 passed, 1 skipped. One of the 7 is this same llama flake. The other 6 are tests/test_prelease_check.py and are an artefact of the export, not of the code: a tar export stamps every file with the extraction time, so the dashboard mtime-staleness probe reports 'stale: benchmarks/results/dashboard/index.html'. All 6 pass in the live checkout on the patched tree.",
+  "test_count_control": "pytest --collect-only: 906 nodes on the patched tree, 905 on pristine 3015d8a (delta = exactly the one new test)."
+ },
+ "determinism": "two consecutive full-suite runs on the patched tree produced the same single failure (1 failed, 905 passed in 24.51s and 24.43s); the failing node is the documented load-dependent llama flake, reproduced on pristine 3015d8a under the same load."
+}

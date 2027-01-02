@@ -1,0 +1,122 @@
+{
+ "id": "105644-y3",
+ "lane": "3 (Linear/quant forbidden zone + model-runner construction, read-only proposal round)",
+ "verdict": "PROPOSED",
+ "hypothesis": "ModelRunner.__init__ publishes two process-global torch defaults at mini_vllm/engine/model_runner.py:112-113, one line above the `try` at :114 whose `finally` (:131-135) is the only restore. Any raise between the first publish and the try leaks the published value into process-global state for the rest of the process. On HEAD 93f57a82 that path is reachable: mini_vllm/config.py:74 passes config.device through resolve_device unvalidated (documented at docs/CYCLE_RUNBOOK.md:16822-16832), so `device='bogus:0'` survives Config and dies at :113 -- after :112 already installed torch.bfloat16 globally. Measured: default dtype float32 -> bfloat16 after ModelRunner(Config(dtype='bfloat16', device='bogus:0')) raises RuntimeError, and torch.zeros(2,2) created afterwards is bf16 (probe: dsh_output/l3-105644/probe.py, torch 2.15.0+cpu). Only ONE of the two globals actually leaks: set_default_device('bogus:0') raises before installing the DeviceContext mode, so default_device is still 'cpu' after the failure -- the finally's None-vs-value asymmetry never runs, and there is nothing to pop.",
+ "single_variable": "Move the two publish lines (model_runner.py:112-113) from above the `try` to the first two statements inside it, so the existing `finally` at :131-135 owns their restore. Nothing else changes: the `finally` already restores the PRE-CALL values it captured at :106 (`torch.get_default_dtype()`) and :108/:110 (`torch.get_default_device()`), not the config's values -- so the move is semantically complete with zero new bookkeeping, zero added lines, and an unchanged success-path call sequence (set_default_dtype, set_default_device, ..., restore device, restore dtype).",
+ "files": [
+  "mini_vllm/engine/model_runner.py:106",
+  "mini_vllm/engine/model_runner.py:108",
+  "mini_vllm/engine/model_runner.py:110",
+  "mini_vllm/engine/model_runner.py:112",
+  "mini_vllm/engine/model_runner.py:113",
+  "mini_vllm/engine/model_runner.py:114",
+  "mini_vllm/engine/model_runner.py:125-135",
+  "mini_vllm/engine/model_runner.py:137",
+  "mini_vllm/config.py:74",
+  "mini_vllm/engine/llm_engine.py:59",
+  "docs/CYCLE_RUNBOOK.md:16822",
+  "docs/CYCLE_RUNBOOK.md:46129",
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "Process-global dtype is preserved across a failed construction: probe replica with the calls inside the try reports dtype_after=torch.float32 where the shipped ordering reports torch.bfloat16 (same RuntimeError raised in both). Success-path behaviour is bit-identical -- the same two calls run in the same order, just with the try frame active. This removes the only way a bf16 default dtype can enter the process without a successful explicit-dtype construction, i.e. the leak is a silent sub-fp32 default that RELEASE_STANDARD's fp32-only rule forbids; the fix converts it into a clean refusal that leaves no residue.",
+ "risk": "Low. (1) Semantic: none -- the `finally` restores captured pre-call values (:106,:108,:110), so widening its scope to cover :112-113 restores exactly what would have been restored anyway on the success path; the only newly-covered statements are the two publishes themselves. (2) Behavioural: if torch.set_default_dtype itself raises (:112) the finally now also runs -- it would re-set the dtype to the value it just failed to change, so the extra work is one no-op call, and the finally's restore calls are themselves unguarded (a second raise inside `finally` would mask the original exception), which is already true of the shipped code for every failure inside the try; the move slightly widens that pre-existing masking surface to the two publish calls. (3) Perf: 0.0% on the success path (identical call sequence, one extra stack frame that already exists). (4) Scope: does not touch the auto-dtype clamp, the bf16/fp16 acceptance rule, quantisation, or device validation at config.py:74 -- the bogus-device exception still raises exactly as today.",
+ "test_plan": "Red-first unit test in tests/ (no full suite): record torch.get_default_dtype() and torch.zeros(1).dtype, call ModelRunner(Config(model=<MINI_VLLM_BENCH_MODEL or /data/home/lucasbai/models/Qwen3-0.6B>, dtype='bfloat16', device='bogus:0')) inside pytest.raises(RuntimeError), then assert torch.get_default_dtype() is the recorded value and torch.zeros(1).dtype equals it; also assert torch.get_default_device() is unchanged (this half already passes on HEAD -- keep it to pin that set_default_device raises before installing the mode). Finally-block hygiene: wrap in try/finally that hard-resets torch.set_default_dtype(torch.float32)/set_default_device(None) so a red run cannot poison later tests in the same process. Run only: python -m pytest tests/test_model_runner_default_state.py -q. Sanity that the success path is untouched: one benchmarks/bench_cpu.py --scenario smoke run before/after and diff tokens, not timing.",
+ "ceiling_estimate": "Perf ceiling 0.0% (no measured step-time lever; this lane's number is a state-correctness delta, not throughput). Correctness ceiling: closes 1 of 1 reachable process-global leak class in ModelRunner.__init__, for 1 of the 2 globals it publishes (measured: dtype leaks, device does not). Honest blast radius is small and bounded: the engine's own next construction re-publishes fp32 at :112 before its try, so the leak only harms code that creates dtype-less tensors between a failed construction and the next successful one -- which is why this is a 2-line hygiene fix, not a rebuild; it should not be priced as a performance lane.",
+ "measurements": [
+  {
+   "what": "HEAD under test",
+   "value": "93f57a82",
+   "anchor": "git log --oneline -1 in /data/home/lucasbai/code/mini-vllm; working tree clean (git status --porcelain empty)"
+  },
+  {
+   "what": "publish lines above the try",
+   "value": "torch.set_default_dtype(config.dtype) at :112, torch.set_default_device(self.device) at :113, `try:` at :114",
+   "anchor": "mini_vllm/engine/model_runner.py:112-114"
+  },
+  {
+   "what": "restore scope",
+   "value": "finally at :121-135 restores captured pre-call values: default_dtype from :106, default_device from :108 (fallback 'cpu' at :110); device restored as None when the pre-call device startswith('cpu') (:131-132), else re-installed (:134)",
+   "anchor": "mini_vllm/engine/model_runner.py:106-135"
+  },
+  {
+   "what": "torch version on probe host",
+   "value": "2.15.0+cpu",
+   "anchor": "dsh_output/l3-105644/probe.py output field torch"
+  },
+  {
+   "what": "default dtype before failed construction",
+   "value": "torch.float32 (torch.zeros(2,2).dtype = torch.float32)",
+   "anchor": "probe.py fields dtype_before / zeros_dtype_before"
+  },
+  {
+   "what": "exception raised",
+   "value": "RuntimeError: Expected one of cpu, cuda, ipu, ... device type at start of device string: bogus",
+   "anchor": "probe.py field raised; raise site mini_vllm/engine/model_runner.py:113"
+  },
+  {
+   "what": "default dtype after failed construction (THE LEAK)",
+   "value": "torch.bfloat16; torch.zeros(2,2).dtype = torch.bfloat16 -- float32 -> bfloat16 leaked into process-global state",
+   "anchor": "probe.py fields dtype_after / zeros_dtype_after / leak=true"
+  },
+  {
+   "what": "default device after failed construction",
+   "value": "cpu (unchanged) -- set_default_device raises before installing the DeviceContext mode, so only the dtype half leaks",
+   "anchor": "probe.py fields device_before / device_after"
+  },
+  {
+   "what": "replica with calls ABOVE try (shipped ordering)",
+   "value": "raises same RuntimeError; dtype_after = torch.bfloat16",
+   "anchor": "probe.py replica_inside_False"
+  },
+  {
+   "what": "replica with calls INSIDE try (proposed variable)",
+   "value": "raises same RuntimeError; dtype_after = torch.float32 -- leak gone, no other change",
+   "anchor": "probe.py replica_inside_True"
+  },
+  {
+   "what": "unvalidated device passthrough",
+   "value": "config.device = 'bogus:0' survives Config (cfg_device = 'bogus:0') and reaches :113",
+   "anchor": "mini_vllm/config.py:74; probe.py field cfg_device"
+  },
+  {
+   "what": "other process-global writes above the same try",
+   "value": "Sequence.set_block_size(self.block_size) at :74 (class-global, intentional publish, no restore wanted, documented in the comment at :68-73); torch.cuda.set_device(rank) at :87 and init_parallel_state at :88 are TP-only and only under world_size>1",
+   "anchor": "mini_vllm/engine/model_runner.py:74, :85-88"
+  },
+  {
+   "what": "torch.set_num_threads in the same file is NOT above this try",
+   "value": "own correctly-scoped try/finally pair at :814-818 inside the prefill path; restore is its own `finally`",
+   "anchor": "mini_vllm/engine/model_runner.py:810-818"
+  },
+  {
+   "what": "no other global-state writers in the file",
+   "value": "grep for set_grad_enabled / set_float32_matmul_precision / set_printoptions / manual_seed / torch.backends / warnings. / os.environ writes returns only os.environ.get readers at :309 and :312 (reads, not writes)",
+   "anchor": "grep over mini_vllm/engine/model_runner.py"
+  },
+  {
+   "what": "prior ruling being re-priced",
+   "value": "y3 previously rejected as 'single variable holds, but the subsystem was just touched and the trigger is an exception path of an already-refused request'",
+   "anchor": "docs/CYCLE_RUNBOOK.md:46129"
+  },
+  {
+   "what": "root of the reachable trigger",
+   "value": "device string is never validated and lives until torch.set_default_device at :113",
+   "anchor": "docs/CYCLE_RUNBOOK.md:16822-16832"
+  }
+ ],
+ "evidence": [
+  "probe.py (dsh_output/l3-105644/probe.py) run against HEAD 93f57a82, torch 2.15.0+cpu: dtype_before=float32, dtype_after=bfloat16, zeros_dtype_after=bfloat16, device_before==device_after==cpu, replica_inside_False.dtype_after=bfloat16, replica_inside_True.dtype_after=float32, both replicas raising the same RuntimeError.",
+  "mini_vllm/engine/model_runner.py:112-113 publish above `try:` at :114; the only restore is `finally` at :121-135.",
+  "mini_vllm/engine/model_runner.py:106 default_dtype capture, :108/:110 default_device capture with 'cpu' fallback -- proof the finally restores PRE-CALL values, not config values, so the 2-line move needs no new bookkeeping.",
+  "mini_vllm/engine/model_runner.py:125-129 comment: set_default_device installs a torch.utils._device DeviceContext TorchFunctionMode and only set_default_device(None) pops it -- the reason the finally has an asymmetry at :131-134, and the reason the dtype (not device) is what leaks here.",
+  "mini_vllm/config.py:74 self.device = resolve_device(self.device) -- the only device handling in Config; no rejection of an unknown device string.",
+  "docs/CYCLE_RUNBOOK.md:16822-16832 -- prior cycle established the device string reaches torch.set_default_device unvalidated and that the raise is torch's own, on a 0-GPU host.",
+  "docs/CYCLE_RUNBOOK.md:46129 -- the y3 rejection this proposal re-prices (subsystem-just-touched + already-refused-request objection).",
+  "mini_vllm/engine/model_runner.py:814-818 -- the only torch.set_num_threads pair in the file, already correctly scoped in its own try/finally; not a second instance of the defect.",
+  "docs/RELEASE_STANDARD.md -- CPU fp32-only; bf16/quantisation are forbidden, which is what makes a leaked bf16 *default* (not just a leaked explicit setting) a standard violation rather than cosmetic."
+ ],
+ "patch_sketch": "--- a/mini_vllm/engine/model_runner.py\n+++ b/mini_vllm/engine/model_runner.py\n@@ -109,9 +109,9 @@\n             default_device = \"cpu\"\n \n-        torch.set_default_dtype(config.dtype)\n-        torch.set_default_device(self.device)\n         try:\n+            torch.set_default_dtype(config.dtype)\n+            torch.set_default_device(self.device)\n             model_cls = get_model_class(self.hf_config)\n             self.model = model_cls(self.hf_config, backend=self.backend)\n             load_model(self.model, config.model)\n@@ -121,7 +121,10 @@\n             # ``torch.set_default_device(device)`` *installs* a ``torch.utils._device``\n             ...unchanged comment...\n         finally:\n             if str(default_device).startswith(\"cpu\"):\n                 torch.set_default_device(None)\n             else:\n                 torch.set_default_device(default_device)\n             torch.set_default_dtype(default_dtype)\n\n(net: 2 lines moved down, 0 lines added, 0 removed; the `finally` body is untouched because it already restores the values captured at :106/:108/:110.)",
+ "red_first": "tests/test_model_runner_default_state.py::test_failed_construction_preserves_default_dtype -- on HEAD 93f57a82 it FAILS: after pytest.raises(RuntimeError) around ModelRunner(Config(model=..., dtype='bfloat16', device='bogus:0')) it asserts torch.get_default_dtype() == torch.float32 and gets torch.bfloat16 (and torch.zeros(1).dtype == torch.bfloat16). With the 2-line move it PASSES (verified out-of-tree by probe.py replica_inside_True, which reports dtype_after=torch.float32 while raising the identical RuntimeError). Companion assertion on torch.get_default_device() == 'cpu' passes before and after, pinning that the device half was never leaking.",
+ "transcribed": false
+}

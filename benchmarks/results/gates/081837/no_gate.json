@@ -1,0 +1,58 @@
+{
+  "base_sha": "8e8e7f790279e645cdd786f904afff0fbb2ea6c8",
+  "branch": "bench-dev-improved-081837-agent1",
+  "changed_files": [
+    "benchmarks/ledger/081837.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/081837/no_gate.json",
+    "benchmarks/results/gates/081837/proposals.json",
+    "benchmarks/results/gates/081837/proposals_decision.json",
+    "benchmarks/results/gates/081837/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_round_numbering.py"
+  ],
+  "cycle": "081837",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 653 条臂：门禁比较产物列出的各轮按其顺序从 1 连续编号（081837，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds each round label in a gate comparison to its position in the list, so the labels are 1..n in order -- a comparison that numbers its rounds otherwise is a break -- and no list can say one round while putting another there",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "081837-p1",
+    "filed": [
+      "081837-p1"
+    ],
+    "record": "benchmarks/results/gates/081837/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a comparison files its rounds as a list, each labelled with the round it was. The labels are the position in the list by construction, so a comparison that numbers them otherwise -- from zero, out of order, or with a gap -- has a list whose order no longer says which round a reader is looking at: a reader who takes the third entry as the third round, or pairs round k with the k-th entry, reads a round the file does not put there, while the list and the labels each read fine alone. The round lands arm 653, _a_comparison_numbers_its_rounds_in_order_unbound, measured on the archive: 74 comparisons number 1..4 in order, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened, reading the labels' order where 652 reads the declared count: 652 says the file holds as many rounds as it claims, and this one says the rounds it holds are labelled in the order it files them. Arms 610-652 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, and the comparison's declared round count against the rounds it files; this one reads its rounds' labels against their positions, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 653 条臂：门禁比较产物列出的各轮按其顺序从 1 连续编号（081837，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/081837/pytest.json",
+    "failed": 0,
+    "files": 688,
+    "passed": 10829
+  },
+  "timed_path_proof": "`git diff --stat` against base 8e8e7f790 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

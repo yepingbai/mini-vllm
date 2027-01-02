@@ -1,0 +1,34 @@
+{
+  "run_id": "213111",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:accuracy-case-count",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_case_count.py"
+  ],
+  "approved": {
+    "id": "accuracy-case-count",
+    "landed": {
+      "commit": "688b5424"
+    }
+  },
+  "rejected": [
+    {
+      "id": "signoff-names-its-run",
+      "reason": "378 signed artifacts, 51 name a slug not a run (000007, 001008); 942 older ledger rows do the same"
+    },
+    {
+      "id": "deferred-findings-state-a-reason",
+      "reason": "2211 entries: 1937 bare strings, 274 mappings with a finding key; no reason field exists to bind"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "an accuracy block's total must be the twelve cases the gate fixes: 71 artifacts and 129 rows state a total, all 12",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (16 cases); no engine file, no gate file, no golden case. No perf claim, so no gate run."
+}

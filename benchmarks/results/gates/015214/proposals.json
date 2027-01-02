@@ -1,0 +1,37 @@
+{
+ "run_id": "015214",
+ "branch": "bench-dev-improved-015214-agent1",
+ "proposals": [
+  {
+   "id": "015214-reader-no-invalid-tokens",
+   "lane": "lane1-readonly-reader",
+   "title": "an accuracy run must archive no invalid token ids",
+   "why": "invalid_token_ids is listed among the fields that state the accuracy verdict and no arm reads it: the embedded copy is compared with its sidecar, never with what the field means. A non-empty list says the sampler emitted ids past the end of the embedding table, so the text scored is not the model's, yet the gate can print 12/12. 204 archived blocks carry the field, every one a list, every one empty.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_accuracy_reports_no_invalid_tokens.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "015214-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "015214-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

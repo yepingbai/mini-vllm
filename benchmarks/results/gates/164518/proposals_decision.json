@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "164518-p1",
+  "title": "提案记录点着自己那一轮"
+ },
+ "approved_proposal": "164518-p1",
+ "base_sha": "066b21ec5ae4de108aaa3785c6063e749cfc5643",
+ "branch": "bench-dev-improved-164518-agent1",
+ "cycle": "164518",
+ "decided_at": "2027-01-01T16:50:30+08:00",
+ "filed": [
+  "164518-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

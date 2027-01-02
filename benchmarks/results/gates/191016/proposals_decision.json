@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "191016-p1",
+  "landed": {
+   "commit": "949152f47",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_time.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "裁决必须晚于它所裁决的提案"
+ },
+ "base_sha": "df35014ecad0dcebb3270fa51ac9e196e63db71d",
+ "branch": "bench-dev-improved-191016-agent1",
+ "cycle": "191016",
+ "decided_at": "2026-12-24T19:15:05+08:00",
+ "filed": [
+  "191016-p1",
+  "191016-p2",
+  "191016-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "191016-p2",
+   "reason": "字段词汇混用十余种，判别力弱，不足以立臂"
+  },
+  {
+   "id": "191016-p3",
+   "reason": "同族已有 suite-count 回声臂，绑定数过窄"
+  }
+ ],
+ "run_id": "191016",
+ "tl_approval": "APPROVED:191016-p1",
+ "tl_signoff": "APPROVED"
+}

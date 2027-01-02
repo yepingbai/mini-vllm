@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-091230-agent1",
+ "cycle": "091230",
+ "filed_at": "2026-12-31T09:30:17+08:00",
+ "proposals": [
+  {
+   "binds": 74,
+   "breaks": 0,
+   "detail": "本轮继续挖门禁比较产物：机械扫描全部 `comparison.json`（只读 74 份），量 `metrics` 的 case 键集合是否就是 `config.cases`，74 份都点名 3 个 case、metrics 恰好带这 3 个、0 条破；同族的 `config.rounds` 对长度（臂 652）、`rounds[i].round` 对位置（臂 653）、各轮 case 覆盖（臂 654）已读着，各 case 里 baseline/candidate 的组内关系留作后续。放置那一族 648-651 已把摘要的移动数、组数、速率序列、窗口数逐一对上它的 run。此前的放置侧关系（`distinct_cpus` 对放置、`threads_seen`、移动号清单、`pinned`、`t_s`、编号、线程集合、`decode_tok_s`、汇总成员、亲和集自去重/大小/连续性/跨 run 同一性、`step` 的索引/幅度/时刻/两侧均值，以及摘要的分桶/桶键/窗口数/覆盖率/自去重）已在臂 610-654 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2/2/5/2/1/20/20/1/74/74/74，全 0 破），三十六句话不同。加第 655 条臂 `_a_comparison_metrics_cover_the_cases_it_configured_unbound`：metrics 的 case 键集合必须等于 `config.cases`（先报缺的，再报多的）；同时按 AST 重生成臂索引 654→655 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T09:30:17+08:00",
+   "filed_clock": "09:30:17",
+   "id": "091230-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "`metrics` 的 case 键集合 == `config.cases`",
+   "title": "第 655 条臂：门禁比较产物 metrics 的 case 键集合必须就是它配置点名的那些（091230，只读）",
+   "why": "metrics 覆盖的不是配置点名的 case，就不是按所声明配置汇总的；拿它的键当门禁判过的 case 会读到配置没点名 case 上的裁决。"
+  }
+ ],
+ "run_id": "091230"
+}

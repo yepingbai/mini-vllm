@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-000614-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-03T00:07:02+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+ ],
+ "gate_artifact": "benchmarks/results/gates/000614/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读检查臂轮。新臂 `_every_arm_states_the_reading_it_makes_unbound`：`scripts/check_release_state.py` 的每个顶层 `_..._unbound` 臂必须有一条 docstring，首行即该臂「读什么」的一句话；臂索引把这条首行抄进 note 列，相邻那条臂只校验 note 等于首行，臂无 docstring 时两边同为空串、照样通过（745 条臂、739 条有注、6 条祖父 ARM_UNDOCUMENTED_GRANDFATHERED，未祖父 0 破）。新增 tests/test_check_release_state_arm_states_its_reading.py（19 例），臂索引重生成到 746 条。套件 780 文件 12504 例 → 781 文件 12523 例（new_tests 19）。性能路由已穷尽，本轮不跑门禁、无性能主张，perf_index 记 null。",
+ "perf_index": null,
+ "proposal_id": "000614-p1",
+ "proposals_record": "benchmarks/results/gates/000614/proposals.json",
+ "provenance": null,
+ "reason": "a read-only arm round landing one checker relation; nothing on the timed path moved, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "000614",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 326b7616fdc3eae80ad40f9da24a12dfdea35121 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:000614-p1",
+ "tl_signoff": "APPROVED"
+}

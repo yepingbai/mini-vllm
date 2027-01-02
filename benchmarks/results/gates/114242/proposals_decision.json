@@ -1,0 +1,40 @@
+{
+ "cycle": "114242",
+ "tl_approval": "APPROVED:n1spec",
+ "approved": {
+  "id": "n1spec",
+  "what": "every derived-report reader type-tests a hand-authorable ledger field instead of dereferencing it",
+  "files": [
+   "benchmarks/make_dashboard.py",
+   "benchmarks/make_trend.py",
+   "scripts/gate_registry.py",
+   "tests/test_bench_report_row_shape.py"
+  ]
+ },
+ "approval": "APPROVED:n1spec -- one proposal, one variable: a ledger row field whose shape is not a mapping carries nothing",
+ "approved_scope": [
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "scripts/gate_registry.py",
+  "tests/test_bench_report_row_shape.py"
+ ],
+ "approval_reason": "n1spec reduced the remaining holes to one rule already in the house style: check_evidence.py reads these same fields with isinstance(..., dict) else {} in a dozen places, and 112534 applied it to metrics. n3risk then priced the failure: three of the four writers die with a bare AttributeError naming neither row nor field, at publish time, after the gate has been spent, and no crash leaves a partial artifact -- so the cost is a publish that cannot run, not corruption. n2test showed the shapes are unpinned anywhere else (61 passing on both the pristine and the guarded tree), so the guards would land untested without the same commit's tests. Two lane corrections were accepted into the scope rather than argued: the case-level sides ({\"decode_b1\": {\"baseline\": \"x\"}}) are the same rule one level down and are reachable from make_trend.load, and gates:[] is inert and is recorded as such instead of being claimed as fixed. record_ledger's comparison validation was deferred: it would change what a cycle may record while leaving the readers one hand-edited row from a traceback.",
+ "rejected": [
+  {
+   "id": "n2test-file-split",
+   "why": "a per-module test file: accuracy has two readers in two modules, so the rule would live in two places"
+  },
+  {
+   "id": "writer-side-validation-this-round",
+   "why": "would be a second variable and does not protect the hand-authored no_gate rows"
+  }
+ ],
+ "one_variable": "a ledger row field whose shape is not a mapping carries nothing: every derived-report reader type-tests the field instead of dereferencing it; no threshold, no golden file, no thread count, no benchmark load",
+ "gate": null,
+ "gate_reason": "no perf claim: no engine file, no gate file, no golden case, no benchmark load; all four shipped files are outside GATE_TIMED_ROOTS. Running the gate here would measure noise and spend a judgement the round cannot use.",
+ "self_test": {
+  "red": "31 failed / 32 passed on 76826272 with the committed test file",
+  "green": "63 passed after 8c0c5aa0",
+  "byte_neutral": "load_cycles + PERF_TREND.md + registry digest 714b0560f1699039 over 1370 rows, identical before and after"
+ }
+}

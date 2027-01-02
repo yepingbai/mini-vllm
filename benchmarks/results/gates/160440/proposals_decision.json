@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "160440-p1",
+  "landed": {
+   "commit": "1709e91626685aa40a83caab771d9a056ddea811",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_names_test_modules.py"
+   ]
+  },
+  "title": "套件记录列的都是测试模块"
+ },
+ "approved_proposal": "160440-p1",
+ "base_sha": "f96a2c0138d064c78416206ecdffde6d0a3d60a6",
+ "branch": "bench-dev-improved-160440-agent1",
+ "cycle": "160440",
+ "decided_at": "2026-12-29T16:23:18+08:00",
+ "filed": [
+  "160440-p1",
+  "160440-p2",
+  "160440-p3",
+  "160440-p4",
+  "160440-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "160440-p2",
+   "reason": "32 份里 0 份重复，但同一关系已在另外四张清单上读着，重复"
+  },
+  {
+   "id": "160440-p3",
+   "reason": "377 份里 1 份对不上，而且条数关系已经被两条读 id 的臂传递地定住，重复"
+  },
+  {
+   "id": "160440-p4",
+   "reason": "591 份里 345 份同一条 lane 交了两条以上，要一张 345 行的在案表，读不成不变式"
+  },
+  {
+   "id": "160440-p5",
+   "reason": "1148 条里 3 条对不上，但已经有臂读着同一条关系，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

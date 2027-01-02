@@ -1,0 +1,39 @@
+{
+ "run_id": "115627",
+ "cycle": "115627",
+ "branch": "bench-dev-improved-115627-agent1",
+ "filed_at": "2026-12-22T11:56:39+08:00",
+ "proposals": [
+  {
+   "id": "115627-p1",
+   "lane": "correctness",
+   "title": "A proposal's timed-path flag must agree with the files it lists",
+   "why": "the flag and the files were read by different arms; nothing bound one proposal's claim to its own list",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_timed_claim_matches_its_own_files.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "115627-p2",
+   "lane": "performance",
+   "title": "Raise decode attention block reuse in the paged kernel",
+   "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+   "files": [
+    "mini_vllm/attention/paged.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "115627-p3",
+   "lane": "performance",
+   "title": "Widen the prefill micro-batch to 8",
+   "why": "prefill_512 is the weakest case; batching may lift it",
+   "files": [
+    "mini_vllm/scheduler/core.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

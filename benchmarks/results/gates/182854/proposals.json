@@ -1,0 +1,39 @@
+{
+ "run_id": "182854",
+ "cycle": "182854",
+ "branch": "bench-dev-improved-182854-agent1",
+ "filed_at": "2026-12-22T18:30:05+08:00",
+ "proposals": [
+  {
+   "id": "182854-p1",
+   "lane": "correctness",
+   "title": "A row names the proposal its decision approved",
+   "why": "the row says which proposal landed and the decision says which one it approved, and no reader resolved the two ids against each other",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_names_the_proposal_its_decision_approved.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "182854-p2",
+   "lane": "performance",
+   "title": "Hoist the attention mask build out of the layer loop",
+   "why": "one mask per step instead of one per layer",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "182854-p3",
+   "lane": "correctness",
+   "title": "Require a decision's rejected reasons to name the variable they refuse",
+   "why": "a reason that does not name a variable cannot be audited",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

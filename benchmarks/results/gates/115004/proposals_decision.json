@@ -1,0 +1,38 @@
+{
+ "run_id": "115004",
+ "cycle": "115004",
+ "branch": "bench-dev-improved-115004-agent1",
+ "base_sha": "88997a3",
+ "lane_count": 1,
+ "filed": [
+  "115004-landed-commit-resolvable"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "115004-landed-commit-resolvable",
+  "kind": "release-safety",
+  "single_variable": "whether every proposals_decision.json that records an approved.landed.commit spells it as a full 40-character lowercase SHA a reader can resolve -- six tests covering a full SHA, a PENDING placeholder, an abbreviation, a landed block without a commit, a decision without an approved block and a tree without a gates directory, no measurement.",
+  "why": "the decision file is the only place a cycle records which commit carried the approved work, and no checker ever read it: A19 binds the landed file list, A50 binds existence, but the commit itself was free text. A placeholder or an abbreviation leaves the archive unable to name the object it claims to have landed.",
+  "tl_approval": "approved as the cycle's single construction; a commit reference is a claim about the repository and no checker resolved it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_decision_landed_commit.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 6,
+   "predicate": "approved.landed.commit must match [0-9a-f]{40}; anything else is advisory",
+   "archive": "69 decision files carry an approved block, 68 state a landed commit, 0 spell a full SHA, 68 unresolvable"
+  }
+ },
+ "carried": {
+  "branch-legal-deletion": "a human may legitimately delete a branch, so every miss stays advisory.",
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone.",
+  "timed-path-flag": "timed_path_untouched is still unread.",
+  "citation-content": "A54 reads line counts, not content.",
+  "commit-reachability": "A56 reads the spelling only; whether the SHA is reachable from prerelease is still unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

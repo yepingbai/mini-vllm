@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-092537-agent1",
+ "cycle": "092537",
+ "filed_at": "2026-12-30T09:44:10+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「record 对文件名」的机械扫描挖放置探针（探针文件按 `..._pinned.json` / `..._unpinned.json` 命名，record 里再用 `pinned` 复述），量到 32 条探针同时有这两样、32 条都相符、0 条破；同 record 的 `distinct_cpus`、`threads_seen`、跨探针移动数已经在臂 610/611/612 里读着（32/32/30，全 0 破），四句话不同。加第 613 条臂 `_a_placement_probe_keeps_the_pin_state_its_file_names_unbound`：文件名以 pin 词收尾且有布尔 `pinned` 时，标志等于名字声称的状态；同时按 AST 重生成臂索引 612→613 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T09:44:10+08:00",
+   "filed_clock": "09:44:10",
+   "id": "092537-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 pinned -> 文件名声称的钉核状态",
+   "title": "第 613 条臂：线程放置探针的 pinned 就是文件名声明的钉核状态（092537，只读）",
+   "why": "文件叫 unpinned 而 record 记 pinned，读的人会以为这轮把线程钉住了。"
+  }
+ ],
+ "run_id": "092537"
+}

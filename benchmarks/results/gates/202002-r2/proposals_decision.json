@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "202002-r2",
+  "id": "weight-loader-refusal-matrix",
+  "note": "release-safety 记录：权重加载拒绝矩阵与两阶段写盘边界实测"
+ },
+ "filed": [
+  "weight-loader-refusal-matrix",
+  "weight-loader-refusal-matrix-w2",
+  "weight-loader-refusal-matrix-w3",
+  "weight-loader-refusal-matrix-w4",
+  "weight-loader-refusal-matrix-w5",
+  "weight-loader-refusal-matrix-w6",
+  "weight-loader-refusal-matrix-w7",
+  "weight-loader-refusal-matrix-w8"
+ ],
+ "record": "benchmarks/results/gates/202002-r2/proposals.json",
+ "refuted": [
+  "weight-loader-refusal-matrix-w2",
+  "weight-loader-refusal-matrix-w3",
+  "weight-loader-refusal-matrix-w4",
+  "weight-loader-refusal-matrix-w5",
+  "weight-loader-refusal-matrix-w6",
+  "weight-loader-refusal-matrix-w7",
+  "weight-loader-refusal-matrix-w8"
+ ]
+}

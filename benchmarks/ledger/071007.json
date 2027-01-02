@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "071007",
+ "created_at": "2026-12-03T07:14:00+0800",
+ "branch": "bench-dev-improved-071007-agent1",
+ "proposal_id": "gemm-linear",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "b8 首次在位归因：一步 101.3 ms 中 GEMM 70.7%（线性 129.6 GFLOP/s、head 145 GFLOP/s，即 M=8 平台 139.2 的 93–104%），非 GEMM 29.3%（attention 13.19 / RMSNorm 6.63 / RoPE 3.53 / Silu 1.97 / 未归因 4.05 ms）。唯一未试的接线格「16 线程只给 GEMM」：孤立内核确实 1.28–1.76× 更快、MKL F.linear 慢 1.4–3.8×，但在位交错 6 臂（B A B A B A 两种顺序）step 107.42 vs 98.89 ms = 0.9206 ⇒ 孤立收益在引擎里拿不到；线程切换成本实测仅 0.63 ms/步，不构成解释（该假设已留档否掉）。与 045010/003246 合并记为 CLOSED_DOORS #16。无候选代码，不跑门禁、不合并、无新版本（v011）。",
+ "notes": "证据 benchmarks/results/gates/071007/{b8_breakdown,b8_gemm_ceiling,b8_scoped_threads,thread_switch_cost}.json + 四个生成脚本。kind=no_gate。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/071007/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

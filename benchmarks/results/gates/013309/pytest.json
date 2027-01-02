@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 753,
+  "passed": 11991
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope013309.txt)",
+ "cycle": "013309",
+ "failed": 0,
+ "files": 754,
+ "new_tests": 19,
+ "passed": 12010,
+ "recorded_at": "2027-01-02T01:34:10+08:00",
+ "scope": "the 753 files and 11991 cases round 010446 measured plus tests/test_check_release_state_trend_summary_date.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 754 files and 12010 cases",
+ "suite_size": 12010,
+ "published": {
+  "final_head": "df78dfe269fe0bbcda09f4a13ba9f818aaec0eba",
+  "final_tree": "1039182b224d561e58c4a47b1e4957f781bb9134",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-013309-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

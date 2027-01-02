@@ -1,0 +1,84 @@
+{
+  "run_id": "034950",
+  "base_sha": "4c15ba59",
+  "branch": "bench-dev-improved-034950-agent1",
+  "agent": "agent1",
+  "one_variable": "a fifteenth reader arm: a case block's ttft median and ttft cv must be recomputable from the ttft values listed beside them. No timed file is read or written.",
+  "proposals": [
+    {
+      "id": "proposal-ttft-summary",
+      "claim": "a case block's ttft median and cv follow from its ttft values",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_ttft_summary.py",
+          "benchmarks/results/gates/034950/proposals.json",
+          "benchmarks/results/gates/034950/proposals_decision.json",
+          "benchmarks/results/gates/034950/no_gate.json",
+          "benchmarks/results/gates/034950/pytest.json",
+          "benchmarks/ledger/034950.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "measurement": {
+        "blocks_listing_ttft_values": 558,
+        "median_disagreements": 0,
+        "cv_disagreements": 0,
+        "max_relative_gap": 3.23e-16,
+        "worst_row": "120420"
+      },
+      "decision": "approved",
+      "landed": {
+        "commit": "bac00c97",
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_ttft_summary.py",
+          "benchmarks/results/gates/034950/proposals.json",
+          "benchmarks/results/gates/034950/proposals_decision.json",
+          "benchmarks/results/gates/034950/no_gate.json",
+          "benchmarks/results/gates/034950/pytest.json",
+          "benchmarks/ledger/034950.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "why": "the ttft pair is written once and compared with nothing, so a block can state a median its own values do not have"
+    },
+    {
+      "id": "v1",
+      "claim": "judge that ttft_p50_ms equals the arithmetic mean of its values",
+      "outcome": "rejected",
+      "measured": {
+        "blocks": 558,
+        "disagree": 558,
+        "why": "a median is not a mean; the mean passes only on symmetric lists and would misread every skewed run"
+      }
+    },
+    {
+      "id": "v2",
+      "claim": "judge that ttft_p50_ms equals the first value of its list",
+      "outcome": "rejected",
+      "measured": {
+        "blocks": 558,
+        "disagree": 558,
+        "why": "the list is recorded in run order, not sorted, so the first entry is one sample rather than the middle of them"
+      }
+    },
+    {
+      "id": "v3",
+      "claim": "judge that ttft_cv equals the primary throughput cv in the same block",
+      "outcome": "rejected",
+      "measured": {
+        "blocks": 558,
+        "why": "the two cv values describe different quantities measured over the same runs, so their agreement would not test either summary against its own samples"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-055158-agent1",
+ "cycle": "055158",
+ "filed_at": "2026-12-28T06:10:55+08:00",
+ "proposals": [
+  {
+   "binds": 427,
+   "breaks": 385,
+   "detail": "本轮实测 427 份能与那一轮 no_gate.json 的 changed_files 对照的 lane 记录，385 份有对不上的路径（如 001801 的 lane 列了 `mini_vllm/engine/model_runner.py`，那一轮只落了别的文件）",
+   "filed_at": "2026-12-28T06:10:55+08:00",
+   "filed_clock": "06:10:55",
+   "id": "055158-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "427 份里 385 份列的是提案打算动的地方，不是这一轮真落了盘的地方：lane 在施工前写，changed_files 在施工后记，清单本来就比落盘宽",
+   "rel": "lane 文件的 files -> 是那一轮 changed_files 的子集",
+   "title": "lane 列的文件该是这一轮落盘的子集",
+   "why": "提案先写、落盘后记，两个清单答的不是同一个问题。"
+  },
+  {
+   "binds": 427,
+   "breaks": 199,
+   "detail": "本轮实测 427 份列了带斜杠路径的 lane 记录，199 份有在当前树里找不到的条目（`mini_vllm/layers/linear.py:34-90`、`docs/CLOSED_DOORS.md:12`、`benchmarks/ledger/*.json`）",
+   "filed_at": "2026-12-28T06:10:55+08:00",
+   "filed_clock": "06:10:55",
+   "id": "055158-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "427 份里 199 份的条目带行号段或通配（`linear.py:34-90`、`ledger/*.json`），还有的是当年存在、后来删掉的文件：lane 的清单是给人读的指路，不是树的快照",
+   "rel": "lane 文件的 files 条目 -> 是当前树里存在的路径",
+   "title": "lane 列的文件该在树里找得到",
+   "why": "指路可以带行号与通配，不要求逐字等于一个现存路径。"
+  },
+  {
+   "binds": 48,
+   "breaks": 13,
+   "detail": "本轮实测 48 份写了 bound 的 lane 记录，13 份整段里没有 0.5–2.0 的比值数字（140945 的 lane_p8 一个数字都没有，143347 的 lane_p2 写 2.38/24.18/58.3 这类毫秒数，145117 的 lane_p2 写 0.0/4.4）",
+   "filed_at": "2026-12-28T06:10:55+08:00",
+   "filed_clock": "06:10:55",
+   "id": "055158-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "48 份里 13 份的 bound 是用毫秒、GB/s、张量尺寸算出来的：这一栏是给\"天花板怎么来的\"留的一段话，比值由读者自己算，不要求原文带一个 1.x",
+   "rel": "lane 文件的 bound -> 整段里含一个像 perf_index 的比值数字",
+   "title": "bound 该在文中给出一个比值",
+   "why": "有的天花板用时间与带宽讲，比值得读者自己除出来。"
+  },
+  {
+   "binds": 501,
+   "breaks": 0,
+   "detail": "本轮实测 501 份 files 是纯字符串列表的 lane 记录，去空白后没有一条路径重复、也没有空项，0 破",
+   "filed_at": "2026-12-28T06:10:55+08:00",
+   "filed_clock": "06:10:55",
+   "id": "055158-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "501 份纯字符串的 files 清单一人一名，0 破：一份 lane 把同一个路径粘两遍，或者留一个空串顶替文件名，就会把要动的面说大（或什么也没说），而读这份清单的臂只看每条长得像不像路径，不看重复与空项",
+   "rel": "lane 文件的 files（纯字符串列表）-> 去空白后无重复、无空项",
+   "title": "501 份 lane 的文件清单一人一名：0 破",
+   "why": "读文件清单的臂读的都是别的记录：`pytest.json` 的计数、authored-file manifest 的清单、lane 的 `evidence`；唯一把 lane 的 `files` 当路径判的读法已被归档否掉（437 份 172 破，条目带行号段与通配）。清单里有没有重复、有没有空项，没有臂读过。"
+  }
+ ]
+}

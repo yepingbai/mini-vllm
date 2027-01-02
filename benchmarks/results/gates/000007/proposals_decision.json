@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "000007",
+  "id": "accuracy-triple-exact-total-passed",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/000007/no_gate.json",
+ "base_sha": "9be726e7",
+ "branch": "bench-dev-improved-000007-agent1",
+ "cycle": "000007",
+ "decision": "rejected",
+ "filed": [
+  "accuracy-triple-exact-total-passed",
+  "accuracy-triple-exact-total-passed-w2",
+  "accuracy-triple-exact-total-passed-w3",
+  "accuracy-triple-exact-total-passed-w4",
+  "accuracy-triple-exact-total-passed-w5",
+  "accuracy-triple-exact-total-passed-w6",
+  "accuracy-triple-exact-total-passed-w7",
+  "accuracy-triple-exact-total-passed-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/000007/proposals.json",
+ "run_id": "000007"
+}

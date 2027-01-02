@@ -1,0 +1,58 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file.",
+ "b8_tok_s": 82.34,
+ "base_sha": "3bd0da2",
+ "branch": "bench-dev-improved-142005-agent1",
+ "cell_centre": {
+  "centre_mean": 1.0035,
+  "centre_median": 1.0059,
+  "doc": "docs/ANALYSIS_CELL_CENTRE.md",
+  "mean_reproduces_recorded_n": 1,
+  "median_reproduces_recorded_all": true,
+  "n_draws": 11,
+  "same_code_111224": {
+   "mean": 1.0247,
+   "median": 1.0316
+  },
+  "script": "benchmarks/results/gates/142005/estimator_swap.py",
+  "sd_pi_mean_pct": 1.24,
+  "sd_pi_median_pct": 1.405,
+  "verdict": "the shipped cell centre is already the median; it reproduces 11/11 recorded perf_index values and is exactly what produces the same-code 1.0316, and it does not have a smaller A/A spread, so the estimator-swap door is closed"
+ },
+ "changed_files": [
+  "docs/ANALYSIS_CELL_CENTRE.md",
+  "benchmarks/results/gates/142005/estimator_swap.py",
+  "benchmarks/results/gates/142005/estimator_swap.json",
+  "benchmarks/results/gates/142005/pytest.json",
+  "benchmarks/results/gates/142005/no_gate.json",
+  "benchmarks/ledger/142005.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "142005",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: recomputes the decision statistic from archived sample values; --max-cv, bar, run_gate.py, the golden cases and the accuracy set are untouched and run_gate never started. The estimator comparison is descriptive at n=11 and is not used to argue for a bar or draw-count change. main untouched; branch kept.",
+ "one_variable": "which in-cell centre the shipped perf_index uses (mean vs median of the 8 samples) and whether a robust centre would remove the same-code 1.0316 -- an accounting pass over archived comparison.json, no engine or gate change.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate to gate; this cycle tested the one remaining CV-adjacent idea, that swapping the in-cell centre for a robust statistic would let the same-code 111224 (pi 1.0316) fall below the bar without touching the CV rule. It is already the shipped behaviour: recomputing pi = (r_b1*r_b8*r_pre)^(1/3) with the median of each cell's 8 samples reproduces the recorded perf_index on 11/11 archived draws to <5e-4, while the mean reproduces only 1/11. And the robust centre is exactly what produces the false accept -- 111224 is 1.0316 under the median (recorded) and 1.0247 under the mean. Nor does the median centre have a smaller A/A spread: on this 11-draw pool SD(pi) is 1.405% for the median against 1.240% for the mean, with a centre of 1.0059 vs 1.0035 (n=11 is far too small to call the mean better, so this only rules out using the estimator choice to justify moving the bar or the draw count). With 141004 this closes the third CV direction (loosen threshold, split per field, swap estimator); only the bar/draw variables in PROPOSAL_GATE_CALIBRATION.md remain, and those need a human vote. No threshold, gate code, golden case or measurement rule changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/142005/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-142005-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/ANALYSIS_CELL_CENTRE.md, benchmarks/results/gates/142005/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/ or scripts/run_gate.py is touched and run_gate was never started; the script only re-reads archived comparison.json sample values.",
+ "timed_path_untouched": true
+}

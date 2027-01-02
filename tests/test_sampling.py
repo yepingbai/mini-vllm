@@ -177,3 +177,27 @@ def test_sampling_params_validate_repetition_penalty():
     assert SamplingParams(repetition_penalty=1.5).repetition_penalty == 1.5
     with pytest.raises(ValueError):
         SamplingParams(repetition_penalty=0)
+
+
+def test_sampling_params_treats_top_k_zero_as_disabled():
+    """vLLM's preferred "disabled" spelling (``0``) must normalise, not raise.
+
+    The sampler kernel already defines ``top_k <= 0`` as "keep the whole row"
+    (``_apply_top_k``), and vLLM upstream documents ``0`` as the preferred way
+    to disable the filter while quietly accepting ``-1``.  Rejecting ``0`` at
+    the validator made the HTTP schema, the validator and the kernel disagree
+    at exactly one value.
+    """
+    assert SamplingParams(top_k=0).top_k == -1
+    assert SamplingParams(top_k=-1).top_k == -1
+    assert SamplingParams(top_k=3).top_k == 3
+    with pytest.raises(ValueError):
+        SamplingParams(top_k=-2)
+
+
+def test_top_k_zero_and_minus_one_are_bit_identical():
+    """The coercion is only safe because the kernel treats 0 and -1 the same."""
+    torch.manual_seed(0)
+    logits = torch.randn(4, 16)
+    assert torch.equal(_apply_top_k(logits, torch.tensor([0])), logits)
+    assert torch.equal(_apply_top_k(logits, torch.tensor([0])), _apply_top_k(logits, torch.tensor([-1])))

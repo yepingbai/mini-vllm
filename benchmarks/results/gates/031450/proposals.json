@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-031450-agent1",
+ "cycle": "031450",
+ "filed_at": "2026-12-30T03:16:11+08:00",
+ "proposals": [
+  {
+   "binds": 15,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出的 proposals.json 的 approved_lane 加第 589 条臂 `_an_approved_lane_is_one_that_filed_unbound`：filed_lanes 是列表时，批准的那一路必须被其中一条点名（lane 名或带 lane 的记录）；实测 15 份两种都写、全部是交过的、0 破；同时按 AST 重生成臂索引 588→589 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T03:16:11+08:00",
+   "filed_clock": "03:16:11",
+   "id": "031450-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "proposals.json 的 approved_lane -> 同一份文件的 filed_lanes 里点名的 lane",
+   "title": "第 589 条臂：被批准的那一路，得是交过提案的那一路（031450，只读）",
+   "why": "批准的那一路和真交过的那一路没人对过，功劳能记在没交东西的 lane 上。"
+  }
+ ],
+ "run_id": "031450"
+}

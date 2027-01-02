@@ -1,0 +1,11 @@
+{
+ "passed": 1291,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1291 passed, 1 warning in 45.53s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": 0,
+ "note": "1291 on the published prerelease at v010 and 1291 here: this round changes mini_vllm/platform.py::prefill_threads and its pin test and adds no test file. The changed test asserts the new 1.5x-physical rule (cpu_count 32 -> 24, 8 -> 4, 64 -> 24 capped, 16 -> 12) and runs red on the base source, where prefill_threads returns 16 for 32 logical cores."
+}

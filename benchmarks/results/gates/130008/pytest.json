@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 695,
+  "passed": 10950
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope130008.txt)",
+ "cycle": "130008",
+ "failed": 0,
+ "files": 696,
+ "new_tests": 17,
+ "passed": 10967,
+ "recorded_at": "2026-12-31T13:17:51+08:00",
+ "scope": "the 695 files round 123304 ran plus tests/test_check_release_state_comparison_ttft_p50.py, the module this round added; the added module's 17 cases were run green in this round (17 passed), the rest of the slice is the one round 123304 ran (695 files, 10950 cases)",
+ "suite_size": 10967,
+ "published": {
+  "final_head": "f0cef285cc3966aba993bc8aca205c882d2bf7ee",
+  "final_tree": "d06741a98ccc53ace852b7e2805b6040e574ddbb",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-130008-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

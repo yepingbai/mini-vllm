@@ -1,0 +1,44 @@
+{
+ "id": "143347-r5",
+ "lane": "b1-byte-wall-crosscheck",
+ "kind": "propose",
+ "variable": "raise the b8 M=8 weight-GEMM streaming rate from 31.6-32.6 GB/s to 36.9 GB/s by bit-exact tiling/panel work",
+ "bit_exact": "unspecified",
+ "measurements": {
+  "stream_best_gb_per_s": {
+   "256MB": 58.95,
+   "512MB": 62.47,
+   "1GB": 64.89,
+   "2.38GB": 63.81
+  },
+  "stream_median_gb_per_s": {
+   "256MB": 55.96,
+   "512MB": 61.46,
+   "1GB": 54.06,
+   "2.38GB": 52.45
+  },
+  "taskset_c0_7_best_gb_per_s": 33.9,
+  "taskset_c0_7_median_gb_per_s": 21.2,
+  "b1_stream_gb_per_s": 37.58,
+  "b1_of_best_wall": 0.59,
+  "b8_gemm_gb_per_s": [
+   31.6,
+   32.6
+  ],
+  "target_gb_per_s": 36.9,
+  "ms_saved": 8.46,
+  "segment_ms": 73,
+  "r_b8_if_met": 1.0927,
+  "gap_in_gate_scripts": 0
+ },
+ "bound": "The 35.2 GB/s streaming wall this archive has been dividing by is a cpuset artefact, not a gate property: the same read reaches 63.81 GB/s best / 52.45 GB/s median at 2.38 GB (58.95/62.47/64.89 best and 55.96/61.46/54.06 median at 256 MB/512 MB/1 GB), and 35.2 reproduces exactly only under taskset -c 0-7 (33.9 best / 21.2 median, where 8 SMT siblings are 4 physical cores). scripts/run_gate.py and benchmarks/bench_gate.py contain no taskset, numactl, cpuset or sched_setaffinity (0 grep hits) and this process sees affinity 32 / cpu_count 32, so the gate runs on the full CPU set. On that wall b1's 37.58 GB/s is 59% and b8's GEMM at 31.6-32.6 GB/s is ~51%, and lifting the GEMM to 36.9 GB/s would save 8.46 ms of ~73 ms - r_b8 = 1.0927, a single-case pass.",
+ "verdict": "PROPOSE",
+ "note": "Filed as the round's one proposal because the premise correction is real and load-bearing: runbook 7.510.2's '94% of wall' is wrong and this round says so. The TL does not approve it, for three measured reasons: the lane names no construction (no tiling, no panel count, no packing - only a target number), r2 swept exactly that space on the same box and found the shipped 4-panel bmm the fastest bit-exact form (24.18 ms; every alternative 58-65 ms), and the gap the lane prices is contradicted by its own spread - the same class of read runs at 17.6 GB/s (r2's W.sum), 25.7 GB/s (r2's lm_head), 31.0-31.6 GB/s (r1) and 34.7 GB/s (r1's KV) inside one cycle, which is a loaded box, not a fixed 51%-of-wall inefficiency. A stream benchmark that only reaches its wall on an idle machine cannot be converted into a kernel claim on a busy one.",
+ "evidence": [
+  "scripts/run_gate.py:748",
+  "benchmarks/bench_gate.py:199",
+  "benchmarks/bench_gate.py:266",
+  "mini_vllm/layers/linear.py:99",
+  "docs/CYCLE_RUNBOOK.md:46457"
+ ]
+}

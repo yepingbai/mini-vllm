@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "062311",
+ "created_at": "2026-12-12T07:01:51+0800",
+ "branch": "bench-dev-improved-062311-agent1",
+ "proposal_id": "062311-lane7-index-catalogue-non-object",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:062311-lane7-index-catalogue-non-object",
+ "tl_signoff": "SIGNED:062311",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是两个读者如何对待一个顶层不是 JSON 对象的 versions/index.json——发布摘要具名拒绝、目录写入者从 manifest 自愈、live seed 的 except 放宽到 OSError，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 06:28:25 / lane2 06:27:09 / lane3 06:28:22 / lane4 06:28:43 / lane5 06:29:19 / lane6 06:28:05 / lane7 06:30:48 / lane8 06:26:39），8 条都严格早于裁决 06:37:42，且都早于 B1 提交 06:40:51，本轮无迟到件；全量套件 4724 passed, 1 xfailed, 1 warning in 1121.31s (0:18:41)（B1 c616cd55，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：两个读 `benchmarks/results/versions/index.json` 的地方如何对待一个「语法合法但不是对象」的目录（以及读不动的目录）。`scripts/prelease_publish.py:1404` 的 `json.loads(index.read_text()).get(\"latest\")` 与 `scripts/version_snapshot.py:630` 的 `previous.items()` 都只挡了 `json.JSONDecodeError`，于是 `[]`/`\"v001\"`/`null`/`3`/`true` 抛 `AttributeError: 'list' object has no attribute 'get'`（resp. 'items'），不可读文件抛 `PermissionError` 从 `read_text()` 直接逃出；两个 traceback 都不指名文件。位置也最坏：摘要那一处是第 6 步（第 1–5 步已写完盘、裁决与 `--commit` 还没开始），目录重建那一处是**每个写入运行做的第一件事**（第 1 步 spawn `version_snapshot.py --latest` 早于摘要）。修法是：摘要打印一行 `! versions/index.json is not a JSON object (got list): the catalogue it lists cannot be summarised; the snapshots on disk are unaffected`、`latest` 留作未知（不可读则印 `! ... cannot be read (PermissionError)` 一行）；`update_index` 用它本来就从那里派生的 `vNNN/manifest.json` 重建目录（`if not isinstance(previous, dict): previous = {}`，幂等，内容等于健康运行写出的那份）；`benchmarks/make_live_dashboard.py` 的 seed 只把 except 放宽到 `(OSError, json.JSONDecodeError)`、非对象退化成 `{\"versions\": []}`，与本文件 `:89` 处理 manifest、`make_dashboard.py:303-307` 处理 index 的既有做法一致。健康路径逐字节不变（dict 目录仍印 `versions  : v011`、没有 `!` 行；payload 相同就 `return previous`、一个字节都不写），`--check` 的退出码不变（仍 0），没有引入第二个真值来源。实现细节一处照实记：第一版用 `elif catalogue is not None` 判定，于是 JSON `null` 被当成解析失败静默吞掉、不打印具名行——参数化用例 `(None, \"NoneType\")` 当场抓到这个 bug，改成显式 `parsed` 标志后5 种非对象走同一分支。另一处照实记（退回的改动）：第一版在 snapshot 侧兜了 `OSError`，但一个连读都读不动的文件同样写不进去，把读失败吞成 `previous = {}` 只会把真错误藏起来，所以那一侧的变量收窄成「合法 JSON 但不是对象 → 重建」，读不动仍是真错误；对应的 snapshot 不可读用例在 GREEN 之后删掉，红绿两次日志都保留并写明删除理由。新增两个测试文件（135 + 93 行，共 14 条）：RED（把三个源码文件的改动存成 `lane7.patch`、`git checkout --` 回 base 026cf506、跑最终的两个测试文件）`12 failed, 2 passed in 0.97s`（`RED_EXIT=1`）——5 条 `AttributeError ... has no attribute 'get'` at `scripts/prelease_publish.py:1404`、1 条 `PermissionError: [Errno 13]` 从 `pathlib` 的 `io.open` 逃出、6 条 `AttributeError ... has no attribute 'items'` at `scripts/version_snapshot.py:630`；2 条通过的是两个健康路径护栏（它们钉的是「行为不变」，两棵树都该绿）。打回 patch 后同一批 `14 passed in 0.24s`（`GREEN_EXIT=0`）。相邻回归：75 passed in 24.95s（`tests/test_prelease_check.py`、`test_prelease_manifest_preflight.py`、`test_version_snapshot_{contract,immutable,bundle_atomic}.py` + 两个新文件，`ADJ1_EXIT=0`）与 122 passed in 6.00s（`test_live_dashboard.py`、`test_live_cycles.py`、`test_prelease_publish_commit_scope.py`、`test_benchmarks.py` + 两个新文件，`ADJ2_EXIT=0`），两条命令都追加在 `redgreen.log` 尾部。裁决记录排在 B1 之前：`decided_at` = 8 份全部落盘后的时刻 06:37:42，B1 提交 06:40:51；11 条条件里引用了实现细节（如那两行 `! ...` 的原文、`isinstance(previous, dict)`），所以「写条件时代码字节是否已存在」无法由产物证明，按未知记录，不宣称「先于一切代码」。本轮批准恰好 1 条（lane7），3 条 DEFER（lane1 公开契约 + 三个测试文件、lane4 纯文档、lane6 纯 stdout）、4 条诚实空（lane2/lane3/lane5 在计时路径上、lane8 是写路径普查）。8 份提案的 `honest_empty` 本轮都是真 bool（052914 的 lane3 是字符串，这一轮没有重演）。`scripts/`、`tests/`、`docs/` 与 `benchmarks/make_live_dashboard.py` 都不在 `timed_path_files`，`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py` 零改动（sha256 仍是 662ccd3e…），所以 timed_path_untouched 写 True，不起门禁的许可来自「本轮没有构建任何性能变量」——不是「这段代码不可能变快」。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间：`--check` 的耗时、重建目录的耗时、那一行 `!` 的代价一条都没测，台账与本行都不含加速/变慢主张。§7.339 追加后读文档的 6 个测试文件重跑见 gates/062311/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/062311/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

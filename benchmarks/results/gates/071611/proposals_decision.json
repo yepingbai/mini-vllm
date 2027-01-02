@@ -1,0 +1,28 @@
+{
+ "run_id": "071611",
+ "tl": "lead",
+ "approved": {
+  "id": "ledger-index-order-071611",
+  "landed": {
+   "commit": "bbd34108",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_index.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "ledger-index-dashboard-stamp",
+   "why": "measured 1 s apart on the intact tree (07:03:42 against 07:03:41): the two artifacts are written by separate passes of the same rebuild, so the stamp pair is a clock reading and not a relation the artifacts record"
+  },
+  {
+   "id": "ledger-index-vs-cycles",
+   "why": "this restates the arm already landed last round: the plotted cycles are already bound to the ledger rows one by one, so comparing the index to the plot would judge the same rows through a second artifact instead of a new relation"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

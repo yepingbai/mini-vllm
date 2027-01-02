@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "cycle": "121459",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "121459-c1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/121459/lane_p1.json"
+  },
+  {
+   "id": "121459-c2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/121459/lane_p2.json"
+  },
+  {
+   "id": "121459-c3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/121459/lane_p3.json"
+  },
+  {
+   "id": "121459-c4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/121459/lane_p4.json"
+  },
+  {
+   "id": "121459-c5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/121459/lane_p5.json"
+  },
+  {
+   "id": "121459-c6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/121459/lane_p6.json"
+  },
+  {
+   "id": "121459-c7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/121459/lane_p7.json"
+  },
+  {
+   "id": "121459-c8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/121459/lane_p8.json"
+  }
+ ],
+ "note": "eight read-only lanes, one JSON proposal each, transcribed from their own files. Every verdict was already inside the lane vocabulary (PROPOSED|NO-PROPOSAL), so no verdict was normalised. The only normalisation is the ``lane`` field: the briefs asked for the role string, the record contract numbers lanes 1..8, so the ordinal was written at transcription and the role text is kept in each lane's hypothesis."
+}

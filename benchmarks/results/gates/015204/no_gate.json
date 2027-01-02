@@ -1,0 +1,58 @@
+{
+  "base_sha": "2893121c8c6a00295c4c4f5286471fa0cdf4d9b9",
+  "branch": "bench-dev-improved-015204-agent1",
+  "changed_files": [
+    "benchmarks/ledger/015204.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/015204/no_gate.json",
+    "benchmarks/results/gates/015204/proposals.json",
+    "benchmarks/results/gates/015204/proposals_decision.json",
+    "benchmarks/results/gates/015204/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_less_claims_no_gate.py"
+  ],
+  "cycle": "015204",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条新臂：门禁没打的回执不许说自己打过门禁（015204，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a flag no arm read before -- a gate-less receipt that states gate_invoked must state it false -- so a receipt can no longer claim a gate its own directory does not hold",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "015204-p1",
+    "filed": [
+      "015204-p1"
+    ],
+    "record": "benchmarks/results/gates/015204/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the previous round's probe --mine enumerated every leaf column under benchmarks/results/gates/*/no_gate.json and showed 12 columns stated by at least 25 records that the checker never mentions, led by gate_invoked (32 records). Those 32 receipts all file as gate-less -- rejected for having no perf claim or for landing a read-only variable -- so their directory holds no gate.json, yet the receipts carry a gate_invoked flag nothing reads: the arms that open the gate.json family never see a no_gate receipt and the arms that read no_gate records read the decision, the branch and the suite, so a receipt can state that a gate was invoked while its own directory holds none. The round lands arm 584, _a_gate_less_round_did_not_burn_a_gate_unbound, which judges only the no_gate.json family and requires a stated gate_invoked to be false; measured on the archive, 32 receipts state the flag, all false, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一条新臂：门禁没打的回执不许说自己打过门禁（015204，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/015204/pytest.json",
+    "failed": 0,
+    "files": 619,
+    "passed": 9617
+  },
+  "timed_path_proof": "`git diff --stat` against base 2893121c8 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

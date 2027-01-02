@@ -1,0 +1,61 @@
+{
+  "base_sha": "81ea4ce6b07cb3cd35588316a531f88a2d01a527",
+  "branch": "bench-dev-improved-225209-agent1",
+  "changed_files": [
+    "benchmarks/ledger/225209.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/225209/no_gate.json",
+    "benchmarks/results/gates/225209/proposals.json",
+    "benchmarks/results/gates/225209/proposals_decision.json",
+    "benchmarks/results/gates/225209/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_scope.py"
+  ],
+  "cycle": "225209",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "pytest scope 只读臂：句子必须非空单行，点到的 tests 模块必须在树里",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "scope: a pytest record's scope cites only tests modules the tree holds, on one line, with nothing to trim",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "225209-p5",
+    "filed": [
+      "225209-p1",
+      "225209-p2",
+      "225209-p3",
+      "225209-p4",
+      "225209-p5"
+    ],
+    "record": "benchmarks/results/gates/225209/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a pytest record's scope must cite the files it says it ran -- 8 records state a non-empty single-line scope, each naming a tests module, and all 8 cited modules are files the tree holds) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "pytest 收据的 scope 只引树里真有的测试模块：非空单行、点到的模块都在树里（8 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/225209/pytest.json",
+    "failed": 0,
+    "files": 464,
+    "passed": 7212
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

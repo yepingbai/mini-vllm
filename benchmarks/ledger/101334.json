@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "101334",
+  "created_at": "2026-12-18T11:49:14+0800",
+  "branch": "bench-dev-improved-101334-agent1",
+  "proposal_id": "101334-r4",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:101334-r4",
+  "tl_signoff": "REJECTED",
+  "decision": "timeout",
+  "reason": "parity no_gate: perf_index 1.0 is NOT MEASURED, not measured-no-change. No lane filed a speed lever: this round's eight specialist lanes were archive-audit surfaces (A170 pair guard, reference_numbers provenance, unmerged A326, raw-store memory, gate-timing arithmetic, G4 witness, accuracy engine_config, changed_file_sha256), and every perf term any of them could name folds below the bar (best 1.0052 against 1.03 that needs 8.62 ms/step of b8, and 1.0927 when only one case improves). The TL approved 101334-r4 -- arm A327, the resident-memory asymmetry a gate recorded and no row states (6 of 67 both-sided gates, one of them an ACCEPTED row publishing 1.043554161820279 with no mention of the 251.9 MB it held) -- and rejected the other seven. scripts/check_evidence.py is off the timed path, so GATE_TIMED_ROOTS is byte-identical to base_sha: no gate was burned and no accuracy pass was run.",
+  "notes": "Full suite on the branch at b1d3beb2: 5375 passed, 1 xfailed in 1467.18s (0:24:27), exit 0, log dsh_output/cycle-101334/pytest_full_run2.log; baseline 5366 passed + 1 xfailed, so delta +9 for the new tests/test_check_evidence_gate_rss_asymmetry.py. The FIRST run of the same command on the same bytes ended '1 failed, 5374 passed, 1 xfailed in 1482.57s' (pytest_full_run1.log) with tests/test_kv_mirror_mixed_length.py::test_mixed_length_batch_is_bit_identical_to_the_gather diffing one greedy token between a mirror-live and a mirror-off engine; on the same bytes that node is 4 passed in isolation (3.03s), 26 passed with its four kv-mirror siblings, and green on the re-run. It is a pre-existing order/load-sensitive flake in the engine's mirror path (the file documents that history), not this round's: the round's only production change is the offline archive auditor. Audit on the shipped bytes: ERRORS 0 (0 baselined, 0 new); WARNINGS 603 = base 596 + 6 A327 findings + this row's structural A52-ledger-artifact-decision (timeout row vs rejected artifact, RELEASE_STANDARD 6.1, expected). No ledger decision, no perf_index and no frozen bundle moved. Timebox: lock 10:13:34, construction commit b1d3beb2 at 10:47:26 = T+33m52s against the T+6min construction box, filed as decision=timeout; nothing was skipped to fit it -- one full suite is 24 minutes by itself.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/101334/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

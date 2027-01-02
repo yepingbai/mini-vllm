@@ -1,0 +1,76 @@
+{
+  "run_id": "140001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-140001-agent1",
+  "base_sha": "998f442406871660e91424d56075903c2f3c87f3",
+  "generated_at": "2026-11-30T14:10:30+08:00",
+  "gate_invoked": false,
+  "reason": "No perf variable this round. memory-capacity lane measured the only in-window page-fault lever (KV-pool first touch) at prefill_512 ratio 1.0267 on n=2 adjacent pairs under loadavg 18.9, decode_b8 1.002 and decode_b1 1.000, giving a 3-case perf_index ceiling of 1.010 -- far under 1.03 -- and scratch-buffer reuse changed nothing (0 faults in either arm; the preallocated variant was 2.5x slower). Every other lane lever is already closed in docs/CLOSED_DOORS.md. The accepted proposal is a correctness fix that is provably gate-inert (greedy decode, penalty=1.0, so the patch is a branch-predicate-only change), so no measured perf_index can exist and burning ~6 minutes of ABBA to reconfirm 1.000 would fabricate a number. Escape clause applied per docs/SCHEDULED_CYCLE_PROMPT.md: a round with a measured ceiling below the bar records the reason instead of running the gate.",
+  "proposal_lanes": {
+    "sampling": {
+      "id": "samp-140",
+      "verdict": "propose",
+      "role": "main",
+      "landed": true
+    },
+    "memory": {
+      "id": "mem-140",
+      "verdict": "reject",
+      "role": "main",
+      "reason": "ceiling perf_index 1.010; not a perf lever"
+    },
+    "methodology": {
+      "id": "meth-140",
+      "verdict": "propose",
+      "role": "supplement",
+      "landed": false,
+      "reason": "--min-samples gate contract deferred; it changes the sample floor and estimator semantics, which per TEAM_PROTOCOL.md SS5 + SS3 P3 must travel as its own governance proposal, not inside a perf/correctness cycle"
+    },
+    "release": {
+      "id": "rel-140",
+      "verdict": "propose",
+      "role": "supplement",
+      "landed": "docs_errata_only",
+      "reason": "two doc-count/round-protocol errata hunks landed; the check_release_state.py and gate_registry.py tool artefacts deferred because gate_registry.py must be regenerated after benchmarks/ledger/140001.json exists, so landing it inside the same cycle that writes that ledger is an ordering hazard"
+    },
+    "linear": {
+      "id": "lin-140",
+      "verdict": "no_return_within_window"
+    },
+    "attention": {
+      "id": "attn-140",
+      "verdict": "no_return_within_window"
+    },
+    "scheduler": {
+      "id": "sched-140",
+      "verdict": "no_return_within_window"
+    },
+    "correctness": {
+      "id": "corr-140",
+      "verdict": "no_return_within_window"
+    }
+  },
+  "accepted_change": {
+    "kind": "correctness",
+    "defect": "D2",
+    "summary": "repetition_penalty in (0,1) is a legitimate CTRL boost (positive logits grow, negative shrink) and is accepted by SamplingParams and the HTTP schema (gt=0.0), but three call sites tested only the penalty>1 direction and silently dropped it, making 0<p<1 a no-op instead of a boost.",
+    "files": {
+      "mini_vllm/layers/sampler.py": "d892289d03aaf9df7d70540b5186898a3650013946b99810439db6ff065f4897",
+      "mini_vllm/engine/model_runner.py": "a3098d04298e9d57410622a43173a522b1c1fdf278f255b1d871b3aa10800242",
+      "tests/test_repetition_penalty_below_one.py": "a4a5094a62f39c804af13e28a1595db1701513836aaa5012e7a7b25b3023e792"
+    },
+    "sites": [
+      "sampler.py:41 batch guard  (penalties <= 1+1e-5).all()  ->  (penalties-1).abs().le(1e-5).all()",
+      "sampler.py:47 per-row skip  penalty <= 1+1e-5  ->  abs(penalty-1) <= 1e-5",
+      "model_runner.py:306 history gate  any(v > 1+1e-5)  ->  any(abs(v-1) > 1e-5)"
+    ],
+    "gate_inertness": "Gate cases run greedy (temperature=0.0) with the default penalty=1.0, so all three predicates evaluate exactly as before on every gate case; the lane confirmed byte-identical token SHA-256 for decode_b1 and decode_b8 pristine vs patched. perf_index therefore cannot move in either direction.",
+    "bite": "Reverting each edit individually produces 3 / 4 / 1 failures and in all three cases the only failing file is the new test, so the pin bites each site separately rather than passing on a shared side effect.",
+    "finite_bound": "The boost form multiplies negative logits by penalty<1 and divides positive ones, so it cannot overflow on the low side for any p in (0,1): the only overflow direction would need p < 100/FLT_MAX = 2.9387e-37, and that p is already out of contract for a float32 parameter. The pre-existing mirror crash at p=1e38 (all -inf row) is unchanged and unrelated."
+  },
+  "docs_errata": [
+    "docs/RELEASE_STANDARD.md:134 -- '4 independent processes per variant (ABBA x2 round)' contradicted :143-145 of the same file and scripts/run_gate.py:52-53,366-367,385-403 (4 rounds, 2 samples per side per round, one persistent hot engine per side). Corrected to 8 samples.",
+    "docs/OPTIMIZATION_CHARTER.md:87-88 -- same error plus a stale 2-round count; corrected to case-level ABBA/BAAB x 4 rounds, 2 samples per side per round.",
+    "docs/CLOSED_DOORS.md:38 -- 'the corrected ceiling is 1.051-1.087' reworded to 'the corrected arithmetic envelope is ...' so the measured 1.0278 stays the only ceiling value in the tree."
+  ]
+}

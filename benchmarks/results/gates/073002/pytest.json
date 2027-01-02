@@ -1,0 +1,11 @@
+{
+ "baseline": 2589,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 11,
+ "note": "A169 tests: scripts/check_evidence.py compares the decision block a gate dir records in no_gate.json and proposals_decision.json.",
+ "passed": 2600,
+ "raw": "2600 passed, 1 warning",
+ "skipped": 0
+}

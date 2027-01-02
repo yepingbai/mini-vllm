@@ -1,0 +1,20 @@
+{
+ "run_id": "232932",
+ "tl": "agent1",
+ "approved": {
+  "id": "232932-reader-version-latest-newest",
+  "landed": {
+   "commit": "fab6638853bc2ec1504707d0543a0c70fb677430",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_latest_is_the_newest.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "232932-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; an unmeasured prefill change cannot share the cycle"
+  }
+ ]
+}

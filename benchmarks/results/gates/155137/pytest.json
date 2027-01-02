@@ -1,0 +1,25 @@
+{
+ "schema_version": 1,
+ "run_id": "155137",
+ "created_at": "2026-11-30T15:57:12+08:00",
+ "command": "python -m pytest -q",
+ "passed": 414,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 10.38,
+ "baseline_before_this_cycle": 410,
+ "new_tests_this_cycle": [
+  "tests/test_loader_shard_integrity.py::test_already_fused_key_is_a_named_error_and_writes_nothing",
+  "tests/test_loader_shard_integrity.py::test_unknown_key_is_skipped_with_a_warning",
+  "tests/test_loader_shard_integrity.py::test_partial_fused_shard_is_refused",
+  "tests/test_loader_shard_integrity.py::test_complete_fused_shards_still_load"
+ ],
+ "bite": "Reverting only mini_vllm/utils/loader.py to HEAD with the four new tests kept gives 3 failed / 1 passed: the partial-shard case LOADS silently ('DID NOT RAISE ValueError'), the unknown-key case escapes as a raw AttributeError from get_parameter instead of warning, and the already-fused case raises AttributeError on 'gate_gate_up_proj' instead of a ValueError naming the key. The fourth test (both real shards present) passes pre-fix too -- it is the regression guard. Restored -> 414 passed. Separately, reverting only scripts/record_ledger.py with the extended provenance assertion kept gives 1 failed / 3 passed at `KeyError: 'provenance'`.",
+ "per_file": {
+  "tests/test_loader_shard_integrity.py": "4 new, model-free, ~0.2 s: a Toy Qwen3-shaped MLP whose gate_up_proj is a real MergedColumnParallelLinear, so the module's own weight_loader runs. Covers fused-key ValueError + no bytes written (parameters stay NaN), unknown-key warning, partial-shard ValueError ('received ['0'] but needs ['0','1']'), and both-shards concatenation equality.",
+  "tests/test_gate_provenance.py": "4 passed (unchanged count). The existing recorder test now also asserts the provenance block survives into the ledger entry.",
+  "rest of suite": "414 passed in 10.38 s, no other file touched."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

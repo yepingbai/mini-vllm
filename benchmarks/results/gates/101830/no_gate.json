@@ -1,0 +1,61 @@
+{
+ "base_sha": "5478456422a6b79cc6831597603e7ed6ac440334",
+ "branch": "bench-dev-improved-101830-agent1",
+ "changed_files": [
+  "benchmarks/ledger/101830.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/101830/no_gate.json",
+  "benchmarks/results/gates/101830/proposals.json",
+  "benchmarks/results/gates/101830/proposals_decision.json",
+  "benchmarks/results/gates/101830/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_approval_names_one_proposal.py"
+ ],
+ "cycle": "101830",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "决定的两处写法点的是同一条被批准的提案",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a decision can approve one proposal under approved.id and name another in approved_proposal, because the arms read the approved id against filed, against the aggregate and against the ledger row, and read approved_proposal for the wording of the approval, but never read the two spellings against each other, so the two fields that tell a reader what the round took disagree",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "101830-p1",
+  "filed": [
+   "101830-p1",
+   "101830-p2",
+   "101830-p3",
+   "101830-p4",
+   "101830-p5"
+  ],
+  "record": "benchmarks/results/gates/101830/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 10:19:10 (a decision names the proposal it approved under both spellings: 204 decisions compared, 0 naming another proposal) and the construction commit landed at 10:19:14, inside the T+6 box from the 10:18:31 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "204 份决定的两处写法点的是同一条被批准的提案（101830，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/101830/pytest.json",
+  "failed": 0,
+  "files": 593,
+  "passed": 9148
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

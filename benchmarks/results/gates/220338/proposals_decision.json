@@ -1,0 +1,34 @@
+{
+  "run_id": "220338",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:approval-agreement",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_agreement.py"
+  ],
+  "approved": {
+    "id": "approval-agreement",
+    "landed": {
+      "commit": "8ea8b715"
+    }
+  },
+  "rejected": [
+    {
+      "id": "branch-names-its-round",
+      "reason": "2152 state a branch, 8 do not name their run (023003, 102101, 143001-r2, 113627 'prerelease'); grandfathering real exceptions is a lie"
+    },
+    {
+      "id": "proposal-status-names-decision",
+      "reason": "72 dirs, no disagreement, but the smallest population and a subset of what the decision reader already binds by id"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "a verdict's tl_approval must equal its own decision's: 63 directories state both, all agree",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (15 cases); no engine file, no gate file, no golden case. No perf claim, so no gate run."
+}

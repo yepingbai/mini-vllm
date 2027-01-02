@@ -1,0 +1,59 @@
+{
+ "base_sha": "eab4e0428f6e785909dbab10d9f2f190afb72fce",
+ "branch": "bench-dev-improved-211301-agent1",
+ "changed_files": [
+  "benchmarks/ledger/211301.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/211301/no_gate.json",
+  "benchmarks/results/gates/211301/proposals.json",
+  "benchmarks/results/gates/211301/proposals_decision.json",
+  "benchmarks/results/gates/211301/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "211301",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 21:13:01 and construction was stopped at 21:15:45, inside the T+6 box (21:19:01), with nothing landed -- the proposal files were measured directly this round and every relation they carry is already armed or false: the ids inside a proposals.json are prefixed with their round in 2070 of 4378 cases (2308 early slugs break it), per-file id uniqueness holds (1060 files, 0 duplicates) but _proposal_ids_unique already reads it, the 494 object-shaped files whose run_id names their directory agree 494/0 but _gate_dir_run_identity already reads that field, and the archive holds two layouts (837 objects, 223 bare lists) so 'every proposals.json is an object' has 223 counterexamples"
+ ],
+ "gist": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can take the lock and measure the proposal files directly -- ids, uniqueness, run_id identity and file shape -- and land none of them, because one reading is false in 2308 places, two are already carried by arms, and the fourth is a layout split the archive has kept since the early rounds",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "211301-p1",
+  "filed": [
+   "211301-p1",
+   "211301-p2",
+   "211301-p3",
+   "211301-p4"
+  ],
+  "record": "benchmarks/results/gates/211301/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 21:13:01 and construction was stopped at 21:15:45, inside the T+6 box (21:19:01), with nothing landed -- the proposal files were measured directly this round and every relation they carry is already armed or false: the ids inside a proposals.json are prefixed with their round in 2070 of 4378 cases (2308 early slugs break it), per-file id uniqueness holds (1060 files, 0 duplicates) but _proposal_ids_unique already reads it, the 494 object-shaped files whose run_id names their directory agree 494/0 but _gate_dir_run_identity already reads that field, and the archive holds two layouts (837 objects, 223 bare lists) so 'every proposals.json is an object' has 223 counterexamples",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮扫了没人读的字段名、量到的四条关系是三个常量零加一条已读，按 timeout 记（211301，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/211301/pytest.json",
+  "failed": 0,
+  "files": 614,
+  "passed": 9527
+ },
+ "timed_path_proof": "`git diff --stat` against base eab4e0428 lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

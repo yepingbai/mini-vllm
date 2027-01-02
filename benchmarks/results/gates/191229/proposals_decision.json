@@ -1,0 +1,38 @@
+{
+  "run_id": "191229",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:pass-accuracy-binding",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pass_accuracy.py"
+  ],
+  "approved": {
+    "id": "pass-accuracy-binding",
+    "landed": {
+      "commit": "5a1f5abc"
+    }
+  },
+  "rejected": [
+    {
+      "id": "require-twelve",
+      "reason": "the contradiction is exact != total; the case count belongs to the suite, not the reader"
+    },
+    {
+      "id": "both-directions",
+      "reason": "a rejection can come from the perf bar or a clause while accuracy is 12/12"
+    },
+    {
+      "id": "presence-required",
+      "reason": "older artifacts predate the block; presence rules red published closed rounds"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "a gate that declares passed=true must not sit beside an accuracy block that reports fewer exact cases than it ran: 2 artifacts declare a pass and both report 12 of 12, the other 1245 reject and are not judged",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (14 cases); no engine file, no gate file, no golden case. Construction 5a1f5abc at 19:12:58 inside the box (start 19:12:29, T+6 19:18:29). No perf claim, so no gate run."
+}

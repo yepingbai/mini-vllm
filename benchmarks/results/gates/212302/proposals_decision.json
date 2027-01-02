@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "212302-p5",
+    "landed": {
+      "commit": "8c5f24124",
+      "files": [
+        "benchmarks/ledger/212302.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/212302/no_gate.json",
+        "benchmarks/results/gates/212302/proposals.json",
+        "benchmarks/results/gates/212302/proposals_decision.json",
+        "benchmarks/results/gates/212302/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_test_plan.py"
+      ]
+    },
+    "title": "提案的 test_plan 写的是它自己那几步"
+  },
+  "approved_proposal": "212302-p5",
+  "base_sha": "385f66b5e533f732f7f75ae96a3e79e7ff7aee65",
+  "branch": "bench-dev-improved-212302-agent1",
+  "cycle": "212302",
+  "decided_at": "2026-12-25T21:25:30+08:00",
+  "filed": [
+    "212302-p1",
+    "212302-p2",
+    "212302-p3",
+    "212302-p4",
+    "212302-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "212302-p1",
+      "reason": "4 份老记录两份名单连顺序都不同"
+    },
+    {
+      "id": "212302-p2",
+      "reason": "33 份老记录一边写 1 或 lane8，口径不统一"
+    },
+    {
+      "id": "212302-p3",
+      "reason": "210 份老记录指向 .orchestrator 路径"
+    },
+    {
+      "id": "212302-p4",
+      "reason": "3 份老记录同一条既批准又列进 rejected"
+    }
+  ],
+  "run_id": "212302",
+  "tl_approval": "APPROVED:212302-p5",
+  "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,30 @@
+{
+  "lane": "p4bar",
+  "run_id": "064226",
+  "admissible": true,
+  "question": "Does a batch-1-only change of this size pay for the one-shot gate?",
+  "r_b1_needed": {
+    "for_1_03": 1.092727,
+    "for_1_028": 1.086374,
+    "for_1_025": 1.076891
+  },
+  "implied_index": {
+    "save_2_4ms": 1.0141,
+    "save_3_4ms": 1.0202,
+    "save_4_6ms": 1.0277
+  },
+  "measured_saving_ms": 2.25,
+  "measured_implied_index": 1.013,
+  "ceiling_index": 1.0205,
+  "mde": 1.0423,
+  "p_pass": {
+    "at_1_020": 0.244,
+    "at_1_03": 0.501
+  },
+  "untouched_case_risk": "Yes -- the gate pays for and measures all three cases every round (CASES at run_gate.py:77 is the fixed triple; the round loop at :708-716 times all three on both warm engines, burn-in at :693-695 likewise). Sentinel status substitutes thresholds (CV 0.20 / floor 0.90) and never removes a term from perf_index (ratios at :404-413, index at :414-418). A b1-only change still perturbs prefill's thermal start (prefill is timed right after b1, :709-710, and RELEASE_STANDARD.md:165-167 records ~6% b1 heat skew), so r_pre is drawn, not pinned at 1.0, and b8 CV vetoes are an observed failure mode (ledger 011820 passed with b8 CV 0.128/0.115).",
+  "consistency_note": "CONSISTENCY_RULE='median' over per-round perf_index with threshold 1.0 and >=2 rounds (run_gate.py:44-48, :426-447). For a b1-only change each round's index is r_b1^(1/3) times two noise factors; at pooled 2.59% log-sd per round and 4 rounds the median has sd ~1.6pp, so P(median>1.0) is ~92% at true 1.0202 and ~84% at 1.0141 (Gaussian Monte Carlo, 2e5 draws). Consistency alone does not veto, but it eats 8-16% of an already-small pass probability.",
+  "recommendation": "DO NOT SPEND",
+  "reasoning": "Algebra: with the body at 8 panels and the head's 4->8 gated on rows==1, decode_b8 (rows=8) and prefill_512 (rows=512) execute byte-identical code, so perf_index = r_b1^(1/3) in expectation; 1.03 needs r_b1 = 1.092727, i.e. 4.96 ms off a 58.4 ms step. Measured: the in-situ paired arm gives 2.25 ms (r_b1 1.0401, index ~1.013) and the additive ceiling from the 0.782 head ratio gives at most 3.46 ms (index 1.0205) -- below the 1.0423 MDE by 1.5-2.8 pp and below even the loosest bar discussed (1.025 needs 4.17 ms vs a 3.46 ms maximum). To reach 1.03 the head would have to be 22.94 ms, 45% above the top of the measured 11.25-15.85 ms band. P(pass | true 1.020) = 0.244 against the one-shot instrument. No landing route makes it payable either: 7.519.6's 'one case >= +9.3% with parity elsewhere' needs r_b1 >= 1.093 (5.02 ms); only a bar at <=1.015 would make it a coin flip.",
+  "confidence": "high",
+  "notes": "Algebra and code facts high confidence (read at HEAD 4bb09e4a, scratch in /tmp only, repo untouched). The head-time -> index mapping is the optimistic additive assumption, so 1.0205 is an upper bound, not a central estimate; the in-situ measurement now pins the central value at ~1.013. Two further cautions: the 0.782 is a head-only kernel ratio, and no end-to-end 8-panel step measurement had been filed before this cycle -- p1insitu now supplies one (0.9618, A/A null 0.9976)."
+}

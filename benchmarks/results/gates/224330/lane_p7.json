@@ -1,0 +1,33 @@
+{
+ "id": "224330-c7",
+ "lane": "Correctness / detokenizer",
+ "verdict": "falsified",
+ "hypothesis": "The detokenizer's stop-string holdback is broken: text that happens to spell its own tail across the stop boundary is emitted before the stop string is recognised, so a stopped completion leaks characters a fully-buffered decode would have held back. A red-first test would pin it, and the fix belongs in _safe_prefix.",
+ "single_variable": "Whether the stop-string holdback arithmetic in mini_vllm/utils/detokenizer.py can be corrected so a stopped stream emits no suffix of the stop string -- one variable in one function.",
+ "files": [],
+ "expected_effect": "None, because the premise is false: the holdback is already charged to the stripped end of the candidate text, and the probe shows update2 frozen=True with finished_by_stop=True and a single finalize(''), i.e. no text escapes after the stop is recognised. The proposed patch would have reverted a landed fix.",
+ "risk": "Reversing a landed fix: _safe_prefix (mini_vllm/utils/detokenizer.py:125-136) already charges holdback against the stripped end, _commit (:172) refuses to commit text ending in U+FFFD, and tests/test_detokenizer_safe_prefix_holdback.py pins exactly that arithmetic. Applying this lane's patch would have made a green pinned behaviour red on the next run.",
+ "test_plan": "Run the lane's own claim as a read-only probe against the base tree: feed a stream whose decoded text spells 'xxxA' while 'xxx' is a stop string, and assert (a) update1's delta does not exceed what the fully-buffered decode would have released, (b) update2 freezes with finished_by_stop=True, (c) the finalize delta is empty. Also run the pinning test file to confirm the existing arithmetic is the fixed one.",
+ "ceiling_estimate": "n/a (correctness lane, and the claim is false). Even if the premise had held, the detokenizer is outside the gate's timed region (benchmarks/bench_gate.py drives engine.generate and measures step time against pre-tokenised ids), so the index would have been 1.0000.",
+ "measurements": {
+  "probe_update1_delta": "xxx",
+  "probe_update1_emitted": "xxx",
+  "probe_update1_text": "xxxA",
+  "probe_update2_frozen": true,
+  "probe_update2_finished_by_stop": true,
+  "probe_finalize": "",
+  "claim_red": false,
+  "probe_path": "/data/home/lucasbai/dsh_output/224330/probe_c7.py",
+  "pinning_test": "tests/test_detokenizer_safe_prefix_holdback.py - green on the base tree"
+ },
+ "evidence": [
+  "mini_vllm/utils/detokenizer.py:125-136 - _safe_prefix charges the holdback against the stripped end of the candidate text (this is the fix the lane wanted to write)",
+  "mini_vllm/utils/detokenizer.py:172 - _commit refuses to commit a delta ending in U+FFFD",
+  "tests/test_detokenizer_safe_prefix_holdback.py - pins exactly that arithmetic and is green on base 19407225",
+  "/data/home/lucasbai/dsh_output/224330/probe_c7.py - the read-only probe; CLAIM_c7_RED: False",
+  "benchmarks/results/gates/224330/proposals_decision.json - rejection records the falsification"
+ ],
+ "patch_sketch": "none -- the lane's proposed patch is a revert of a landed fix and was not applied",
+ "red_first": "The lane's claim was tested and is FALSE: probe_c7.py on base 19407225 prints update1 delta='xxx' emitted='xxx' text='xxxA', update2 frozen=True finished_by_stop=True, finalize='', CLAIM_c7_RED: False. The delta released at update1 is the part the buffered decode also releases; nothing escapes after the stop is recognised.",
+ "transcribed": false
+}

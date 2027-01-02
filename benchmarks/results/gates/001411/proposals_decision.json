@@ -1,0 +1,135 @@
+{
+  "run_id": "001411",
+  "cycle": "001411",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-001411-agent1",
+  "base_sha": "0ee789471b2a7f2812237f5da7ae5ad0ce56e677",
+  "decided_at": "2026-12-13T00:32:42+08:00",
+  "decided_clock": "00:32:42",
+  "decided_at_note": "`tl/decision.json` 的 `decided_at` 与文件 mtime 同源（都是 00:32:42），写入前取时、立刻写盘，两者相差不到 1 秒。",
+  "decision_precedes_b1": true,
+  "proposals_written_after_b1": false,
+  "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 00:31:36，B1 `b0243c82` 在 00:36:31 提交：8 份提案全部早于施工（最晚一份也早 3 分钟以上），所以这一项写 false。",
+  "decision_precedes_b1_note": "裁决文件落盘 2026-12-13T00:32:42+08:00（mtime），B1 提交 00:36:31，`tl/decision.json` 之后再没被改写过（本轮全程只写一次）。",
+  "proposals_written_after_decision": [],
+  "proposals_written_after_decision_note": "最新提案 00:31:36 < 裁决 00:32:42，所以这一项是空列表。",
+  "decision_conditions_quote_implementation": true,
+  "code_existed_at_decision_time": false,
+  "approved": {
+    "id": "lane7-001411-ledger-provenance-unavailable",
+    "lane": "lane7",
+    "title": "record why a config-bearing ledger row has no provenance, instead of freezing null",
+    "why": [
+      "Every cycle that records a no_gate row now writes a row that states a config and leaves provenance null, so A315-config-without-provenance accuses it. Measured: 4 of the last cycles' rows are already accused (205219, 213706, 224001-r3, 232842) and the archive is append-only, so appending cannot repair them -- but the next one is avoidable. The writer is the only place the absence can be stated, and run_gate.py already writes a provenance block for every gate comparison (:725), so no_gate is the single shape with the defect. REFUSE was measured and rejected: it exits 1 and writes no row, blocking the only route a no_gate cycle has to a ledger entry. lane2 is the strongest runner-up (a contract can still freeze threads: 0 or dtype: ''), but its inputs are writer constants in this repo and no archived row reaches it, while lane7's false warning is minted once per no_gate cycle. lane8 was ranked first on measurement quality and is deferred on arithmetic, not evidence: no store edit can clear the 1.03 bar."
+    ],
+    "single_variable": "the provenance value scripts/record_ledger.py freezes into a ledger entry (comparison.get('provenance') at :502, copied independently of the config value on :501): a comparison that states a config object and no provenance object -- the exact shape of every hand-authored no_gate comparison -- freezes provenance: null.",
+    "expected_effect": "A no_gate row written after this change carries provenance {'kind': 'unavailable', 'why': 'comparison carries config but no provenance object; ...'} instead of null; A315's five-count for such a row moves [1,1,0,0,1] -> [1,1,1,1,0] and its WARN disappears. Gate comparisons are copied byte-identically. The 1189 existing rows, the archive-wide config/provenance census (64/60/60/4) and the 4 existing A315 warnings are unchanged, because the fix is write-side only.",
+    "assertion_sites_expected_to_flip": [
+      "tests/test_record_ledger_provenance_marker.py::test_config_bearing_comparison_records_the_unavailable_marker",
+      "tests/test_record_ledger_provenance_marker.py::test_gate_provenance_is_copied_byte_identically",
+      "tests/test_record_ledger_provenance_marker.py::test_comparison_with_neither_config_nor_provenance_keeps_null",
+      "tests/test_record_ledger_provenance_marker.py::test_marker_is_a_provenance_object_for_A315s_isinstance_guard",
+      "tests/test_record_ledger_provenance_marker.py::test_helper_is_the_only_changed_call_site",
+      "tests/test_record_ledger_provenance_marker.py::test_marker_names_no_fact_the_archive_does_not_hold"
+    ]
+  },
+  "filed_clocks": {
+    "lane1": "00:20:46",
+    "lane2": "00:31:36",
+    "lane3": "00:20:29",
+    "lane4": "00:29:40",
+    "lane5": "00:24:22",
+    "lane6": "00:23:01",
+    "lane7": "00:24:54",
+    "lane8": "00:25:14"
+  },
+  "not_filed": [],
+  "late_filed": [],
+  "b1": "b0243c8268143f5664ff842762f09999589054dc",
+  "b1_clock": "00:36:31",
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "lane1-001411-lock-busy-lease",
+      "verdict": "defer",
+      "reason": "Measured clean and safe: no existing test asserts the start payload's exact dict, heartbeat exposes only --run-id so it cannot re-declare a TTL, and the 3-key payload goes 8 failed/1 passed -> 9/9 on a patched /tmp copy. Deferred only because lane7 buys more per round: lock_busy is an observability gap that fires rarely, the A315 warning fires every no_gate cycle."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-001411-contract-usable-value",
+      "verdict": "defer",
+      "reason": "Runner-up. The predicate change (is None -> not) refuses threads:0 and dtype:'' at freeze time, 0/11 frozen bundles and 0/11 accepted rows are refused by it, and 2 new tests fail at HEAD. Deferred because both values arrive from writer constants here (threads is int 8 in 11/11 bundles), so its reachability is unproven, whereas lane7's defect is minted by this very cycle's next no_gate row. Queued second."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-001411-runbook-lock-ttl-recorded-lease-anchors",
+      "verdict": "defer",
+      "reason": "The old :59-65 bullet resolves 1 of 6 citations at HEAD; the replacement table resolves 11/11 and A54/A116 stay in bounds. Deferred as docs-only: it repairs prose about the lease but adds no enforcement, and the queue rule wants lane1's payload to land first so the bullet can describe keys that actually exist."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-001411-kv-blocks-zero-exact-l-registry",
+      "verdict": "defer",
+      "reason": "18 affirmative exact-L lines, 8 stale (the previous round's 7 missed :13927, which spells the field '按 L 定容'); the executable scan is RED at HEAD and 3/3 after the registry append, with 8 mutation receipts and a measured disproof of the '724 citations' claim. Deferred on cost and append-only risk: the registry needs an end-marker move to retire rows, freezes whole-line quotes, and lands 8 registered-but-unfixed loci."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-001411-linear-line-anchors",
+      "verdict": "defer",
+      "reason": "Best-evidenced doc defect after lane8: 59 citations, 7 wrong at HEAD in 5 files (e.g. _BMM_PANELS cited at :58, actually :99), 7 failed/0 passed at HEAD and 0/7 after, with two mutations proving the test is not a tautology and A54/A116 blind in both directions. Deferred because one of its five edits is docs/SCHEDULED_CYCLE_PROMPT.md:137 -- the document that governs this cycle -- and a round that cannot be judged independently of the file it edits is the wrong way to spend the single variable."
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-001411-sampler-column-builder-coverage",
+      "verdict": "defer",
+      "reason": "Coverage only, no product defect: 4 tests pass at HEAD in 5.80 s and 10 one-line builder mutations all go RED, with p_false_pass = exp(30*ln 0.4753668864186717) = 2.046e-10 for the behavioural witness. Deferred: coverage with no defect and no lever, plus a wrong gate_required flag (suite membership read as timed path)."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-001411-ledger-provenance-unavailable",
+      "verdict": "approve",
+      "reason": "Approved. Write-side, one value, measured on the real archived 232842 comparison: field diff is exactly [created_at, reason, provenance], A315 [1,1,0,0,1] -> [1,1,1,1,0], A20/A70/A73/A75/version_snapshot parity measured, and the REFUSE alternative measured to block the no_gate chain outright. Its own two costs are recorded as debt: the marker is structurally a provenance dict (A315 stops distinguishing written from dropped), and a future ACCEPTED config-without-provenance row would trip A12 instead of warning (zero such rows exist)."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-001411-kv-store-headroom-is-a-profiler-artifact",
+      "verdict": "defer",
+      "reason": "Most valuable negative result of the round: 12 measured arms, twice, reproduce paged-only 1.012 ms and store+mirror 1.811 ms per B8 step, and 5.33 ms reproduces only as a 512-row prefill store (5.63 ms). Against B8 78.76 (PERF_TREND.md:340, v011/033005, 101.574 ms/step) the whole line item is worth r_b8 1.01815 -> perf_index 1.00601, so an edit would have to be 4.76x cheaper than free. Deferred: it proposes no engine change (correctly), and its deliverable is an appendix whose main target, :35379, cannot be edited under the append-only rule."
+    }
+  ],
+  "verdict_field_note": "`approved` 是**对象**（含 `id`），不是字符串：`scripts/prelease_publish.py:442` 的 `proposal_approval_mismatch()` 要求审批记录的 `approved` 能被当成决策记录读出 `id`，写成裸字符串会让发布检查报 `is not a decision record`（200748 踩过这个坑，205219 起固定写成对象）。",
+  "queue_carried": "收的是上一轮 §7.359.L 与 `/data/home/lucasbai/dsh_output/232842/tl/decision.json` 的 `next_round_queue` 写下的顺序，本轮取「写侧修复」这一项（lane7）：队列里它排在第 1 位，理由是每个 `no_gate` 轮次都会新铸一条 A315 指控、而已有的四行永远修不了。被跳过的 lane2（契约真值）、lane1（lock_busy 租约载荷）、lane5（线性层锚点）仍在下一轮队列里，顺序见 `next_round_queue`。",
+  "note_process": "8 份提案都是只读 worker 写的（禁改仓库、禁 git 变更、禁 pytest/bench），本轮 TL 在裁决前没有写过任何源码；裁决是单次写入，之后再没改。",
+  "census": {
+    "proposals_received": 8,
+    "lanes": {
+      "lane1": "lock_busy refusal payload: lock_ttl_min / lease_source / lease_remaining_s",
+      "lane2": "contract usable value: presence clause -> truthiness in _freeze_preconditions",
+      "lane3": "runbook TTL bullet re-anchored to recorded-lease semantics",
+      "lane4": "num_kvcache_blocks=0: append-only exact-L supersedes registry + scan",
+      "lane5": "linear.py line citations: 7 wrong at HEAD + content-anchor test",
+      "lane6": "per-row top_k/top_p column-builder coverage (no product diff)",
+      "lane7": "record_ledger provenance: null is not a statement",
+      "lane8": "KV scatter cost: 5.33 ms is a prefill/profiler artifact, no lever clears 1.03"
+    },
+    "all_read_only": true,
+    "repo_untouched_by_workers": true,
+    "gate_required_mislabels": [
+      "lane6 claims gate_required=true because the new test enters pytest -q (scripts/ci_local.sh:43); that is suite membership, not the runbook's timed_path_files tuple, and its files list names model_runner.py/sampler.py only as read targets. Recorded as a proposal defect, not acted on."
+    ],
+    "valid_ids": 8,
+    "gate_required_true": 1,
+    "timed_path_intersections": 0,
+    "read_only_workers": 8
+  },
+  "notes": "本轮只批准 1 个变量：lane7-001411-ledger-provenance-unavailable。8 份提案里 7 份 deferred，全部写明了理由与下一轮队列位置。裁决列了 6 个预期翻转的断言点，实测只有 4 条在 HEAD 上红、2 条是 pass-to-pass 守卫（同一类计数漂移，与 232842 的 5→8 同性质），漂移如实记在这里、不回改裁决。",
+  "next_round_queue": [
+    "1 lane2 contract usable value (runner-up: presence -> truthiness, 2 tests red at HEAD, 0/11 bundles refused)",
+    "2 lane1 lock_busy lease payload (3 keys, 9 tests, holder-decided TTL measured), then lane3's runbook bullet in the same round only if the payload lands first",
+    "3 lane5 linear.py citation anchors (7 wrong at HEAD; defer the SCHEDULED_CYCLE_PROMPT.md:137 edit or split it into its own round)",
+    "4 lane4 num_kvcache_blocks=0 supersedes registry (8 stale loci incl. :13927; needs the end-marker retirement rule settled first)",
+    "5 lane8 KV store measurement appendix + opt-in perf tripwire (no lever; the 5.33 ms number is a prefill artifact)",
+    "6 lane6 top_k/top_p column-builder coverage (no defect, 10 mutations caught; fix its gate_required flag when it lands)",
+    "7 record_ledger marker follow-up: an arm or reader that distinguishes kind=unavailable from real provenance (the debt this round creates)"
+  ]
+}

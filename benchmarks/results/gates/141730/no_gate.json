@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "run_id": "141730",
+ "created_at": "2026-12-16T14:24:58+08:00",
+ "branch": "bench-dev-improved-141730-agent1",
+ "base_sha": "696e9d03",
+ "approved_proposal": "141730-p5-samp-logit-bias",
+ "proposal_id": "141730-p5-samp-logit-bias",
+ "tl_approval": "APPROVED:141730-p5-samp-logit-bias",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": null,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged and unmeasured this round: 78.7643590802359 tok/s is the frozen accepted level at benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (v011 = run 033005). No gate was run, so this is a carried version number, not a measurement of this branch. perf_index is null rather than 1.0 because null states 未测量 while 1.0 would claim parity nobody measured.",
+ "one_variable": "whether /v1/completions and /v1/chat/completions refuse a non-empty `logit_bias` with a typed 400 instead of accepting it as an unknown extra and answering 200 with an unconstrained completion. Measured before the fix on the tiny fixture at temperature 0: the baseline body was 'w62 w46 w67 w27 w86 w39' and banning the token the model actually emits ({'62': -100.0}) returned a 200 whose body was byte-identical to that baseline, i.e. the banned token was still the first generated token; an out-of-vocabulary id (999999) and a negative id (-5) behaved identically. The field is absent from _build_sampling_params (api_server.py:361) and the string appears nowhere else in mini_vllm outside the protocol.py docstring, so no logits processor exists that could honour it. Nothing else changes: `_LENIENT` untouched, `logit_bias: null` and `logit_bias: {}` stay byte-identical 200s, and no sampling, detokenizer, tokenizer or template edit.",
+ "reason": "no_gate: zero-tok/s request-contract repair (logit_bias is the one request field whose purpose is a veto; dropped silently, it returns the exact token the caller forbade with finish_reason='length', so the caller cannot even infer that its constraint was skipped, and the same out-of-vocabulary id is already a typed 400 in stop_token_ids). Every filed perf lane is closed by its own arithmetic this round: scheduling host path 0.036-0.046 ms/step (ceiling 1.000289), residual attention/KV after the mirror 13.08 ms of 128.2 ms (index 1.0143), fused head-then-argmax 0.178 ms of 120.2 ms (0.15%), allocator churn 1.00719 and THP 1.0240; the sampler lane itself measures 0.365 ms of a 250.5 ms step (0.146%), with the whole sampler deleted on b8 worth 1.001223.",
+ "changed_files": [
+  "mini_vllm/server/protocol.py",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_logit_bias_refused.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/bench_gate.py:66 imports only `LLMEngine` and `SamplingParams` from mini_vllm (AST check: the single mini_vllm ImportFrom is line 66, names ['LLMEngine', 'SamplingParams']) and never imports mini_vllm.server.api_server or mini_vllm.server.protocol; the new guard runs inside the FastAPI `create_completion` handler, which only executes for an HTTP client. The gate therefore executes zero changed bytecode, and both decode ratios are cand.primary_tok_s/base.primary_tok_s (scripts/run_gate.py:451-455) over bench_gate windows, so perf_index is unchanged by construction. The record states null rather than 1.0 because no measurement was taken.",
+ "main_touched": false,
+ "failure_reasons": [],
+ "notes": "Recorded in the 115807/121604/123423/124836/130743/132118/133217/134905 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Red-first: tests/test_api_server_logit_bias_refused.py was run against the two unpatched files (copied aside, git checkout, restored) and produced 6 failed / 6 passed -- every non-empty-bias assertion failed (four completion biases, the chat case, the streamed case) while the six controls (empty/absent bias, chat without bias, unknown extras, sibling refusals) passed; after the patch the same file is 12 passed in 1.26s. Neighbourhood: the new file + test_api_server_tools_refused.py + test_api_server_suffix_refused.py + test_api_server_echo_refused.py + test_api_server.py = 83 passed in 2.79s. No full-suite run this round (1348.89 s measured on 135806, outside a 30-minute lock TTL). The refusal is a field check before the stream branch and before any template work, and the timed path never imports mini_vllm.server.*, so the gate executes zero changed bytecode; the two decode ratios are cand/base primary_tok_s over bench_gate windows either way. Deliberately not bundled: the presence/frequency-penalty and response_format swallows measured alongside this one (both also 200 with byte-identical bodies) -- each is its own decision, and response_format sits next to the explicitly out-of-scope logprobs pinned by a shipped green test.",
+ "proposals_record": "benchmarks/results/gates/141730/proposals.json",
+ "tl_record": ".orchestrator/tl/141730.json",
+ "changed_file_sha256": {
+  "mini_vllm/server/protocol.py": "0c9dacf0edc6109a95d65962039bb5476d2b8b15c35194eba3809644e824213c",
+  "mini_vllm/server/api_server.py": "6435e0560dc847e43913ae649576dfb391ae3d3546ea40e34455795fd8dbc034",
+  "tests/test_api_server_logit_bias_refused.py": "262577e821a9855f499c2ad80d06cfea5907729968329b626d81b4bf9902720c"
+ }
+}

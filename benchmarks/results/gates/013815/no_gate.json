@@ -1,0 +1,161 @@
+{
+  "cycle": "013815",
+  "run_id": "013815",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-013815-agent1",
+  "base_sha": "4c2a597b689742486e925c806015123c3fcaf7e7",
+  "approved_proposal": "013815-p7 -- report the accuracy-admission check under A16, the arm that declares it, instead of under A17 (check_ledger_approval's id)",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "not measured this cycle: no engine file, no gate file, no golden case and no timing harness changed. 78.7643590802359 is v011's frozen decode_b8 (ledger row 033005), quoted so the row has a b8 column, not as a result of this round.",
+  "one_variable": "The arm id under which check_ledger_accuracy reports a writer-inadmissible accuracy certificate: `A17-accuracy-unadmitted` becomes `A16-accuracy-unadmitted`, with its three constants renamed A17_EXACT_MODES/A17_AGREEMENT/A17_AGREEMENT_EPS -> A16_ADMIT_MODES/A16_ADMIT_AGREEMENT/A16_ADMIT_AGREEMENT_EPS and the four comments/docstrings that said A17 inside that block corrected. No predicate, threshold, counter arity, message body, severity or discovery rule changes; the finding still fires, only its anchor moves.",
+  "reason": "audit-arm identity repair, not a performance change: the bar needs one case at 1.0927x (8.619 ms off b8) and every perf/methodology lane self-priced below it (p1 1.0048 delete-everything bound, p2 1.00603 absolute ceiling for the write-once family, p3 1.0176 best measured prefill arm, p4 1.0087 copy-class bound with placement at exactly 1.000, p5 1.003589 in-lane block deleted, p6 1.0, p7 1.0, p8 1.0), so no gate could honestly be burned (prompt appendix: a lane with a measured ceiling below the bar does not get to burn one). The TL therefore approved the only admissible variable: the A17 -> A16 rename, which removes the archive's one self-referential WARN. A273 (arm-id ownership) reported `[307, 307, 1]` with one finding on the shipped source and reports `[307, 307, 0]` with none after the rename.",
+  "changed_files": [
+    "benchmarks/ledger/013815.json",
+    "benchmarks/results/gates/013815/lane_p1.json",
+    "benchmarks/results/gates/013815/lane_p2.json",
+    "benchmarks/results/gates/013815/lane_p3.json",
+    "benchmarks/results/gates/013815/lane_p4.json",
+    "benchmarks/results/gates/013815/lane_p5.json",
+    "benchmarks/results/gates/013815/lane_p6.json",
+    "benchmarks/results/gates/013815/lane_p7.json",
+    "benchmarks/results/gates/013815/lane_p8.json",
+    "benchmarks/results/gates/013815/no_gate.json",
+    "benchmarks/results/gates/013815/proposals.json",
+    "benchmarks/results/gates/013815/proposals_decision.json",
+    "benchmarks/results/gates/013815/pytest.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_arm_id_ownership.py",
+    "tests/test_check_evidence_scan_scope.py",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/figs/perf_trend.svg",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat 4c2a597b -- mini_vllm/ prints nothing: no source file changed this cycle",
+    "git diff --stat 4c2a597b -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+    "git diff --stat 4c2a597b -- scripts/ prints one file: scripts/check_evidence.py. That is the approved variable: check_evidence.py is the auditor, not the benchmark. It is imported at scripts/run_gate.py:228 (lazily, inside the gate wrapper) and at scripts/prelease_publish.py:63 (publish flow); `grep -rn check_evidence --include=*.py mini_vllm/ benchmarks/` prints nothing, so no forward pass, no bench_gate.py run and no accuracy run can reach the touched lines.",
+    "the only other source change is tests/: one new test in tests/test_check_evidence_arm_id_ownership.py and two rewritten assertions in tests/test_check_evidence_scan_scope.py; no test in either file is executed by the gate."
+  ],
+  "defect_provenance": [],
+  "correctness_evidence": "red-first was demonstrated by the lane on a /tmp copy of the base auditor (no repo edit): a test containing only the new shipped-module assertion failed `1 failed in 1.88s` with 'check_ledger_accuracy declares A16 but reports under A17, which check_ledger_approval already owns', and the same bytes after the rename passed `1 passed in 1.82s` with check_arm_id_ownership `[307,307,0]`. On the landed tree the same invariant is pinned by tests/test_check_evidence_arm_id_ownership.py::test_the_shipped_module_reports_only_under_the_arm_it_declares, which reads the committed module and asserts counts[2] == 0 and rep == [], and a direct call gives `counts [307, 307, 0] findings []`. The two scan_scope tests were rewritten because their old guard was `_a16_lines(out) == []`, which after the rename would have been satisfied only if the admission finding itself were missing: the refusal test now asserts the exact code `A16-accuracy-unadmitted` is present and `A16-accuracy-not-exact` is absent, and the positive control still asserts no A16 line at all. Behaviour is otherwise unchanged end to end: a synthetic accepted row whose accuracy.json is {exact:0,total:0,passed:true,mode:'exact'} still exits 1 and still prints the admission finding, only under A16.",
+  "new_findings_this_round": [
+    {
+      "id": "013815-p6-F1",
+      "level": "bookkeeping defect, verified, not fixed",
+      "what": "record_ledger.py:577 `perf_ok = comparison.get(\"passed\") is True` binds G3_performance to the run-wide flag (run_gate.py:349-351 verdict(), bound at :777), so G3 is not a performance verdict at all. The carried count of 17 mis-charged rows overstates it: reproduces only as the naive predicate 'G3 false AND perf_index >= 1.03' over 1282 archived rows, and only 9 of those 17 have no perf-class failure reason (011837 1.1006, 014232 1.0717, 015313 1.0935, 021313 1.0813, 023005 1.0353, 030001 1.0795, 031012 1.0994, 111224 1.0316, 210135 1.0311); the other 8 carry a genuine per-case floor breach (001005 b1 0.9769 + b8 0.9520, 002004 b8 0.9709, 003246 b8 0.9747, 004224 b1 0.9605, 010008 b8 0.9681, 010202 b1 0.9482 + b8 0.9731, 013045 b8 0.9796, 215701 b8 0.9765) so their G3=false is correct.",
+      "triage": "not fixed this round: the naive one-liner flips 1167 archived rows to G3=true (1128 of them kind=no_gate with no measurement), so it needs the None branch that reproducibility() (:99-128) already has, and it must be landed with the companion G4 refusal (:598 computed, :580 never enforces it) or a CV-failing perfect-accuracy run becomes recordable as accepted.",
+      "action": "queued as one variable with a red-first CLI test over the archived 015313 comparison.json, plus a floor-breach fixture (001005) and a no_gate fixture that must yield G3 None."
+    },
+    {
+      "id": "013815-p8-F1",
+      "level": "WARN",
+      "what": "CYCLE_RUNBOOK §7.400's-adjacent A28-A35 arm table at docs/CYCLE_RUNBOOK.md:41467-41474 has a 函数入口 column that is 32-193 lines stale and 6 of its 8 citations resolve into a different function (A35 :4213 -> check_dashboard_chain instead of check_index_timeline at :4353, A38 :4549 -> check_endpoint_claim, and A29/A30/A31/A32 one arm early); only A24 is exact.",
+      "triage": "not fixed this round (second variable).",
+      "action": "queued: repair only the live pointer column, leave the historical 1228-row counts alone."
+    },
+    {
+      "id": "013815-p8-F2",
+      "level": "prose vs code",
+      "what": "check_registry_digest (A44) documents 'the ledger as committed' but implements os.listdir+open over the working-tree path with no git call; prelease_publish.py:1515/:1699/:1711 likewise pass the working-tree ledger. Benign on a clean tree (the committed registry digest equals recomputation over 1282 rows), but an untracked or locally edited row is silently taken as the baseline.",
+      "triage": "recorded, not fixed.",
+      "action": "queue with the docs round; the fix is either a git show-based read or a prose correction, and the prose correction is the cheaper honest option."
+    },
+    {
+      "id": "013815-p2-F1",
+      "level": "measured ceiling correction",
+      "what": "The carried 1.0182 for write-once KV is a double artifact: the 5.33 ms 'paged scatter' is a profiler attribution (117 us/op) against ~18 us/op in situ, and the real b8 paged scatter is 1.012 ms (second reading 1.070 ms) with the whole store+mirror line item at 1.811 ms. cbrt(101.3/95.97) = 1.01813 coincidentally equals r_b8 1.01820 of the real 1.811 ms line item, which is what kept the number alive. As specified the idea is r_b8 1.010091 -> index 1.003353; deleting the mirror append too (not a correct program) is the 1.006032 bound.",
+      "triage": "recorded; the lane is closed by measurement, and CLOSED_DOORS DD1-E1 still carries the 5.33-derived 1.052 decomposition.",
+      "action": "do not spend a round on it; correct DD1-E1 in a docs variable."
+    },
+    {
+      "id": "013815-p5-F1",
+      "level": "measurement correction",
+      "what": "The carried '1.0038 sampler .float()/duplicate argmax' is refuted three ways: it is a b8 case ratio stored in a perf_index field (correct index 1.00125), the 0.38 ms overstates the removable glue (26.8 us) by 13.8x, and there is no duplicate argmax (the greedy early return at sampler.py:165-167 predates the base commit). The detokenizer is never constructed on the gate path at all.",
+      "triage": "recorded.",
+      "action": "carry row 003052-p5 as refuted; do not resurrect 1.0038."
+    }
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/013815/pytest.json",
+    "command": "python -m pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py tests/test_check_evidence_arm_id_ownership.py tests/test_check_evidence_arm_id_emission.py",
+    "passed": 117,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": null,
+    "summary": "117 passed in 196.45s (0:03:16)"
+  },
+  "unit_evidence": {
+    "command": "python -m pytest -q tests/test_check_evidence_arm_id_ownership.py tests/test_check_evidence_scan_scope.py -k 'not real_archive'",
+    "result": "30 passed, 1 deselected in 2.00s",
+    "note": "the changed files' own suites: 15 ownership tests (14 pre-existing + the new shipped-module invariant), 14 emission tests (run separately, 14 passed in 0.16s) and 15 scan_scope tests with the real-archive case deselected (it needs the 54 MB benchmarks tree and is covered by the full suite)."
+  },
+  "main_touched": false,
+  "failure_reasons": [
+    "construction_timeout: the eight read-only lanes filed their closing proposals between T+5min and T+7min, but the construction commit landed at 01:59:24 (4a66833f), i.e. T+21min after the 01:38:15 lock, well past the T+6min construction box the prompt sets in step 7; the round is recorded as a timeout rather than as a construction that ran inside its budget. No gate was burned and nothing was merged."
+  ],
+  "proposals": {
+    "approved": "013815-p7",
+    "filed": [
+      "013815-p1",
+      "013815-p2",
+      "013815-p3",
+      "013815-p4",
+      "013815-p5",
+      "013815-p6",
+      "013815-p7",
+      "013815-p8"
+    ],
+    "record": "benchmarks/results/gates/013815/proposals_decision.json",
+    "lane_count": 8
+  },
+  "deferred_findings": [
+    {
+      "id": "013815-p1",
+      "finding": "scheduling/batching/host-tail lane empty by measurement: the whole b8 host surface is 0.619 ms/step and three independent archived accountings agree on a delete-everything index of 1.0043-1.0050.",
+      "next": "close the lane; nothing to reopen without a paired measurement above 1.0081."
+    },
+    {
+      "id": "013815-p2",
+      "finding": "write-once KV ceiling 1.006032 (absolute) / 1.003353 (as specified); needs flush-on-evict hooks in scheduler/block_manager whose cost exceeds the 1.012 ms it buys.",
+      "next": "close; correct DD1-E1's 5.33-derived pricing in a docs variable."
+    },
+    {
+      "id": "013815-p3",
+      "finding": "linear/prefill/fusion empty: best measured legal arm r_prefill 1.0536 -> index 1.0176 and it regresses b1 to 0.9281; deleting the whole prefill elementwise pool is 1.0314 but is ~15 mandatory ops.",
+      "next": "close."
+    },
+    {
+      "id": "013815-p4",
+      "finding": "residency/placement empty: the affinity axis is monotone in L3-domain count and saturates at the shipped unpinned default (compact 0.73x, filled 0.44x); the measured 8-thread stream wall is 69.7 GB/s, so 23.53 GB/s is an attribution artifact, not a wall.",
+      "next": "close."
+    },
+    {
+      "id": "013815-p5",
+      "finding": "sampling lane closed; carried 1.0038 refuted (see 013815-p5-F1).",
+      "next": "close."
+    },
+    {
+      "id": "013815-p6",
+      "finding": "G3_performance is bound to the run-wide passed flag; 9 rows genuinely mis-charged, 8 of the carried 17 are correctly charged.",
+      "next": "own round, red-first over 015313, with the None branch and the G4 refusal in the same commit."
+    },
+    {
+      "id": "013815-p8",
+      "finding": "runbook numbering is one sequence, not two schemes: 451 top-level headers over 449 distinct numbers, exactly two duplicated numbers (7.399 at :41388/:44534 and 7.400 at :41457/:44561) and a tail out of numeric order; a global renumber would break >=1524 in-file and 87 immutable-ledger citations, so only a scoped 3-header tail renumber is safe and it must move with the frozen 010934 artifacts.",
+      "next": "own round: the 8-cell pointer repair now, tail renumber later."
+    }
+  ],
+  "note": "no_gate round by construction: the approved variable is an audit-arm identity repair with perf_index 1.0, so no gate was burned and no MDE is claimed. All artifacts live under benchmarks/results/gates/013815/; nothing was stashed or reset. The round is recorded as timeout because the lane fan-out and the construction commit finished after the T+6min box; the artifact itself is complete and the accounting chain was run to the end."
+}

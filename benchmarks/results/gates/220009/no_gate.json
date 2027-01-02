@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "ledger-reason-optional",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "252937e3",
+ "baseline": null,
+ "branch": "bench-dev-improved-220009-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/220009.json",
+  "benchmarks/results/gates/220009/no_gate.json",
+  "benchmarks/results/gates/220009/pytest.json",
+  "benchmarks/results/gates/220009/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "220009",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "`reason` is optional at three layers below the gate artifact: record_ledger.py lists `[--reason REASON]` and `[--notes NOTES]` as optional, the ledger row stores it verbatim, and version_snapshot.py copies it into the manifest. Census of today's 845 ledger rows: 100 have an empty reason after strip -- 95 no_gate/rejected, 1 no_gate/timeout (015003), 3 gate_comparison (033005 accepted, 125002, 130001 rejected) and 1 kind-absent (143001) -- and only 7 of those 100 have non-empty `notes`, so 93 rows say nothing about why they were rejected. The one accepted empty-reason row is 033005, which is v011's own row: its explanation is 595 chars of `notes`, and the empty reason propagated into versions/v011/manifest.json, the only one of the eleven manifests with reason_len 0 (others 16..600; v010 is exactly 600, the bare slice noted at check_evidence.py:1125-1128). A13's reason family is therefore vacuous for the newest release: :1131 sets row_reason='' and :1134 tests ''.startswith('') -- true -- while reason_chars/reason_truncated are absent from all eleven manifests. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.16",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "ledger-reason-optional",
+  "filed": [
+   "ledger-reason-optional",
+   "ledger-reason-optional-w2",
+   "ledger-reason-optional-w3",
+   "ledger-reason-optional-w4",
+   "ledger-reason-optional-w5",
+   "ledger-reason-optional-w6",
+   "ledger-reason-optional-w7",
+   "ledger-reason-optional-w8"
+  ],
+  "record": "benchmarks/results/gates/220009/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: `reason` is optional at three layers below the gate artifact: record_ledger.py lists `[--reason REASON]` and `[--notes NOTES]` as optional, the ledger row stores it verbatim, and version_snapshot.py copies it into the manifest. Census of today's 845 ledger rows: 100 have an empty reason after strip -- 95 no_gate/rejected, 1 no_gate/timeout (015003), 3 gate_comparison (033005 accepted, 125002, 130001 rejected) and 1 kind-absent (143001) -- and only 7 of those 100 have non-empty `notes`, so 93 rows say nothing about why they were rejected. The one accepted empty-reason row is 033005, which is v011's own row: its explanation is 595 chars of `notes`, and the empty reason propagated into versions/v011/manifest.json, the only one of the eleven manifests with reason_len 0 (others 16..600; v010 is exactly 600, the bare slice noted at check_evidence.py:1125-1128). A13's reason family is therefore vacuous for the newest release: :1131 sets row_reason='' and :1134 tests ''.startswith('') -- true -- while reason_chars/reason_truncated are absent from all eleven manifests. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/220009/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 252937e3..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:ledger-reason-optional",
+ "tl_approved": true,
+ "tl_proposal_id": "ledger-reason-optional",
+ "tl_signoff": "SIGNED:ledger-reason-optional"
+}

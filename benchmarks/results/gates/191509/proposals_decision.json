@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "kind": "gate",
+  "cycle": "191509",
+  "run_id": "191509",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-191509-agent1",
+  "base_sha": "77aca1edae2fbd26636d2d7825d006df39b9f63d",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 0.9713700740860978,
+  "b8_tok_s": 77.67903042465505,
+  "approved_proposal": "p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "approved_build": "p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "decided_clock": "19:26:18",
+  "decided_at": "2026-12-13T19:26:18+0800",
+  "proposals_received": 8,
+  "lane_verdicts": {
+    "191509-lane-a-prefix-cache-decode-filled-reuse": "REJECTED",
+    "attn-kv-191509-mirror-e2e-vacuity": "REJECTED",
+    "gemm-linear-plan-cache-shape-key-191509": "REJECTED",
+    "191509-laneD-mirror-budget-clamped-to-available": "REJECTED",
+    "p-191509-lane-e-greedy-nonfinite-penalty-scrub": "APPROVED",
+    "f191509-timed-claim-referent": "REJECTED",
+    "p-191509-lane-g-ban-row-placement-red-first-tests": "REJECTED",
+    "evidence-191509-canonical-timed-predicate-calibrated": "REJECTED"
+  },
+  "rejection_reasons": {
+    "A": "prefix-cache decode-filled reuse is real coverage but tests-only, ceiling 1.0, and the gate runs --no-prefix-cache (run_gate.py:475) so nothing measured moves; also competes with G for the same suite runtime.",
+    "B": "the mirror end-to-end vacuity finding is a falsified comment plus a test-only change; the lane itself leaves the comment unfixed and the feature is measured closed at 1.0278 (CLOSED_DOORS #1).",
+    "C": "the panel-plan cache shape hole is latent -- no module narrows a planned weight view -- and the strict xfail already documents it; it touches mini_vllm/layers/linear.py for index 1.0000.",
+    "D": "the mirror budget clamp re-opens a capacity-policy ruling that 133005 already declined (pool 994 + mirror 280 MiB vs 1000 MiB at the minimum legal pool); a maintainer decision, not a cycle change.",
+    "F": "the timed-claim referent arm would warn on 85+2 immutable rows and its warnable population for contract records is 1 (181715 itself); the census is valuable but does not belong in a landing.",
+    "G": "the ban-row tests are correct and would kill two real mutants, but tests-only, ceiling 1.0, and the eos=None repair it deliberately defers is already parked unmerged at ledger/182416.",
+    "H": "the canonical TIMED predicate counter is a census that fires 92 contradictions and fixes none, on rows that cannot be rewritten; the lane concedes the prefix cannot separate a measured hot path from an unmetered server path."
+  },
+  "code_existed_at_decision_time": false,
+  "decision_precedes_first_edit": true,
+  "one_variable": "In mini_vllm/layers/sampler.py, _apply_repetition_penalty must not emit NaN: an fp32-overflowing penalty (1e40 is legal -- SamplingParams only requires > 0 and finiteness in fp64, and model_runner.py:579 casts the value to float32, where 1e40 is +inf) makes 0.0 * inf = NaN at the penalized id, and sampler.py:151-153 / :214 argmax those logits before the file's only finiteness guard at :161, so the greedy short-circuit returns the id the penalty was suppressing. Scrub the touched entries with nan_to_num(nan=-inf, posinf=inf, neginf=-inf) inside the per-row multiply; nothing else changes.",
+  "main_touched": false,
+  "failure_reasons": [
+    "decode_b8.baseline.ttft_cv=0.107>0.08",
+    "decode_b8.candidate.ttft_cv=0.090>0.08",
+    "decode_b1_regressed:0.940",
+    "perf_index=0.971<1.03",
+    "rounds_not_consistent:0.978,0.981,0.975,0.974"
+  ]
+}

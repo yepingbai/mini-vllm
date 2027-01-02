@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-062027-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T06:22:09+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/062027/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：06:20:27 取锁，06:22:01 提交 `8d7492842`，按 `--mine --unread` 挖 `pytest.json` 的 `failed_tests`（18 份写了这张清单，检查器读了 `failed` / `passed` / `skipped` / `errors` / `per_file`，没读它），并量掉四个不成立的候选（`numstat` 逐文件增删对 `insertions`/`deletions`，14 份里 6 份格式不同；`collected` 对 `passed+failed+skipped`，34 份里 4 份把 `passed` 写成 1；`submitted`/`returned` 对 `lanes` 条数，105 份里 10 份本来就有 worker 没交提案；`accuracy` 的 `exact`/`total` 对 `token_agreement` 已被 1331/2034/9136 三条臂读着），加第 605 条臂 `_a_failed_test_list_names_the_count_it_reports_unbound`（`failed` 是数字且 `failed_tests` 是清单时，清单条数必须等于 `failed`；实测 18 份、破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（604→605 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 640 文件 9995 用例（上一轮 639/9977 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "062027-p1",
+ "proposals_record": "benchmarks/results/gates/062027/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the failed_tests list of pytest.json, which no arm of that family read -- the arms read failed, passed, skipped, errors and per_file, but not the names. The count and the list state the same fact, and a record that counts one failure while naming none (or names a case with nothing counted) sends the reader to the wrong case, while either half alone reads fine. Four richer candidates were measured and refused as not invariants: numstat per-file added/deleted against insertions/deletions (6 of 14 carry a different shape), collected against passed+failed+skipped (4 of 34 write passed as 1), submitted/returned against the lane count (10 of 105 legitimately lost a worker), and the accuracy block's exact/total against token_agreement (already read by arms at lines 1331, 2034 and 9136). What holds is the count: where failed is a number and failed_tests a list, the list holds exactly that many entries. The round lands arm 605, _a_failed_test_list_names_the_count_it_reports_unbound, measured on the archive: 18 records state both -- 17 name none beside failed=0 and one names its single case -- 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "062027",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 35dcc2cbf lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:062027-p1",
+ "tl_signoff": "REJECTED"
+}

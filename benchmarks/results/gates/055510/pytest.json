@@ -1,0 +1,14 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_metrics_after_cancel.py::test_metrics_settle_after_a_client_disconnects_mid_stream",
+  "tests/test_metrics_after_cancel.py::test_a_cancelled_request_does_not_desynchronise_later_counters"
+ ],
+ "note": "989 on base 7417cfb -> 991. One new file, 2 tests. Red-first measured on this tree with mini_vllm/engine/async_engine.py checked back out to 7417cfb and the new tests left in place: 2 failed in 0.36 s -- 'the engine is idle with every block free, but /metrics still reports a decode loop of 1.0 sequence(s)' and 'two admitted requests, each with a 4-token prompt, but prompt_tokens is 4' (assert 4 == 8). With the hunk: 2 passed in 0.27 s, full suite 991 passed / 0 failed in 34.43 s on the code commit 49975e1. Measured before this cycle's evidence artifacts were written; the dashboard/evidence regeneration happens on prerelease, where tests/test_prelease_check.py's six provenance-sensitive cases compare the committed dashboard against a live re-render and therefore only pass on the trunk they were published for.",
+ "passed": 991,
+ "result": "991 passed, 1 warning in 34.43s",
+ "skipped": 0
+}

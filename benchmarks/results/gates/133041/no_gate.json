@@ -1,0 +1,106 @@
+{
+ "cycle": "133041",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-133041-agent1",
+ "base_sha": "a172adc",
+ "approved_proposal": "corr-133041-a11-dangling-symlink-is-damage: a directory entry that exists but cannot be opened is damage, not absence, in _a11_envelope",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is one evidence-integrity variable in scripts/check_evidence.py: the A/A envelope reader's FileNotFoundError handler now distinguishes a genuinely absent calibration (no directory entry -> None -> A11-envelope-missing WARN) from a dangling symlink (entry present, target gone -> A11_MALFORMED -> ERROR), using os.path.lexists. One added line in the handler plus a two-line comment; off the timed path; no benchmark input, threshold, golden file or measurement convention touched.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger.py",
+  "benchmarks/results/gates/133041/no_gate.json",
+  "benchmarks/results/gates/133041/pytest.json",
+  "benchmarks/ledger/133041.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "scripts/check_evidence.py is the archive validator; scripts/run_gate.py imports it lazily and only inside _evidence_reader() (scripts/run_gate.py:202-216) for the A15 stale-marker rule (in_flight_state), so neither _a11_envelope nor the edited handler is reachable from a gate -- run_gate.py never calls check_evidence.run().",
+  "the engine, the server and benchmarks/bench_gate.py never import check_evidence at all: `grep -rn 'check_evidence' --include=*.py mini_vllm/ benchmarks/` returns prose only.",
+  "the edit is inside an exception handler that only runs when the calibration path cannot be opened; on every tree where benchmarks/results/gates/aa_calibration/summary.json is a regular readable file (including the gate host) the code path is unchanged.",
+  "no benchmark input, golden file, threshold or measurement convention was touched: benchmarks/golden/, benchmarks/bench_gate.py and scripts/run_gate.py are unmodified (`git diff --stat a172adc 7810ce1` = 2 files, 21 insertions, 1 deletion).",
+  "the real archive's report is byte-for-byte unchanged by the edit: `python3 scripts/check_evidence.py --since 132240` reports ERRORS 0 (0 baselined, 0 new), WARNINGS 13, RESULT: PASS before and after, and `scripts/check_release_state.py` still reports ok true with problems []."
+ ],
+ "reason": "A correctness landing in the evidence validator, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: corr-133041-a11-dangling-symlink-is-damage. The defect: _a11_envelope opens benchmarks/results/gates/aa_calibration/summary.json and maps FileNotFoundError to the benign ABSENT sentinel (None). open() raises ENOENT through a dangling symlink too, and the code never consulted os.path.lexists, so a damaged A/A calibration -- an entry that exists and resolves to nothing -- read as 'no envelope recorded': one advisory A11-envelope-missing WARN, RESULT: PASS, exit 0, while the dispersion guard A11 needs was unreadable. The arm's own docstring already claims this hole is closed ('Collapsing the two into None was a fail-open hole -- one advisory WARN and the cycle still PASSed with exit 0 while the dispersion guard was unreadable'); the symlink case was the one path that still collapsed it. The fix gates the ABSENT branch on lexists, so absence stays a disclosed non-finding and damage becomes A11-envelope-malformed ERROR. Measured on the archive's own file in a /tmp copy: replacing summary.json with a dangling symlink gives ERRORS 0 / WARNINGS 10 / PASS / exit 0 before, and ERRORS 1 (1 new) / WARNINGS 9 / FAIL (1 new error) / exit 1 after, while the clean archive is identical both ways. The other lexists sites (:482, :839, :1319, :1415, :1727) mislabel a dangling symlink as 'missing' but each still emits an ERROR -- message-accuracy defects, deferred as a sweep.",
+ "correctness_evidence": {
+  "bite": "In-repo, not just in a /tmp copy: tests/test_check_evidence_ledger.py::test_a_dangling_symlink_envelope_is_damage_not_an_absence writes a dangling symlink at the archive's calibration path, asserts `not damaged.exists() and damaged.is_symlink()`, then requires `ce._a11_envelope(str(repo)) is ce.A11_MALFORMED` and exactly one A11-envelope-malformed finding attached to cycle '-'. With the shipped code the first of those returned None -- the fail-open -- and `ce.main` returned 0.",
+  "red_first": "Test appended against the unpatched script: `python3 -m pytest tests/test_check_evidence_ledger.py -q -k dangling` -> 1 failed, 49 deselected, at `assert ce._a11_envelope(str(repo)) is ce.A11_MALFORMED` / `assert None is <object ...>`. With the one-line fix: 61 passed for the two evidence test files (this case plus the 11 pre-existing A11/A12/A16 cases).",
+  "positive_control": "The existing test_a_missing_envelope_is_warned_but_never_a_pass still passes: it leaves the calibration file genuinely unwritten, so the lexists gate keeps real absence a WARN. The distinction is therefore exercised in both directions, and the clean real archive produces the same 13 warnings / PASS as before the patch."
+ },
+ "rule7_note": "T0 13:30:41. The construction result was committed at 13:33:41 = T+3:00, well inside the T+6 box (branch commit 7810ce1). Full suite green at 13:35:1x (1042 passed). No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "corr-133041-a11-dangling-symlink-is-damage",
+   "lane": "correctness/tests",
+   "verdict": "ACCEPTED and landed",
+   "gist": "In _a11_envelope (scripts/check_evidence.py:581-588) FileNotFoundError is caught before the damage branch and mapped to the benign ABSENT sentinel; open() raises it through a dangling symlink too. Gate the absent branch on `os.path.lexists(path)`: `return None if not os.path.lexists(path) else A11_MALFORMED`. Proven in a /tmp copy of the archive with its own summary.json replaced by a dangling symlink: 0 errors / WARN / PASS / exit 0 before, 1 new ERROR / FAIL / exit 1 after, clean tree identical both ways. No existing test asserted the old silence (the absence test leaves the file genuinely unwritten)."
+  },
+  {
+   "id": "A17-accuracy-unadmitted",
+   "lane": "release/evidence",
+   "verdict": "reproduced, deferred again (runner-up)",
+   "gist": "Re-verified at a172adc rather than recalled: both stored diffs `git apply --check` cleanly with a uniform +2 line offset; every patch literal exists verbatim (A16_CERT_NAME 1364, check_ledger_accuracy 1367, counter reset 1384, run() reset 1627, main print 1762-1764); the writer's predicate is unchanged (record_ledger.py:227/256/268). Blast radius: 0 errors / 13 warnings / PASS before and after, accuracy line gains '0 not admitted as exact'; 4 red-first tests fail pre-patch and the file is 15 passed patched. Deferred only because this cycle's approved variable is smaller and a different class of fail-open."
+  },
+  {
+   "id": "sched-133041-no-door-chunked-prefill-zero",
+   "lane": "scheduler/batching",
+   "verdict": "no door; pins the decode window",
+   "gist": "decode_wall = 120 tokens / 80.250207 tok/s = 1.4953232 s, /15 = 99.68822 ms, so the b8 decode window is exactly 15 steps (8 x 15 = 120 generated tokens) and reproduces the settled denominator to 5 s.f. All 15 steps are post-min(all_times), i.e. after the single b8 prefill, so `waiting` is empty and the prefill branch cannot fire; even the untimed prefill is unchunked (8 x 128 = 1024 <= max_num_batched_tokens 2048). Chunked prefill is therefore unreachable in the whole decode_b8 case, not merely excluded by the metric. Scheduler-ownable surface: deleting 100% of the 0.900 ms b8 host bracket gives index 1.003028; deleting schedule() alone gives 1.00008. Lane ceiling 1.00303."
+  },
+  {
+   "id": "lin-133041-door-closed-b8-requirement",
+   "lane": "gemm-linear",
+   "verdict": "door closed, with one stored-claim correction",
+   "gist": "Calibrated the index rule on the archive's own P16 pair (99.688/(99.688-6.14) = 1.06563, cube root 1.02142 = the stored 1.0214), so a b8-only lever must remove >= 8.459 ms (r_b8 = 1.03^3 = 1.092727) -- 11.51% of the 73.4 ms b8 linear block and 1.38x the P16 best case. Nothing in the panel/oneDNN/transpose space (all +/-3%, best 6.14 ms, in-engine 2.75 ms) is within 1.4x. Correction: CLOSED_DOORS #3's '5.65 ms = 5.1% of step' reproduces only on the banned 110.8 ms denominator; on 99.688 ms it is 5.67% and the ceiling reads 1.0197, still far below the bar. Linear is 73.63% of the step and the budget closes to 0.1 ms against attention+KV (gather 12.83 + store 5.33 + SDPA 5.11 ms) + ~3.2 ms other, so there is no hidden b8 block. A layer-pipelining idea was priced and withdrawn: lending 2 of 8 threads to the gather costs ~13.5 ms against <= 23.07 ms of idle memory time."
+  },
+  {
+   "id": "attn-133041-mirror-extent-errata",
+   "lane": "attention/kv-cache",
+   "verdict": "no lever; corrects the mirror-fill figure",
+   "gist": "b8's mirror extent is 144 tokens (128 prompt + 16 generated, pinned by tests/test_kv_mirror_budget.py:59-61), not the 160-token reserved stride; MIRROR_MAX_LEN_DEFAULT=160 is a window, not a fill. 293,601,280 B is 280.0 MiB and the budget is 300 MiB, so the mirror is 93.33% full with 20.97 MiB free -- the '97.9%' figure is decimal MB over a MiB budget and exists nowhere in the repo (0 grep hits). Live KV is 8 x 144 x 229,376 B = 264.2 MB = 84.0% of budget, which is exactly the numerator behind the settled 4.17 ms, independently corroborating 144. The mirror is shape-bound, not budget-bound: 300 MiB supports stride 171, 279 MiB already drops b8 to 7 rows, and the dense read slices to max_len, so changing stride changes zero bytes read and zero time at b8. Expected effect 0.000 ms/step; ceiling stays 1.02142."
+  },
+  {
+   "id": "mem-133041-cgroup-memory-high-defer",
+   "lane": "memory/allocator",
+   "verdict": "proven defect, defer again",
+   "gist": "cgroup_memory_headroom_bytes() reads only memory.max and `if limit is None: continue` skips the scope before memory.current is even read (mini_vllm/platform.py:180-190), so a systemd MemoryHigh-only host is indistinguishable from an unlimited host and the KV budget is sized against host-wide MemAvailable (~45 GiB). 11-line patch with a case-E carve-out (usage > high and no max -> continue) so a merely-throttled host does not refuse to start, plus a backward-compatible _make_cgroup(high=..., ancestor_highs=...) and 6 tests. Zero gate-time effect: the sole consumer is model_runner.py:246, once at startup. /sys/fs/cgroup is read-only here, so every cgroup number is formula arithmetic over tmpdir fixtures, not a measurement. Option (b) audit found nothing else reachable."
+  },
+  {
+   "id": "samp-133041-round-sides",
+   "lane": "sampling/dispersion",
+   "verdict": "uphold-and-ship, deferred",
+   "gist": "Re-verified at a172adc from a git archive rather than recalled: `git apply --check` exit 0 with no fuzz, then APPLIED_OK. Current anchors: _loadavg def 261, side_cv/build_case_row 439, 'loadavg_start': None 596, pre-run fill 605, row.setdefault('sides')[case] 656, post setdefault 681; after the patch 264 / 450+455 / 624 / 636 / 689 / 718. row[case] stays a plain float so perf_index (:661-663) and decide() cannot see `sides`; record_ledger.py:382 copies rounds verbatim so A12 is shape-identical. Source delta +1,556 B (35,329 -> 36,885); the prior per-run artifact figure was not re-measured and is not restated as new evidence. tests/test_gate_round_sides.py is absent at HEAD: 5 failed -> 5 passed patched."
+  },
+  {
+   "id": "meth-133041-null-calibration-publish",
+   "lane": "methodology/statistics",
+   "verdict": "landable docs block, plus a correction of prior figures",
+   "gist": "An 18-line level-4 subsection '#### 4.2.1' after docs/RELEASE_STANDARD.md:175, before the blank :176 and the bash fence :177, superseding :167-175 (quoted: :167 '8 次均值 1.00795、样本 sd 1.75pp'; :168 the 1.263 multiple; :174-175 '旧的单值 1.007 不可当作常量引用'). Publishes only what replays from stored inputs: clean-six mean 1.00504, n-1 sd 0.0202660, one-sided 5% line 1.038375 (prior's 1.038374, 1e-6 rounding), z = 1.2316 -> 10.90% per-read FAR, and CV 4.5714% (mean of ledger/064432.json:198 and :227). It explicitly bars 4.3951 and the 34/side, 6.16% MDE, 27.6% power derivatives, because the prior's other figures do NOT replay: the doc's own 8 rows give n-1 sd 0.0174381 and all-eight FAR 10.30%, not the asserted 14.08%; frozen-four 18.05% has no stored input; and 6.4036% MDE with power 0.59 has no written estimator anywhere in the repo (14/side does replay, under an unstated 5%-effect definition)."
+  }
+ ],
+ "deferred_findings": [
+  "A17-accuracy-unadmitted (rel, re-verified at a172adc): A16 tests only exact != total, so 0/0, \"12\"/\"12\", 12/12 with token_agreement 0.5, or mode 'approx' all pass as exact although record_ledger.accuracy_gate() would refuse them. Patch applies with a uniform +2 offset; +58/-4, 4 red-first tests, zero clean-archive diff. Paste-ready in /data/home/lucasbai/dsh_output/cycle-133041/rel/proposal.json. This is the strongest queued landing.",
+  "mem-133041: land the memory.high-only-ancestor widening (mini_vllm/platform.py:180-190) with the case-E carve-out and _make_cgroup(high=..., ancestor_highs=...); every cgroup number remains formula arithmetic, the sandbox cannot write /sys/fs/cgroup.",
+  "samp-133041: land row['sides'][case] + loadavg_start in scripts/run_gate.py (anchors 261/439/596/605/656/681, tests/test_gate_round_sides.py absent at HEAD). It is the precondition for ever fixing A11's pseudo-replication (4 rounds x 2 samples treated as 8 independent draws).",
+  "meth-133041: publish the 4.2.1 block and delete/annotate the non-replaying figures at docs/RELEASE_STANDARD.md:167-175 (all-eight FAR 10.30% not 14.08%; no estimator exists for 6.4036% MDE or power 0.59).",
+  "attn-133041: replace '293.6 MB, 97.9% used' with '280.0 MiB reserved (93.33%), 264.2 MB live (84.0%)', state that b8's mirror extent is 144 tokens (stride 160 is a reserved window), and that 300 MiB supports stride 171 / 279 MiB drops b8 to 7 rows so the mirror is shape-bound. The '97.9%' string has 0 grep hits, so no CLOSED_DOORS row is owed.",
+  "lin-133041: CLOSED_DOORS #3's '5.65 ms = 5.1% of step' rides the banned 110.8 ms denominator; on 99.688 ms it is 5.67% and the P8->P32 ceiling is 1.0197, not 1.019.",
+  "corr-133041: sweep the other os.path.exists sites (:482, :839, :1319, :1415, :1727) so a dangling symlink is labelled 'damaged', not 'missing' -- message accuracy only, each already emits an ERROR.",
+  "sched-133041: any future census must use the 15-step b8 window (120 tokens / 80.250207 / 15 = 99.688 ms) and must not claim a chunked-prefill opportunity in decode_b8, where the prefill branch is structurally unreachable.",
+  "Backlog unchanged: duplicate JSON keys are last-wins (:583, no object_pairs_hook); scripts/check_evidence.py:255's timeout regex accepts only (passed|rejected|timeout); the envelope max has no upper bound; scripts/run_gate.py is 0755 with no shebang; the dashboard head_sha is one commit stale; and the 'damaged input read as absent/benign' class is now down to 7 open instances after this one."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1042,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/133041/pytest.json",
+  "result": "1042 passed, 1 warning in 38.69s",
+  "note": "full suite on the patched tree: `python3 -m pytest tests -q` -> 1042 passed, 0 failed. That is a172adc's 1041 plus the 1 new A11 dangling-symlink case, which was run red first against the unpatched script (1 failed, 49 deselected). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

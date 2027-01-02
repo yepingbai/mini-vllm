@@ -1,0 +1,57 @@
+{
+  "run_id": "060810",
+  "agent": "agent1",
+  "base_sha": "341e2d03",
+  "proposals": [
+    {
+      "id": "trend-summary",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "the four summary bullets on the trend page must be the dashboard summary's numbers, and the summary's latest fields must be the last accepted ledger row and that round's comparison artifact readings",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py"
+        ]
+      },
+      "measured": {
+        "bullets": 4,
+        "prints_compared": 7,
+        "summary_latest_resolves_to": "033005",
+        "contradictions": 0
+      },
+      "one_variable": "one reader arm over the trend page summary"
+    },
+    {
+      "id": "endpoint-citation",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "the endpoint A/B cited in the chain sentence is re-derivable from the tree",
+      "outcome": "rejected",
+      "measured": {
+        "note": "the sentence cites gates/204001 and a 95% CI from an external endpoint measurement this tree does not hold; nothing to compare against, so not judged"
+      }
+    },
+    {
+      "id": "board-ordinal",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "the board's n ordinal is the ledger row's cycle number",
+      "outcome": "rejected",
+      "measured": {
+        "entries": 1444,
+        "rows_with_cycle_field": 0,
+        "note": "the ledger row carries no ordinal; only the newest tooling rows have cycle, so the relation never held"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "lane": "perf",
+      "kind": "perf",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "012322-rounds-source",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a4835575",
+ "branch": "bench-dev-improved-012322-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/012322.json",
+  "benchmarks/results/gates/012322/no_gate.json",
+  "benchmarks/results/gates/012322/proposals_decision.json",
+  "benchmarks/results/gates/012322/pytest.json",
+  ".orchestrator/proposals/012322/"
+ ],
+ "cycle": "012322",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a caveat must point at an artifact that actually contains the fields it reports). RELEASE_STANDARD.md said the rounds coverage was '按 versions/index.json'. Checked: index.json's 11 entries have keys version/run_id/created_at/cycle/perf_index/cumulative/candidate_sha/proposal_id/cases only -- no rounds, no config. Parsing each benchmarks/results/versions/vNNN/ledger.jsonl gives top-level rounds on exactly v008 172002, v009 082254, v010 091641, v011 033005 (each with config.rounds=4), and v001-v007 carry neither key, which is absent rather than null. The paragraph now cites the snapshot ledger line, records that index.json has neither field, and says the seven are absent (read as null). Its claims and the list of seven run_ids are unchanged. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "rounds-source",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/012322/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md's boundary paragraph on per-round data said '按 versions/index.json：11 个已落地版本里带 rounds 的是 172002、091641、033005、082254 四个，其余七个都是 rounds=null、config=null'. versions/index.json has no rounds or config field at all: its entries carry version/run_id/created_at/cycle/perf_index/cumulative/candidate_sha/proposal_id/cases. The four rounds-bearing rows are the archived ledger line copied into each snapshot, versions/vNNN/ledger.jsonl: v008 (172002), v009 (082254), v010 (091641), v011 (033005), and the other seven carry neither key (absent, not null). The paragraph now names the snapshot ledger line, notes that index.json has neither field, and says the seven are absent rather than null. The 4/7 split, the seven run_ids and the recomputability distinction are unchanged. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/012322/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat a4835575..HEAD lists docs/RELEASE_STANDARD.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

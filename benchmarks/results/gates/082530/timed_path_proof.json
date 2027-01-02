@@ -1,0 +1,12 @@
+{
+ "note": "The two edited files are README.md and tests/test_check_evidence_readme_test_count.py. README.md is prose and the test file is not imported by any gate shape: benchmarks/bench_gate.py and mini_vllm/ are untouched, so the timed path has no new byte in it. Nothing was timed this round; B8 reuses the frozen v011 value 78.7643590802359 tok/s (benchmarks/ledger/033005.json candidate decode_b8). perf_index 1.0 is parity-by-assumption, not a measurement.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "README.md",
+  "tests/test_check_evidence_readme_test_count.py"
+ ],
+ "numeric_delta": "One integer in README.md (5253 -> 5273); one test case added (+15/-0 in the fixture)."
+}

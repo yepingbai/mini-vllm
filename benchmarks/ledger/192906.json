@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-192906-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T19:34:40+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/192906/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "精度件自报时长不超门禁总时长的只读臂：accuracy.json 的 duration_s 必须 <= 同目录 comparison.json 的 duration_s，72 趟门禁 72 趟都装得进去、0 破（占 4.8%~6.2%，最紧的 075232 是 12.45 秒 / 200.76 秒；缺 comparison、缺 accuracy.json、时长缺失或非实数都不判）；同轮否掉 tl_signoff 对 decision（20 破 20）、台账 reason 对 failure_reasons[0]（915 破 833）、argv 的 --out 落在本轮 gates/<id>/ 目录（65 破 34）、primary_tok_s 等于同侧读数的均值（444 侧 444 破，存档发的是中位数）；只读工具轮，无 perf 主张；新增 15 用例",
+ "perf_index": null,
+ "proposal_id": "192906-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "192906",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:192906-p5",
+ "tl_signoff": "REJECTED"
+}

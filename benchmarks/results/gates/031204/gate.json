@@ -1,0 +1,176 @@
+{
+  "kind": "gate",
+  "schema_version": 1,
+  "cycle": "031204",
+  "run_id": "031204",
+  "base_sha": "ae69af9f",
+  "branch": "bench-dev-improved-031204-agent1",
+  "commit": "79294b0e",
+  "approved_proposal": "031204-mirror",
+  "decision": "rejected",
+  "perf_index": 1.0143382436315733,
+  "min_perf_index": 1.03,
+  "passed": false,
+  "failure_reasons": [
+    "perf_index=1.014<1.03"
+  ],
+  "reason": "Below the bar, and honestly so. The change does exactly what the lane measured it would do in kind and about half of it in size: batch-1 decode stops paying 28 paged KV gathers (4.78 ms/step measured in isolation) when the sequence's block table is fragmented, and the pooled b1 ratio is 1.0395 (per-round median 1.037, rounds 0.997/1.097/0.976/1.077) against the 1.077 that lane 1's isolated microbenchmark projected. With b8 at 0.9968 and prefill at 1.0073, perf_index is 1.0143 -- 1.6 pp under 1.03. No floor was breached, no case exceeded the 0.08 CV ceiling (worst 0.063, b1 baseline ttft), and the round-consistency rule did not fire (median round 1.018 > 1.0), so this is a clean sub-bar result and not a noise failure. Accuracy 12/12 exact and the full suite is green (5366 passed, 1 xfailed): the shortcut is bit-exact.",
+  "one_variable": "whether a batch-1 decode step may read the dense KV mirror instead of gathering out of the paged cache. Two edits, one invariant: model_runner.plan_kv_mirror no longer returns early for len(seqs) < 2 (the 5-line bail-out whose comment claimed _cache_view already served batch 1 zero-copy), and attention._naive_decode's batch-1 arm tries the new _mirror_single() slice between _cache_view and _gather_cached. The attention half is a pure fallback chain -- it re-validates the plan per step (one flat index, row from mirror_rows, index[0] == row*stride + length - 1) and returns None to the old gather on any disagreement -- so the batch-1 path cannot read a row another sequence owns. No other case is reachable: prefill takes the prefill arm, b8 takes the batched arm.",
+  "timed_path_untouched": false,
+  "timed_path_evidence": "This one IS on the timed path, and it is the only case it can move: git diff ae69af9f..79294b0e -- mini_vllm/ is 2 files, model_runner.py +9/-6 and attention.py +44/-0. model_runner.plan_kv_mirror is called from prepare_decode, so the change lets a batch-1 step commit a mirror plan (one extra row write of 28*2*[<=2048,8,128] fp32 slices, the same write the batched case already paid) and attention then reads that row instead of gathering 28 x 1.31 MB. b8 and prefill reach neither hunk: b8 has len(seqs) == 8 and takes the batched arm (whose behaviour is unchanged, the deleted early-return only fired for len(seqs) < 2), prefill never enters plan_kv_mirror's decode branch. The measured b8 0.9968 and prefill 1.0073 are therefore nulls, as expected.",
+  "perf": {
+    "decode_b8": {
+      "baseline_tok_s": 83.0376,
+      "candidate_tok_s": 82.7681,
+      "ratio": 0.996753,
+      "baseline_cv": 0.02987,
+      "candidate_cv": 0.02477,
+      "baseline_ttft_cv": 0.04007,
+      "candidate_ttft_cv": 0.01662
+    },
+    "decode_b1": {
+      "baseline_tok_s": 17.1186,
+      "candidate_tok_s": 17.7944,
+      "ratio": 1.039477,
+      "baseline_cv": 0.05826,
+      "candidate_cv": 0.00914,
+      "baseline_ttft_cv": 0.06293,
+      "candidate_ttft_cv": 0.06297
+    },
+    "prefill_512": {
+      "baseline_ttft_p50_ms": 881.86,
+      "candidate_ttft_p50_ms": 875.49,
+      "ratio": 1.00727,
+      "baseline_cv": 0.01157,
+      "candidate_cv": 0.0107
+    },
+    "rounds_perf_index": [
+      1.01901,
+      1.031842,
+      0.995966,
+      1.01677
+    ],
+    "rounds_per_case": [
+      {
+        "decode_b8": 1.048097,
+        "decode_b1": 0.997273,
+        "prefill_512": 1.012324
+      },
+      {
+        "decode_b8": 0.992408,
+        "decode_b1": 1.097034,
+        "prefill_512": 1.009088
+      },
+      {
+        "decode_b8": 1.005264,
+        "decode_b1": 0.976383,
+        "prefill_512": 1.006545
+      },
+      {
+        "decode_b8": 0.963966,
+        "decode_b1": 1.076691,
+        "prefill_512": 1.012781
+      }
+    ],
+    "round_start_order": [
+      "baseline-first",
+      "baseline-first",
+      "candidate-first",
+      "candidate-first"
+    ],
+    "host_loadavg": [
+      11.069,
+      5.31,
+      3.562
+    ],
+    "host_loadavg_note": "These three numbers are /proc/loadavg (1m,5m,15m) sampled at the end of the run: provenance.env_start was [0.175, 0.508, 1.951] before the first sample and provenance.env_end is this 3-tuple. bench_gate.py builds env_payload() in one place, so a row's loadavg bounds the run from above, not from inside. The 11.07 1-min value is the tail of this cycle's own full pytest (which had just finished) plus the accuracy pass, not a competing gate; every case's CV stayed under 0.063 against the 0.08 ceiling, so the run was admissible.",
+    "interpretation": "b1 is the only case the change can touch, and it moved: pooled 1.0395 with a per-round median of 1.037 (rounds 0.997 / 1.097 / 0.976 / 1.077), while b8 and prefill sat inside their A/A envelope (0.9968 and 1.0073). Even so the pooled index is 1.0143, 1.6 pp under the 1.03 bar, and the b1 spread across rounds (0.976 to 1.097) is wider than the effect itself, so the honest reading is 'real and bit-exact, roughly +4% on b1, half the projected size'."
+  },
+  "accuracy": {
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "invalid_token_ids": 0,
+    "artifact": "benchmarks/results/gates/031204/accuracy.json",
+    "note": "Exact-mode greedy agreement, 12/12, token_agreement 1.0000, on code commit 79294b0e with a clean tree. The mirror read is bit-exact by construction -- it copies the same fp32 bytes the gather would have read, just from a dense row instead of a paged block -- and the run confirms it."
+  },
+  "pytest": {
+    "passed": 5366,
+    "failed": 0,
+    "baseline": 5366,
+    "artifact": "benchmarks/results/gates/031204/pytest.json",
+    "note": "No test file is added or modified, so 5366 on ae69af9f -> 5366. Full suite run to completion on 79294b0e: 5366 passed, 1 xfailed, 1 warning, 0 failed, 0 errors in 1467.31 s. A targeted 15-file subset covering the decode/attention/model_runner tests ran first (109 passed in 4.38 s)."
+  },
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/031204/pytest.json",
+    "baseline": 5366,
+    "command": "python -m pytest -q -p no:cacheprovider",
+    "errors": 0,
+    "failed": 0,
+    "passed": 5366,
+    "skipped": 0,
+    "result": "5366 passed, 1 xfailed, 1 warning in 1467.31s (0:24:27)"
+  },
+  "changed_files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/attention.py",
+    "benchmarks/ledger/031204.json",
+    "benchmarks/results/gates/031204/gate.json",
+    "benchmarks/results/gates/031204/comparison.json",
+    "benchmarks/results/gates/031204/accuracy.json",
+    "benchmarks/results/gates/031204/pytest.json",
+    "benchmarks/results/gates/031204/raw.json"
+  ],
+  "defect_provenance": [
+    "mini_vllm/engine/model_runner.py:479-484 (base) plan_kv_mirror returned early for `not is_prefill and len(seqs) < 2` on the stated premise that batch-1 decode reads the paged cache zero-copy through _cache_view",
+    "mini_vllm/layers/attention.py:196-222 (base) _cache_view only fires when the block table is one contiguous ascending run (len(ids) == num_blocks, ids[i] == ids[0]+i); the gate's prefix-cached b1 sequence has table [0,1,2,5,6], so it returns None on all 28 layers and every layer falls through to _gather_cached",
+    "measured in isolation (lane l1mirror): _gather_cached copies 35.00 MiB/step at b1 (1,310,720 B/layer, block-rounded) at 0.171 ms/layer -> 4.78 ms/step, versus 0.23 ms for the dense-row read the batched path already uses"
+  ],
+  "defect_evidence": {
+    "before_after": "before (ae69af9f): a batch-1 step with a fragmented table pays 28 block-rounded gathers and the mirror row is deliberately left stale; after: the same step commits a mirror plan, attention slices k_mirror[row, :length] / v_mirror[row, :length] zero-copy, and the gather is reached only when the plan cannot be validated",
+    "bite": "The comment on the deleted branch was a false premise that cost every batch-1 step 28 gathers and ~4.8 ms of the ~63 ms budget: _cache_view is a fast path for a single contiguous run, which is exactly what a prefix-cached single sequence does NOT have. The engine has been paying the paged path for b1 since the mirror was introduced.",
+    "cost": "One mirror row write per batch-1 step (the same write the batched path already pays for its 8 rows, amortised over 28 layers) and one per-step plan validation cached in the decode memo. b8 and prefill are untouched; measured 0.9968 and 1.0073.",
+    "positive_control": "The batched arm is the control: b8 runs the unchanged mirror path and its ratio stayed at 0.9968, so the 1.0395 on b1 cannot be a machine-wide speedup. Within b1 the four rounds straddle 1.0 (0.976/1.077 in the candidate-first rounds, 0.997/1.097 in the baseline-first ones), which is why the claim is capped at 'roughly +4%, sub-bar'.",
+    "red_first": "Not a correctness red: this is a performance defect, and the way it was pinned was a direct measurement of the two read paths at b1 (0.171 ms/layer gather vs 0.023 ms/layer mirror slice) plus the observation that _cache_view's predicate is False for [0,1,2,5,6]. The output stayed bit-identical throughout (12/12 exact, 5366 tests)."
+  },
+  "proposals": {
+    "031204-mirror": "approved and built (lane l1mirror): 2 hunks, model_runner.plan_kv_mirror drops the len(seqs) < 2 early return (+9/-6, with the false claim replaced by why it was false) and attention gains _mirror_single() plus a b1 fallback chain _cache_view -> _mirror_single -> _gather_cached (+44/-0). Committed 03:15:48, T+3:44, inside the T+6 box. Verdict: perf_index 1.0143, rejected on the 1.03 bar; no merge.",
+    "031204-gather": "deferred, no admissible lever: the gather is already at the bandwidth ceiling for the bytes it must move (35.00 MiB/step block-rounded at b1, index-overhead ceil 1.009-1.011), and the only way to cut bytes is to make the table contiguous, which means reading another sequence's blocks. 28.22 MiB is the post-slice payload, not a saving.",
+    "031204-head": "deferred, arithmetic closes: a Cauchy-Schwarz prune over the lm_head rows prunes 0 rows on this head (min ||w_j|| = 0.3024 vs L/||x|| ~ 0.1-0.2), exact duplicate rows are 458 of 151936 (0.31% = 0.028 ms), and bf16 storage is a net loss against the 12/12 exact requirement.",
+    "031204-python": "deferred, arithmetic closes: everything removable on the host side (dispatch, sampler glue, the nan_to_num/max pair) totals <= ~1.0 ms/step, 5-14x short of the 5.38 ms a b1-only lever needs.",
+    "031204-b8amp": "deferred, no admissible lever: at b8 the copy out of the panel plan is 0.093 ms, the 84 norm launches cost ~3.8-4.0 ms but F.rms_norm only saves ~0.3 ms of it, the paged KV scatter is 0.97 ms, and no non-panel/non-attention item reaches 3 ms.",
+    "031204-guard": "deferred (guard-shaped, not a perf lever): a 14-file fast command at ~60 s was scoped for the pre-commit loop, and the 192 golden ids are frozen, so this cannot produce a perf_index and the harness may not touch benchmarks/golden/.",
+    "031204-prefill": "deferred, arithmetic closes: the causal mask is already banked (is_causal=True costs 0 ms) and a prefill-only lever would need to delete 74.3 ms of 876.7 ms TTFT.",
+    "031204-bw": "deferred, no bit-exact byte reduction exists: the honest per-step weight total is 2.2205 GiB (the 2.251 GiB figure is 1.4% high, it includes ~13.8 MiB of KV), and every remaining byte is read exactly once by a kernel already at the sgemm platform."
+  },
+  "errata": [
+    "This directory holds TWO gate runs. run1_contaminated_* is the first, at /tmp/gate_031551, and it is NOT evidence of anything: a lane microbenchmark (l5b8amp) was still running when it started, loadavg reached 11.4, both decode cases broke the CV ceiling (decode_b8.candidate.ttft_cv 0.104, decode_b1.candidate.ttft_cv 0.105) and the round indices were 0.967/1.000/0.968/1.006 with perf_index 0.997. The clean re-run on a quiet start (provenance.env_start 0.175/0.508/1.951) is comparison.json / gate.json, and the lesson -- lanes must be quiesced before run_gate.py, not merely 'mostly done' -- is in CYCLE_RUNBOOK 7.517.",
+    "Projection correction for the mirror family: lane l1mirror's 1.077 b1 ratio was measured by timing the two read paths in isolation, and the in-situ value is 1.0395. The error is in the same direction as the 020028 lesson but with the opposite sign -- there the isolated microbenchmark under-predicted an in-situ decode win (~4x); here it over-predicted by ~2x, because the gather is overlapped with the projection matmuls in the real step and the mirror row write is not free. Isolated b1 timings are a screen, not a forecast."
+  ],
+  "deferred_findings": [
+    "The b1 KV-mirror fix is real, bit-exact and green, and it is now stranded on bench-dev-improved-031204-agent1 like the other sub-bar correctness/cost fixes: the landing rule needs stronger evidence than perf_index 1.0143. It is worth carrying: it deletes a false comment, removes 28 gathers per step and costs nothing on b8/prefill.",
+    "The one-variable rule is what blocks it. The panel family is already landed (1.0246 pooled, measured 020028) and this fix is (1.0395)^(1/3) = 1.013 of pooled index on its own; a round carrying a second b1-only lever of the same size would compute (1.0395 x 1.0395 x 1.02)^(1/3) ~ 1.033 and clear the bar. Combining knobs in one round is a protocol amendment, which is human/TL-reserved (TEAM_PROTOCOL.md:213-214, :143).",
+    "The b1 ceiling is now well mapped: gather 4.78 ms, mirror write ~0.6 ms, host-side removable <=1.0 ms, head 0.03 ms. To clear 1.03 from b1 alone a lever must delete 5.38 ms, which is more than everything left on that path. Future b1 proposals should be treated as components of a combined round, not as single-variable cycle candidates."
+  ],
+  "repo_state": {
+    "prerelease_before": "ae69af9f",
+    "main_sha": "882232ae",
+    "main_touched": false,
+    "ahead_of_main": 2678,
+    "ledger_rows_before": 1346,
+    "gate_dirs_before": 1311,
+    "note": "counts are `git ls-tree -r ae69af9f` over benchmarks/ledger and benchmarks/results/gates; the older `ledger_cycles_before` key in other rows used a different (undocumented) convention and is not reproduced here."
+  },
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_abs.svg",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

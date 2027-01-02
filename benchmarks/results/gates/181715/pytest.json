@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "181715",
+ "passed": 4924,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4924 passed, 1 xfailed, 1 warning in 1248.71s",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/181715/prod/full_suite.log 2>&1",
+ "head": "31dfc7e8031add6d3d43b886d0f9dc176a2c3640",
+ "run_head": "31dfc7e8031add6d3d43b886d0f9dc176a2c3640",
+ "note": "这一遍在 M1 `31dfc7e8031add6d3d43b886d0f9dc176a2c3640` 之后的**干净**树上跑（跑前 `git status --porcelain -uall` 为空），所以套件读的字节就是提交的字节。跑中快照 `dsh_output/181715/prod/pretest_snapshot.txt`（在套件已运行时抓取，文件头记着抓取时刻与当时的 `git status --porcelain -uall` = 0 行）记的是 `git rev-parse HEAD HEAD^{tree}` = `31dfc7e8031add6d3d43b886d0f9dc176a2c3640` / `efb7e13cae7fd30c4178a6dbf07bd3e87458e3f1`，与提交的 M1 完全相同（构建脚本里已断言）；本轮从头到尾没有改过 M1 的一个字节。基线 164343 是 4909 passed / 1 xfailed，本轮再新增 15 条用例（`test_check_evidence_changed_files_coverage.py`）、不改任何既有用例，所以期望 4924。命令里**没有** `OMP_NUM_THREADS`——钉它会与既有的 `tests/test_prefill_threads.py` 冲突（见 §7.377.E 与 `notes` 第 5 条）。",
+ "exit_code": 0,
+ "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`（启动命令里显式追加了 `$?`）。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one full run this cycle, on the clean M1 tree whose bytes are commit 31dfc7e8031add6d3d43b886d0f9dc176a2c3640. Before it, the touched files were run as a small set: red on the unpatched code (14 failed -- the new coverage nodes really failed on the missing arm, not on an AttributeError), green after the fix (15 passed); one focused pair with tests/test_check_evidence_run_tree_sha.py also passed (33). No wider `-k` slice was run this cycle; the full suite below is the second read. No test node failed and then passed with the bytes unchanged."
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是校验器的一条只读审计臂与其测试，套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T19:08:10+08:00",
+ "published": {
+  "final_head": "31dfc7e8031add6d3d43b886d0f9dc176a2c3640",
+  "final_tree": "efb7e13cae7fd30c4178a6dbf07bd3e87458e3f1",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-181715-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

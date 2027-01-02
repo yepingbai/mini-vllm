@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "145353-p1",
+  "title": "第 665 条臂：门禁比较产物的判定就是它读原因清单是否为空（145353，只读）"
+ },
+ "approved_proposal": "145353-p1",
+ "base_sha": "c33e198fc18a118e5ad160b34e4412c6685762f5",
+ "branch": "bench-dev-improved-145353-agent1",
+ "cycle": "145353",
+ "decided_at": "2026-12-31T15:12:00+08:00",
+ "filed": [
+  "145353-p1"
+ ],
+ "landed": {
+  "commit": "caf198975",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_verdict.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

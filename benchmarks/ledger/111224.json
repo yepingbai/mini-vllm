@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "run_id": "111224",
+  "created_at": "2026-12-03T11:18:04+0800",
+  "branch": "bench-dev-improved-111224-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "第二次安静主机同 sha A/A（loadavg 起步 0.61）：perf_index 1.0316，四轮 1.045/1.028/1.013/1.012（中位数 1.0205>1.0，轮间一致性也过），accuracy 12/12，唯一拦下它的是一条 CV 单元 decode_b1.baseline.ttft_cv=0.090>0.08。三件事：(1) 本档案第一次出现同代码空抽样越过 1.03——若按 104001 的建议把 CV 降级为记账，这一轮就会把零改动候选合进 prerelease，这是那个『零成本 2.5× 产出』结论的直接反例；(2) 两次 A/A（0.9902 与 1.0316）相隔 10 分钟、同一二进制、同为安静主机，pi 摆动 4 个百分点，b1 比值 0.9715 vs 1.0879 摆动 12 个百分点，说明 b1 不是稳定的 +2% 角色偏差，空分布带宽比档案假设的宽；(3) 因此『等主机空闲就能判准』和『把 bar 降到 1.02』（PROPOSAL_GATE_CALIBRATION）都失去依据，而 095007 的地板可判性门拿到第二个直接证据（同代码 b1 踩穿 0.98）。不改判定、不施工。",
+  "notes": "同 sha A/A 标定第二次：gate 自身峰值 loadavg 11.1，duration 203.4s，accuracy 12/12 exact。文档 docs/ANALYSIS_AA_QUIET_HOST.md 汇总两次。",
+  "kind": "gate_comparison",
+  "config": {
+    "threads": 8,
+    "reps": 1,
+    "rounds": 4,
+    "order": "warm engines, ABBA x rounds, two passes with opposite start order",
+    "prefix_cache": false,
+    "cases": [
+      "decode_b8",
+      "decode_b1",
+      "prefill_512"
+    ],
+    "min_perf_index": 1.03,
+    "min_samples": 2,
+    "max_cv": 0.08,
+    "sentinel_min_ratio": 0.9,
+    "sentinel_max_cv": 0.2,
+    "floors": {
+      "decode_b1": 0.98,
+      "decode_b8": 0.98,
+      "prefill_512": 0.95
+    },
+    "consistency": {
+      "enforced": true,
+      "enabled": true,
+      "rule": "median",
+      "threshold": 1.0
+    },
+    "burn_in": 1,
+    "cooldown": 2.0,
+    "golden": "/data/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json",
+    "accuracy": true,
+    "sentinel_cases": []
+  },
+  "provenance": {
+    "argv": [
+      "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+      "--baseline-ref",
+      "prerelease",
+      "--candidate-repo",
+      ".",
+      "--model",
+      "/data/home/lucasbai/models/Qwen3-0.6B",
+      "--reps",
+      "1",
+      "--rounds",
+      "4",
+      "--accuracy",
+      "--out",
+      "/tmp/gate_111224"
+    ],
+    "gate_script_sha256": "a25e61a9fb10fdc7ddc1bbd575bdd0bcc88d315800f827a66531c220abab5b8d",
+    "python_version": "3.11.6",
+    "torch_version": "2.15.0+cpu",
+    "platform": "Linux-6.6.119-49.27.tl4.x86_64-x86_64-with-glibc2.38",
+    "cpu_count": 32,
+    "env_start": [
+      0.90380859375,
+      1.6806640625,
+      2.02783203125
+    ],
+    "env_end": [
+      11.11279296875,
+      5.857421875,
+      3.57568359375
+    ]
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0190732530190862,
+      "decode_b1": 1.113568730123598,
+      "prefill_512": 1.0062521680713663,
+      "perf_index": 1.0452249141699546
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 1.015934765688662,
+      "decode_b1": 1.0536235638426061,
+      "prefill_512": 1.015057898203663,
+      "perf_index": 1.028049526360916
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9973773878704546,
+      "decode_b1": 1.0502809354460476,
+      "prefill_512": 0.9919354653209679,
+      "perf_index": 1.0128601224674183
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9942368165285242,
+      "decode_b1": 1.0451218088514838,
+      "prefill_512": 0.998416735250549,
+      "perf_index": 1.0123317729228682
+    }
+  ],
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/111224/comparison.json",
+  "perf_index": 1.0316442212805603,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "6c1266fe423188e606a768a77ca6770aa8c80136",
+    "branch": "bench-dev-improved-111224-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "6c1266fe423188e606a768a77ca6770aa8c80136",
+    "worktree": "/tmp/mini-vllm-baseline-fym5pxcm/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 36.47642133203816,
+        "decode_tok_s": 79.09116269249276,
+        "primary_tok_s": 79.09116269249276,
+        "primary_tok_s_values": [
+          76.53061924654564,
+          78.95227628400697,
+          80.36549023811949,
+          78.94390390219766,
+          78.57915166055679,
+          79.23004910097855,
+          81.14289135816777,
+          80.55817954088731
+        ],
+        "primary_tok_s_cv": 0.01701199927085026,
+        "ttft_p50_ms": 1994.4539302960038,
+        "ttft_values": [
+          1986.5073058754206,
+          2002.400554716587,
+          2078.4406028687954,
+          1957.002641633153,
+          1944.7871875017881,
+          2015.1078812777996,
+          2017.1366203576326,
+          1937.5060219317675
+        ],
+        "ttft_cv": 0.021877019159558392,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 36.949291184716415,
+        "decode_tok_s": 79.89711969289047,
+        "primary_tok_s": 79.89711969289047,
+        "primary_tok_s_values": [
+          79.22796212965822,
+          79.22049800748879,
+          80.42023459511901,
+          81.42771741282678,
+          79.67418581232349,
+          77.72114262514079,
+          80.64910438647227,
+          80.12005357345745
+        ],
+        "primary_tok_s_cv": 0.013184676555270704,
+        "ttft_p50_ms": 1973.0656370520592,
+        "ttft_values": [
+          2198.487389832735,
+          1992.6201961934566,
+          1963.1085507571697,
+          1999.4749128818512,
+          1891.7031791061163,
+          1882.8958924859762,
+          1860.3767473250628,
+          1983.0227233469486
+        ],
+        "ttft_cv": 0.05057194124051847,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0101902282500421
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 11.922150035632667,
+        "decode_tok_s": 15.33466527485347,
+        "primary_tok_s": 15.33466527485347,
+        "primary_tok_s_values": [
+          15.367208713618172,
+          15.838216920301226,
+          15.064750143048988,
+          15.302121836088771,
+          16.526376725975854,
+          16.302069695454847,
+          15.02914246748294,
+          15.243024856068217
+        ],
+        "primary_tok_s_cv": 0.03432030381389182,
+        "ttft_p50_ms": 362.4849934130907,
+        "ttft_values": [
+          368.9324278384447,
+          432.34967812895775,
+          356.0375589877367,
+          337.25161105394363,
+          333.7977100163698,
+          388.87013867497444,
+          414.5229011774063,
+          354.99067418277264
+        ],
+        "ttft_cv": 0.08954357965409923,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 12.818278497027686,
+        "decode_tok_s": 16.68238484874554,
+        "primary_tok_s": 16.68238484874554,
+        "primary_tok_s_values": [
+          17.33209795242607,
+          17.41728824370392,
+          15.838735639193615,
+          16.156516238217687,
+          17.20825345927339,
+          17.2708379574673,
+          15.786825088056236,
+          15.85127718298833
+        ],
+        "primary_tok_s_cv": 0.04269116809859417,
+        "ttft_p50_ms": 343.9450431615114,
+        "ttft_values": [
+          350.0891737639904,
+          337.80091255903244,
+          330.23679815232754,
+          334.1953866183758,
+          362.4611534178257,
+          337.19952404499054,
+          382.3666721582413,
+          357.1584187448025
+        ],
+        "ttft_cv": 0.0475045933365474,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0878871204383003
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 1.1032247685505352,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1032247685505352,
+        "primary_tok_s_values": [
+          1.1113654567162528,
+          1.0977852194749307,
+          1.0589840656277467,
+          1.0600551906598141,
+          1.1123587046092605,
+          1.089373695985661,
+          1.1086643176261395,
+          1.123615843597327
+        ],
+        "primary_tok_s_cv": 0.02074926633799701,
+        "ttft_p50_ms": 906.451434828341,
+        "ttft_values": [
+          899.7895512729883,
+          910.9205715358257,
+          944.2966729402542,
+          943.341938778758,
+          898.9858347922564,
+          917.9540127515793,
+          901.9822981208563,
+          889.9798449128866
+        ],
+        "ttft_cv": 0.021022963034168566,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 1.1021893796077258,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1021893796077258,
+        "primary_tok_s_values": [
+          1.102242884201434,
+          1.1207898259938287,
+          1.1021358750140173,
+          1.0500716137179447,
+          1.074432482092679,
+          1.1098806385942213,
+          1.1272951384095478,
+          1.1016451403823626
+        ],
+        "primary_tok_s_cv": 0.021389571981150216,
+        "ttft_p50_ms": 907.2807356715202,
+        "ttft_values": [
+          907.2363078594208,
+          892.2232910990715,
+          907.3251634836197,
+          952.3112326860428,
+          930.7191092520952,
+          900.9926412254572,
+          887.0746400207281,
+          907.7291525900364
+        ],
+        "ttft_cv": 0.021817366140504415,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 0.9990859490226414
+    }
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "6c1266fe423188e606a768a77ca6770aa8c80136",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [
+    "decode_b1.baseline.ttft_cv=0.090>0.08"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": false,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 203.4227821789682
+}

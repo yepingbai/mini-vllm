@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "132003",
+  "id": "ledger-cadence-gap-and-retry-distance",
+  "note": "release-safety 记录：台账间隔分布与 -rN 后缀语义，无性能变量"
+ },
+ "filed": 8,
+ "record": "benchmarks/results/gates/132003/proposals.json",
+ "refuted": 7
+}

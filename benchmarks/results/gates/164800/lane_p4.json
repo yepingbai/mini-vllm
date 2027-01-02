@@ -1,0 +1,140 @@
+{
+ "id": "164800-l4",
+ "lane": "allocator-churn",
+ "kind": "no_admissible",
+ "hypothesis": "The timed decode step re-allocates a large, shape-stable tensor set every step (67.8 MB across 1850 allocation calls at b8, 6.8 MB across 1707 calls at b1), dominated by the panel-bmm output and the transpose/reshape merge copy in _linear plus RMSNorm/SiLU elementwise temporaries. Hoisting the largest coherent site into persistent per-runner buffers with out= is value-exact but does not reduce step time, so no allocation-hoisting change is admissible.",
+ "single_variable": null,
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py"
+ ],
+ "expected_effect": {
+  "b8_step_ms": 0.0,
+  "b1_step_ms": 0.0,
+  "ttft_ms": 0.0,
+  "index": 0.0,
+  "note": "no change proposed; the tested hoist was torch.equal and token-identical but 3.9-19.6 ms slower within the 15% drift of two identical baselines"
+ },
+ "risk": "Nothing material, because nothing is proposed. The measured risk of the tested variant was correctness-neutral (torch.equal true, greedy token stream bit-identical over 30 decode steps) but performance-negative/nil; adopting it would add a persistent 0.69 MB scratch state per runner and a re-entrancy hazard on the shared output buffer for zero gain.",
+ "test_plan": "Already executed (read-only, /tmp/r164800/l4, no repo edits): (1) torch.profiler CPU with profile_memory over the real engine at the gate operating point (8 threads, fp32, enforce_eager, prompt_len=128, output_len=32, greedy, kvcache_block_size=32, 128 blocks, max_model_len=2304) -> per-op self_cpu_memory_usage census, b8 and b1; (2) minor-fault census via getrusage over 27 unprofiled decode steps; (3) a single-thread microbenchmark reproducing exactly the observed per-step allocation pattern (1850 allocations, 58.5 MB); (4) an op-level A/B of the largest coherent site: the _linear panel path rewritten to torch.bmm(..., out=persistent) + a persistent [rows,out] merge buffer, torch.equal checked on all five decode GEMM shapes at rows=8 and rows=1; (5) an engine-level A/B/A with identical prompts and seeds comparing the full 30-step greedy token stream. A follow-up would need a lower-noise host (repeated interleaved A/B, >= 5 reps) before any null result could be turned into a claim of a sub-0.5 ms win.",
+ "measurements": {
+  "b8_gate_point": {
+   "alloc_MB_per_step": 67.8,
+   "alloc_calls_per_step": 1850,
+   "step_ms_clean_median": 113.5,
+   "step_ms_clean_range_p10_p90": [
+    104.1,
+    119.7
+   ],
+   "minor_faults_per_step": 896,
+   "paged_gather_fallbacks_per_step": 0
+  },
+  "b8_alloc_by_op_MB_per_step": {
+   "aten::mul": 16.69,
+   "aten::empty": 15.38,
+   "aten::bmm": 15.14,
+   "aten::empty_strided": 6.39,
+   "aten::pow": 4.41,
+   "aten::add": 3.08,
+   "aten::cat": 2.62,
+   "aten::silu": 2.62,
+   "aten::sub": 1.31,
+   "aten::_scaled_dot_product_flash_attention_for_cpu": 1.76,
+   "aten::index": 0.11
+  },
+  "b8_calls_per_step": {
+   "aten::bmm": 113,
+   "aten::mul": 478,
+   "aten::empty": 209,
+   "aten::empty_strided": 312,
+   "aten::pow": 113,
+   "aten::add": 225,
+   "aten::cat": 56,
+   "aten::silu": 28,
+   "aten::copy_": 396,
+   "aten::as_strided": 1240
+  },
+  "b1_gate_point": {
+   "alloc_MB_per_step": 6.79,
+   "alloc_calls_per_step": 1707,
+   "minor_faults_per_step": 5310,
+   "alloc_by_op_MB_per_step": {
+    "aten::mul": 2.09,
+    "aten::bmm": 1.89,
+    "aten::empty_strided": 0.8,
+    "aten::pow": 0.55,
+    "aten::add": 0.39,
+    "aten::cat": 0.33,
+    "aten::silu": 0.33,
+    "aten::empty": 0.24
+   }
+  },
+  "allocator_microbenchmark_b8_pattern": {
+   "MB": 58.5,
+   "allocs": 1850,
+   "us_per_step_single_thread": 4191,
+   "note": "upper bound only: all-then-free, no compute interleaved"
+  },
+  "op_level_ab_hoisted_linear_rows8_delta_ms_per_step": {
+   "qkv": -0.53,
+   "gate_up": 0.05,
+   "o_proj": -1.59,
+   "down": 6.93,
+   "lm_head": -0.1,
+   "total": 4.76,
+   "torch_equal_all_shapes": true,
+   "minor_faults_per_call_base_vs_hoist": "0.0 vs 0.0"
+  },
+  "op_level_ab_rows1_us_per_call": {
+   "qkv": [
+    70.6,
+    73.2
+   ],
+   "gate_up": [
+    127.9,
+    132.8
+   ],
+   "o_proj": [
+    48.1,
+    49.5
+   ],
+   "down": [
+    58.6,
+    61.1
+   ],
+   "lm_head": [
+    14219.9,
+    14151.1
+   ],
+   "torch_equal_all_shapes": true
+  },
+  "engine_level_ab_b8": {
+   "baseline_ms_median": 119.74,
+   "baseline_repeat_ms_median": 104.12,
+   "hoisted_ms_median": 123.69,
+   "delta_vs_baseline_ms": -3.95,
+   "delta_vs_repeat_ms": -19.57,
+   "tokens_identical_over_30_decode_steps": true,
+   "scratch_footprint_MB": 0.69,
+   "scratch_buffers": 3,
+   "noise_between_identical_baselines_pct": 15.0
+  }
+ },
+ "bound": "Measured, not modelled. Per-step allocation at the gate point is 67.8 MB / 1850 calls (b8) and 6.8 MB / 1707 calls (b1); the pure allocator cost of exactly that b8 pattern is 4.19 ms/step single-threaded, which is an upper bound on anything hoisting can recover because the real step interleaves it with ~100 ms of GEMM work and shows no page-fault amplification at the site (0.0 minor faults per _linear call in the op-level A/B; 896 faults/step engine-wide, i.e. ~3.5 MB of first-touch per step, so glibc is reusing the heap rather than re-mmapping per step). The largest coherent hoistable site (the _linear panel bmm output + transpose/reshape merge copy, ~30 MB/step) was hoisted with out= and measured: torch.equal true and a bit-identical 30-step greedy token stream, but the engine-level time did not improve (-3.9 ms vs baseline A, -19.6 ms vs baseline B, both inside the 15% run-to-run drift of two identical baselines). The realizable saving is therefore bounded above by ~0 ms/step at both b8 and b1, i.e. below the 0.56/0.64 ms/step host budget it would have to beat and far below the 1.0927 index gap.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Two findings the parent should keep. (1) At the gate operating point (prompt 128, output 32, so max context 160 = the dense mirror's 160-token stride) the decode attention read path is ALREADY allocation-free: the fallback counters for _cache_view/_gather_cached are exactly 0 per step at b8, and the only aten::index left is 0.11 MB/step (the sampler's argmax gather). The 144 MB/step paged gather seen in a first, longer sweep (2.8 MB per call, 2 calls/layer, 51.5 calls/step) only appears once a sequence crosses the 160-token mirror window; the gate scenario does not reach it, so that is NOT part of the 101.57 ms b8 step and must not be proposed against it. (2) Allocation volume is large but cheap: the per-op census is dominated by necessary GEMM/multiply outputs, the allocator shows no per-step page-fault churn (896 faults/step at b8 vs 5310 at b1 under the profiler), and the one hoist that is clean and exactly equal buys nothing measurable. This box was too noisy for a sub-millisecond claim: two identical b8 baselines in the same process measured 119.74 ms and 104.12 ms median (15%). Together with the frozen 0.56/0.64 ms host-path figure, allocator churn is not the source of the 1.0927 gap. Constraint note: profiler python stacks were not captured in this torch build (evt.stack empty even with with_stack=True and key_averages(group_by_stack_n=4)), so call-site attribution was done analytically plus by ablation rather than by stack trace; total measurement wall time ~20 min against the 5-minute target because the box drifted ~15% between runs and baselines were repeated to expose it.",
+ "evidence": [
+  "/tmp/r164800/l4/gate_b8.json - key_averages at gate point: 67.8 MB/step, 1850 alloc calls/step, aten::mul 16.69 MB, aten::empty 15.38 MB, aten::bmm 15.14 MB (113 calls), empty_strided 6.39 MB, pow 4.41 MB",
+  "/tmp/r164800/l4/gate_b8.json by_shape - aten::bmm [[8,8,1024],[8,1024,768]] 5.25 MB/step x28, [[8,8,1024],[8,1024,512]] 3.50 MB/step x28, lm head [[4,8,1024],[4,1024,37984]] 4.64 MB x1",
+  "/tmp/r164800/l4/sites_b8.json - 896 minor faults/step and 113.53 ms/step over 27 unprofiled decode steps; fallback_counts_per_step {} (no _cache_view/_gather_cached call at the b8 gate point)",
+  "/tmp/r164800/l4/ab_b8.json - engine A/B: baseline 119.74 ms, baseline repeat 104.12 ms, hoisted 123.69 ms, tokens_identical true over 30 decode steps, scratch 3 buffers / 0.69 MB, allocator micro 1850 allocs / 58.5 MB / 4191 us single-thread",
+  "/tmp/r164800/l4/opab.json - op-level A/B with out=: torch.equal true on all 5 shapes at rows=8 and rows=1; per-step deltas qkv -0.53, gate_up +0.05, o_proj -1.59, down +6.93, lm_head -0.10 ms, total +4.76 ms (slower); 0.0 minor faults per call in both variants",
+  "mini_vllm/layers/linear.py:110-120 - out = torch.bmm(x.expand(n_panels,-1,-1), weight_panels); out.transpose(0,1).reshape(rows, out_features) is the ~15 MB/step bmm allocation plus the equal-size merge copy that the hoist replaces with out= and a persistent destination",
+  "mini_vllm/layers/attention.py:265-300 - batch==1 uses _cache_view (zero-copy view) and the mirrored b8 branch uses k_mirror[:batch,:max_len] (zero-copy); the allocating k_cache[ids] gather is reached only when max_len > the 160-token mirror stride"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}

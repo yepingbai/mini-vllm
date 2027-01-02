@@ -1,0 +1,114 @@
+{
+  "cycle": "022241",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-022241-agent1",
+  "base_sha": "c2a3f06",
+  "approved_proposal": "gemm-linear-022241",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 79.2357,
+  "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+  "one_variable": "Gate consistency enforceability: run_gate.py with the consistency rule requested now fails closed when --rounds < MIN_ROUNDS_FOR_CONSISTENCY (2) instead of silently skipping the rule while recording config.consistency.enabled = true; --no-consistency remains the documented opt-out and config gains `enforced` next to `enabled`.",
+  "changed_files": [
+    "scripts/run_gate.py",
+    "tests/test_gate_rounds_consistency_enforced.py",
+    "benchmarks/results/gates/022241/no_gate.json",
+    "benchmarks/results/gates/022241/pytest.json",
+    "benchmarks/ledger/022241.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat c2a3f06 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines); the only production file touched is scripts/run_gate.py, the harness that drives the gate, not the measured path",
+    "`git diff -U0 scripts/run_gate.py` removes exactly one line (`if not args.no_consistency and args.rounds > 1:`) and adds guards/annotations; every threshold line -- --reps default, --max-cv 0.08, sentinel 0.20/0.90, min_perf_index 1.03, CASE_FLOORS, CONSISTENCY_RULE/THRESHOLD, --accuracy -- is byte-identical, and test_acceptance_thresholds_are_unchanged pins them so this patch cannot quietly move the bar it refuses on",
+    "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured, and the single-round refusal was exercised only on a non-existent model directory, never on a warm engine"
+  ],
+  "reason": "Governance cycle, the fourth in the A6 -> A7 -> E1 family but one layer up: the gate artifact claimed a rule it never applied. Measured at c2a3f06, decide() evaluates the consistency rule only when args.rounds > 1, while config.consistency.enabled recorded `not --no-consistency` regardless of round count, so `run_gate.py --rounds 1` emitted an artifact certifying an enforced median-of-rounds rule for a run that compared nothing -- and still passed: decide returned perf_index 1.10 with an EMPTY reason list. RELEASE_STANDARD.md:220 requires the recorded acceptance function to be the one that judged the run. The landed fix removes exactly that one line, adds an explicit fail-closed guard in main() before any worktree/engine work, adds the same machine-readable reason in decide() for programmatic callers, and records config.consistency.enforced separately from enabled. Fail-closed and threshold-free; 5/5 bites killed including the two over-corrections that would have been regressions (MIN_ROUNDS 4 would ban the legitimate 2-round case; moving 1.03 to 1.02).",
+  "defect_provenance": [
+    "scripts/run_gate.py:258 (base) -- the consistency block opens with `if not args.no_consistency and args.rounds > 1:`, so a single round skips it entirely",
+    "scripts/run_gate.py:~405 (base) -- config.consistency.enabled is recorded as `not args.no_consistency`, a statement about the request, not about whether the rule was applied; the two diverge on --rounds 1",
+    "measured at c2a3f06 (synthetic args, no engine): decide(metrics, [{'perf_index': 1.10}], rounds=1) -> (1.10, []) i.e. PASS with the consistency rule nominally enabled and never evaluated",
+    "why this is the same failure mode as A6 -> A7 -> E1: each time an artifact claimed coverage (a pytest file, an integer pass count, an enforced rule) that the code did not actually provide; this is the first instance in the acceptance function itself, which every future cycle depends on",
+    "real CLI, not a mock (/tmp/gl-022241/staged/gate_refusal_proof.txt): --rounds 1 exits 1 with `consistency_not_enforced:rounds=1<2` and never creates --out; --rounds 4 passes the guard and proceeds to its own unrelated missing-model provenance failure; --rounds 1 --no-consistency proceeds via the documented opt-out"
+  ],
+  "correctness_evidence": {
+    "bite": "Five mutants applied to a /tmp copy of the patched tree (deleted afterwards). Killed: M1 revert the decide() guard to `rounds > 1` (2 tests fail); M2 drop the main() early SystemExit (the CLI refusal test fails and creates --out); M3 set MIN_ROUNDS_FOR_CONSISTENCY = 4 (over-refusal: the legitimate 2-round case and the round-4 CLI test fail); M4 move min_perf_index 1.03 -> 1.02 (the pinned-defaults test fails); M5 record `enforced` as `enabled` (the config-flag test fails). 5/5 killed.",
+    "before_after": "before: `run_gate.py --rounds 1` produced a comparison artifact with config.consistency.enabled=true, no consistency evaluation, and a possible PASS. after: the same invocation exits 1 before creating the output directory with the reason `consistency_not_enforced:rounds=1<2`, decide() returns the same reason for programmatic callers, and config.consistency.enforced is false wherever the rule cannot be judged.",
+    "positive_control": "the default four-round invocation is unchanged: it passes the new guard, reaches the measurement/provenance phase, and no `consistency_not_enforced` appears anywhere in its output. The full suite is green at 683 passed, 1 warning.",
+    "regression_matrix": [
+      "M1 revert decide() guard -> 2 failed",
+      "M2 drop main() SystemExit -> 2 failed (CLI refusal + out-dir assertion)",
+      "M3 MIN_ROUNDS = 4 (over-refuse) -> 3 failed",
+      "M4 min_perf_index 1.03 -> 1.02 -> 1 failed",
+      "M5 enforced := enabled -> 1 failed",
+      "opt-out path (--no-consistency) still green under every mutant",
+      "single-round decide() without the guard would return [] (empty reasons) -- the exact pre-patch PASS this cycle removes"
+    ],
+    "negative_control": "the new test module copied onto the UNPATCHED scripts/run_gate.py: 4 failed / 4 passed. The 4 failures are exactly the refusal assertions (single-round decide guard, config `enforced`, and the two CLI tests that require the refusal message); the 4 passes are the pre-existing behaviours the patch must not break (opt-out round, two-round enforcement, pinned thresholds)."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "683 passed, 1 warning in 20.12s",
+    "baseline": 675,
+    "delta": 8
+  },
+  "proposals": [
+    {
+      "id": "gemm-linear-022241",
+      "lane": "gemm-linear",
+      "verdict": "approved",
+      "gist": "TASK A empty: M==1 decode bmm destination-buffer reuse is +0.43% of the per-step linear share, 0.00% at b8/prefill, aten opcount identical (7926 vs 7927; bmm 113, empty_strided 283, copy_ 256), ceiling ~0.1% perf_index -> the perf lane returned empty for the sixth cycle. TASK B landed: gate fail-closed on --rounds 1, 675 -> 683."
+    },
+    {
+      "id": "verification-022241",
+      "lane": "verification",
+      "verdict": "rejected",
+      "gist": "Refuse non-finite summary.csv cells: math.isfinite in _coerce plus a ValueError -> SystemExit('refusing to build ...') in load_summary before build_figures(). 675 -> 686, real RESULTS.md byte-identical (f4127bed), 14/14 poisoned cells exit 1 with artifacts untouched, negative control 11 failed / 61 passed. Largest measured published impact, but reachability requires a bench run that emits nan/inf, which the lane could not demonstrate. Top banked item."
+    },
+    {
+      "id": "release-022241",
+      "lane": "release",
+      "verdict": "rejected",
+      "gist": "Widen the era for A3/A4/A5/B1/B5 to `era = modern or schema_era` (one variable, 5 sites, A7/E1 refactored onto it): 6 live pass->fail evidence holes (deleted/empty reason, string changed_files, string timed_path_untouched, decision='maybe', passed with perf_index=null), 0 retro-fail, real-tree output byte-identical (md5 bf021af4), 675 -> 682. Deferred to its turn: same family, one variable per round."
+    },
+    {
+      "id": "correctness-022241",
+      "lane": "correctness",
+      "verdict": "rejected",
+      "gist": "tests/test_perf_trend_cells.py (138 lines, 4 tests) pins PERF_TREND.md cells to the real make_trend.main(); 675 -> 679, six-mutant bite matrix (1F/2F/2F/2F/1F/1F), nothing hard-coded, 118 rows / sha d771a901 byte-identical to a fresh render, figures deliberately unpinned."
+    },
+    {
+      "id": "prefill-sched-022241",
+      "lane": "prefill-sched",
+      "verdict": "rejected",
+      "gist": "tests/test_scheduler_preempt_requeue_order.py (124 lines, 2 tests) pins preempt()'s head-requeue via appendleft; 675 -> 677, append/insert(1)/insert(-1)/append+rotate each 2F in-file only, insert(0) alias indistinguishable (disclosed), reverse isolation green. length_limit surface correctly rejected as already densely pinned (22-23 failures); the reported total=40 > max_model_len=16 needs a double mutation, not a real bug."
+    },
+    {
+      "id": "attn-kv-022241",
+      "lane": "attn-kv",
+      "verdict": "rejected",
+      "gist": "tests/test_attention_kv_oracle.py (234 lines, 5 tests + 1 strict xfail): float64 one-physical-row oracle plus a -1-slot non-dereference guard; 675 -> 680 + 1 xfailed, margin 3.576e-07 vs ATOL 2e-5 (55.9x). NEW full-suite hole: deleting `if b >= 0` in _gather_cached (or repairing -1 -> 0) leaves all 675 tests green and only the new guard catches it. The _cache_view fix edits mini_vllm/ and stays banked for G0/G5."
+    },
+    {
+      "id": "memory-capacity-022241",
+      "lane": "memory-capacity",
+      "verdict": "rejected",
+      "gist": "tests/test_cpu_kv_autosize.py (230 lines, 8 tests) closes the M8 divisor hole it found last cycle; 675 -> 683, 8/8 mutants killed in both scopes, and reproduces that M8 (`budget // 8192`) survives the ENTIRE 675-test suite without the module. Module uses ModelRunner.__new__ + SimpleNamespace only (verified with from_pretrained/torch.load patched to raise); BlockManager(0,32) ZeroDivisionError re-confirmed."
+    },
+    {
+      "id": "decode-sampling-022241",
+      "lane": "decode-sampling",
+      "verdict": "rejected",
+      "gist": "tests/test_greedy_temperature_ceiling.py (143 lines, 7 tests) pins the greedy ceiling; 675 -> 682, 20/20 repeats green, six mutants 3/3/1/1/1/1 with outside=[], admitted band narrowed to [1e-5, 1.001e-5). Re-confirms the mixed-batch greedy RuntimeError at sampler.py:152 (repetition_penalty=1e-33; logit 3.4 OK / 3.5 raises) and reports a NEW gap: all three epsilon copies of |repetition_penalty-1| can widen to 0.1 with the suite green, silently ignoring client penalty=1.05."
+    }
+  ],
+  "deferred_findings": [
+    "verification-022241 (runner-up, largest measured published impact): non-finite summary.csv cells are still accepted by _coerce, so make_report.py can publish a nan/inf conclusion -- measured at c2a3f06, a nan cell inverts RESULTS.md's recommendation and a nan@row10 silently publishes a wrong but plausible '3.8%'. Staged patch, suite 675 -> 686, real report byte-identical (f4127bed), 14/14 poisoned cells exit 1, negative control 11 failed / 61 passed. Deferred only because the lane could not demonstrate that a real bench run can emit nan/inf (every wall_s is a perf_counter difference and the throughput division is guarded). Also corrected two banked facts: benchmarks/results/summary.csv is a 26-field contract, not 27, and _NUMERIC_HINTS at make_report.py:31 is dead code covering 14/20 numeric columns (a half-fix, should not be landed as-is). Residual unchanged: 'n/a' still raises TypeError, and the write side (bench_cpu.summarize/_round) stays unguarded.",
+    "release-022241 (next governance variable in the queue): widening the era to `era = modern or schema_era` for A3/A4/A5/B1/B5 closes 6 live pass->fail evidence holes with 0 retro-fail and byte-identical real-tree output (md5 bf021af4), suite 675 -> 682, +106/-16 over 2 files. Rejected alternatives measured and recorded: any-numeric era -> 43 dirs / 124 errors, int-compare is_modern -> a 0-error no-op, pytest-presence epoch -> 28/32 retro-fail, requiring `summary` -> 57/71 retro-fail. Known residual: deleting BOTH `cycle` and `test_suite` (while adding run_id) still escapes the era predicate.",
+    "attn-kv-022241 (strongest new full-suite hole): deleting `if b >= 0` in attention._gather_cached, or repairing -1 -> 0, leaves all 675 shipped tests green; the prior 011824 oracle was blind to it and only the new -1-slot guard catches it (attn-kv also measured M2/M3/M4/M6 oracle kills 2/3/3/1F with the legacy 5-test module green). Staged at /tmp/ak-022241/staged, suite 675 -> 680 + 1 xfailed, margin 3.576e-07 vs ATOL 2e-5. The _cache_view short-table non-refusal fix (+2 lines in mini_vllm/layers/attention.py, plus tests/test_attention_kv.py::test_cache_view_contiguous_returns_view must be updated -- with it 2 failed / 679 passed) stays banked for a human G0/G5 ruling.",
+    "memory-capacity-022241: 8/8 mutants killed at two block geometries, and the lane reproduced end to end that the hard-coded `budget // 8192` divisor (M8) survives the entire 675-test suite -- reproduced with a single-geometry control (7 passed) and only the 131,072 B leg killing it. Staged, suite 675 -> 683. BlockManager(0, 32).kv_cache_usage raising ZeroDivisionError at block_manager.py:75 is re-confirmed and stays a G0/G5 item.",
+    "correctness-022241 / prefill-sched-022241: two measured tests-only pins (PERF_TREND cells, preempt head-requeue), suite 675 -> 679 and 675 -> 677, each with a six-mutant bite matrix and an honest disclosure of the one alias (insert(0)) that cannot be distinguished. Deferred as test-only.",
+    "decode-sampling-022241: pins the greedy ceiling and narrows the admitted band to [1e-5, 1.001e-5) (675 -> 682, six mutants 3/3/1/1/1/1). Unlanded and reported rather than fixed: (A) mixed-batch greedy with repetition_penalty=1e-33 raises RuntimeError('invalid multinomial distribution') at sampler.py:152 -- a one-line `divisor = torch.where(greedy, ones, temperatures.clamp_min(1e-5))` is 200/200 bit-identical but edits mini_vllm/ so it needs a G0/G5 ruling; (B) _seeded_multinomial re-seeds per call (fixed point [1]*10), not pinnable without encoding the bug; (C) NEW pin-able gap -- three copies of the |repetition_penalty-1| <= 1e-5 epsilon can all widen to 0.1 with the suite green, i.e. client penalty=1.05 silently ignored."
+  ],
+  "main_touched": false
+}

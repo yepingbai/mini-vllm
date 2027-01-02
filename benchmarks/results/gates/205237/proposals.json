@@ -1,0 +1,39 @@
+{
+ "run_id": "205237",
+ "cycle": "205237",
+ "branch": "bench-dev-improved-205237-agent1",
+ "filed_at": "2026-12-22T20:54:37+08:00",
+ "proposals": [
+  {
+   "id": "205237-p1",
+   "lane": "correctness",
+   "title": "A verdict's filed ids are the ids its decision filed",
+   "why": "a verdict and the decision beside it both answer what the lanes filed, and the arms that read each side bind everything but that list, so a verdict can report a filing the decision never saw",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_filed_ids_are_the_decisions_filed_ids.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "205237-p2",
+   "lane": "performance",
+   "title": "Batch the attention scores in the prefill path",
+   "why": "one fewer pass over the K cache per layer",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "205237-p3",
+   "lane": "correctness",
+   "title": "Require the decision to restate the approved title",
+   "why": "a title that is not restated cannot be audited",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

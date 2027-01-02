@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "cycle": "015712",
+ "passed": 4814,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4814 passed, 1 xfailed, 1 warning in 1157.40s (0:19:17)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/015712/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "c3d0c2ec",
+ "run_head": "c3d0c2ec",
+ "note": "实测：`4814 passed, 1 xfailed, 1 warning in 1157.40s (0:19:17)`，`FULL_SUITE_EXIT=0`，只跑了一遍、没有红遍、没有重跑、没删或 skip 任何节点。跑在干净提交树上：B1 `c3d0c2ec` 于 02:31 提交，起跑前 `git status --porcelain` 为空；`gates/015712/` 与 runbook 的 §7.362 都是这一遍跑完之后才写的，所以这一遍不会踩到「gates 目录已存在、账本行还没有」的真实档案不一致。`4814 = 4807（010304 基线）+ 7`（4 个测试函数里的 7 条用例），`xfailed` 仍是 1。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green on the single run; no flaky node observed, no rerun needed"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮没有改 `docs/` 里被文档读取测试钉住的契约（只追加了一节），也没有动那 6 个文档读取测试文件；全量套件里已经包含它们，全绿。",
+ "created_at": "2026-12-13T02:47:00+0800",
+ "published": {
+  "final_head": "c3d0c2ecdb8bf38ecc52aab86fdaeb8a4419f85a",
+  "final_tree": "36199b832a5f9e14786b1fc5abc5e5a1af3991de",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-015712-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

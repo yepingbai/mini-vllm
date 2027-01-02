@@ -1,0 +1,40 @@
+{
+ "approved": {
+  "cycle": "112002",
+  "id": "archive-size-census",
+  "note": "体积账：已跟踪 29236990 字节 vs .git 132320143 字节；看板 index.html 被提交 1218 次；工作树另有 596 个 .pyc 计 15246725 字节"
+ },
+ "cycle": "112002",
+ "filed": 8,
+ "record": "benchmarks/results/gates/112002/proposals.json",
+ "refuted": [
+  {
+   "id": "archive-size-census-w2",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "archive-size-census-w3",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "archive-size-census-w4",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "archive-size-census-w5",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "archive-size-census-w6",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "archive-size-census-w7",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "archive-size-census-w8",
+   "why": "folded into the approved w1 lane"
+  }
+ ]
+}

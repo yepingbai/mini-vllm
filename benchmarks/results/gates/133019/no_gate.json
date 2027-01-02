@@ -1,0 +1,48 @@
+{
+ "cycle": "133019",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-133019-agent1",
+ "base_sha": "6c6e216",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "each gate artifact's stated index must follow from its own ratios",
+ "one_variable": "whether each gate artifact's stated perf_index -- per round and at the top level -- is the cube root of the product of the case ratios the same file records; 69 comparisons, 345 identities, 7 tests covering a consistent file, two rounds, a top-level index that does not follow, a round index that does not follow, a round that lost a case, an unusable ratio and a missing gates directory, no measurement",
+ "reason": "whether each gate artifact's stated perf_index -- per round and at the top level -- is the cube root of the product of the case ratios the same file records; 69 comparisons, 345 identities, 7 tests covering a consistent file, two rounds, a top-level index that does not follow, a round index that does not follow, a round that lost a case, an unusable ratio and a missing gates directory, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "133019-gate-arithmetic"
+  ],
+  "approved": "133019-gate-arithmetic",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/133019/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_arithmetic.py",
+  "benchmarks/results/gates/133019/proposals_decision.json",
+  "benchmarks/results/gates/133019/pytest.json",
+  "benchmarks/results/gates/133019/no_gate.json",
+  ".orchestrator/proposals/133019/",
+  "benchmarks/ledger/133019.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/133019/pytest.json",
+  "baseline": 1743,
+  "passed": 1750,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1750 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-133019-agent1 with the gate-arithmetic arm in place (1750 = 1743 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: every comparison.json states its verdict number and the ratios that produced it, and no arm divided one by the other; 345 identities now answer to their own file, 0 contradicted."
+}

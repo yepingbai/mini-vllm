@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 4,
+ "role": "raw-store-memory",
+ "proposal_id": "101334-r4",
+ "verdict": "PROPOSED",
+ "tl_decision": "approved",
+ "hypothesis": "Every gate stores peak_rss_mb on both sides, and no arm ever compares them, so a ratio bought with gigabytes of resident memory reads exactly like one that cost nothing.",
+ "evidence": "Measured by the lane on this base and re-measured by the TL after implementation: benchmarks/bench_gate.py:200 writes peak_rss_mb on every sample; scripts/check_evidence.py mentions the field only inside A146's twelve-name tuple (:13790) and its docstring (:13802) -- A146 asks only that it exist and be finite, and the arms that read a stored measurement read the timing ones (A69 sample identity, A194 trace utilisation, A252 rate over wall, A253 cpu_util, A254 token count, A255 suite headline). Census: 67 gates store samples on both sides, 201 case pairs compare, and 6 gates clear both limbs (>=128 MB absolute AND >=2.5% relative) -- 200739 +2274.1 MB (+48.26%), 112001 +1672.5 MB, 231304 +493.6 MB, 085813 +326.4 MB, 172002 +251.9 MB, 053002 -586.6 MB. 172002 is an ACCEPTED row (perf_index 1.043554161820279, 'bounded dense KV mirror') whose reason names no memory limb; 200739's +2274 MB is the '+2.38 GB' CLOSED_DOORS.md #4 states only as prose.",
+ "perf_index_upper_bound": 0,
+ "why": "Approved: the population is measured, machine-visible and 6 rows today; the file is off the timed path (scripts/check_evidence.py is not a GATE_TIMED_ROOTS member and is imported only after decide() at scripts/run_gate.py:228); the change is one function, one counter tuple, one print line and one test module; red-first by construction (the arm does not exist on base) with four behavioural mutants each killed by a different test; WARN-only so no archived verdict moves.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_rss_asymmetry.py"
+ ],
+ "title": "A327 must name the resident-memory asymmetry a gate recorded and no row states",
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_rss_asymmetry.py",
+  "README.md"
+ ],
+ "expected_effect": "no perf_index; 6 new advisory findings (1 on an accepted row), 0 verdict changes; warnings 596 -> 602.",
+ "accuracy_risk": "none; no engine, kernel, scheduler, sampler or golden byte moves.",
+ "risk": "a future gate that holds more memory on purpose will be named, which is the point; the census test pins 67/201/6 so the arm cannot silently change what it counts.",
+ "test_plan": "nine tests (candidate mutant, accepted row named, row that already states memory, symmetric, small-footprint relative wobble, large-footprint absolute drift, one-sided gate left to A146, both limbs required, archive census), four mutants, the whole-suite run and the archive scan.",
+ "rollback": "revert one function, its four wiring points and one test file.",
+ "estimated_minutes": 25,
+ "depends_on": [],
+ "conflicts_with": [
+  "101334-r3"
+ ]
+}

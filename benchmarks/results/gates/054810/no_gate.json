@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "054810",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-054810-agent1",
+  "base_sha": "2e1309d9792046619f8066b1882ae6aae6e5c505",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:stop-string-cut-semantics",
+  "tl_signoff": "SIGNED:054810",
+  "tl_approved": true,
+  "tl_proposal_id": "stop-string-cut-semantics",
+  "approved_proposal": "stop-string-cut-semantics",
+  "one_variable": "文档记录：stop 命中取最早位置（重叠不改变切点、只改变流式延迟），min_tokens 把切点推到窗口之后，空串被静默滤除，id 路径与字符串路径在尾部空格与 finish_reason 上不一致",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/054810/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/054810/no_gate.json",
+    "benchmarks/results/gates/054810/proposals.json",
+    "benchmarks/results/gates/054810/proposals_decision.json",
+    "benchmarks/results/gates/054810/timed_path_proof.json",
+    "benchmarks/results/gates/054810/pytest.json",
+    "benchmarks/ledger/054810.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/054810/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1026.55s (0:17:06)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.254",
+  "runbook_heading": "停止字符串切在所有 stop 的最早出现位置而不是最长匹配：['w5','w5 w5'] 与 ['w5'] 切点完全相同、只有流式延迟不同；min_tokens 把切点推到窗口之后；同一意图写成 stop_token_ids 与写成字符串，尾部空格与 finish_reason 都不一样",
+  "probe_dir": "/data/home/lucasbai/dsh_output/054810/stop_strings",
+  "note": "release-safety record: no perf lane is open; runbook §7.254 added（stop 切点语义）。（1）part A（直接驱动 IncrementalDetokenizer，IDS [100,96,5,5,5,5]）：['w5'] holdback=1 冻结于第 3 步、'w100 w96 '；['w5','w5 w5'] holdback=4 同文本；['w5 w5'] 冻结于第 4 步同文本；['w96 w5'] holdback=5 → 'w100 '；['w5','w'] 第 1 步冻结 → ''；['w96','w96 w5'] → 'w100 '；['zzz'] 与 [''] 返回全文；min_tokens=3 → 'w100 w96 w5 '（第一个 w5 保留）；min_tokens=6 → 全文且 finished_by_stop False；所有臂 leaks_stop 为空（min_tokens 两臂按设计除外）。（2）part B（真引擎 greedy）：stop='w5' → 'w100 w96 '/[100,96,5]/stop；['w5','w5 w5'] 相同；['w96 w5'] → 'w100 '；[''] → 全文/length；['','w5'] → stop；['zzz'] → length；5 条 stop → ValueError 'at most 4 sequences'；[5] → ValueError 'stop entries must be strings, got int'；stop_token_ids=[96] → 'w100'/stop；['w96'] → 'w100 '/stop；max_tokens=2 + stop_token_ids=[96] → 'w100 w96'/length；max_tokens=2 + ['w96'] → 'w100 '/stop。（3）机制：detokenizer.py:121-125 取 min(find)，:60 holdback=max(len)-1，:236-240 id 裁剪按 reason 门控，:265-274 字符串搜索不按 reason 门控（llm_engine.py:231 随后改写 reason），sampling_params.py:172-173 在 4 条上限前滤空串。（4）引擎状态收尾 0/0/16、is_fatal False。探针落 /data/home/lucasbai/dsh_output/054810/stop_strings/{stop_probe.py,stop_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1026.55s (0:17:06), EXIT=0。"
+}

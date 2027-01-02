@@ -1,0 +1,58 @@
+{
+  "base_sha": "a617bb66e0b25c07ff125c9d8fd94c1c4d778d3d",
+  "branch": "bench-dev-improved-021650-agent1",
+  "changed_files": [
+    "benchmarks/ledger/021650.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/021650/no_gate.json",
+    "benchmarks/results/gates/021650/proposals.json",
+    "benchmarks/results/gates/021650/proposals_decision.json",
+    "benchmarks/results/gates/021650/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dispatched_is_lanes.py"
+  ],
+  "cycle": "021650",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 585 条臂：一份提案文件说派了几路，就得真列出几路（021650，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the fan-out a proposals filing claims -- the dispatched count must be the number of lanes the same file lists -- so a round can no longer quote a worker count its own filing does not hold",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "021650-p1",
+    "filed": [
+      "021650-p1"
+    ],
+    "record": "benchmarks/results/gates/021650/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the other three artifact families with probe_relation.py --mine (pytest.json 285 leaf columns with none unread above 60 records, proposals_decision.json 1339 with seven, proposals.json 770 with one) and took proposals.json's dispatched, which 61 filings state and no checker arm reads. The filings open with the round's fan-out -- dispatched, how many read-only lanes the lead started, and lanes, the lanes that ran -- and the arms that read this file read the proposals, their ids and their counts, never the claimed fan-out against the list beside it, so a filing can claim eight lanes and list two while every reader stays green. The round lands arm 585, _a_dispatched_count_is_the_lanes_its_file_lists_unbound, which requires an integer dispatched beside a lanes list to equal its length; measured on the archive, 56 filings state both, all agree, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 585 条臂：一份提案文件说派了几路，就得真列出几路（021650，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/021650/pytest.json",
+    "failed": 0,
+    "files": 620,
+    "passed": 9635
+  },
+  "timed_path_proof": "`git diff --stat` against base a617bb66e lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

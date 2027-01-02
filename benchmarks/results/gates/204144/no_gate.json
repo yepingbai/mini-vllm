@@ -1,0 +1,60 @@
+{
+ "base_sha": "1af3e026f312f3caf0f816c03d5cde9a8d2cf833",
+ "branch": "bench-dev-improved-204144-agent1",
+ "changed_files": [
+  "benchmarks/ledger/204144.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/204144/no_gate.json",
+  "benchmarks/results/gates/204144/proposals.json",
+  "benchmarks/results/gates/204144/proposals_decision.json",
+  "benchmarks/results/gates/204144/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_proposal_breaks_vs_binds.py"
+ ],
+ "cycle": "204144",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "提案说它判破了几份，不能比它量过的那批还多",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a proposal may report breaking more archive records than the population it bound while every arm reads detail, rel and why as prose and the two counts as separate integers -- whether the refuted count sits inside what was measured is unread",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "204144-p4",
+  "filed": [
+   "204144-p1",
+   "204144-p2",
+   "204144-p3",
+   "204144-p4"
+  ],
+  "record": "benchmarks/results/gates/204144/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 20:42:34 (a proposal breaks no more records than it binds: 339 proposals, 0 breaks) and the construction commit landed at 20:42:37, inside the T+6 box; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "339 份提案的 breaks 不得超过它自己记的 binds（204144，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/204144/pytest.json",
+  "failed": 0,
+  "files": 573,
+  "passed": 8804
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

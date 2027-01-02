@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "143713-p4",
+  "landed": {
+   "commit": "beebb1cd9cb9823e8472f7f1598a95313dceb85c",
+   "files": [
+    "benchmarks/ledger/143713.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/143713/no_gate.json",
+    "benchmarks/results/gates/143713/proposals.json",
+    "benchmarks/results/gates/143713/proposals_decision.json",
+    "benchmarks/results/gates/143713/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_rel.py"
+   ]
+  },
+  "title": "171 份提案都写着它比的那条关系：0 破"
+ },
+ "approved_proposal": "143713-p4",
+ "base_sha": "5ef7ed19fd9ea5235504a8f7bd93ac0a63e34cad",
+ "branch": "bench-dev-improved-143713-agent1",
+ "cycle": "143713",
+ "decided_at": "2026-12-27T15:10:33+08:00",
+ "filed": [
+  "143713-p1",
+  "143713-p2",
+  "143713-p3",
+  "143713-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "143713-p1",
+   "reason": "504 份里 376 份 lane 记录的 id 号不是文件名里那个 pN：老轮次的 lane 文件是并排拷的"
+  },
+  {
+   "id": "143713-p2",
+   "reason": "1900 行里 641 行的 notes 是空的：记账并不要求每行都写备注"
+  },
+  {
+   "id": "143713-p3",
+   "reason": "460 份里 59 份的 new_tests 是零：有的轮次只改工具不改用例"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

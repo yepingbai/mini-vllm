@@ -1,0 +1,32 @@
+{
+  "run_id": "030308",
+  "agent": "agent1",
+  "base_sha": "ae17b6396bc8a599be85b14388f169cd119f7d08",
+  "proposals": [
+    {
+      "id": "030308-reader-dashboard-point-sequence",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "the trend board's points must be one numbered pass over distinct cycles",
+      "why": "the board stamps every point with n and lists a run_id, and the summary repeats how many cycles and acceptances that sequence holds, but nothing checked the sequence against itself",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_dashboard_point_sequence_is_numbered_and_unique.py"
+      ]
+    },
+    {
+      "id": "030308-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "decode attention V-block tiling",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "030308-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "per-request token accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

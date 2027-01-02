@@ -1,0 +1,144 @@
+{
+  "run_id": "072942",
+  "cycle": "072942",
+  "branch": "bench-dev-improved-072942-agent1",
+  "base_sha": "b896f8867958b37779eb5286272434bb462729ed",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "8 个只读 lane 在同一消息里全部派发，8/8 都在时限内返回结构化 JSON（无缺勤）。A/B/C/D/E 五条 lane 是算术封闭的「无法构造变量」：A 的整条 scheduler+postprocess 全删上限 1.000233，B 的合法 attention/KV 全删 1.0064（连正确性一起删也只有 1.0228），C 的 LM-head 面板缓存 1.000061，D 的「分配全部免费」不可实现上限 1.0201，E 的整条采样+反分词 1.00362——最低的两条还落在 A/A 零假设带 0.9694-1.0290 之内，不是没看，是量完之后封死。F/G/H 三条都是真缺陷、都可施工，且都带实测红先：F 的 A22 声明了 -unreadable 却四条分支全只动计数器，截断 dashboard.json 与「盘板不存在」在输出上逐字不可区分；G 的 A26 同族（截断 / 缺 runs 键都报 PASS），并指出 check_arm_id_emission 自报比对 0 条臂、整族在元审计里隐形；H 的发布器先写后拒（EXIT=3 但 pytest.json sha 已变、:1798 打印「commit : 已提交」）。一轮只落一个变量：TL 判定 APPROVED:p-072942-lane-f，not_approved 7。选 F 的理由是它在这一族里编号最小、比对面最大（本树 6103 个值，本轮自己的账本行落盘后 6108）、且既有测试已经把 fail-open 钉死（翻一条 + 加三条即可把这层规则锁回来）。",
+  "lanes": [
+    {
+      "id": "p-072942-lane-a",
+      "role": "scheduling/batching",
+      "verdict": "closed",
+      "finding": "scheduler + postprocess 实测 0.0327 ms/步（b1）、0.0552（b8）、0.0596（prefill_512），整条 lane 全删的上限 perf_index = 1.000233；要凑出 1.03 需要再快 437×（b8）到 2170×（b1）。scheduler.py:179 的 `scheduler has nothing to run` 只有越界直调可达，是无测试的防御分支。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-b",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "b8 每层 attention+KV 约 237 us（SDPA 168.5 + paged 两次 index_copy_ 30.4 + 镜像两次 index_copy_ 27.1 + view 10.9）= 6.63 ms/步 = 6.5%，合法全删上限 index 1.0064，非法全删 1.0228；b1 该 lane 占 3.0%，prefill SDPA 占 16.3%。并把上一轮携带的 -1 空洞说清：_gather_cached(k,[2,-1,3],length=9) 实测 8 行 [2,2,2,2,3,3,3,3]，是静默丢洞（少一行且错位）而不是读第 0 块；引擎目前不产生洞，属潜伏缺陷。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-c",
+      "role": "linear/GEMM",
+      "verdict": "closed",
+      "finding": "LM head 的 _panel_plan 缓存 7.134 us/次 -> 0.314 us/次，每步省 6.82 us = index 1.000061，且在计时路径上；要 1.03 需再快 518×。同 lane 的 linear.py:109 缓存键不含 shape/stride，两例静默错形状复用（strict xfail 钉在 tests/test_linear_panel_plan_cache.py:152-176），补键 +0.52 us/次 = +59 us/步，是正确性修复而非性能项。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-d",
+      "role": "memory/capacity",
+      "verdict": "closed",
+      "finding": "profile_memory 复测把普查高估修正 45%：b8 1847 次/63.19 MiB 每步（普查 2922 次/113.9 MiB），b1 1704 次/6.20 MiB，prefill 1739 次/2982 MiB；剩余分配全在 ATen kernel 内部临时量（b8 mul 16.7 MiB、empty 15.4、bmm 15.1、pow 4.4、add 3.1、cat 2.6），Python 侧显式分配 0 次、缓冲区复用到顶。70 GB/s 全价上限 b8 1.0088 / b1 1.0012 / prefill 1.0511；「分配全免费」不可实现上限 index 1.0201 < 1.03 且在零假设带内。附带真实容量缺陷：mirror_seqs=8 与 _BMM_PANELS=8 使 M=9 整体掉出面板快路径，实测 k=8 102.7 ms -> k=9 228.5 ms（2.22×），关镜像 117.0 -> 235.0（2.01×），文档记为约 -10% 低报一个数量级；gate 无 >8 用例，不可由 perf_index 体现。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-e",
+      "role": "decode/sampling",
+      "verdict": "closed",
+      "finding": "采样+反分词整条 lane 实测 0.59 ms/步（b1，0.68%）、0.84 ms/步（b8，0.35%），sampler 的 argmax 单独占 202/255 us；全删上限 index 1.00362。反分词在 bench_gate.run_case 内 0 次调用（benchmarks/bench_gate.py:143,150,159 只有 add_request 与 engine.step）。无可构造变量。"
+    },
+    {
+      "id": "p-072942-lane-f",
+      "role": "methodology",
+      "verdict": "defect",
+      "finding": "A22 check_dashboard_projection（check_evidence.py:2605）在 docstring :2623 声明 A22-dashboard-unreadable，四条能发它的分支（:2657 解析失败、:2660 盘板不是 dict、:2665 cycles 不是 list、:2679 行不是 dict）全部只 `projection_counts[3] += 1` 后 return/continue，没有一次 add()。实测截断真实 dashboard.json 一半 -> counts=[0,0,0,1]、findings=0、屏幕 `0 board(s) considered, 0 value(s) re-derived`、RESULT: PASS，与「从来没有盘板」逐字不可区分；既有测试 :145-149 断言 `rep == []`，fail-open 被钉住。修法：四条分支各自 add(...) 并写明读不懂在哪一层，docstring 补「读不懂是 finding，不是 skip；只有盘板不存在才静默」。全仓同形状的臂还有 20 条（A22/A24-A35/A38/A39/A87/A88/A90/A91/A94）。红先实测 4 failed / 7 passed，修后 11 passed。"
+    },
+    {
+      "id": "p-072942-lane-g",
+      "role": "correctness/tests",
+      "verdict": "defect",
+      "finding": "A26 check_ledger_index（:3017）同族：docstring :3033 声明 A26-ledger-index-unreadable，静默分支 :3050-3051、:3053-3054、:3077-3078。实测截断 ledger-index.json 与删掉 runs 键都 findings=0、`1 unreadable`、RESULT: PASS；既有测试 tests/test_check_evidence_ledger_index.py:100-105 钉住 `rep == []`。另测到系统性盲区：check_arm_id_emission 自报比对 0 条臂（counts=[304,305,304,0]），整族在元审计里隐形。同一文件同一变量族，一轮只落一个，本轮让位给 A22。"
+    },
+    {
+      "id": "p-072942-lane-h",
+      "role": "release engineering",
+      "verdict": "defect",
+      "finding": "prelease_publish.py 先写后拒：`--commit` 的 sweep 拒绝在 :1826-1835，而 published 戳（:1652）、vNNN 冻结（:1676）、registry（:1709）、trend（:1721）、dashboard（:1736）全在它之前。仓外副本复现：未跟踪 benchmarks/foreign_source.py -> `--commit` EXIT=3 但 pytest.json sha 6272f860… -> 4ea6ec52…，stamp 先打印；完整管线 `--run-id 235754 --commit` EXIT=3 而 PERF_TREND.md/dashboard.json/index.html 已被重写、:1798 还打印 `commit : 已提交`；stale/unfrozen 拒绝（:1800-1822）同形状（删 versions/v001,v002 -> EXIT=1 但戳+冻结+5 个文件已写）。不是纯搬移：tests/test_prelease_refusal_before_commit.py:145 用源码顺序钉住，搬移会红；锚点改到 git(\"add\", \"-A\", \"benchmarks\") 后 61 条全绿。真缺陷，本轮让位。"
+    }
+  ],
+  "kind": "no_gate",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+  "approved_proposal": "p-072942-lane-f",
+  "one_variable": "WHERE an unreadable A22 subject goes, not what counts as unreadable and not any number. `check_dashboard_projection` (scripts/check_evidence.py:2605) declares two codes -- `A22-dashboard-unreadable` at docstring :2623 and `A22-dashboard-drift` -- and it binds the board to the ledger row by row (6103 value comparisons on this tree before this cycle's own row, 6108 after it). Its four unreadable branches, though, only moved the counter: :2657 (dashboard.json does not parse), :2660 (the board is not an object), :2665 (cycles[] is not a list), :2679 (a cycles[] row is not an object) each did `projection_counts[3] += 1` and then returned or continued with no `add()`; because RESULT is derived from `rep` alone, a board truncated to half its bytes printed `dashboard-projection: 0 board(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable` and then PASS -- byte-for-byte the line an absent board prints, which is the one case this arm is meant to stay silent about. The one variable this round is that skip becoming a report: each of the four branches now `add(rep, 'dashboard', 'ERROR', 'A22-dashboard-unreadable', ...)` and names the layer it could not read (not JSON / not an object / no cycles[] series / cycles[N] is not an object), the absent-board early return is untouched, and the docstring records that unreadable is a finding and only an absent board is a skip. No threshold, tolerance, denominator or population changes, and no number moves: on this tree the arm still finds 0 drift over 6103 compared values (1 board, 6103 matched, 0 unreadable) and `check_evidence.py` still ends PASS with ERRORS: 0. The 20 sibling arms with the same shape (A22/A24-A35/A38/A39/A87/A88/A90/A91/A94) are untouched; one per cycle. mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched, so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "p-072942-lane-f",
+    "filed": [
+      "p-072942-lane-a",
+      "p-072942-lane-b",
+      "p-072942-lane-c",
+      "p-072942-lane-d",
+      "p-072942-lane-e",
+      "p-072942-lane-f",
+      "p-072942-lane-g",
+      "p-072942-lane-h"
+    ],
+    "record": "benchmarks/results/gates/072942/proposals_decision.json"
+  },
+  "filed": [
+    "p-072942-lane-a",
+    "p-072942-lane-b",
+    "p-072942-lane-c",
+    "p-072942-lane-d",
+    "p-072942-lane-e",
+    "p-072942-lane-f",
+    "p-072942-lane-g",
+    "p-072942-lane-h"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/072942/proposals_decision.json",
+  "not_approved": 7,
+  "approved": {
+    "id": "p-072942-lane-f",
+    "note": "只批 F：把 A22 的灭口式 skip 变成一条带层名的 ERROR finding，并把 docstring 里「读不懂」与「盘板不存在」的边界写清。四个 hunk 在同一个函数里，外加一条既有 fail-open 测试翻转、三条新测试、§7.391。计时路径一行未改。",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_dashboard_projection.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ],
+      "what": "check_dashboard_projection 的四条 unreadable 分支（:2668 解析失败、:2676 盘板不是对象、:2685 没有 cycles 序列、:2703 cycles[N] 不是对象）各自 add(...) `A22-dashboard-unreadable` 并写明读不懂在哪一层；`for row in rows` 改成 `enumerate` 以便行号可点名；docstring :2625-2633 补上「unreadable 是 ERROR 不是 skip、只有盘板不存在才静默返回、静默时与「读不懂」打印同一行正是缺陷本身」。tests/test_check_evidence_dashboard_projection.py：:146 的 fail-open 测试翻成断言 A22-dashboard-unreadable + counts[0]==0 + counts[3]==1，新增 test_a_truncated_board_is_unreadable_not_absent（:156）、test_a_board_that_is_not_an_object_is_unreadable（:165）、test_a_cycle_row_that_is_not_an_object_is_unreadable（:174），_tree 加 raw= 参数以便写半截 JSON（8 -> 11 条）；docs/CYCLE_RUNBOOK.md §7.391。"
+    }
+  },
+  "deferred_findings": [
+    {
+      "lane": "G",
+      "finding": "A26 check_ledger_index（check_evidence.py:3017，docstring :3033 声明 A26-ledger-index-unreadable，静默分支 :3050-3051、:3053-3054、:3077-3078）与 A22 同族，既有测试 tests/test_check_evidence_ledger_index.py:100-105 钉住 `rep == []`、counts [1,0,0,1]；实测截断与缺 runs 键都 PASS。下一轮的第一顺位。"
+    },
+    {
+      "lane": "H",
+      "finding": "prelease_publish.py 的 `--commit` sweep 拒绝（:1826-1835）在 published 戳/vNNN 冻结/registry/trend/dashboard 之后，实测 EXIT=3 但产物已重写、:1798 打印「commit : 已提交」；stale/unfrozen 拒绝（:1800-1822）同形状。搬移必须同时把 tests/test_prelease_refusal_before_commit.py:145 的源码顺序锚点改到 git(\"add\", \"-A\", \"benchmarks\")，实测 61 条全绿。"
+    },
+    {
+      "lane": "B",
+      "finding": "paged-read 的 -1 空洞：_gather_cached（attention.py:184-193）静默丢洞（实测 8 行 [2,2,2,2,3,3,3,3]，少一行且错位），_naive_decode（:343 clamp_(min=0)）把 -1 映到第 0 块。在 TIMED 内，需门禁窗口或显式决策。"
+    },
+    {
+      "lane": "C",
+      "finding": "linear.py:109 的面板缓存键只有 (weight.data_ptr(), bias is None)，不含 shape/stride，两例静默错形状复用；补键 +0.52 us/次查找 = +59 us/步。正确性修复，非性能项。"
+    },
+    {
+      "lane": "C",
+      "finding": "embed_head.py:72 的 _panel_plan 缓存（7.134 -> 0.314 us/次，6.82 us/步 = index 1.000061）是计时路径上的免费收益，但改 embed_head.py 需要门禁窗口，且效应深在零假设带内。"
+    },
+    {
+      "lane": "D",
+      "finding": "容量悬崖：mirror_seqs=8 与 _BMM_PANELS=8 使 M=9 整体掉出面板路径（实测 2.22×，关镜像 2.01×），文档记为约 -10%，低报一个数量级；gate 无 >8 用例，需新的 >8 case 才能被 perf_index 看见。"
+    },
+    {
+      "lane": "A",
+      "finding": "mini_vllm/engine/scheduler.py:179 的 `scheduler has nothing to run` 只有越界直调可达；覆盖率缺口，非性能项。"
+    },
+    {
+      "lane": "G-carry",
+      "finding": "A273 check_ledger_accuracy 声明 A16 却报 A17；check_arm_id_emission 自报比对 0 条臂（counts=[304,305,304,0]），使整族「声明了却从不 emit」的臂在元审计里隐形；-unreadable 家族仍有约 19 条待修（本轮修掉 A22 一条，一次一轮）。"
+    }
+  ],
+  "record_only_note": "本轮 A/B/C/D/E 五条 lane 全部以实测数字封闭，不是弃权也不是没看：A 1.000233、B 1.0064（非法 1.0228）、C 1.000061、D 1.0201、E 1.00362，其中 B 与 D 的上限落在 A/A 零假设带 0.9694-1.0290 之内，即便全部实现也量不出来。"
+}

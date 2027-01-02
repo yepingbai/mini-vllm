@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "120224",
+  "id": "abort-reclaim-accounting",
+  "note": "文档记录：中断三条入口（等待中 0 块 / 解码中 5 块 / 分块预填一半 4 块）空闲块 +0/+5/+4 且最终排空回满，其余输出 4/4、3/3、1/1 逐 token 不动；abort_request 只在 waiting/running 里找序列，未知 id 与已完成序列是静默 no-op（finish_reason 保持 length）、连调两次不二次释放；abort 丢 KV 不丢 token（cached 130→0、tokens 仍 131）、preemptions 停在 0；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

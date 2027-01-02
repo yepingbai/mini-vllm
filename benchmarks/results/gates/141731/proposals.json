@@ -1,0 +1,32 @@
+{
+ "run_id": "141731",
+ "agent": "agent1",
+ "base_sha": "af2254abe614fdb8d54e76a98c51cdbdf3495238",
+ "proposals": [
+  {
+   "id": "141731-reader-accuracy-golden",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "an accuracy artifact must score the golden set's own cases",
+   "why": "now that the verdict is recomputed from the token lists it carries, those lists are ground truth, and nothing ties them to benchmarks/golden/golden.json: an artifact could rewrite a case's expected tokens to its own output and still recompute 12/12",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_cases_are_the_golden_sets_own.py"
+   ]
+  },
+  {
+   "id": "141731-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "141731-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

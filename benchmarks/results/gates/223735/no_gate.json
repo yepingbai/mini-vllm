@@ -1,0 +1,61 @@
+{
+  "agent": "agent1",
+  "base_sha": "c4c8470e8c77b7dd89699d9694c1f2d96c4bc99b",
+  "branch": "bench-dev-improved-223735-agent1",
+  "changed_files": [
+    "benchmarks/ledger/223735.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/223735/no_gate.json",
+    "benchmarks/results/gates/223735/proposals.json",
+    "benchmarks/results/gates/223735/proposals_decision.json",
+    "benchmarks/results/gates/223735/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_notes_arm.py"
+  ],
+  "cycle": "223735",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：行 notes 里点名的检查臂必须是文件真的声明的那个名字（223735）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "223735-p1",
+    "filed": [
+      "223735-p1"
+    ],
+    "record": "benchmarks/results/gates/223735/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- a ledger row whose notes quote an arm name must quote one the file declares, 240 rows judged, 237 clean and 3 grandfathered, 0 breaks -- because the arms that read a prose field judge its shape and the arm index is regenerated from the file, so a citation was never resolved",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "runbook_heading": "只读检查臂：行 notes 里点名的检查臂必须是文件真的声明的那个名字（745）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/223735/pytest.json",
+    "failed": 0,
+    "files": 780,
+    "passed": 12504
+  },
+  "timed_path_proof": "`git diff --stat` against base c4c8470e8c77b7dd89699d9694c1f2d96c4bc99b lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-063403-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T06:51:17+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/063403/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：06:34:03 取锁，06:34:47 就把施工提交 `fa2a88113` 落下（盒 06:40:03 内），然后才跑套件。臂读同一轮目录里摘要的整数 `distinct_cpu_sets` 是否等于 run 的 `distinct_cpu_sets` 列表长度：实测 1 轮里摘要记 13、run 列出 13 组、0 条破。顺带量到 `series` 与 run 的 `values` 也相等、`moved` 与 run 各行 `n_threads_moved_since_last` 逐项相同（已在臂 648）。这是第二条把同一轮两份不同产物互相对照的臂，读的是计数对列表，而 648 读的是逐项序列。同 record 的摘要侧与 run 侧各关系已在臂 610-648 里读着，三十句话不同。这是第 649 条臂 `_a_placement_summary_counts_the_sets_its_run_files_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（648→649 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 684 文件 10761 用例（上一轮 683/10744 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "063403-p1",
+ "proposals_record": "benchmarks/results/gates/063403/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a round files two artifacts of one measurement, the run's distinct_cpu_sets, the sets of cpus its threads sat on with repeats taken out, and the summary's distinct_cpu_sets, the same thing stated as a count. The count is the length of the run's list by construction, so a summary that states a different number groups the run's windows differently than the run did: a reader who takes the count as the number of placements the run visited, or divides the windows by it, reads a grouping the run does not file, while the list and the count each read fine alone. The round lands arm 649, _a_placement_summary_counts_the_sets_its_run_files_unbound, measured on the archive: 1 round files both and the summary counts 13 where the run files 13 sets, 0 breaks, no grandfather set. This is the second arm to hold two artifacts of the same round against each other, and it reads a count where arm 648 reads an elementwise series: arm 644 compares runs' affinities across rounds, arms 645-647 read the summary alone, and 648 reads the summary's moves against the run's rows. Arms 610-648 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, and its moves against its run's rows; this one reads the summary's set count against the run's set list, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "063403",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 2471dd225 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:063403-p1",
+ "tl_signoff": "REJECTED"
+}

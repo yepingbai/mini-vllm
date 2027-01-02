@@ -1,0 +1,55 @@
+{
+ "approved": {
+  "id": "070620-p5",
+  "landed": {
+   "commit": "24248a79b57315704f6285ec57ad1157c6ba397b",
+   "files": [
+    "benchmarks/ledger/070620.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/070620/no_gate.json",
+    "benchmarks/results/gates/070620/proposals.json",
+    "benchmarks/results/gates/070620/proposals_decision.json",
+    "benchmarks/results/gates/070620/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_tpot.py"
+   ]
+  },
+  "title": "2240 个轨迹样本的每 token 时延不超过它所在的整请求：0 破"
+ },
+ "approved_proposal": "070620-p5",
+ "base_sha": "995f6535eed5eb68646bf07018b2d61d4c1adbb8",
+ "branch": "bench-dev-improved-070620-agent1",
+ "cycle": "070620",
+ "decided_at": "2026-12-27T07:22:03+08:00",
+ "filed": [
+  "070620-p1",
+  "070620-p2",
+  "070620-p3",
+  "070620-p4",
+  "070620-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "070620-p1",
+   "reason": "2240 个里 890 个比 token 间隔还短，整请求的中位数可以低于解码期间隔"
+  },
+  {
+   "id": "070620-p2",
+   "reason": "2240 个全对，但轨迹分位的次序已有臂（10384 行）读，立不住"
+  },
+  {
+   "id": "070620-p3",
+   "reason": "2240 个全对，但端到端速率不高于解码速率已有臂（10437 行）读，立不住"
+  },
+  {
+   "id": "070620-p4",
+   "reason": "444 个全对，但样本条数就是序列长度已有臂（15485 行）读，立不住"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

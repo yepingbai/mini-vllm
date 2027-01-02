@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-190209-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T19:04:00+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/190209/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "new_tests 增长只读臂：整数 new_tests 必须精确等于 passed 减 baseline.passed（130 份 0 破；此前无臂做过这个减法，手工改一条用例却把计数留成 0，就等于同一份记录自己否认了增长）；274 份把 new_tests 写成用例 id 列表、1369 份无 baseline，不判；同轮否掉 command 含 pytest（2 处例外正是既有 grandfather 集）、passed 不低于 baseline（既有臂族）；只读工具轮，无 perf 主张；新增 12 用例",
+  "perf_index": null,
+  "proposal_id": "190209-p3",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "190209",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:190209-p3",
+  "tl_signoff": "REJECTED"
+}

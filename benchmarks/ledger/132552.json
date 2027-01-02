@@ -1,0 +1,72 @@
+{
+ "schema_version": 1,
+ "run_id": "132552",
+ "created_at": "2026-12-19T13:31:31+0800",
+ "branch": "bench-dev-improved-132552-agent1",
+ "proposal_id": "l4risk",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:l4risk",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. timed_path_untouched is the field that licenses comparing a tok/s number against the baseline -- it says 'no file under check_evidence.GATE_TIMED_ROOTS changed' -- and no reader in scripts/ ever compared it with the same row's own changed_files. Census over 1375 rows: 27 carry the claim (all true, none false), 25 of those also carry changed_files, and exactly 2 contradict themselves -- 155631 cites mini_vllm/server/{api_server,protocol}.py and 233002 cites mini_vllm/utils/loader.py. Both are rejected no_gate rows that carry their own witness (155631: bench_gate.py imports only LLMEngine/SamplingParams and never api_server; 233002: the guard runs inside load_model, before any timed step), which is precisely why the archive is grandfathered by run_id rather than retro-failed. 0/11 accepted rows carry changed_files at all, so an accepted-scoped arm would be vacuous; the rule binds every row written after it. Fix: one reader, _timed_path_contradiction(), matching on the root boundary (not a substring: mini_vllm_notes.md is not under mini_vllm/) and wired into the existing problems list. Live tree stays green (problems: []). Not claimed: that any recorded perf number was measured on a changed path -- this is preventive, and the two witnessed rows are the reason it has to be.",
+ "notes": "tooling round, no gate. 471 passed in 239.89s over 130444's 35-file scope plus this round's new module (baseline 463 = 471 - 8 new cases; nothing deleted or weakened). Census: 27 rows carry timed_path_untouched, 25 also carry changed_files, 2 contradict themselves (155631, 233002 -- both rejected no_gate rows with their own witness, grandfathered by run_id); 0/11 accepted rows carry changed_files, so the rule binds future rows rather than the archive. Two lanes: l1perf re-falsified the last >=5% decode block by measurement (strided mirror slice already at the 67-70 GB/s read wall; both staging variants slower), l4risk audited the release path and its top-ranked item -- binding G0 tl_approval to APPROVED:<own proposal_id>, 3/11 fail, all pre-contract -- is deferred with its census.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/132552/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "132552",
+ "base_sha": "44228e25002f7f819d5693df5db817aebc290602",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_timed_path.py",
+  "benchmarks/ledger/132552.json",
+  "benchmarks/results/gates/132552/no_gate.json",
+  "benchmarks/results/gates/132552/proposals.json",
+  "benchmarks/results/gates/132552/proposals_decision.json",
+  "benchmarks/results/gates/132552/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/132552/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py tests/test_release_state.py tests/test_release_state_load_shape.py tests/test_check_release_state_test_evidence.py tests/test_check_release_state_stamp_containment.py tests/test_check_release_state_signoff_binding.py tests/test_check_release_state_timed_path.py",
+  "passed": 471,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 463
+ },
+ "one_variable": "the release verifier replays a row's timed_path_untouched claim against that row's own changed_files; no threshold, no golden case, no gate semantic, no benchmark load"
+}

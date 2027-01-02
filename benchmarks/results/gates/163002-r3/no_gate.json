@@ -1,0 +1,55 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "proposal-text-survival",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "5fe041493250ea90d6a16f2c58a32ab835cbbc0a",
+ "baseline": null,
+ "branch": "bench-dev-improved-163002-r3-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/163002-r3/no_gate.json",
+  "benchmarks/results/gates/163002-r3/proposals.json",
+  "benchmarks/results/gates/163002-r3/proposals_decision.json",
+  "benchmarks/results/gates/163002-r3/pytest.json"
+ ],
+ "config": null,
+ "cycle": "163002-r3",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: §7.128 提案文本存活率。572 份裁决书只有 33 份带 proposals.json（33/572），539 份正文不在库里；33 份形态一致：每份 8 条、每条 6 键、w1..w8 各 33 次、verdict 仅 2 种（approved 33 + refuted 231=33×7）、每份恰 1 条 approved；264 条提案 264 个不同 id、跨 cycle 零重复、零含 cycle 号；claim 中位 33 字符、measured 中位 90、57 条写 §7.x。裁决书侧 313 份 approved=null、259 份对象、9 份 approved.id 不在 filed 里。本记录只写文档，未改内核、测试、脚本、golden 或阈值，未跑门禁。",
+ "one_variable": "",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/163002-r3/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:proposal-text-survival",
+ "tl_approved": true,
+ "tl_proposal_id": "proposal-text-survival",
+ "tl_signoff": "SIGNED:163002-r3"
+}

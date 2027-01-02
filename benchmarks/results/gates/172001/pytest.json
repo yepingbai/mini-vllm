@@ -1,0 +1,17 @@
+{
+  "passed": 1162,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1158,
+  "summary": "1162 passed, 1 warning in 42.36s",
+  "raw": "1162 passed, 1 warning in 42.36s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_cycle_guard_start_exit.py::test_cmd_start_returns_1_on_a_dirty_worktree",
+    "tests/test_cycle_guard_start_exit.py::test_cmd_start_returns_1_when_the_branch_bootstrap_raises",
+    "tests/test_cycle_guard_start_exit.py::test_the_cli_turns_a_refused_start_into_systemexit_1",
+    "tests/test_cycle_guard_start_exit.py::test_a_start_that_really_runs_still_exits_0"
+  ],
+  "note": "full suite on the patched prerelease tree (8f31fa3): 1162 passed, 0 failed -- the base 1158 plus the four new cases. The four cycle_guard test files together are 7 passed."
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-134723-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T14:01:55+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/134723/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：每组用例都点着检查器里还在的那个臂（115 个 tests/*.py 通过 crs._..._unbound 点着臂，全部点着 scripts/check_release_state.py 仍有定义的臂，0 份反向，不需要在案表；旁边的臂读每个臂都被算到被报出来、读一轮点名的模块还留在切片里，没有一条把模块对读它调用的那个臂）；同轮否掉 published.refs_containing 只落一个引用（786 份里 689 一个、97 多个）、账本 notes 里点着自己的 run id（1972 份里 211 写 1761 没写）、gate_registry 条目数与账本行数相等（1972 对 1972，但条目没有能与账本行逐条对上的键）、驳回理由逐字回显提案理由（446 份里 368 同 78 异）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "134723-p1",
+ "proposals_record": "benchmarks/results/gates/134723/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a test module names an arm the checker defines: 115 modules read, none pointing at a missing arm) plus 18 tests, green at 13:53:52 and committed at 13:48:05, inside the T+6 box from the 13:47:23 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "134723",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:134723-p1",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "min_tokens 只屏蔽检测、不保证输出长度：SamplingParams 只校验 min_tokens<=max_tokens，但有效上限是 min(max_tokens, max_model_len-prompt)。max_model_len=9、5 token prompt、max_tokens=8、stop=[' Paris'] 时有效上限=4；min_tokens=8 窗口永远无法满足，finalize 把地板从 len(text) 降回 0（detokenizer.py:265-274），在位置 0 命中停止串剪成空串、finished_by_stop=True，generate 的 reason 因此从 length 翻成 stop（llm_engine.py:229）→ 返回 0 字符 + stop；同一批 token、同一上限下 min_tokens=4（窗口恰好满足）地板=19、find(s,19) 落空 → 19 字符原样 + length。词表级对照：90 字符文本、' capital' 在 11/41/73，喂 5/6/7 token 时流式 frozen_at 全 None（floor=len(text)），finalize 在 min_tokens=8 下地板 0 → 剪到 11 字符、含停止串为 False、fbs=True；min_tokens=4 下地板 19 → 文本 22/28/31 原样、含停止串 True、fbs=False。min_tokens=9/max_tokens=8 仍被 ValueError 拒绝，说明校验挡不住 min>有效上限",
+    "measured": true,
+    "variable": "min_tokens 窗口被长度上限放弃后的 finalize 行为（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "min-tokens-window-abandoned-by-length"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "改 memcpy 路径可让 prefill 每 token 从 2.3 ms 降到 1.8 ms",
+    "measured": false,
+    "variable": "内存拷贝",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "allocator trim 能把跨引擎 RSS 增量 2383.9 MB 压到 1000 MB 以内",
+    "measured": false,
+    "variable": "内存分配器",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "把 top_k/top_p 合并进同一次 softmax 前筛选，temp=1 核采样吞吐提升 3%",
+    "measured": false,
+    "variable": "采样路径",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "perf_index 三例比值在 1.03 附近会翻转，改 pooling 方式能稳定判据",
+    "measured": false,
+    "variable": "估计器",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "w7",
+    "claim": "k7 _CONTEXT 单例跨引擎泄漏可用析构重置修掉且不改调度行为",
+    "measured": false,
+    "variable": "全局上下文",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "w8",
+    "claim": "发布版本快照可从 v011 升到 v012 而无需新门禁数据",
+    "measured": false,
+    "variable": "发布元数据",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

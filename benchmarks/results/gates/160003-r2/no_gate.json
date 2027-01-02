@@ -1,0 +1,124 @@
+{
+  "cycle": "160003-r2",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-160003-r2-agent1",
+  "base_sha": "64fb441",
+  "approved_proposal": "sched-154122 (carried from the 154122 scheduler lane, where it was measured and deferred; re-verified in-repo this cycle): prompt token ids were never checked for integrality, so a fractional id was silently truncated by ModelRunner._to_device's torch.tensor(dtype=torch.int64) and a NaN id passed the range guard and then raised inside prepare_prefill after the scheduler had already charged its KV blocks, stranding the sequence and wedging every later generate()",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable at the request boundary: whether a prompt token id that is not an integer can be admitted. The only prompt-token check was the min/max range test in LLMEngine.add_request, whose own comment claims it is exact because F.embedding's legal set is the contiguous interval [0, vocab_size) -- a premise that is false for non-integers. A fractional id passes the range test and is truncated by torch.tensor(..., dtype=torch.int64), so generate([[1, 2.7, 3, 4]]) returns exactly the completion for [[1, 2, 3, 4]]: the engine answers a prompt the caller never sent. A NaN id is worse, because nan < 0 and nan >= vocab_size are both False: it is admitted, and torch.tensor raises only inside ModelRunner.prepare_prefill -- after Scheduler.schedule moved the sequence to RUNNING and charged its blocks, i.e. outside generate()'s all-or-nothing rollback. The stranded sequence has no detokenizer, so every later generate() dies on the detokenizer lookup with KeyError while leaking a sequence and its blocks on each retry: one malformed id bricks the engine permanently. The fix is one integrality check where the Sequence is created, so the refusal happens before any block, slot map or scheduler queue can see the id.",
+  "changed_files": [
+    "mini_vllm/engine/sequence.py",
+    "tests/test_sequence_token_ids.py",
+    "benchmarks/results/gates/160003-r2/no_gate.json",
+    "benchmarks/results/gates/160003-r2/pytest.json",
+    "benchmarks/ledger/160003-r2.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 35baa74 (cherry-picked to prerelease as da7c02e) touches two files: mini_vllm/engine/sequence.py and the new tests/test_sequence_token_ids.py.",
+    "the change is an O(len(prompt)) isinstance loop in Sequence.__init__, executed once per admitted request, not per decode step. The decode loop, the scheduler's step accounting, the sampler, the attention path, the KV pool and the measurement harness are untouched.",
+    "`git diff 64fb441 HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "gate prompts are tokenizer output, i.e. Python ints, so the new loop accepts every id on the timed path and the refusal branch is never taken. numpy integer scalars and bools are accepted by numbers.Integral, so the numpy-int prompt path keeps working.",
+    "full suite on the patched prerelease tree: 1112 passed, 1 warning, which is the base commit's 1095 plus 17 new cases (5 in the new file, 12 in the ledger file landed as 155012)."
+  ],
+  "reason": "A correctness landing at the request boundary, so the 1.03 bar is not in play and no gate was burned. The defect, measured end to end: (a) generate([[1, 2.7, 3, 4]]) returns the same token ids as generate([[1, 2, 3, 4]]) -- silent truncation, the caller's prompt is replaced; (b) generate([[1, nan, 3, 4]]) raises RuntimeError('value cannot be converted to type int64 without overflow') from model_runner.py:455, after Scheduler.schedule charged the sequence's blocks, leaving running=2 / free=62 and making two subsequent healthy generate() calls raise KeyError: 2 while leaking two more sequences (running=4 / free=56); (c) the overflow also escapes the ValueError envelope the server maps to a 400, so a malformed body is a 500 with a wedged engine behind it. Fix: `for token in token_ids: if not isinstance(token, numbers.Integral): raise ValueError(...)` in Sequence.__init__, modelled on the existing admission ValueError in llm_engine.py. Proven red first in-repo: tests/test_sequence_token_ids.py on the unpatched tree is 4 failed / 1 passed (the two unit refusals, the engine refusal, and the no-wedge case -- the last failing on the RuntimeError instead of the ValueError); with the patch, 5 passed, and the 14 admission tests beside it stay green (19 passed together). perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "tests/test_sequence_token_ids.py mixes unit-level and engine-level proof. Unit: Sequence([1, 2.7, 3]) and Sequence([1, nan, 3]) must raise ValueError matching 'is not an integer', while Sequence([1, 2, 3]) and a numpy-int64 sequence still build (the guard is 'integers only', not 'refuse everything'). Engine: build the tiny Qwen3 engine, pin that the integer prompt answers [2, 65, 78, 14] before and after a refused fractional prompt (the caller's own prompt is still served), and for the NaN case capture scheduler.stats() on a clean engine, drive a NaN prompt into a ValueError, then require a healthy generate() to succeed and stats to be bit-identical to the clean capture -- i.e. no stranded sequence and no leaked block.",
+    "red_first": "`python3 -m pytest tests/test_sequence_token_ids.py -q` against the unpatched tree: 4 failed, 1 passed in 0.26s. The four: test_sequence_rejects_a_fractional_token_id, test_sequence_rejects_a_nan_token_id, test_the_engine_refuses_a_fractional_prompt, test_one_nan_prompt_does_not_wedge_the_engine (that one failing with the RuntimeError from model_runner.py:455 rather than the expected ValueError). The one that passed is the integral-ids guard. With the patch: 5 passed in 0.31s.",
+    "positive_control": "the integral-ids case passes on the base file too, and tests/test_llm_engine_admission.py (14 tests, the over-long-prompt rollback) stays green on both trees, so a fix that refused every prompt or broke admission rollback would be caught.",
+    "adjacent_regression": "tests/test_sequence_token_ids.py + tests/test_llm_engine_admission.py = 19 passed with the patch. Full suite on the patched prerelease tree: 1112 passed, 1 warning in 41.56s. numpy int64 ids still produce the same completion ([2, 65, 78, 14]), so the accepted prompt path is unchanged."
+  },
+  "rule7_note": "T0 16:00:03, T+6 = 16:06:03. The construction commit 35baa74 was made at 16:03:01 = T+2:58, inside the box, and cherry-picked to prerelease as da7c02e immediately after. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried sched-154122: it was already measured, its patch applied cleanly to 64fb441, and its red/green was re-derived this cycle (4 failed / 1 passed unpatched, 5 passed patched). The eight 160003-r2 lanes were still running when the box closed, so no fresh 160003-r2 proposal competed for the slot.",
+  "proposals": [
+    {
+      "id": "sched-154122",
+      "lane": "scheduler (carried from 154122, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "Prompt token ids were never checked for integrality: a fractional id is silently truncated (the engine answers a prompt the caller never sent), and one NaN id raises inside prepare_prefill after blocks were charged, stranding a sequence and wedging every later generate() with KeyError. Now refused with a named ValueError in Sequence.__init__.",
+      "red_count": 4
+    },
+    {
+      "id": "s155012",
+      "lane": "scheduling / batching",
+      "verdict": "rejected (deferred; arrived after the 155012 box closed)",
+      "gist": "Scheduler.postprocess consumes the sampled token ids with an unguarded positional zip, so a short or overlong list silently drops rows: a dropped decode row leaves the sequence RUNNING with num_scheduled_tokens still charged and no finish reason (generate spins forever), and a dropped prefill row lets the next step decode KV that was never written and publishes a 1/4-written block into hash_to_block_id, poisoning the next request with the same prefix. Proposes an arity ValueError.",
+      "red_count": 2
+    },
+    {
+      "id": "c155012",
+      "lane": "correctness / config",
+      "verdict": "rejected (deferred)",
+      "gist": "Config silently lowers an explicitly requested max_model_len to the checkpoint's max_position_embeddings, then the engine's own rejection message quotes the clamped value back at the caller, sending them after a knob they never set. Proposes a UserWarning naming both numbers (clamp preserved).",
+      "red_count": 2
+    },
+    {
+      "id": "k155012",
+      "lane": "sampling / detokenizer / server",
+      "verdict": "rejected (deferred)",
+      "gist": "The landed cap bounds how many stop sequences a request may carry, not how long one may be, and the detokenizer holdback is max(len(stop))-1: a 4 MB stop string is accepted and starves the entire streaming completion into the terminal frame. Proposes a 128-character bound in SamplingParams.",
+      "red_count": 2
+    },
+    {
+      "id": "t155012",
+      "lane": "methodology / evidence arithmetic",
+      "verdict": "rejected (deferred)",
+      "gist": "check_evidence replays perf_index from the stored sample vectors but never re-derives the medians/CV/sample count those vectors produce, so recorded CVs of 0.0004 beside samples with CV 0.2693, samples: 8 beside 3 stored samples, and a headline median inflated 1.4x all still exit PASS with reproducibility=True. Proposes an A18 aggregate arm (0 findings on the real archive).",
+      "red_count": 3
+    },
+    {
+      "id": "r155012",
+      "lane": "release / evidence binding",
+      "verdict": "rejected (deferred)",
+      "gist": "A16/A17 re-read the accuracy certificate only for internal squareness and never compare it with the comparison.json accuracy block beside it, so copying another cycle's certificates into an accepted row stays green (measured with a 090371 repro: certificate git_commit 710c06d vs comparison 28873c6, new_errors=0 PASS). Proposes an A19 binding arm (0 findings on the archive).",
+      "red_count": 1
+    }
+  ],
+  "deferred_findings": [
+    "s155012 (2 red): Scheduler.postprocess's unguarded positional zip silently drops rows on a short/long token list -- a dropped decode row never finishes, a dropped prefill row decodes unwritten KV and poisons hash_to_block_id for the next request with that prefix. Arity ValueError at the accounting boundary.",
+    "c155012 (2 red): Config silently clamps an explicit max_model_len down to max_position_embeddings and the engine then blames the caller with the clamped number; UserWarning naming requested and limit, clamp preserved.",
+    "k155012 (2 red): no bound on the length of a single stop string, and the detokenizer holdback is max(len(stop))-1, so a long stop starves the whole streaming completion into the terminal frame; 128-character cap in SamplingParams.",
+    "t155012 (3 red): check_evidence never re-derives median/CV/samples from the stored sample vectors, so an incoherent row still passes; A18 aggregate arm, 0 findings on all 253 ledger rows.",
+    "r155012 (1 red): the accuracy certificate is never bound to the comparison it certifies, so another cycle's certificate certifies any row; A19 arm, 0 findings on the 3 real cited rows.",
+    "rope_scaling silence (l155012 + l154122, 5 red): models/qwen3.py:54-55 keeps only rope_theta; a llama3/linear/yarn/dynamic checkpoint is served with an unscaled table while the advertised window is granted. Refuse a declared non-default type at construction; note get_rope's lru_cache key has no slot for a scaling dict.",
+    "mem154122 (1 red): no-arg is_cuda() is str(None).startswith('cuda') -> always False, so available_memory_bytes() can never take its torch.cuda.mem_get_info() branch.",
+    "akv-154122 (evidence): layer-level pin for the chunked-prefill causal mask; the `<=`->`<` mutant survives all 15 fast attention/KV tests.",
+    "a155012 (2 red): Attention.scale honoured on the flash path and dropped on the naive/CPU path; latent because Qwen3's scale equals SDPA's default.",
+    "k153001 (ready, 4 red): /v1/detokenize is the only id-consuming route with no admission check, so -1 and 10**18 answer 500 and an out-of-vocabulary id mid-list answers 200 with a silently shortened string. Bound must be len(tokenizer), not config.vocab_size.",
+    "s153001 (ready, 2 red): BlockManager._allocate_block retracts hash_to_block_id[block.hash] for a recycled block that owns the hash without checking another live block with the same content; can_allocate returns 0 while a valid block sits in the pool. Fix: hash_owners set plus a handoff.",
+    "m153001 (ready, 3 red): allocate_kv_cache never compares the bound per-layer view count with hf_config.num_hidden_layers (model_runner.py:273-283), so fewer attention modules start up, pass warmup and die at the first decode; the dense mirror at :316-330 is bound the same way.",
+    "a153001: _cache_view never checks coverage; the shipped pin tests/test_attention_kv.py:35 is a 4-block table holding 130 tokens.",
+    "meth-153001: make_live_cycles.py finalize() carries a lax accepted predicate into the live board, and the dashboard fallback rows carry no gates/accuracy/cases.",
+    "l153001: loader._admit refusals are not atomic across parameters.",
+    "c153001: tensor_parallel_size is never checked against the loaded head geometry.",
+    "c154122: Config.device is unvalidated and a bad device poisons torch.get_default_dtype() process-wide.",
+    "k154122: an eos-less tokenizer leaves config.eos = None and prepare_bans raises TypeError, stranding a sequence and latching is_fatal().",
+    "akv-152001: the KV pool is torch.empty (model_runner.py:266), so NaN garbage can poison ragged decode.",
+    "sched-152001: the decode pass never charges num_batched_tokens.",
+    "l152001: the float8 branch passes a non-float dtype guard.",
+    "c152001: LLMEngine.__init__ silently drops unknown kwargs.",
+    "mem-152001: an explicit CPU pool budget is not bounded above.",
+    "samp-152001: a chat-template failure is swallowed.",
+    "k151114: chat `tools` are dropped from the templated prompt.",
+    "t151114: accepted_cycle never compares perf_index against the bar.",
+    "r151114: the publish path writes the version freeze before the G4 invariant refusal.",
+    "s151114: silent prefill clamp in config.py:64-66.",
+    "c151114: Sequence pickle round-trip drops fields.",
+    "a151114: empty block_table mirror row.",
+    "l151114: dotless owner lookup.",
+    "corr/meth minors: script shebangs, ChatMessage.text(); --sentinel-cases ordering, RELEASE_STANDARD.md:175 median wording."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1112,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/160003-r2/pytest.json",
+    "result": "1112 passed, 1 warning in 41.56s",
+    "note": "full suite on the patched prerelease tree: `python3 -m pytest -x -q` -> 1112 passed, 0 failed. That is the base commit's 1107 plus the five new cases in tests/test_sequence_token_ids.py; no existing test needed a fixture change."
+  }
+}

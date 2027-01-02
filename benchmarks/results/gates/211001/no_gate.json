@@ -1,0 +1,99 @@
+{
+  "cycle": "211001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-211001-agent1",
+  "base_sha": "0ddd26671664c4e830edca4dcc3ca7261f371a98",
+  "approved_proposal": "corr-211001",
+  "supplement_proposal": null,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7567,
+  "b8_basis": "corrected this cycle: gates/204001/endpoint_ab.comparison.json candidate arm (prerelease tip, 8 samples, CV 1.84%) = 78.7567 tok/s; ledger/172002.json candidate = 79.2357 tok/s for the accepted v008. The 71.2455 that 200001-210002 copied is 172002's BASELINE (low by 11.2%); see follow_up gov-211001.",
+  "one_variable": "LLMEngine.generate() must reject a per-prompt SamplingParams list whose length differs from len(prompts) instead of silently dropping prompts via zip truncation",
+  "changed_files": [
+    "mini_vllm/engine/llm_engine.py",
+    "tests/test_generate_sampling_params_length.py",
+    "benchmarks/results/gates/211001/no_gate.json",
+    "benchmarks/results/gates/211001/pytest.json",
+    "benchmarks/ledger/211001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat 0ddd266 -- mini_vllm/ benchmarks/bench_gate.py shows only mini_vllm/engine/llm_engine.py (+5 lines, the argument check); no layer, model_runner, attention, scheduler or bench path is touched"
+  ],
+  "reason": "generate() zipped prompts against sampling_params, so a short list silently truncated the batch: two prompts with one SamplingParams returned one result and reported success. Rejecting the length mismatch at the API boundary turns a silent wrong answer into a ValueError; the broadcast path (a single SamplingParams) is unchanged.",
+  "defect_provenance": [
+    "mini_vllm/engine/llm_engine.py:133-146 (broadcast branch then `zip(prompts, sampling_params)` with no length check)",
+    "tests/test_engine_e2e.py only ever passes one SamplingParams, so the truncating path had no coverage"
+  ],
+  "correctness_evidence": {
+    "bite": "detached worktree at 0ddd266 + the new test = 1 failed, 1 passed; the failure is 'DID NOT RAISE ValueError' at tests/test_generate_sampling_params_length.py:32",
+    "silent_drop_count": "same worktree, 2 prompts with 1 SamplingParams returned 1 result and exited 0",
+    "after": "with the fix the new file is 2 passed (the negative case and the broadcast case), full suite 557 passed"
+  },
+  "test_suite": {
+    "result": "557 passed, 1 warning in 17.77s",
+    "baseline": 555,
+    "new_tests": 2
+  },
+  "proposals": {
+    "ran": 8,
+    "fresh": 7,
+    "lanes": [
+      {
+        "id": "kernel-211001",
+        "verdict": "empty",
+        "gist": "b1's 45.45 ms bmm streams 2.386 GB at 52.5 GB/s = 97.9% of the 53.6 GB/s wall, so r_b1 <= 1.0152; needing r_b8 >= 1.0762 then is beyond even the repo's strongest attention lever (1.0901, which returns 0.0 ms at b1), so no single variable clears 1.0926"
+      },
+      {
+        "id": "sched-211001",
+        "verdict": "no_result",
+        "gist": "the dispatch lane did not return inside the cycle budget; recorded as no proposal rather than backfilled"
+      },
+      {
+        "id": "kv-211001",
+        "verdict": "empty",
+        "gist": "fresh per-op timing puts the whole KV store+view hop at 1.30 ms/step at b8 (0.32 ms at b1), not the 6.85 ms the previous cycles assumed; zeroing it entirely is product 1.0154, and SDPA already runs at 109% of its KV streaming floor"
+      },
+      {
+        "id": "torchrt-211001",
+        "verdict": "empty",
+        "gist": "torch.profiler on the real gate engine: decode is 66-71% inside the already-panel-tuned bmm; all non-GEMM ATen work is ~19.4 ms/step and ~4300 dispatches, so even 1 us/dispatch is 4.3 ms < the 5.26 ms b1 bar"
+      },
+      {
+        "id": "corr-211001",
+        "verdict": "propose",
+        "gist": "generate() silently truncates a short per-prompt SamplingParams list",
+        "outcome": "APPROVED and landed"
+      },
+      {
+        "id": "gov-211001",
+        "verdict": "erratum",
+        "gist": "b8_tok_s 71.2455 in six no_gate files is 172002's BASELINE, not the accepted level 79.2357 (understated 11.2%)",
+        "outcome": "deferred to next cycle, one variable per round; the number is corrected in this cycle's own evidence"
+      },
+      {
+        "id": "doc-211001",
+        "verdict": "fix",
+        "gist": "README.md:6 claims 5.2k lines including tests; the tree is 4.7k source + 10.2k tests",
+        "outcome": "deferred, housekeeping"
+      },
+      {
+        "id": "test-211001",
+        "verdict": "propose",
+        "gist": "re-verified the carried block_manager stale-owner proposal: mutant survives all 16 existing tests, new test fails 'assert [None, None] == [2, 3]', stale-owner counter 0 hits in the stock suite",
+        "outcome": "deferred, adopt next cycle"
+      }
+    ],
+    "tl_approval": "APPROVED:corr-211001",
+    "tl_signoff": "REJECTED: no performance variable changed; the bar needs b1*b8 >= 1.0926 and all four perf lanes returned empty with fresh arithmetic (this cycle's kv lane also revised the addressable KV budget down from 6.85 ms to 1.30 ms)"
+  },
+  "follow_ups": [
+    "gov-211001: insert the GOV-E1 erratum in docs/CLOSED_DOORS.md after the line 'ceiling **1.0085-1.0147 不变**。' - b8_tok_s 71.2455 is ledger/172002 baseline, not candidate 79.2357",
+    "this cycle's one-line summary uses the corrected level B8 78.7567 tok/s; earlier cycles' 71.2455 summaries inherited the same error",
+    "doc-211001: README.md:6 line-count claim; doc-210002: README.md:252/284 and docs/TEAM_PROTOCOL.md:220 test counts (now 557)",
+    "test-211001: tests/test_prefix_index_ownership.py::test_recycled_stale_block_keeps_live_entry_for_reassigned_hash, bite proof done, ready to approve",
+    "the sched lane timed out again; re-run it as sched-212001 rather than pretending it reported"
+  ]
+}

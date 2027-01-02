@@ -1,0 +1,28 @@
+{
+ "run_id": "141346",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-verdict-reason-141346",
+  "landed": {
+   "commit": "d22194d5",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_verdict_reason.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "gate-index-is-round-median-141346",
+   "why": "all 74 pairs differ: the published index is pooled, not the median of the stored rounds"
+  },
+  {
+   "id": "passing-gate-clears-the-bar-141346",
+   "why": "clean on four files, and the bar is already config.min_perf_index"
+  },
+  {
+   "id": "round-record-key-set-141346",
+   "why": "clean on 296 records, but it pins a closed schema no engine change may extend"
+  }
+ ]
+}

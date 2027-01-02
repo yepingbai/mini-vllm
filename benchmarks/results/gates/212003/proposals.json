@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "KV 写入的 fast path 与 masked path 逐位相同；slots_nonneg 判断错了会抛 IndexError 而不是写脏数据",
+  "id": "kv-write-paths-and-slots-nonneg",
+  "measured": "同一组槽位 [5,6,7] 两条路径 torch.equal 全真；强行 slots_nonneg=True 遇 -1 抛 index_copy_ index -1 out of bounds；全 -1 时缓存不动；镜像 numel 不匹配时静默跳过而分页照写",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.157",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "fast path 与 masked path 的值会有差异，所以才有两条",
+  "id": "kv-write-paths-and-slots-nonneg-w2",
+  "measured": "同一组非负槽位下两次写入的缓存 torch.equal 全为真；差异只是省掉掩码与 any() 归约",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "负槽位会被当成最后一个槽位写入",
+  "id": "kv-write-paths-and-slots-nonneg-w3",
+  "measured": "index_copy_ 对 -1 直接抛 IndexError，不会静默回绕；masked path 下 -1 被过滤，那个位置保持零",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "空槽位表会让写入抛异常",
+  "id": "kv-write-paths-and-slots-nonneg-w4",
+  "measured": "numel()==0 在 store_kvcache 开头直接返回，全零缓存的绝对值之和仍是 0.0",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "fp16 缓存与 fp32 key 混用会报错",
+  "id": "kv-write-paths-and-slots-nonneg-w5",
+  "measured": "走 .to(dtype) 转换后正常写入，与 fp32 原值最大差 0.00041（fp16 舍入）",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "镜像写入替代分页写入",
+  "id": "kv-write-paths-and-slots-nonneg-w6",
+  "measured": "两者都发生：分页槽位 5/6/7 被写，镜像的 [0,3]、[0,4]、[1,5] 同时被写，内容都是同一批 key/value 行",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "镜像下标数量不匹配会报错或回滚",
+  "id": "kv-write-paths-and-slots-nonneg-w7",
+  "measured": "mirror_index 只有 1 个元素时三条守卫的 numel 判等不成立，镜像静默不动（绝对值之和 0.0），分页写入照常完成",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "槽位越界会被 clamp 到缓存末尾",
+  "id": "kv-write-paths-and-slots-nonneg-w8",
+  "measured": "槽位 999 超出 32 个物理槽位时抛 IndexError: index 999 is out of bounds for dimension 0 with size 32",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

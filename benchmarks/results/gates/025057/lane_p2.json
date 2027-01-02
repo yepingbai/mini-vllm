@@ -1,0 +1,23 @@
+{
+ "id": "025057-p2",
+ "lane": "attention/kv-cache",
+ "agent": "q2-kva",
+ "hypothesis": "No candidate in the lane reaches the single-case bar. The only large win (dense mirror zero-copy read, 10.10 ms/step) already shipped; the residual is 7.98 ms/step (SDPA 5.11 + <=1.32 view/glue). The strongest remaining idea -- head-major mirror layout so SDPA stops receiving a strided [B,H,L,D] -- recovers at most the measured 16.1 us/layer view cost = 0.451 ms/step.",
+ "single_variable": "KV mirror layout passed to SDPA: token-major (current, model_runner.py:340-348) vs head-major [2,layers,rows,kv_heads,stride,head_dim], everything else unchanged",
+ "files": [
+  "mini_vllm/layers/attention.py:87-105,:151-190,:277-363",
+  "mini_vllm/engine/model_runner.py:278-292,:329-354,:484-540"
+ ],
+ "expected_effect": "16.1 us/layer x 28 = 0.451 ms at b8 -> r_b8 1.004472 -> index 1.001489; lane delete-everything bound (all attention, 3 cases) 1.04507",
+ "perf_index_max": 1.04507,
+ "below_bar": true,
+ "ceiling_basis": "delete-everything bound 1.04507 < 1.092727; real best candidate 1.001489. The write side is closed (write-once KV 1.003353/1.006032) and paged gather executes 0 times at the gate",
+ "measurements": [
+  "per-layer attention 200.7 us = view 16.1 + SDPA 184.6 (CLOSED_DOORS.md:10)",
+  "b8 attention residual 7.98 ms (gates/025020/no_gate.json)",
+  "gate golden has 8 x 128 equal prompts so the per-layer key_mask is 0 executions/step (benchmarks/golden/golden.json)"
+ ],
+ "risk": "head-major breaks the flat mirror_index scatter (:96, model_runner.py:530) and needs >=7 extra dispatches/layer (0.2-0.3 ms), likely erasing the 0.451 ms",
+ "test_plan": "interleaved same-process A/B with bit-exact compare and paged-gather count 0; kill if the step ratio is <1.005",
+ "transcribed": false
+}

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-192322-agent1",
+ "cycle": "192322",
+ "filed_at": "2027-01-01T19:23:54+08:00",
+ "proposals": [
+  {
+   "binds": 2140,
+   "breaks": 0,
+   "detail": "\u672c\u8f6e\u5019\u9009\uff1a`dashboard.json` \u7684 `cycles[i].run_id` \u4e0e `ledger-index.json` \u7684 `runs[i]` \u9010\u4f4d\u7f6e\u76f8\u540c\uff0c\u4e14 `cycles[i].n` \u662f `i+1`\u3002\u5f52\u6863\u91cc\u4e24\u8fb9\u5404 2140 \u8f6e\u5168\u90e8\u5bf9\u9f50\uff0c0 \u7834\uff1b\u8bfb\u8fd9\u4e24\u4e2a\u6587\u4ef6\u7684\u81c2\u8bfb\u6458\u8981\u3001\u540d\u5b57\u96c6\u5408\u4e0e\u7d22\u5f15\u65f6\u523b\u5148\u540e\uff0c\u4e0d\u628a\u4e24\u4e32\u4e92\u8bfb\u3002",
+   "filed_at": "2027-01-01T19:23:54+08:00",
+   "filed_clock": "19:23:54",
+   "id": "192322-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "\u53ea\u8bfb\u91cf\u6cd5\u5019\u9009",
+   "rel": "`cycles[i].run_id` == `runs[i]`\uff0c`cycles[i].n` == `i+1`",
+   "title": "\u770b\u677f\u8f6e\u6b21\u8868\u9010\u4f4d\u7f6e\u5bf9\u7740\u5b83\u81ea\u5df1\u7684\u7d22\u5f15\u8d70",
+   "why": "\u4ece\u53e6\u4e00\u4efd\u5feb\u7167\u91cd\u5efa\u7684\u8868\u4e24\u8fb9\u6570\u51fa\u540c\u6837\u8f6e\u6570\uff0c\u800c\u4e00\u9875\u7684\u4e24\u534a\u5728\u8bf4\u4e0d\u540c\u7684\u8d70\u5411\u3002"
+  }
+ ],
+ "run_id": "192322"
+}

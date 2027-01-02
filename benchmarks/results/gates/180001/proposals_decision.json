@@ -1,0 +1,37 @@
+{
+  "approved": {
+    "id": "180001-fullsha",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "11 legacy bundles skipped (no key), 11 accepted rows carry full shas; check_evidence RESULT: PASS",
+      "commit": "PENDING",
+      "files": [
+        "benchmarks/make_dashboard.py",
+        "scripts/version_snapshot.py",
+        "scripts/check_evidence.py",
+        "tests/test_version_snapshot_full_sha.py"
+      ],
+      "predicate": "a bundle that records a full sha must match the row's sha and start with its own truncated prefix; absent keys are skipped",
+      "tests_added": 6
+    },
+    "single_variable": "whether the frozen bundle records the commit it measured in full (and A13 checks it beyond the 8-char prefix), or only the display prefix whose tail is unverifiable",
+    "tl_approval": "approved as the cycle's single construction; the lane showed the bundle's code identity was the 8-char prefix on both sides of the comparison, that the carried 'schema era' objection dissolves when the full value is added beside the prefix, and that 223 affected tests stay green.",
+    "why": "The previous four cycles made each copied fact come from the row and be re-read by a checker; this one fixes the fact the others all point at -- which commit. A release that names its code by four bytes of hex cannot be distinguished from one that measured a different commit sharing them, and the bundle is immutable."
+  },
+  "base_sha": "c127e94",
+  "branch": "bench-dev-improved-180001-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the approval sweep still reports through publish; its durable home is a check_evidence id with a legacy/modern split and a count contract over 401 rows.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "record-ledger-blank-proposal": "the writer still defaults --proposal-id to \"\"; the freeze refuses an accepted row with one.",
+    "unchecked-manifest-fields": "reason, contract and files are still copied with no reader; contract.model/threads are the next re-derivable pair, but they are constants today and the row records model path plus config.threads only for four rows."
+  },
+  "cycle": "180001",
+  "filed": ["180001-fullsha"],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "180001",
+  "tl_signoff": "agent1 (TL)"
+}

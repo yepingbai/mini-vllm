@@ -1,0 +1,37 @@
+{
+ "run_id": "032221",
+ "branch": "bench-dev-improved-032221-agent1",
+ "proposals": [
+  {
+   "id": "032221-reader-round-position-balance",
+   "lane": "lane1-readonly-reader",
+   "title": "a gate's rounds must balance the position they run in",
+   "why": "Each round records the order it interleaved the two sides in and the side it started with; the design balances the two so neither the alternating pattern nor the first slot can favour a side. The arms that read rounds check the count, the per-round ratio and the per-round index, but none reads the position fields against each other: a gate can run every round baseline-first, or repeat one (order, start) pair four times, and the series it publishes then reads the machine's warm-up rather than the candidate. 74 gates archive four rounds each and every one uses exactly the four pairs once -- ABBA and BAAB, each started baseline-first once and candidate-first once.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_rounds_balance_the_position.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "032221-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "032221-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

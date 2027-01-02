@@ -1,0 +1,113 @@
+{
+ "cycle": "060611",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-060611-agent1",
+ "base_sha": "7215b47",
+ "approved_proposal": "verification-060611",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether benchmarks/make_report.py agrees to publish RESULTS.md at all when benchmarks/results/hw.json or env.json is absent. A presence check (REQUIRED_PROVENANCE = ('hw.json','env.json'), missing_provenance()) sits in main() after the existing missing-summary.csv test and before build_figures(), so a run without either file exits 1 naming it and leaves the previous RESULTS.md and figs byte-identical. load_hw/load_env keep their tolerant signatures and no numeric path, default, rounding, table column, chart call or renderer branch is modified: with both files present the code walks exactly the same statements as before. No threshold, no gate semantics, no timed path, no mini_vllm/ edit.",
+ "changed_files": [
+  "benchmarks/make_report.py",
+  "tests/test_make_report.py",
+  "benchmarks/results/gates/060611/no_gate.json",
+  "benchmarks/results/gates/060611/pytest.json",
+  "benchmarks/ledger/060611.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 7215b47 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the two touched files are the report renderer and its test module",
+  "make_report.py imports no timing path and nothing under the gate imports it; it is run by hand after timing, on a summary.csv that this cycle never regenerated",
+  "the intact data path is byte-identical: `python benchmarks/make_report.py` exits 0 and sha256sum -c passes on RESULTS.md and figs/s1_threads.svg, s2_batch.svg, s3_prompt.svg (f4127bed..., 5d18b52f..., 8c394fbe..., 96af9c42...), the same four blobs committed at 7215b47",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+ ],
+ "reason": "benchmarks/results/RESULTS.md is a committed, cited artifact, and every derived artifact in the repo is rebuilt from the ledger and the raw runs -- but the renderer would happily invent the provenance half of it. load_hw/load_env (65-70) return {} for a missing file and main() refused only on a malformed summary.csv or zero rows, so a truncated or S0-less run exited 0 and published a report whose quantitative claims came from the zero-defaults instead of measurement. Reproduced on a pristine 7215b47 extract with the real CLI, no monkeypatching: with hw.json removed the run exits 0 and RESULTS.md states '_The hardware probe was not collected (S0 did not run)._' -- a claim about a run the renderer cannot observe -- while the 4-row hardware table, both sampling-noise notes, the weight/bandwidth paragraph, both section-1 roofline bullets and the entire '### 12.1 MFU' subsection vanish (30 lines) and the survivors renumber; with env.json removed it exits 0 and prints '0.00 GB' weights, 'about 0 KB' KV read per token, 7 rows of 0.0% MFU and the verdict 'the busiest configuration uses only 0.0% of peak compute'. Both shapes are reachable: bench_cpu.py writes hw.json only as S0's last statement, --fresh unlinks it, and the scenario loop swallows every exception and still returns 0. Patched, both shapes exit 1 naming the missing file and the committed RESULTS.md is untouched (still f4127bed...), so a degraded run can no longer overwrite the published numbers.",
+ "defect_provenance": [
+  "benchmarks/make_report.py:65-70 load_hw/load_env return {} for a missing file, and main() only raised on ValueError (malformed summary.csv) or an empty rows list",
+  "benchmarks/bench_cpu.py:800 writes hw.json as S0's final statement; reset_outputs (:1174) unlinks it under --fresh; the scenario loop (:1288-1295) swallows 'except Exception  # keep going' and main returns 0 at :1301, so a failed S0 is indistinguishable from a successful run except by the missing file",
+  "every documented tier (smoke/core/full) starts with S0, so a missing hw.json always means a truncated or failed run -- the file is a run descriptor, not optional decoration",
+  "055436 carried this as the next-cycle default after the verification lane proved it (738 -> 744, negative control 5 failed / 1 passed)"
+ ],
+ "correctness_evidence": {
+  "bite": "Real CLI, pristine 7215b47 extract, no monkeypatching. Unpatched: `rm benchmarks/results/hw.json; python benchmarks/make_report.py` exits 0 and rewrites RESULTS.md (cmp against the committed blob differs at byte 348; the false marker is line 28 of 141). `rm benchmarks/results/env.json` exits 0 and prints 0.00 GB / about 0 KB / 0.0%. Patched: both exit 1 with 'refusing to build ... missing hw.json|env.json' and RESULTS.md still hashes to the committed f4127bed...",
+  "before_after": "before: a degraded run silently replaces the published report with one that asserts the probe never ran or that the model weighs nothing. after: exit 1, the message names the absent file and tells the operator to re-run bench_cpu.py, and the previous report and all three figures are byte-identical (the guard runs before build_figures() and before RESULTS.md is opened).",
+  "no_false_refusal": "With both provenance files present the run exits 0 and RESULTS.md + figs/s1:s2:s3 hash to exactly the committed blobs, so the shipped data still renders byte-for-byte; the existing empty-dict render tests (test_render_report_with_no_rows_does_not_crash, test_render_report_recommendations_survive_empty_hw, test_roofline_without_hw_returns_none_ceilings) keep passing because load_hw/load_env were deliberately left tolerant.",
+  "negative_control": "tests/test_make_report.py against the base renderer at 7215b47 (script reverted with `git show 7215b47:benchmarks/make_report.py`, new tests kept): 4 failed, 74 passed -- the 3 refusal tests plus the helper test. Patched: 78 passed.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 752 passed, 1 warning in 20.29s (baseline 746 at 7215b47, delta +6)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "752 passed, 1 warning in 20.29s",
+  "passed": 752,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 746,
+  "delta": 6
+ },
+ "proposals": [
+  {
+   "id": "verification-060611",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "make_report published without provenance: no hw.json -> exit 0, a false 'S0 did not run' line and 30 silently dropped lines including the whole MFU subsection; no env.json -> '0.00 GB' weights, '~0 KB' per-token KV, '0.0% of peak'. Fail-closed presence check before build_figures(), 746 -> 752, negative control 4 failed / 74 passed, intact RESULTS.md + 3 figs byte-identical."
+  },
+  {
+   "id": "release-engineering-060611",
+   "lane": "release-engineering",
+   "verdict": "deferred",
+   "gist": "cycle_guard release is still read-then-rmtree: a 50 ms widened window double-owns 20/20 before the patch and 0/20 after (release by LOCK.rename(aside), re-verify the owner, delete only on match, restore otherwise), and the three unguarded cmd_start failure paths are fixed. 8 tests, +73 us median release latency. Next cycle's default."
+  },
+  {
+   "id": "runtime-threads-060611",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "prelease_publish --check polices 8 committed derived paths and cannot see PERF_TREND.md or figs/perf_trend.svg + figs/perf_abs.svg: a 7-byte garbage figure and a garbage PERF_TREND.md both exited 0 'up to date'. Patch replays trend then dashboard in publish order in a TemporaryDirectory and compares 11 paths, exit 1 naming the stale file. 746 -> 757, negative control 11/11."
+  },
+  {
+   "id": "gemm-linear-060611",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "Tests-only loader-atomicity module, 5 pins, green 3/3 on 7215b47 and 5/5 on the frozen patch tree (746 -> 751), plus a decision-ready G0 paragraph for the byte-validation package."
+  },
+  {
+   "id": "decode-sampling-060611",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "Streaming error contract pinned tests-only (typed engine_error, mid-stream position, terminating [DONE], no fabricated finish_reason), 5 individually load-bearing mutants, 746 -> 748; the chat-template fail-fast fix stays a G0 package (200 -> 400 with the template's message, enable_thinking no longer dropped: 9 vs 13 prompt ids)."
+  },
+  {
+   "id": "memory-capacity-060611",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "13 tests-only pins over 5 defect families: usage denominator is the pool not the quota (7.8125x), the RAM clamp binds before the sequence floor (32 vs 128 blocks) and refuses below one sequence, the mirror budget is a row cap (300 MiB -> 8 rows, exact slack 20 MiB), atexit retains 5 engines vs 0, negative tokens_capacity -32. 746 -> 759, 7 mutants each killed, 1 declared survivor explained."
+  },
+  {
+   "id": "attn-kv-060611",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "tests/test_prefix_eviction.py: real BlockManager + Scheduler, 11 invariant checkpoints, exact 22-step / 12-hit / 24-share / 4-preemption trace pins against a caching-off oracle; the ref_count += 1 -> = 1 mutant reds all 3 tests while the final token ids stay identical, i.e. an output-equality test would have passed. 746 -> 749."
+  },
+  {
+   "id": "prefill-sched-060611",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "18 invariant families auditing Scheduler._schedule and postprocess, exact path counters (1120 and 1247 assertions per scenario, 2 preemptions, a fully exhausted 12-block pool) and ref_count == the number of live block_table entries; 5 of 6 mutants killed, one honest blind spot (token-budget cap not stressed). 746 -> 748."
+  }
+ ],
+ "deferred_findings": [
+  "release-engineering-060611 (NEXT CYCLE DEFAULT): cycle_guard.release is check-then-delete; a widened 50 ms window double-owns 20/20 and 0/20 after the patch. Also still open: heartbeat without --run-id skips the owner check, a stale read makes LOCK.touch() create a regular file and blocks the next acquire for the full TTL, pid recovery is unsafe (the live lock's owner pid was dead 103 s later, host is only a nodename), and no documented step calls heartbeat so the TTL is start+30 min. Patch /tmp/pr-060611/release-engineering-060611.patch.",
+  "runtime-threads-060611: --check must police PERF_TREND.md + figs/perf_trend.svg + figs/perf_abs.svg in publish order (8 -> 11 paths). Still unpoliced after that: RESULTS.md + figs/s1-s3 (make_report is not in the publish chain, so republish cannot repair them) and versions/vNNN/* (immutable evidence, different invariant). Patch /tmp/pb-060611/out/060611-runtime-threads-trend-check.patch.",
+  "make_report fabrication sites that remain (same file, different variable, deliberately untouched this round): hardcoded measured literals at :822-857 ('MFU is only a single-digit percentage, single-stream ITL nearly 200 ms', '32 threads are 20-40% slower than 8/16', 'TTFT rises to 37 s at concurrency 32', 'L_in=2048 takes 4 s'), a partial hw.json without matmul_gflops_fp32 silently skips MFU, a partial env.json without head_dim/num_key_value_heads prints 0.00 GB / 0 KB, render_report:511 'if env:' silently switches sections, and line_chart/bar_chart (:158, :251) emit a blank but valid <svg>.",
+  "G0/G5 batch (highest severity in the queue, unchanged): non-finite SamplingParams make the engine permanently fatal and leak a KV block per retry, and an all-NaN sampler row kills co-batched greedy requests (/tmp/ys-053951/staged/prefill-sched.patch, 770 tests).",
+  "G0/G5: loader byte validation, contract REFUSE with check_finite=True at +0.176 s (/tmp/wg-055436/final/loader.patch, 779 passed, 227/227 preserved).",
+  "G0/G5: api_server._apply_chat_template fails by exception type, silently dropping enable_thinking (9 vs 13 prompt ids) or building a fake transcript; v2 returns 400 with the template's message (/tmp/wq-055436/staged/api_server_chat_template_failfast_v2.patch).",
+  "G0/G5: detokenizer stop-freeze leak (detokenizer.py:184-189); _cache_view short-table non-refusal; api-server zero-token prompt -> 200 + engine_error.",
+  "residual: derived artifacts (gate_registry.write_registry, make_trend, make_dashboard) still write non-atomically -- regenerable and caught by --check, so out of this variable's scope.",
+  "residual: a SIGKILL can still leave an untracked .<run_id>.json.<pid>.<hex>.tmp invisible to *.json readers; nothing verifies append-only history on a shallow clone; version_snapshot refusal does not repair a damaged bundle."
+ ],
+ "main_touched": false
+}

@@ -1,0 +1,38 @@
+{
+  "run_id": "183229",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:decision-membership",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_membership.py"
+  ],
+  "approved": {
+    "id": "decision-membership",
+    "landed": {
+      "commit": "ad7099e5"
+    }
+  },
+  "rejected": [
+    {
+      "id": "prose-membership",
+      "reason": "144 prose-schema proposal files; matching ids against prose is a wording rule"
+    },
+    {
+      "id": "require-ids",
+      "reason": "those 144 are published closed rounds; demanding ids edits evidence to fit a parser"
+    },
+    {
+      "id": "approved-proposal-equals-id",
+      "reason": "158 artifacts write the title or the whole object into approved_proposal; the field changed meaning, not the truth"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "a decision's named proposals are held to the ids its own proposals file lists: 65 run directories give their proposals ids and every approved/rejected id is a member, zero exceptions; 144 prose-schema proposal files stay unjudged",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (12 cases); no engine file, no gate file, no golden case. Construction ad7099e5 at 18:33:06 inside the box (start 18:32:28, T+6 18:38:28). No perf claim, so no gate run."
+}

@@ -1,0 +1,45 @@
+{
+  "run_id": "081305",
+  "cycle": "081305",
+  "branch": "bench-dev-improved-081305-agent1",
+  "filed_at": "2026-12-23T08:17:21+08:00",
+  "proposals": [
+    {
+      "id": "081305-p1",
+      "lane": "correctness",
+      "title": "行的 G2_accuracy 方格必须是它精度记录的判词",
+      "relation": "row.gates.G2_accuracy == row.accuracy.passed",
+      "measured": {
+        "binds": 130,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T08:17:21+08:00"
+    },
+    {
+      "id": "081305-p2",
+      "lane": "correctness",
+      "title": "一轮的 baseline.passed 必须等于上一轮的 passed",
+      "relation": "pytest.json.baseline.passed == 上一轮 clock 的 pytest.json.passed",
+      "measured": {
+        "binds": 224,
+        "breaks": 7
+      },
+      "read_only": true,
+      "filed_at": "2026-12-23T08:17:21+08:00"
+    },
+    {
+      "id": "081305-p3",
+      "lane": "tooling",
+      "title": "回执必须列在自己的 changed_files 里",
+      "relation": "row.gate_artifact in row.changed_files",
+      "measured": {
+        "binds": 321,
+        "breaks": 48
+      },
+      "read_only": true,
+      "filed_at": "2026-12-23T08:17:21+08:00"
+    }
+  ]
+}

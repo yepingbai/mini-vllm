@@ -1,0 +1,61 @@
+{
+ "id": "065430-y2",
+ "lane": "y2-attention",
+ "verdict": "closed",
+ "hypothesis": "The prefill attention branch might still build a 512x512 causal mask in Python (triu / .bool() / .float() / repeat_interleave GQA broadcast) once per layer, which a bit-exact is_causal=True fast path could delete, buying part of the 74.4 ms prefill_512 needs.",
+ "single_variable": "Prefill causal masking strategy only: materialized mask tensor vs is_causal=True. Everything else (q/k/v layout, transposes, scale, GQA handling, gather) held fixed.",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "benchmarks/bench_gate.py"
+ ],
+ "expected_effect": "Zero. The plain-causal prefill path already passes mask=None, is_causal=True (attention.py:241-242), so nothing is allocated and nothing can be deleted. The only mask in the file is the chunked-prefix branch (attention.py:243-246), a 32x512 bool = 16 KiB = 0.003 ms/layer (~0.09 ms/step, 0.01%) when a 480-token prefix is cached. Applying is_causal=True there is illegal (queries start mid-sequence).",
+ "risk": "None to numerics: no change is proposed. The residual risk is only to the record - the branch that DOES allocate a mask (chunked prefill / prefix cache, attention.py:243-246) is not the one the gate measures, so a future prefill case with a warm prefix cache would see a 16 KiB/layer allocation that is still 0.01% and cannot be removed by is_causal without changing semantics.",
+ "test_plan": "No gate is proposed. If anyone later doubts the is_causal claim: run prefill_512 with --no-prefix-cache and assert via torch profiler that no aten::triu / aten::le / aten::repeat_interleave appears in the prefill step; then bit-compare 16/16/1 golden tokens, which must be identical because the code path is unchanged. Must not re-run SDPA micro-benchmarks (closed by CLOSED_DOORS).",
+ "ceiling_estimate": "1.0000 as written (mask bytes 0). Counterfactual ceilings, if the mask were built at full n^2 every layer: bool 0.050 ms/layer x28 = 1.40 ms -> 1.0016; float additive 0.131 ms/layer x28 = 3.67 ms -> 1.0042; triu(ones)+bool 0.673 ms/layer x28 = 18.85 ms -> 1.0215. Even the pathological triu arm is 3.9x short of the 1.0927 single-case bar (876.6 -> 802.2 ms).",
+ "measurements": [
+  {
+   "what": "bytes a 512x512 causal mask would allocate",
+   "value": "262144 B (0.25 MiB) bool; 1048576 B (1.0 MiB) float32",
+   "how": "512*512 and 512*512*4; actual allocation on the gate path is 0 because mask=None"
+  },
+  {
+   "what": "cost of building that bool mask (512x512, arange <= arange)",
+   "value": "0.0500 ms  ->  1.40 ms/step at 28 layers = 0.16% of 876.6 ms",
+   "how": "torch CPU, 8 threads, 200 reps after 20 warmup, single process"
+  },
+  {
+   "what": "cost of a float additive mask (zeros.masked_fill_(triu, -inf))",
+   "value": "0.1313 ms  ->  3.67 ms/step = 0.42%",
+   "how": "same harness, 200 reps"
+  },
+  {
+   "what": "cost of torch.triu(ones(512,512)).bool()",
+   "value": "0.6732 ms  ->  18.85 ms/step = 2.15% (the worst hypothetical arm, still 3.9x short of the bar)",
+   "how": "same harness, 200 reps"
+  },
+  {
+   "what": "cost of the GQA repeat_interleave(2) broadcast (512x8x128 -> 512x16x128)",
+   "value": "0.0461 ms and 4 MiB per layer - but it is unreachable",
+   "how": "measured; attention.py:169 uses enable_gqa=True on torch 2.15.0+cpu, repeat_interleave only exists in the TypeError fallback at :177-178"
+  },
+  {
+   "what": "mask bytes actually allocated by prefill_512 in the gate",
+   "value": "0 B on the fresh path; 16384 B (32x512 bool, 0.003 ms/layer) if the 480-token prefix is cached",
+   "how": "code trace: model_runner.py:605-607 leaves block_tables=None unless cu_k>cu_q, so first_pos=0 and seqlen_q==seqlen_k=512 hits :241-242; block_manager.py:149-156 never shares the last block, so a warm hit would leave a 32-token chunk"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/attention.py:241-242",
+  "mini_vllm/layers/attention.py:243-246",
+  "mini_vllm/layers/attention.py:238-240",
+  "mini_vllm/layers/attention.py:151-181",
+  "mini_vllm/layers/attention.py:177-178",
+  "mini_vllm/engine/model_runner.py:605-607",
+  "mini_vllm/engine/block_manager.py:149-156",
+  "benchmarks/bench_gate.py:243-246",
+  "docs/CYCLE_RUNBOOK.md:44396",
+  "docs/CYCLE_RUNBOOK.md:44426"
+ ],
+ "transcribed": false
+}

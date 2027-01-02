@@ -1,0 +1,40 @@
+{
+ "id": "112847-c5",
+ "lane": 5,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Candidate (lane-5 last unrefuted corner): with the 110549 idle-scheduler guard in place, generate()'s per-call detokenizers table could still bind a foreign or stale seq_id and silently emit the wrong token text (damage, not an exception) -- e.g. a row surviving a mid-loop abort, or an id reused after exit(). Refuted: the guard empties the scheduler before admission (llm_engine.py:187-192), so table keys == the call's own admissions, and the key space is a process-global monotonic counter that is never reset, so a duplicate key is unreachable. 6 probes, 0 mismatches.",
+ "single_variable": "The key space of generate()'s per-call detokenizers dict (llm_engine.py:210 decl, :217 lone write, :258 lone read) versus the scheduler's live set (waiting|running|aborted, scheduler.py:44-45, :60-76, :79-89). One variable: can those two disagree on HEAD without editing the repo? Measured answer: no.",
+ "files": [
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/sequence.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/utils/detokenizer.py",
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_generate_owns_only_its_own_batch.py",
+  "/data/home/lucasbai/dsh_output/l5-112847/probe_detok_table.py (probe, outside repo)"
+ ],
+ "expected_effect": "None, by construction: no patch, and generate() is not on the timed path anyway -- bench_gate.py times add_request()/step() (bench_gate.py:150), generate() shows up only in warm/serve. Even a hypothetical key-space assertion inside generate() would be off the timed path, so its index contribution is exactly 0.000. This lane's honest ceiling is 1.000, not the 1.0927 the cycle needs.",
+ "risk": "None: read-only lane, no repo edit, no change to benchmarks/golden, thresholds or eval config, no sandbox escalation. The probe imports the repo and builds the tiny Qwen3 checkpoint from tests/tiny_model.py in-process (<1 s), writes nothing, and runs in 0.36 s total.",
+ "test_plan": "The corridor is already pinned by tests/test_generate_owns_only_its_own_batch.py (3 tests: refusal on a non-empty scheduler, foreign request survives the refusal, rollback touches only its own batch) plus tests/test_generate_step_failure_rollback.py. Targeted run on f141a44a today: tests/test_generate_owns_only_its_own_batch.py + tests/test_generate_step_failure_rollback.py + tests/test_detokenizer_stop_token_ids.py = 16 passed in 0.63 s. New pin needed only if the id mint or the admission contract changes.",
+ "ceiling_estimate": "1.000 (zero lever; nothing to wire). Calibration: the target case needs 1.0927 = -8.5% on that single case (SCHEDULED_CYCLE_PROMPT.md:89), and the 4-round MDE is 1.0423, so 1.03 cannot even be claimed without a real timed-path change. CLOSED_DOORS #11 puts the whole post-head tail (incl. sampler 0.357 ms) at 1.0081, i.e. this lane is 2 orders of magnitude short even in the best imaginable case.",
+ "measurements": [
+  "s1 guard (probe_detok_table.py): foreign add_request() resident, then generate() -> RuntimeError \"generate() requires an idle engine: ... still holds 1 request(s)\"; 1/1 refused, 0 KeyError; foreign request still WAITING with finish_reason None; after abort_request() generate() returns 2 tokens -> the guard is what keeps the table and the live set equal.",
+  "s2 binding audit, 6 generate() calls / 30 requests / batch sizes 1,2,3,4,8,12, mixed stop=['w5'], stop_token_ids=[7,9], min_tokens=2, skip_special_tokens=False: duplicate table keys 0, bound-detokenizer-vs-own-params mismatch 0, final text vs independent fresh re-decode mismatch 0, KeyError 0, unbound live seq 0. 30/30 correct.",
+  "s3 id space: 120 engine-minted seq_ids + 2000 direct Sequence() constructions -> 0 duplicates; every id minted after llm.exit() is above the pre-exit max (counter never resets). Only 2 assignment sites (sequence.py:48 and the legacy-unpickle re-mint :165), both next().",
+  "s4 damage shape exists only under a forced id: monkeypatching Sequence.counter to a constant gives two live requests id 7 -> one table key; the same tokens [3,4,5,40,41,42] decoded with stop=['w5'] vs [] give \"w3 w4 \" vs \"w3 w4 w5 w40 w41 w42\". Real damage, but it requires resetting a global counter, which no code path does.",
+  "s5 two engines in one process: engine A resident id 2158, engine B generate() ids [2159,2160], collision 0, 2 rows returned, A still WAITING. generate() after exit() -> AttributeError 'LLM' object has no attribute 'model_runner' (guard passes on the emptied scheduler), i.e. no table involvement.",
+  "s6 only reachable removal of a live row: a user 'trace' callback (documented kwarg) calling abort_request() mid-loop -> KeyError: 1 in 1/1 runs, raised at llm_engine.py:293 in [results[seq_id] for seq_id in order] (the order->results map), NOT at the detokenizer read :258; damage is the whole batch's results lost, not foreign text, and no shipped caller aborts mid-generate."
+ ],
+ "evidence": [
+  "mini_vllm/engine/llm_engine.py:187-192 -- the idle-scheduler guard (raises RuntimeError, names the outstanding count); :210 detokenizers = {} per call; :217 the only write; :258 the only read; :269 results[seq.seq_id] = ...; :293 return [results[seq_id] for seq_id in order].",
+  "mini_vllm/engine/sequence.py:30 counter = itertools.count(); :48 self.seq_id = next(Sequence.counter); :165 re-mint only while unpickling a legacy 6/8-field state (TP rank>0 __setstate__), never in the engine process -- so ids are strictly increasing and never reused after exit().",
+  "mini_vllm/engine/scheduler.py:44-45 is_finished() = not waiting and not running; :60-76 add() refuses a sequence already resident/waiting/finished; :79-89 abort() detaches from both queues and deallocates -- the three ways a key can leave the table's coordinate system.",
+  "mini_vllm/engine/scheduler.py:276-303 postprocess() emits exactly one StepOutput per scheduled sequence and pops finished ones from running -> the table is read at most once per sequence per step, so a stale entry cannot be replayed onto a later step.",
+  "mini_vllm/utils/detokenizer.py:206 provisional hold of a trailing stop id (pending = token_ids[:-1]); :235-264 stop-token-id trim gated on finish reason == 'stop'; :272-285 finalize floor/_first_stop -- all per-request state, the class holds no cross-request state.",
+  "mini_vllm/engine/async_engine.py:451 per-state detokenizer (state.detokenizer), no shared table; the api server paths go through that engine, so LLMEngine.generate() is the only shared-table site in the tree.",
+  "tests/test_generate_owns_only_its_own_batch.py:46-105 pins refusal/survival/rollback; targeted pytest on f141a44a: 16 passed in 0.63 s."
+ ],
+ "patch_sketch": null,
+ "red_first": "No honest red exists on HEAD. To make a test fail I would have to force two live Sequences to share a seq_id (s4: monkeypatch Sequence.counter to a constant) -- that fails the counter, not the engine, and no shipped code resets it. The one red I did produce on HEAD is s6 (KeyError: 1 at llm_engine.py:293, 1/1 runs), but it needs a trace callback that aborts mid-generate (no shipped caller exists) and its damage is a lost batch, not the wrong-token-text damage this candidate predicted; it also belongs to the generate() ownership contract already pinned by tests/test_generate_owns_only_its_own_batch.py (16 passed, 0.63 s), which is why 110549 landed the guard instead.",
+ "transcribed": false
+}

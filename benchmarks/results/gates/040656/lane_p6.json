@@ -1,0 +1,50 @@
+{
+  "id": "040656-p6",
+  "lane": "benchmark methodology / gate integrity / audit tooling (scripts/check_evidence.py)",
+  "agent": "r6-040656",
+  "hypothesis": "The frozen-dashboard reader family has four remaining strict-UTF-8 reads that catch only OSError: A41 check_version_dashboard (base 41d80c74: open 5505, read 5506, except 5507), A212 check_version_dashboard_heat (27823/27824/27825), A211 check_version_dashboard_kpis (28020/28021/28022) and A209 check_version_dashboard_rows (28164/28165/28166). A non-UTF-8 benchmarks/results/versions/vNNN/dashboard.html therefore raises UnicodeDecodeError out of run() (there is no try around the arm list), discarding every recorded ERROR, the RESULT line and the exit code. A98 (29737/29741) already lists UnicodeDecodeError and A13/A217/A218 read with errors=\"replace\", so the residual is exactly these four sites, not five.",
+  "single_variable": "Widen the page-read handler at the four strict-UTF-8 dashboard sites from `except OSError:` to `except (OSError, ValueError):` (UnicodeDecodeError subclasses ValueError); no change to any other line, no change to errors= or to what each arm does after the read.",
+  "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_dashboard_unreadable.py"
+  ],
+  "expected_effect": "A non-UTF-8 versions/vNNN/dashboard.html is counted unreadable (A41 vdash_counts[3] += 1) and skipped by A209/A211/A212 instead of aborting run(). main() reaches its RESULT: line and returns the unchanged exit code; A41's readable-page drift finding and its counts are byte-identical to before (base==patched single A41 error, counts [1, 26, 25, 0]).",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Audit-tooling correctness lane: no benchmark artefact or throughput claim is made, so the gate index is capped at 1.0 by construction; the evidence is a crash-vs-complete-run probe, not a performance measurement.",
+  "measurements": [
+    {
+      "what": "pristine base 41d80c74 + versions/v001/dashboard.html=b'\\xff\\xfe<html>', main([gate_dir])",
+      "value": "raises UnicodeDecodeError at check_evidence.py:5506 inside check_version_dashboard (run at 31444); no RESULT line, no return code",
+      "source": "/tmp/p040656/base.py (byte-identical to git show 41d80c74:scripts/check_evidence.py), traceback"
+    },
+    {
+      "what": "dispatch order of the four arms inside run() on the base tree",
+      "value": "A41 (run:31444) -> A98 check_bundle_dashboard (31525, already safe) -> A209 rows (31652) -> A211 kpis (31653) -> A212 heat (31655)",
+      "source": "grep of call sites in scripts/check_evidence.py at 41d80c74"
+    },
+    {
+      "what": "stepwise patch of the complete bundle (manifest+trend+ledger.jsonl present), one site at a time in dispatch order",
+      "value": "0 patches: raises 5506 (A41); +A41: raises 28165 (rows); +rows: raises 28021 (kpis); +kpis: raises 27824 (heat); all 4: main() returns 1 and prints 'RESULT: FAIL (...)'",
+      "source": "/tmp/p040656/step2.py probe (patched COPY; repo never written)"
+    },
+    {
+      "what": "all four sites patched, arm-level behaviour on the undecodable page",
+      "value": "A41 rep=[] and counts=[0,0,0,1]; heat/kpis/rows rep=[] and counts=[0,0,0,0]; no crash",
+      "source": "/tmp/p040656/patched.py probe"
+    },
+    {
+      "what": "readable-but-drifted page (12/12 -> 11/12), base vs patched",
+      "value": "both emit exactly ['A41-version-dashboard-drift'] with counts [1, 26, 25, 0]",
+      "source": "/tmp/p040656/{base,patched}.py on tests/test_check_evidence_version_dashboard.py fixture"
+    },
+    {
+      "what": "current HEAD at lane end",
+      "value": "f3746520 'fix(evidence): the frozen dashboard readers must not abort the audit (040656-p6)' landed concurrently at 04:08:49 and applies exactly this four-site (OSError, ValueError) change plus tests/test_check_evidence_version_dashboard_unreadable.py",
+      "source": "git log / git show f3746520 (read-only)"
+    }
+  ],
+  "risk": "Low. UnicodeDecodeError is the only ValueError f.read() can raise on a text stream, so widening the tuple cannot mask a logic error. The alternative errors=\"replace\" was rejected: it would feed U+FFFD text into A41/A209/A211/A212 and let a corrupt page be accused as drift, changing semantics rather than closing the crash. Residual risk is silent-skip: after the fix an undecodable page yields only A41's unreadable tally (vdash_counts[3]) and no ERROR (A13 with errors=\"replace\" does not flag this page as A13-dashboard-drift in the probe), so the new test must pin vdash[3]==1 and the four arms' no-crash behaviour.",
+  "test_plan": "Red-first file tests/test_check_evidence_version_dashboard_unreadable.py (already sketched by f3746520, extend to run()-level): fixture builds benchmarks/{ledger/211111.json,results/versions/v001/{dashboard.html=b'\\xff\\xfe<html>',manifest.json,trend.json,ledger.jsonl}}. (1) test_run_survives_an_undecodable_dashboard: on base it must raise UnicodeDecodeError; after fix ce.main([gate_dir]) returns an int and stdout contains exactly one line starting 'RESULT:' (proves recorded ERRORs and the exit code survive). (2) test_every_dashboard_reader_survives_an_undecodable_page: calls check_version_dashboard/heat/kpis/rows and asserts no exception, rep has no A41-version-dashboard-drift ERROR, and vdash[3]==1 exactly once (the A41 unreadable tally is recorded, once, so the crash is not traded for a silent pass). (3) test_a_readable_drifted_page_still_yields_exactly_one_a41_finding: 12/12->11/12 page gives exactly one A41-version-dashboard-drift ERROR and counts [1,26,25,0], pinning that the widened except did not mute A41. Run only that file under pytest; no benchmark/gate runs.",
+  "transcribed": false
+}

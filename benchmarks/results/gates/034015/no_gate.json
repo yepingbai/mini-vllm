@@ -1,0 +1,118 @@
+{
+ "cycle": "034015",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-034015-agent1",
+ "base_sha": "118053e",
+ "approved_proposal": "api-034015",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the change is confined to mini_vllm/server/api_server.py create_completion, and benchmarks/bench_gate.py drives LLMEngine directly and never constructs the FastAPI app (grep -rn create_app benchmarks/*.py returns nothing). Total served work is also unchanged: the prompt is tokenized once for validation and again by the engine in both trees.",
+ "one_variable": "The executor on which /v1/completions measures string-prompt length: len(tokenizer.encode(prompt)) ran inline in the async handler on the uvicorn event loop; the patch computes the identical list of lengths with one `await asyncio.to_thread(...)` before the validation loop. No status code, message, check order, token count or engine call changes.",
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_prompt_tokenize_offloop.py",
+  "benchmarks/results/gates/034015/no_gate.json",
+  "benchmarks/results/gates/034015/accuracy.json",
+  "benchmarks/results/gates/034015/pytest.json",
+  "benchmarks/ledger/034015.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "grep -rn 'create_app\\|api_server' benchmarks/*.py  # no match, exit 1: the gate drives LLMEngine directly and never builds the app",
+  "git diff --stat 118053e..HEAD  # only mini_vllm/server/api_server.py (+13/-2) and the new tests/test_api_server_prompt_tokenize_offloop.py (+85)",
+  "git diff 118053e..HEAD -- mini_vllm/server/api_server.py  # the only hunk moves one len(tokenizer.encode(...)) into asyncio.to_thread; no engine, scheduler, model or sampler code is touched",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/034015/accuracy.json  # PASS: exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "/v1/completions tokenizes every string prompt inline on the uvicorn event loop just to compare its length against max_model_len, and the request body is unbounded, so one large prompt blocks the entire server for the duration of that encode -- including the case where the prompt is going to be rejected with a 400. While the loop is blocked nothing else is served: /health and /metrics cannot answer, so a liveness probe restarts a healthy pod, and every in-flight SSE stream goes silent (deltas are delivered with loop.call_soon_threadsafe), so a client can hit its read timeout on a request that was making progress. Measured first-hand in-process with the real Qwen3 tokenizer: a 500 KB prompt is a 0.34 s 400 with the loop stalled 329 ms, a 1 MB prompt a 0.73 s 400 with the loop stalled 724 ms, and cost is linear in body size, so an 18 MB body is a 13-19 s blackout (the lane measured 19.44 s wall and 2 health samples in 19.9 s on real uvicorn at 18 MB). After moving the same measurement to a worker thread the identical requests still return the identical 400s (0.69 s wall at 1 MB) with the worst loop gap 14-22 ms.",
+ "defect_provenance": [
+  "mini_vllm/server/api_server.py create_completion() (base, line 371) -- `length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))` inside the async handler, i.e. on the event loop",
+  "mini_vllm/server/api_server.py create_completion() (base) -- the check order means the encode happens before the length is compared with max_model_len, so a prompt that is about to be refused is fully tokenized first",
+  "mini_vllm/server/api_server.py (base) -- the request body is parsed without any size bound, so the encoder input is attacker/client controlled and cost is linear in it",
+  "tests/test_api_server.py (base) -- covers prompt-length refusal and streaming, but nothing asserted that the loop stays responsive while a request is being validated"
+ ],
+ "correctness_evidence": {
+  "bite": "Real Qwen3 tokenizer, real create_app, in-process ASGI, heartbeat measuring the event loop's own scheduling gaps. Base: 500,000 chars -> 400 in 0.34 s with a 329 ms worst loop gap; 1,000,000 chars -> 400 in 0.73 s with a 724 ms gap (the whole request, since the loop is the thing doing the work). Patched: the same two requests -> 400 in 0.33 s / 0.69 s with worst gaps 21.7 ms / 13.8 ms, i.e. 15-52x less loop unavailability at unchanged behaviour. The lane's real-uvicorn run at 18 MB (4.0 M tokens) measured 19.44 s to a 400, 2 health samples in 19.9 s (median = max 19.8 s), against 159 samples, median 1.3 ms, p95 1.7 ms, max 570.9 ms patched.",
+  "before_after": "before: a single oversized prompt -- even one the server rejects -- suspends the whole control plane for the encode (0.7 s per MB, 13-19 s at 18 MB), turning a bad request into a dead-looking pod and a silent SSE stream. after: the same encode runs on a worker thread, the request still gets its 400 with the same message, and the loop keeps answering (/health p95 1.7 ms, worst gap 14-22 ms at 1 MB).",
+  "positive_control": "Behaviour is byte-identical where it matters: the 400 carries the same 'prompt has N tokens, max_model_len is 4096' message and the same status, token ids prompts and zero-token prompts take the same paths in the same order, and the engine still tokenizes the prompt itself. The 44 neighbouring server tests (test_api_server.py, test_api_server_empty_prompt.py, test_chat_prompt_length_guard.py) pass unchanged, and the full suite is 990 passed.",
+  "red_first": "tests/test_api_server_prompt_tokenize_offloop.py::test_event_loop_stays_responsive_while_oversized_prompt_is_validated with mini_vllm/server/api_server.py stashed back to 118053e: 1 failed -- 'event loop stalled for 1004 ms in one prompt encode'. With the patch: 1 passed (worst gap in the tens of ms). Verified independently by the cycle lead, including the real-tokenizer probe above which reproduced 329/724 ms on base and 21.7/13.8 ms patched.",
+  "regression_matrix": [
+   "an oversized string prompt is still refused with 400 and the same max_model_len message",
+   "a token-id prompt is still validated by _first_invalid_token_id with the same status and text (length is still len(prompt))",
+   "an empty prompt is still refused before any engine call",
+   "a normal short prompt still goes through the same _build_sampling_params/jobs path and the 44 existing server tests pass",
+   "the engine's own tokenization on its thread is untouched, so total served work and generation are unchanged"
+  ]
+ },
+ "test_suite": {
+  "passed": 990,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 989,
+  "raw": "990 passed, 1 warning in 35.08s",
+  "artifact": "benchmarks/results/gates/034015/pytest.json",
+  "note": "989 on base 118053e + 1 new test in tests/test_api_server_prompt_tokenize_offloop.py = 990. The new test fails on base (1004 ms loop stall) and passes here; no existing assertion changed."
+ },
+ "proposals": [
+  {
+   "id": "api-034015",
+   "lane": "server-contract",
+   "verdict": "approved",
+   "gist": "/v1/completions measures each string prompt with len(tokenizer.encode(prompt)) on the uvicorn event loop over an unbounded body, so one large -- even rejected -- prompt freezes /health, /metrics, /v1/models, /v1/tokenize and every in-flight SSE delta: 18 MB = 400 in 19.44 s with 2 health samples in 19.9 s (median = max 19.8 s), 0.9 MB = 0.92 s. One asyncio.to_thread moves the same measurement off the loop: same 400s, health back to 159 samples, median 1.3 ms, p95 1.7 ms; 1 red (606 ms) -> 1 green, suite 989 -> 990. Left out on purpose: the same shape in the chat endpoint."
+  },
+  {
+   "id": "ver-034015",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "A15: no script ever read gates/<run_id>/accuracy.json, so G2_accuracy was the row quoting itself. New check binds integer accuracy claims to the surviving witness (exact/total/token_agreement/passed), ERROR for accepted rows, WARN for a contradicting non-accepted witness, silent when no witness exists. Red-first c15a/c15b/c15c (witness edited, deleted, unreadable) 0 -> 1 finding each; archive unchanged (195 rows, 41 witness-checked, 0 disagreements, 16 pre-existing WARN, accepted 8, cumulative 2.1118050198979734). Only 1 of 8 accepted rows has a surviving gate dir, so the binding covers 172002 today; c15e (delete gate dir + citation) is caught by A13, not A15."
+  },
+  {
+   "id": "rel-034015",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "publishing still counts constructed perf_index 1.0 sentinel rows as measurements on the 195-row base: PERF_TREND numeric cells 145 -> 39, literal 1.000 cells 107 -> 1, SVG circles 145 -> 39, summary 'measured 145' -> 'measured 39', dashboard 145/107 -> 39/1, live-cycles-data non-null 145 -> 39, with the 39 measured rows, 8 accepted rows and cumulative 2.1118050198979734 byte-identical. One predicate (has_measurement = metrics is a non-empty dict); 4 new tests, publish --check green; the remaining 39 circles keep their y values but are re-spaced on x."
+  },
+  {
+   "id": "smp-034015",
+   "lane": "sampling",
+   "verdict": "deferred",
+   "gist": "re-validation of the deferred 010139 floor fix on 118053e (not a new defect, and it does not fix 032309's straddling case): with the whole stop string inside the min_tokens window, 263/263 real-tokenizer cases leak the stop text on base (171/263 finish_reason='length' after burning max_tokens), 0/263 patched; _floor returns 0 once the window is met and costs 0.38 us vs 0.90 us per call. Landing it needs the floor-growth cache tests rewritten (7 assertions pin the old behaviour), so it is more than one variable."
+  },
+  {
+   "id": "mem-034015",
+   "lane": "memory",
+   "verdict": "deferred",
+   "gist": "the zero-block bail-out's three prescriptions are all inert: at a 2600 MiB scope with 19 MiB headroom the budget is 9.5 MiB for a 56 MiB block, and util 0.5/0.75/0.9/1.0, max_num_seqs 1/8/512 and max_model_len 256/1024/2048 all yield 0 blocks (112 MiB is what one block actually needs). Measured live: exit 1, clean RuntimeError, oom_kill 0. Message-only patch names available bytes, budget and required bytes. Also measured for a later round: below the weight footprint (2200 MiB) the process is OOM-killed inside load_model with no traceback, and a 4074 MiB VmHWM peak check would falsely reject a start-up that runs in 2.7 GiB."
+  },
+  {
+   "id": "sched-034015",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "lane still closed, now measured in three geometries it had never seen: decode_b8 sched+postprocess 62.0 us of a 102.06 ms step (0.068%), contended max_num_seqs=2 with 8 requests 0.040%, chunked prefill (512-token prompt, 128-token budget) 0.0035%, marginal cost 1.32 us per running seq (3% share would need ~2200 seqs), and the first measurement of Scheduler.preempt (3.0 us @256 tok, 16.1 us @2048) which would need 82.7 preemptions/step against a hard cap of 16. In-window A/A drifted 20% on sched us and 9.4% on step ms, so this window cannot resolve 3% either way."
+  },
+  {
+   "id": "gem-034015",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "first in-situ per-call profile of all 112 body linears (1.644 GB): decode_b1 body 44.57 ms = 36.9 GB/s versus 30.47 ms = 53.96 GB/s for a pure read of the same bytes in the same window (ratio 0.68), but the deficit is uniform across qkv/o_proj/gate_up/down (0.70-0.74) with no outlier, and b8 is compute-bound at 405 GFLOP/s (50.7/core), i.e. near fp32 peak. The b1 gap is worth <=3.2% of the geomean and is not separable from state (the same gate_up call is 57 GB/s standalone, 40 GB/s in situ); the A/A control in that window read 1.0738/1.0333/1.0371, so it cannot certify a 3% claim. Reopen bar unchanged: a loadavg <=2 window."
+  },
+  {
+   "id": "akv-034015",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "new decomposition of in-engine SDPA into data movement versus kernel: removing all gather/copy/layout from the attention path is perf_index 1.0031 (case speedups 1.0078/1.0013/1.0001), so >=97% of the bar must come from the kernel and the 1.627x reopen bar stands. Layout share is 17.8% on decode_b1 (11.8 us of ATen view dispatch, zero bytes copied), 1.6% on b8, 0.09% on prefill; the paged advanced-index gather the code avoids would cost 1.615x (b1) and 9.716x (b8) of the entire attention call. is_causal looked 6.4% cheaper at loadavg 0.88 and measured 1.0003x at loadavg 4.96 -- reported as load drift, not a lever."
+  }
+ ],
+ "deferred_findings": [
+  "api-034015 extras (measured, not proposed): an unknown `model` name is served -- POST {\"model\":\"gpt-4o\"} returns 200 and echoes it, while GET /v1/models/gpt-4o returns 404 on the same server; and `logprobs`/`echo` are accepted and silently dropped (logprobs comes back null). The chat endpoint has the same inline apply_chat_template+encode shape as the fixed completions path.",
+  "mem-034015: the zero-block bail-out message is inert in all three of its prescriptions (2600 MiB scope: 9.5 MiB budget vs 56 MiB block, 112 MiB needed; util 0.5-1.0, max_num_seqs 1-512 and max_model_len 256-2048 all yield 0 blocks). Message-only patch ready.",
+  "mem-034015 (candidate a, measured): below the weight footprint the process is OOM-killed inside load_model before any guard runs -- MemoryMax=2200M gives systemd Result=oom-kill, dmesg CONSTRAINT_MEMCG, no traceback; closing it needs weight-bytes + torch baseline versus headroom, i.e. a second variable.",
+  "ver-034015 A15: accuracy.json was never read by any check; the new binding covers the one accepted row with a surviving gate dir and leaves c15e (delete gate dir + citation) to A13. Nothing is hashed, so this is coherence, not provenance.",
+  "rel-034015: 106 sentinel rows are still published as measured 1.000 on the 195-row base (summary says 145 vs gate_registry 39); the patch is apply-ready with 4 tests and publish --check green.",
+  "smp-034015: the deferred 010139 floor fix is now re-validated on 118053e (263/263 red -> 0/263, and 0.38 us vs 0.90 us per call) but needs 7 floor-growth assertions rewritten; 032309's straddling-stop defect remains separate and still live.",
+  "sched-034015 / gem-034015 / akv-034015 reopen bars unchanged: real run_model work with an in-window A/A inside 1.01; a loadavg <=2 body-weight profile then a CI lower bound >1.03; a bit-exact SDPA >=1.60x net of copy at all three geometries."
+ ],
+ "main_touched": false
+}

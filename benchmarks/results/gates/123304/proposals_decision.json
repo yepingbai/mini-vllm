@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "123304-p1",
+  "title": "第 660 条臂：门禁比较产物每侧声明的 samples 必须等于它落盘的速率样本数（123304，只读）"
+ },
+ "approved_proposal": "123304-p1",
+ "base_sha": "2fab603dbf98b67e94fd20be44192fd248af8f4e",
+ "branch": "bench-dev-improved-123304-agent1",
+ "cycle": "123304",
+ "decided_at": "2026-12-31T12:50:47+08:00",
+ "filed": [
+  "123304-p1"
+ ],
+ "landed": {
+  "commit": "06e40931c",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_sample_counts.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

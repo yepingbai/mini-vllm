@@ -1,0 +1,118 @@
+{
+  "cycle": "041205",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-041205-agent1",
+  "base_sha": "c0c5bdd",
+  "approved_proposal": "verification-041205",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 79.2357,
+  "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+  "one_variable": "Evidence pass/count binding: scripts/check_evidence.py gains one check (E4-pytest-not-green) under one new gate predicate (`if verdict == 'passed' or d.get('passed') is True:`), which reads pytest.json and test_suite and refuses a record that claims a pass while either carries failed>0 or errors>0. One variable, one check id, bar = 0 (threshold-free), not era-gated. No gate semantics, no timed path, no mini_vllm/ edit.",
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence.py",
+    "benchmarks/results/gates/041205/no_gate.json",
+    "benchmarks/results/gates/041205/pytest.json",
+    "benchmarks/ledger/041205.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat c0c5bdd -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the only production file touched is scripts/check_evidence.py, the read-only evidence validator, which runs on committed artifacts and never inside a timed loop",
+    "the change is one new E4 block plus the three initializer lines it needs (`pt, ptp, p = None, os.path.join(dp, 'pytest.json'), {}`) inserted after E3; era, REQUIRED, A3/A4/A5/A7/E0-E3, B1/B2/B3/B4/B5 and every numeric rule are byte-identical to c0c5bdd",
+    "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+  ],
+  "reason": "This closes a live fail-open in the audit pipeline itself. Every numeric rule in the checker is keyed on `verdict == 'passed'`, but nothing ever looked at the pytest counts the record carries alongside that verdict, so a record could assert a pass while its own pytest.json reported 12 failures and the validator would print 0 errors and RESULT: PASS and exit 0. Reproduced directly: probe dir benchmarks/results/gates/990901 with a schema-era record (cycle id matching the dir, decision='passed', passed=true) whose pytest.json says failed=12 -- unpatched checker reports 0 errors, RESULT PASS, exit 0. After the patch the same record yields exactly 2 errors (E4-pytest-not-green on pytest.json failed=12 and on test_suite failed=12), RESULT FAIL, exit 1. The no-false-refusal half is load-bearing and it holds: a record with decision='rejected' carrying failed=12 stays exit 0 (no claim, no duty), and a clean green record (failed=0, errors=0) stays exit 0. Retro-neutrality is measured, not argued: on the real tree the checker output is byte-for-byte identical before and after the patch (md5 c7b53d931c6bee3d207e761cb45d23b7 on both sides, 75 dirs scanned, 0 errors, 4 pre-existing warnings, RESULT PASS), so no historical record turns red. The suite goes 705 -> 713 (tests/test_check_evidence.py 47 -> 55) and the negative control is decisive: the 8 new tests run against the unpatched checker produce 5 failures and 50 passes. no_gate cycle, perf_index 1.0 by construction.",
+  "defect_provenance": [
+    "scripts/check_evidence.py E1/E3 only type-check the pytest counts (`failed`/`errors` must be ints); no rule ever compared them against the record's own pass claim",
+    "B1/B3/B4/B5 all derive `verdict` from `decision` and then validate perf_index and accuracy around it, so a record whose decision is 'passed' but whose tests are red satisfies every existing rule",
+    "the failure mode is silent and fail-open: the validator's job is to stop a bad record from being published, and here it published RESULT PASS on a record with 12 failing tests",
+    "the checker runs from `<tree>/scripts/check_evidence.py` because ROOT=dirname(HERE); both sides of this before/after were run from the real repo root so the ROOT trap could not fabricate A6-changed-file-missing errors"
+  ],
+  "correctness_evidence": {
+    "bite": "TL-reproduced bite, run inside the real repo with the pre-patch checker in place: probe benchmarks/results/gates/990901 (schema-era shape: cycle='990901' matching the dir, decision='passed', passed=true, perf_index=1.0, test_suite present) with pytest.json failed=12. Unpatched: ERRORS 0, RESULT PASS, exit 0. Patched: exactly 2 errors, E4-pytest-not-green `pytest.json failed=12` and E4-pytest-not-green `test_suite failed=12`, RESULT FAIL, exit 1.",
+    "no_false_refusal": "decision='rejected' + pytest.json failed=12 -> 0 errors, RESULT PASS, exit 0 (a record that makes no pass claim has no duty to be green). Clean green record, failed=0 / errors=0 -> 0 errors, RESULT PASS, exit 0. Neither side of the patch refuses a legitimate record.",
+    "before_after": "before (unpatched, real tree, base c0c5bdd): 705 passed, 1 warning in 20.40s; checker 75 dirs scanned, ERRORS 0, WARNINGS 4, RESULT PASS, stdout md5 c7b53d931c6bee3d207e761cb45d23b7. after (patched): 713 passed, 1 warning in 20.26s; checker output byte-identical (same md5, `diff -q` clean) -- zero retro-fail. Both sides run with the script at <tree>/scripts/check_evidence.py.",
+    "positive_control": "the real tree is unaffected: 75 dirs scanned, 0 errors (0 baselined, 0 new), the same 4 pre-existing warnings (legacy E1-pytest-int advisories on pre-schema dirs 115006/125347/130009/131730), RESULT PASS, exit 0, before and after.",
+    "negative_control": "the 8 new tests against the UNPATCHED checker: 5 failed, 50 passed. The 3 controls that must NOT fail (red record + red suite, clean green, pre-schema record without pytest.json) all pass on both sides, which is what proves the new block is bound to the claim and not merely to the presence of counts.",
+    "regression_matrix": [
+      "decision='passed' + pytest.json failed=12 -> refused (was silent, fail-open)",
+      "decision='passed' + test_suite failed=12 -> refused (same record, second site)",
+      "decision='rejected' + pytest.json failed=12 -> exit 0 (no claim, no refusal)",
+      "clean green failed=0 / errors=0 -> exit 0",
+      "pre-schema record with no pytest.json -> exit 0 (E4 is era-neutral but absent-input tolerant)",
+      "real tree, all 75 dirs -> unchanged, 0 errors, 4 warnings, PASS"
+    ],
+    "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 713 passed, 1 warning in 20.26s (baseline 705 at c0c5bdd, delta +8, tests/test_check_evidence.py 47 -> 55)"
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "713 passed, 1 warning in 20.26s",
+    "baseline": 705,
+    "delta": 8,
+    "failed": 0,
+    "errors": 0
+  },
+  "proposals": [
+    {
+      "id": "verification-041205",
+      "lane": "verification",
+      "verdict": "approved",
+      "gist": "E4 fail-open closed: one variable (`if verdict == 'passed' or d.get('passed') is True:`) gating a new E4-pytest-not-green check that reads pytest.json and test_suite and refuses a record which claims a pass while either carries failed>0 or errors>0. Threshold-free (bar is 0), not era-gated, retro-neutral by measurement. Before: a schema-era record with decision='passed' and pytest.json failed=12 printed 0 errors / RESULT PASS / exit 0. After: 2 errors (pytest.json failed=12, test_suite failed=12) / RESULT FAIL / exit 1. No-false-refusal control: a rejected record carrying failed=12 stays exit 0, and a clean green record (failed=0, errors=0) stays exit 0. 705 -> 713, tests/test_check_evidence.py 47 -> 55, negative control 5 failed / 50 passed against the unpatched checker."
+    },
+    {
+      "id": "attn-kv-041205",
+      "lane": "attn-kv",
+      "verdict": "rejected",
+      "gist": "Paged slot arithmetic in model_runner.py:447-457 is already fenced by the shipped suite: its mandated 11-mutant probe killed 11/11 mutants with NO new module (only E_block_table_pad_zero survives, and that is semantically equivalent because slots past num_blocks are never gathered). Banked tests/test_prefill_mirror_rows.py re-verified on an idle box: 705 -> 707, 2/2 mutants killed (sha256 d78392b8... unchanged), each mutant leaving the shipped suite at 705 passed green. Held: no variable worth landing; the lane's genuine next item is a value-level pin of the in-block offset at :449, currently caught only by an IndexError inside test_chunked_prefill_matches_unchunked."
+    },
+    {
+      "id": "gemm-linear-041205",
+      "lane": "gemm-linear",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_linear_bias_loading.py re-verified: 705 -> 729, 24 tests, sha256 803f299b... unchanged, mutants killed at linear.py:102-104 / :131-135 / :199-201 / :208 (bias silently dropped, replicated-bias copy removed, tp_rank-0-only bias) each leaving the shipped suite at 705 passed green. Held: regression fence over currently-correct code, no live defect; the F.linear padded-bias path at :84 is the only remaining unguarded row."
+    },
+    {
+      "id": "runtime-threads-041205",
+      "lane": "runtime-threads",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_bench_gate_runtime_payload.py re-verified: 2 strict xfails, sha256 33e8710d..., pinning bench_gate.py:267 `affinity` = COUNT rather than a mask. This file SUPERSEDES the unlanded 035759 draft: the old draft XPASSed under a shallow env_payload()-only fix while :321 still returned before writing <log>.run.json, so the new module adds a semantic mask parse (rejecting a bare count) plus an end-to-end stubbed --serve artifact test. Held: it is a strict-xfail pin of a real bench-harness defect, which needs a G0/G5 ruling before it can land."
+    },
+    {
+      "id": "prefill-sched-041205",
+      "lane": "prefill-sched",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_scheduler_abort_chunked_head_release.py re-verified: 705 -> 708, 3 tests, sha256 8c4a0038..., kills the abort-ownership mutants at scheduler.py:40-46 (queue.remove before deallocate, deallocate skipped when block_table empty) and :142 (preempt clearing is_prefill), each leaving the shipped suite at 705 passed green. Held: fence over currently-correct code; no measured perf room (scheduler whole-deletion was already closed at 1.0028)."
+    },
+    {
+      "id": "decode-sampling-041205",
+      "lane": "decode-sampling",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_multi_stop_strings.py re-verified: 705 -> 712, 7 tests, sha256 0d666369..., kills the detokenizer holdback/_first_stop/_safe_prefix mutants at :50 / :101-109 / :113 / :117-118 / :138-139, each leaving the shipped suite at 705 passed green. Held: fence over currently-correct code. The lane's live defects stay G0/G5-flagged: mixed-batch greedy repetition_penalty RuntimeError at sampler.py:152 and the _seeded_multinomial per-call re-seed at :85-92."
+    },
+    {
+      "id": "memory-capacity-041205",
+      "lane": "memory-capacity",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_kv_mirror_block_accounting.py re-verified: 705 -> 710, 5 tests, sha256 c398efa4..., kills the mirror-accounting mutants at model_runner.py:247/:263/:266-272/:278-279 (publish-before-empty inversion, stride clamp removed, per_token collapse), each leaving the shipped suite at 705 passed green. Held: fence over currently-correct code. BlockManager(0,32).kv_cache_usage ZeroDivisionError is CLOSED as unreachable (llm_engine.py:56 refuses <=0 before Scheduler at :57)."
+    },
+    {
+      "id": "api-server-041205",
+      "lane": "api-server",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_api_server_preflight_zero_token_prompt.py re-verified: 705 -> 711, 6 tests (4 pass + 2 strict xfail), sha256 af45d1c6..., pins the strongest LIVE defect found this cycle: a zero-token prompt gets a shaped 400 under stream=false but HTTP 200 + engine_error + `data: [DONE]` under stream=true, because api_server.py:311-317 only refuses `length >= max_model_len` at :313 while chat already guards the empty template at :452-453. One-line fix. Held: mini_vllm/ edit, needs a G0/G5 ruling before it can land."
+    }
+  ],
+  "deferred_findings": [
+    "api-server-041205 is the top live-bug candidate for a future cycle once a G0/G5 ruling is available: a zero-token prompt must be refused at api_server.py:313 the way chat refuses an empty template at :452-453, instead of committing 200 at :332-335/:472-476 and emitting engine_error + data: [DONE] at :397-398/:440 and :547-548/:582. Its 2 strict xfails pin the bug today and must be flipped to passing asserts when the fix lands.",
+    "E4 RESIDUAL (deliberately not closed): a string-typed count is invisible because num() rejects str, so pytest.json {\"failed\": \"12\"} still passes E4. Closing it would change the E1/E3 numeric-type family and re-open the 4 pre-existing E1-pytest-int WARNs on pre-schema dirs 115006/125347/130009/131730, which is a wider blast radius than this cycle's one variable allows.",
+    "attn-kv-041205: do not spend another cycle on paged slot arithmetic -- 11/11 mutants of model_runner.py:447-457 are already killed by the shipped suite, and the only survivor (E_block_table_pad_zero) is semantically equivalent because slots past num_blocks are never gathered. The real remaining gap is a value-level pin of the in-block offset at :449, currently detected only by an incidental IndexError in test_chunked_prefill_matches_unchunked.",
+    "gemm-linear-041205: tests/test_linear_bias_loading.py (24 tests) stays banked at /tmp/xg-041205/staged/test_linear_bias_loading.py (sha256 803f299b...); it is a fence over correct code, not a defect, so it must not be landed as a 'fix'. The only unguarded row left is the F.linear padded-bias slice at linear.py:84.",
+    "runtime-threads-041205: /tmp/xr-041205/staged/test_bench_gate_runtime_payload.py (sha256 33e8710d...) SUPERSEDES the unlanded 035759 draft of the same path and must be installed as tests/test_bench_gate_runtime_payload.py, not as the old name. It is 2 strict xfails pinning bench_gate.py:267 affinity=COUNT (a count where a semantic mask is required) and the :321 early return that skips writing <log>.run.json; both need a G0/G5 ruling.",
+    "prefill-sched-041205: /tmp/xp-041205/staged/tests/test_scheduler_abort_chunked_head_release.py (3 tests, sha256 8c4a0038...) stays banked. Its own probe confirms no perf room remains on this path (scheduler whole-deletion was measured at 1.0028 and closed), so it is a correctness fence only.",
+    "decode-sampling-041205: /tmp/xd-041205/staged/tests/test_multi_stop_strings.py (7 tests, sha256 0d666369...) stays banked as a fence. The lane's two G0/G5-flagged live defects remain open and unlanded: the mixed-batch greedy repetition_penalty RuntimeError at sampler.py:152 (scale-free pin available at nextafter(0,1) = 1.4013e-45) and the _seeded_multinomial per-call re-seed at sampler.py:85-92.",
+    "memory-capacity-041205: /tmp/xm-041205/staged/tests/test_kv_mirror_block_accounting.py (5 tests, sha256 c398efa4...) stays banked as a fence. The zero-KV-block surface is CLOSED as unreachable; do not re-open it. Separately, the E5 family is still open: make_report.py fails open when hw.json / env.json are missing (approximately :505), which is a live fail-open of the same class E4 just closed, and is the natural next verification target."
+  ],
+  "main_touched": false
+}

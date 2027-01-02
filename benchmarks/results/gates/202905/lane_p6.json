@@ -1,0 +1,50 @@
+{
+ "id": "202905-c6",
+ "lane": "benchmark_methodology_estimator",
+ "verdict": "no_lever",
+ "hypothesis": "loadavg 1.69 buys no extra trust: the gate is its own load. Across the 8 same-sha draws that carry both loadavg witnesses the box opened at env_start 0.60-2.93 and closed at median 11.63, so co-tenant idle was already the archived condition and the empty distribution never narrowed (0.9862-1.0316, sd 1.57pp). Wall-clock is the only judged quantity, so the 8-thread process_time caveat cannot even reach the verdict.",
+ "single_variable": "none: no perf lever and no instrument change is admissible. Best allowed move is re-pricing a closed case ceiling under this window with op counts / single-thread process_time, not a gate.",
+ "files": [
+  "scripts/run_gate.py",
+  "benchmarks/bench_gate.py",
+  "docs/ANALYSIS_AA_QUIET_HOST.md",
+  "docs/ANALYSIS_CV_FALSE_REJECT.md"
+ ],
+ "expected_effect": "0.000 on perf_index; best archived ceiling 1.028 < MDE80 1.0423, so a gate tonight cannot certify anything real.",
+ "risk": "burning a gate spends ~4 min of a quiet box for P(certify)<=0.19 at best-known +3% and a 1/15 chance an empty gate clears 1.03 (111224 measured 1.0316, stopped only by a CV cell).",
+ "test_plan": "(1) do not run run_gate tonight; (2) re-measure the best closed lever (attention 1.0278) with single-thread process_time + op counts inside this window; (3) only if that re-prices >=1.04 with its own CV<=0.03, propose it as next round's single variable and gate then with --rounds 4; (4) leave cv()/decide() untouched (instrument change = separate proposal + fresh A/A envelope).",
+ "ceiling_estimate": "1.028 (best lever) vs 1.0423 MDE80; measured effective power at +5% capped at 0.532 by cv_clear_rate, at +2% 0.134.",
+ "measurements": {
+  "loadavg_open": [1.94, 2.02, 2.17],
+  "loadavg_15min_later": [6.25, 3.52, 2.70],
+  "nproc": 32,
+  "same_sha_draws_n": 15,
+  "same_sha_sd_pp": 1.57,
+  "same_sha_range": [0.9862, 1.0316],
+  "same_sha_ge_1_03": 1,
+  "same_sha_cv_hardfail": "9/15 = 60%",
+  "same_sha_with_loadavg_witnesses": 8,
+  "env_start_1m_range": [0.605, 2.93],
+  "env_end_1m_median": 11.63,
+  "quiet_start_gates_n": 10,
+  "quiet_start_cv_hit": "7/10",
+  "quiet_start_env_end_median": 11.43,
+  "perf_index_self_consistency": "71/71 archived comparisons recompute to their recorded perf_index; passed == (reasons==0) on all 71"
+ },
+ "evidence": [
+  "scripts/run_gate.py:118 --max-cv 0.08; :386 'elif value > limit' makes each per-cell CV a hard fail",
+  "scripts/run_gate.py:117 --min-perf-index 1.03; :421-422 bar comparison",
+  "scripts/run_gate.py:446 consistency = median(round perf_index)<=1.0",
+  "scripts/run_gate.py:616 env_start=_loadavg() before window; :738 comparison[\"loadavg\"]=_loadavg() after last round",
+  "benchmarks/bench_gate.py:191-192 judged metrics are wall-clock (out_tok_s, decode_tok_s), :193 ttft; cpu_util :199 is report-only",
+  "scripts/check_evidence.py:14410 A153: 'no arm reads any of the three' load witnesses, so a load-contaminated gate is undetectable from its artifact",
+  "docs/ANALYSIS_AA_QUIET_HOST.md:5 gate's own peak loadavg ~12 from env_start 0.81/0.61; :12 empty gate perf_index 1.0316 >= 1.03",
+  "docs/ANALYSIS_CV_FALSE_REJECT.md:29 7/15=46.7% of zero-effect draws hard-fail CV; :44 cv_clear_rate=0.5333 caps power",
+  "docs/RELEASE_STANDARD.md:214 P(pass|1.03)=0.501; :219 MDE 1.0423; :221 every measured ceiling 1.003-1.028",
+  "benchmarks/bench_gate.py:268-269 loadavg_start/loadavg_end are two back-to-back loadavg() calls inside one env_payload() built at :361 (:261 start_iso unused), so both are post-hoc and byte-identical. Exact failing assertion: monkeypatch loadavg() to yield [1,1,1] then [5,5,5], run, assert payload['env']['loadavg_start'] != payload['env']['loadavg_end'] -> currently equal. ALREADY KNOWN/DEFERRED, not new: benchmarks/results/gates/055510/gate.json:55,:106 and .orchestrator/tl/055510.json:14 (tooling-only; no threshold reads it).",
+  "scripts/run_gate.py:74-77 B8-first case order; :529-553 pass split — the pooled CV therefore straddles two server generations, which is the 2.6pp/round estimator defect the round must not touch"
+ ],
+ "patch_sketch": null,
+ "red_first": null,
+ "transcribed": false
+}

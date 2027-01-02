@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "062824-p1",
+  "title": "第 691 条臂：门禁比较印出的一对速率保持次序（062824，只读）"
+ },
+ "approved_proposal": "062824-p1",
+ "base_sha": "870262482fe7215d024af3f9919b1434c9c5d152",
+ "branch": "bench-dev-improved-062824-agent1",
+ "cycle": "062824",
+ "decided_at": "2027-01-01T06:46:03+08:00",
+ "filed": [
+  "062824-p1"
+ ],
+ "landed": {
+  "commit": "317b37df1",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_rate_pair.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

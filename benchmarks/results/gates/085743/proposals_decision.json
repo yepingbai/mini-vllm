@@ -1,0 +1,164 @@
+{
+ "run_id": "085743",
+ "cycle": "085743",
+ "agent": "agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "lane_count": 8,
+ "base_sha": "46a0ab1775615ee3cbd33943c95b294fab29a73f",
+ "branch": "bench-dev-improved-085743-agent1",
+ "main_touched": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "carried：78.76 tok/s 仍是 015712 发布行的 b8 基线；本轮零计时门禁，不重测、不改写这个数。",
+ "b1_note": "本轮不跑门禁：批准物只改 scripts/check_evidence.py 的 A198 WARN 文案与它的测试 （都不在 TIMED 集合 mini_vllm/、benchmarks/bench_gate.py、scripts/run_gate.py 内），所以 B1 不存在；裁决先于一切施工。",
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "decision_conditions_quote_implementation": true,
+ "decided_clock": "09:12:00",
+ "decided_at": "2026-12-13T09:12:00+08:00",
+ "filed": [
+  "laneA-085743-sched-batching-ceiling-final",
+  "laneB-085743-attn-read-side-ceiling",
+  "laneC-085743-kernel-list-b1-panel-merge",
+  "laneD-085743-alloc-count-measured",
+  "laneE-085743-greedy-tail-no-excluded-sync",
+  "laneF-085743-carried-b8-side-claim",
+  "laneG-085743-a198-span-owner-msg",
+  "laneH-085743-audit-081148-release"
+ ],
+ "filed_clocks": {
+  "laneA-085743-sched-batching-ceiling-final": "09:03:24",
+  "laneB-085743-attn-read-side-ceiling": "09:11:41",
+  "laneC-085743-kernel-list-b1-panel-merge": "09:03:48",
+  "laneD-085743-alloc-count-measured": "09:04:22",
+  "laneE-085743-greedy-tail-no-excluded-sync": "09:04:02",
+  "laneF-085743-carried-b8-side-claim": "09:04:43",
+  "laneG-085743-a198-span-owner-msg": "09:02:11",
+  "laneH-085743-audit-081148-release": "09:04:15"
+ },
+ "approved": {
+  "id": "laneG-085743-a198-span-owner-msg",
+  "title": "laneG-085743-a198-span-owner-msg",
+  "title_note": "A220 reads approved.title first as the proposal *name* it matches against filed, so this slot holds the proposal id; the hypothesis sentence is under `hypothesis`.",
+  "lane": "G",
+  "hypothesis": "A198 (check_doc_cli_flags) judges a doc --flag against the span owner (scripts/check_evidence.py:17608-17614: candidates = [span_owner] when the flag sits in an inline-code span, else the line's owners), but its WARN message still interpolates the line's FIRST cited `scripts/<name>.py` (name from A198_SCRIPT.search at :17590-17593, used at :17617). One fixture away from the message asserting a falsehood about the named parser: `scripts/run_gate.py` then `check_evidence --rounds 4` fires and the old text says 'scripts/run_gate.py ... defines no such flag' while run_gate.py does define --rounds and the flag was judged against check_evidence.py. Fix = interpolate the parser actually judged, and name the line's first script as the divergence.",
+  "why": "八条 lane 里五条性能 lane（A/B/C/D/E）这一轮都用同进程算落的算术把自己的门关死了：整块归零的调度+批处理 1.002503、读侧注意力 1.0257、b1 八面板家族 1.025446（已测死）、分配 1.0048、采样尾 1.00238 —— 全部离 1.03 差 0.5–1.3 个百分点，其中 laneC 还纠正了「行感知调度已落地」这一句在 HEAD 上的真实状态。laneH 是只读审计（24/26 PASS），它顺带抓到上一轮 §7.368.L 的两处真错（M2 numstat 写成 +1125/−34，实际 +1785/−35；引用的 release_state 文件已被 M3 的复跑覆盖成 2301）——那两处按 append-only 规则在本轮 §7.369.F 里更正如实记，不动历史行。剩两份真候选 laneF 与 laneG：F 要扩 A121 的claim 语法、会让 10 份归档工件永久多 10 条 WARN（0.9%），G 只换一条已经会撒谎的 WARN 文案并把一条「新旧文案都通过」的假测试变真。批 G 是因为它是上一轮写下的队列第一顺位、施工面 3 行、且它的测试缺口就在同一份文件里可以顺手钉死；F 排下一轮第一位。",
+  "gate_required": false,
+  "single_variable": {
+   "kind": "one message/condition inside one WARN branch",
+   "file": "scripts/check_evidence.py",
+   "line": "17616-17623 (replace 17616-17620, +3 lines; new `judged` assignment goes after :17615 `docflag_counts[2] += 1`)",
+   "change": "Insert `judged = \"scripts/\" + (span_owner or name)` plus the divergence note when span_owner is not None and != name; change the f-string `for scripts/%s` + `name` to `for %s` + `judged` and 'that script's argument parser' to 'that parser'. Predicate (:17608-17614), severity WARN, id A198-doc-cli-flag, `path, number`, and docflag_counts stay byte-identical.",
+   "before": [
+    "                add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\",",
+    "                    \"%s:%d quotes %s for scripts/%s, but that script's argument parser defines no \"",
+    "                    \"such flag; the page is the command an operator copies, so the quoted line \"",
+    "                    \"would exit on an unknown argument -- the page and the parser are both \"",
+    "                    \"committed, so the drift stays advisory\" % (page, number, flag, name), path, number)"
+   ],
+   "after": [
+    "                judged = \"scripts/\" + (span_owner or name) + (",
+    "                    \"\" if span_owner in (None, name) else",
+    "                    \" (the span's parser; the line's first cited script is scripts/%s)\" % name)",
+    "                add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\",",
+    "                    \"%s:%d quotes %s for %s, but that parser defines no such flag; the page is the \"",
+    "                    \"command an operator copies, so the quoted line would exit on an unknown \"",
+    "                    \"argument -- the page and the parser are both committed, so the drift stays \"",
+    "                    \"advisory\" % (page, number, flag, judged), path, number)"
+   ],
+   "notes": "4 placeholders / 4 args (patched branch was executed, no TypeError). Line widths 62/57/95/61/100/94/97/76, all <=100. `span_owner or name` keeps the old wording when the flag is outside any span (span_owner is None), and when owner == name the parentheses are omitted."
+  },
+  "files": [
+   {
+    "path": "scripts/check_evidence.py",
+    "lines": "17616-17623",
+    "change": "A198 flag-branch message: interpolate the parser the flag was judged against (`span_owner`, falling back to the line's first script) and name the divergence; +3 lines, so every line after 17620 shifts by +3."
+   },
+   {
+    "path": "tests/test_check_evidence_doc_cli_flags.py",
+    "lines": "169-179 rewrite + one new case appended after :179",
+    "change": "test_flag_no_cited_parser_defines_still_fires currently asserts only `\"scripts/run_gate.py\" in rep[0][\"msg\"]` with a comment (:176-178) that openly pins the coarse wording; that assertion passes under BOTH old and new text (the divergence note still contains scripts/run_gate.py). Strengthen it to `\"for scripts/check_evidence.py\" in msg` + `\"the span's parser; the line's first cited script is scripts/run_gate.py\" in msg`, and add test_span_owner_same_as_first_script_has_no_divergence_note (input `run `python scripts/run_gate.py --roundz 4``, counts [1,2,1], asserts no 'first cited script' in msg)."
+   }
+  ],
+  "expected_effect": {
+   "perf": "0.0% — no mini_vllm/ file touched, nothing on the token step. This is a diagnostic-correctness change and cannot pass the perf gate (TIMED = mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py), so gate_required is false by construction, not by concession.",
+   "observable": "3 archived warning texts change wording; 9 archived texts are byte-identical; no new or removed finding.",
+   "archive_before_after": {
+    "a198_rows_before": 12,
+    "a198_rows_after": 12,
+    "docflag_counts_before": "[595, 738, 12]",
+    "docflag_counts_after": "[595, 738, 12]",
+    "flag_branch_rows": "3 -> 3 (docs/CYCLE_RUNBOOK.md:23367, :33744, :33837)",
+    "missing_script_rows": "9 -> 9 (byte-identical messages: atomic_io.py x7, make_ledger_row.py x1, atomic_io.py at :31486 own row)",
+    "divergence_rows_today": "0 (all 3 flag-branch rows have span_owner is None, so candidates == owners == [run_gate.py])",
+    "messages_textually_changed_today": 3,
+    "messages_outright_false_today": 0
+   },
+   "examples": {
+    "divergence_after": "docs/a.md:1 quotes --bogus for scripts/check_evidence.py (the span's parser; the line's first cited script is scripts/run_gate.py), but that parser defines no such flag; ...",
+    "non_divergence_after": "docs/CYCLE_RUNBOOK.md:1 quotes --roundz for scripts/run_gate.py, but that parser defines no such flag; ..."
+   }
+  },
+  "risk": {
+   "level": "low",
+   "items": [
+    "Net +3 lines shifts every later line of scripts/check_evidence.py by +3. A54 (:5701-5719) and A116 (:10926-10928) only test that a cited path exists and that the line/range is inside the file (`hi > have` at :5771), so a longer file can only remove findings, never add one.",
+    "Prose citations do drift semantically (docs/CYCLE_RUNBOOK.md:36407/36820 cite check_evidence.py:17500-17530 and 17605-17621; tests/test_check_evidence_load_baseline_guard.py:4 cites :28776). Those numbers are already stale (load_baseline's json.load is at :29114 today) and no arm reads content at a cited line — A54 says so in its own docstring ('It reads only line counts').",
+    "WARN total is unchanged by construction: the patch replaces the string literal of one existing add() call, adds no add() site, and keeps id/severity/path/number. I did not run the full report this round (the brief forbids the long scans), so the total WARN figure is an argument, not a measurement; the A198-scoped 12 and docflag_counts [595,738,12] ARE measured before and after.",
+    "Residual (unchanged from before): when the flag is outside every inline span (span_owner is None) the message still names only the line's first cited script, even if the line cites several parsers; the judgement there is 'no cited parser accepts it', so the narrow claim about the first script is still true, just incomplete."
+   ]
+  },
+  "test_plan": {
+   "files": [
+    "tests/test_check_evidence_doc_cli_flags.py"
+   ],
+   "commands": [
+    "python -m pytest tests/test_check_evidence_doc_cli_flags.py -q   # 18 -> 19 passed with the patch + rewritten assertion",
+    "python scripts/check_evidence.py   # A198 stays 12 rows at the same 12 page:line values; docflag_counts [595, 738, 12]"
+   ],
+   "red_green": "The parent-commit suite passes 18/18 both before and after the patch, because :176-179 only asserts 'scripts/run_gate.py' appears in the msg and the new divergence note still contains that string — so the existing test does NOT pin the wording and MUST be strengthened, not merely left alone.",
+   "new_case": {
+    "name": "test_span_owner_same_as_first_script_has_no_divergence_note",
+    "input": "run `python scripts/run_gate.py --roundz 4` (scripts: only run_gate.py with --baseline-ref/--rounds)",
+    "asserts": "counts == [1, 2, 1]; 'for scripts/run_gate.py, but that parser defines no such flag' in msg; 'first cited script' not in msg"
+   }
+  }
+ },
+ "verdicts": {
+  "laneA": "REJECTED_CLOSED",
+  "laneB": "REJECTED_CLOSED",
+  "laneC": "REJECTED_CLOSED",
+  "laneD": "REJECTED_CLOSED",
+  "laneE": "REJECTED_CLOSED",
+  "laneF": "REJECTED_QUEUED",
+  "laneG": "APPROVED",
+  "laneH": "AUDIT"
+ },
+ "not_approved_ids": [
+  "laneA-085743-sched-batching-ceiling-final",
+  "laneB-085743-attn-read-side-ceiling",
+  "laneC-085743-kernel-list-b1-panel-merge",
+  "laneD-085743-alloc-count-measured",
+  "laneE-085743-greedy-tail-no-excluded-sync",
+  "laneF-085743-carried-b8-side-claim",
+  "laneH-085743-audit-081148-release"
+ ],
+ "failure_reasons": [
+  "no_timed_path_change: builds only scripts/check_evidence.py A198 WARN text + tests/test_check_evidence_doc_cli_flags.py; intersection with both timed tuples is empty (timed_path_proof)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the bar cannot be met by construction"
+ ],
+ "queue_carried": [
+  "laneF-085743-carried-b8-side-claim（A121 扩 claim 语法，10 份归档工件会新增 10 条永久 WARN，实测 0 误报）",
+  "laneH 的两处 §7.368.L 更正已在本轮 §7.369.F 落地，不需要再排",
+  "laneC 建议的 docs/CLOSED_DOORS.md 追加 rows-aware 一行（只追加，不重排）"
+ ],
+ "one_variable": "scripts/check_evidence.py 的 A198 WARN 文案一处：把「被判定用的那个解析器」（行内 span 的 owner，否则退化为该行第一个 scripts/<name>.py）写成消息里被断言的对象，并在两者不同时点名分歧；谓词、严重度、id、path/number、docflag_counts 全部字节不变。",
+ "verdict_field_note": "REJECTED_CLOSED = 本轮用同进程实测/算术把自己的假设关死；REJECTED_QUEUED = 提案成立但本轮已批别的变量（一轮一变量）；AUDIT = 只读审计 lane；APPROVED = 本轮唯一施工项。",
+ "filed_note": "8 份提案文件的 mtime（filed_clocks）全部早于 decided_at；每份完整 JSON 在 dsh_output/085743/<lane>/proposal.json。",
+ "proposals_written_after_decision": [],
+ "proposals_written_after_decision_note": "8 份提案在裁决写入前全部落盘（见 filed_clocks）；裁决后没有再改任何提案。",
+ "decided_at_note": "裁决只写一次；`decided_clock` 是写盘时的墙钟，写盘发生在任何代码编辑与任何套件运行之前。8 份提案的最后一份（laneB）09:11:41 落盘，裁决在其后。",
+ "notes": "no_gate by construction: the approved variable is one WARN message in scripts/check_evidence.py plus the test that pins it, and neither is inside scripts/run_gate.py's TIMED tuple (mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py), so the gate would measure nothing; perf_index stays at the carried 1.0 and the round is recorded rejected under RELEASE_STANDARD.md §4.2. Five of the eight lanes closed themselves arithmetically this round (A 1.002503, B 1.0257, C 1.025446, D 1.0048, E 1.00238), laneF is queued first for the next cycle, and laneH's two true defects in §7.368.L are corrected append-only in §7.369.F."
+}

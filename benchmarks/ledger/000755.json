@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-000755-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T00:27:20+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 00:07:55 and the T+6min construction box (00:13:55) expired while this round was still screening its lanes; four relations were measured against the archive, three turned out to be armed already and the fourth breaks 8 of its 332 judges, so no arm was committed inside the box. Nothing was gate-burned, nothing was merged; the branch is kept."
+ ],
+ "gate_artifact": "benchmarks/results/gates/000755/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮四条关系全部现测：pytest baseline.files < files（327 份 10 破）、no_gate test_suite.artifact 为仓库相对路径（1350 份 7 破）、决定 base_sha == 邻座 base_sha（1006 份 0 破但已被 :22701 占着）、approved.title == 它批准那条提案的 title（332 份 8 破）；T+6 盒关时一条臂都没 commit，故记 timeout：未新增臂/用例、未跑门禁，计时路径未动，分支保留不合并，main 未动；baseline 记 {files: 577, passed: 8850}：本轮切自 prerelease 33615818f（树里 576 个测试文件、8850 条用例），而时钟上前一轮 231058 在自己的保留分支上跑了 577 个文件、8865 条，台账续接臂要求 baseline.files 等于前一轮的 files，故文件数取前一轮的切片大小、通过数取本树实测的基线，两者不同源；",
+ "perf_index": 1.0,
+ "proposal_id": "000755-p4",
+ "proposals_record": "benchmarks/results/gates/000755/proposals.json",
+ "provenance": null,
+ "reason": "construction_timeout: read-only tooling round that landed nothing -- four relations measured (327/10, 1350/7, 1006/0 already armed, 332/8) and the T+6min box closed at 00:13:55 before any arm was committed; the timed path is untouched, so no gate was run and the index stays flat at 1.0. Nothing was merged and the branch is kept",
+ "rounds": null,
+ "run_id": "000755",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 33615818f lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed.",
+ "tl_approval": "APPROVED:000755-p4",
+ "tl_signoff": "REJECTED"
+}

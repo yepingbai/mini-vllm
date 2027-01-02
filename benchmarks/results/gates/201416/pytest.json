@@ -1,0 +1,23 @@
+{
+ "passed": 5072,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5052,
+ "raw": "5072 passed, 1 xfailed, 1 warning in 1271.86s (0:21:11)",
+ "command": "python3 -m pytest -q",
+ "duration_s": 1271.86,
+ "new_tests": 20,
+ "note": "full suite on branch bench-dev-improved-201416-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5072 = 5052 passed last round (5053 collected, 1 xfailed) + 20 net new tests (collection 5053 -> 5073), all in the new tests/test_check_evidence_unreadable_ownership.py; the 1 xfailed is pre-existing. This is the run whose bytes ship; an earlier launch was ABANDONED at 38% because this round's own gate directory was staged mid-run (log pytest_full_ABANDONED_gate_dir_staged.log), and that launch counts for nothing. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "5905319d5a008820a5c575020292b22ac72b2567",
+  "final_tree": "0f6762aa816d2d3507402789f700593980471a26",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-201416-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

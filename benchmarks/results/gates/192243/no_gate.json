@@ -1,0 +1,137 @@
+{
+  "cycle": "192243",
+  "run_id": "192243",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-192243-agent1",
+  "base_sha": "aa9cfb69189af1b60185c0d895af2d0ca92cc6cb",
+  "approved_proposal": "harness-since-192243",
+  "tl_approval": "SIGNED:harness-since-192243",
+  "tl_verdict": ".orchestrator/tl/192243.json (8 verdicts: 1 approved, 7 rejected)",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_basis": "sentinel, not a measurement: no gate was run (kind=no_gate). The change is confined to scripts/check_evidence.py (+9/-0, an evidence-harness predicate) plus a new test file under tests/; neither file is imported, spawned or read by benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/check_accuracy.py, and a 742-file sha256 manifest over benchmarks/ is byte-identical to aa9cfb6, so no timed case can execute differently. 172746, 173425, 175339, 180643, 182416, 183626 and 185431 recorded the same sentinel for the same reason.",
+  "b8_tok_s": 78.56844743754657,
+  "b8_basis": "unchanged; no timing was run this cycle. Reference is cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s), the same denominator every no-gate row since has quoted.",
+  "one_variable": "Whether `check_evidence.py --since <CYCLE>` may report PASS after the filter leaves zero evidence dirs to scan. Before: A9 reads the dir list built at :1294, before the :1345 filter, so `--since zzz` and `--since 235755` scanned 0 dirs and printed RESULT: PASS with exit 0. After: one predicate `if since and dirs and not scanned` adds `A9-since-scanned-nothing` on cycle '-' and exits 1. No existing finding, no threshold, no baseline and no other predicate changes.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --numstat aa9cfb6..d11ac17` (the round's code commit) touches exactly two files: scripts/check_evidence.py (+9/-0) and tests/test_check_evidence_since.py (+122/-0, new). `git diff --stat aa9cfb6..d11ac17 -- mini_vllm benchmarks/bench_gate.py benchmarks/bench_cpu.py benchmarks/check_accuracy.py scripts/run_gate.py scripts/prelease_publish.py` is empty (0 lines).",
+    "benchmarks/ tree inertness measured, not asserted: 742 tracked files hashed at aa9cfb6 and in the working tree give the same aggregate sha256 31d4ec924d1c8235ee60784787bdb79483b416e9d51af8f843a4fbcdb76a46bd (per-file sha256 chained with the path). The new gate dir benchmarks/results/gates/192243/ is untracked at hashing time, so it cannot mask a difference.",
+    "No executable caller: `grep -rn 'check_evidence' --include=*.py benchmarks scripts tests .github` finds only tests that drive it and the script's own docstring; bench_gate.py's import list has no check_evidence, run_gate.py spawns only bench_gate.py, and neither is imported by check_evidence.py.",
+    "The guard is unreachable when --since is absent (the `if since` conjunct), which is why the default full-archive run is byte-identical: md5 ebc8cdd6df5373a8cbec10053321c506 on both aa9cfb6 and the patched tree (127 evidence dirs, exit 0 both)."
+  ],
+  "defect_provenance": {
+    "defect": "scripts/check_evidence.py A9 (`whole-archive root yielded no evidence dir`) tested the pre-filter list `dirs`, materialised at :1294; the --since filter at :1345 skips dirs afterwards. A `--since` value above every existing cycle therefore left A9 non-empty, scanned nothing, and reported RESULT: PASS with exit 0.",
+    "discovered_by": "harness-since-185431 (cycle 185431, deferred from that round's TL verdict; carried into 192243 as the read-only specialist ss-192243 and approved this round)",
+    "reachability": "Live in every invocation that passes --since: `python scripts/check_evidence.py --since zzz` scanned 0 of 140 dirs and printed RESULT: PASS, exit 0 (before). A numeric typo (tomorrow's cycle) behaves the same, so an evidence run scoped to a round can validate nothing and still be quoted as green.",
+    "why_it_matters": "108 of the 175 archived ledger rows are kind=no_gate and every row's evidence dirs flow through this script; a scoped validator that can silently examine nothing is the least visible failure mode the harness has."
+  },
+  "correctness_evidence": {
+    "red_before": "New tests/test_check_evidence_since.py (122 lines, 4 cases) against the pristine aa9cfb6 script: `4 failed in 1.84s`, exit 1 - test_a_since_string_above_every_dir_cannot_report_pass, test_a_numeric_since_beyond_the_newest_dir_cannot_report_pass, test_a_pinned_dir_the_filter_removes_cannot_report_pass, test_run_api_reports_the_finding_as_a_new_error. The base behaviour each one catches was reproduced directly: `--since zzz` -> `scanned 0 evidence dir(s); skipped 140 pre-zzz dir(s)` then `RESULT: PASS`, exit 0.",
+    "green_after": "Same file, patched tree: `4 passed in 2.73s`, exit 0. `--since zzz` -> `ERRORS: 1 (0 baselined, 1 new); WARNINGS: 12` with `ERROR A9-since-scanned-nothing ... --since 'zzz' skipped every dir with evidence (140 dir(s) considered); a scan that examined nothing must not report PASS` and `RESULT: FAIL (1 new error(s))`, exit 1.",
+    "positive_control": "`--since 235754` (one dir survives the filter) -> `scanned 1 evidence dir(s); skipped 138 pre-235754 dir(s)`, RESULT: PASS, exit 0 on both sides: the guard keys on `scanned == 0`, not on --since being present.",
+    "no_regression": "Default full-archive run byte-identical on both sides (md5 ebc8cdd6df5373a8cbec10053321c506). Existing harness tests: tests/test_check_evidence.py + test_check_evidence_ledger.py + test_check_evidence_scan_scope.py = 104 passed on base and 104 passed patched.",
+    "gate_inertness_measured": "benchmarks/ 742-file sha256 manifest unchanged (31d4ec92...46bd both sides); no import or spawn path from the gate to check_evidence.py."
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "aa9cfb69189af1b60185c0d895af2d0ca92cc6cb",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "artifact": "benchmarks/results/gates/192243/accuracy.json",
+    "note": "12/12 exact on Qwen3-0.6B; the change cannot reach the accuracy path either (check_accuracy.py does not import check_evidence.py). git_commit is the pre-commit base aa9cfb6 with git_dirty true, the same convention every round uses."
+  },
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_since.py",
+    "benchmarks/results/gates/192243/no_gate.json",
+    "benchmarks/results/gates/192243/pytest.json",
+    "benchmarks/results/gates/192243/pytest.log",
+    "benchmarks/results/gates/192243/accuracy.json",
+    "benchmarks/ledger/192243.json",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "gate_skipped_reason": "Harness-only change: neither scripts/check_evidence.py nor the new test file is on the timed path (742-file benchmarks/ manifest unchanged, no import/spawn path). A 4-round gate could only re-sample the archived A/A envelope and attribute nothing to this change, so the round is recorded as kind=no_gate with the 1.0 sentinel instead of spending a gate on a guaranteed 1.0.",
+  "reason": "Evidence-integrity round, rejected under the release standard because no gate pass exists (perf_index is a declared sentinel, not a measurement). It closes the one hole that lets the archive validator report a green verdict without examining a single evidence dir: A9 read the pre-filter dir list, so a `--since` above the newest cycle scanned 0 dirs and passed. The fix is a single predicate on the harness path with a 4-case red->green test and a byte-identical default run, so no existing verdict can move.",
+  "notes": "One variable, harness-only. Chosen over the seven other proposals for three reasons: (1) it repairs the visibility of the gate that 108 of 175 rows depend on, rather than product behaviour the round cannot merge anyway; (2) its blast radius is provably zero - the default run is byte-identical and the benchmarks tree manifest is unchanged; (3) its red cases are reachable from the command line, not from a synthetic seam. The proposal's embedded unified diff did not apply (`corrupt patch at line 25`, embedded diff sha256 0dc9840a...c95a vs the claimed de25eb18...f370), so the patch actually applied was regenerated from the specialist's verified post-image and byte-compared to it (sha256 fe108ee4...e7d3 both), and every red/green number above was re-measured in this worktree rather than copied from the proposal. Full-suite count includes this round's 4 new tests.",
+  "deferred_findings": [
+    "GOVERNANCE: 44 ledger rows describe code prerelease does not contain (6 gate-inert by path: 114011, 122800, 123839, 125347, 130009, 185431); 22 consecutive no_gate+rejected rows, 0 accepted; a no_gate row can never satisfy perf_index>=1.03, so every correctness fix is structurally stranded. scripts/check_evidence.py --audit sees it; the default validator does not (measured this cycle by verify-closure-192243).",
+    "BAR: whole-lane-deleted b8 indexes are gemm 1.28624, lm_head 1.06183, attention 1.04329; the only credible route is the head panel at the 66 GB/s wall -> 1.0376; the best recorded single case is 1.0901 -> index 1.02917, inside the A/A envelope (max 1.02902). b8 attention moves ~235 MB of KV in 12.62 ms = 18.6 GB/s, so the archived 'attention is bandwidth-bound' reason for closing that door does not reproduce.",
+    "DOCS TRUTH (verified diff held): docs/CLOSED_DOORS.md:10 and docs/SCHEDULED_CYCLE_PROMPT.md:96/:111 publish b8 ceilings 1.052/1.083/1.087 and a 1.051-1.087 envelope that cannot be derived from the 128.207 ms step (1.083 alone needs 27.28 ms deleted from a 23.07 ms block). Measured replacements: 1.01848 (172746), 1.02349 (175339). Post-patch sha256 CLOSED_DOORS ef7ea8ff..., PROMPT 2093cf73..., 16 line-number citations migrated.",
+    "TEST PIN REGRESSION: the 185431 pin of tests/test_platform_cgroup.py blinds the file to a broken /proc/meminfo parse (mutant _mem_available_bytes -> 0: base 5 failed, pinned 7 passed); an 8-line test_product_seam_still_reads_proc_meminfo hardening is measured and excluded from the diff.",
+    "STOP-ID RESIDUALS: pydantic list[int] already refuses True and \"7\" on the wire, so the remaining variables are the interpolation coercion (sampling_params.py:151), out-of-vocab ids via vocab_size, and StrictInt wire refusal - three separate rows.",
+    "BENCH PROVENANCE: dtype/device are absent from benchmarks' env.json and a --threads-only rerun still appends rows next to a stale env.json.",
+    "PREFILL HoL: promotion of an admissible follower is gate-invisible (1137 opcodes byte-identical, both prefix-cache modes) but leaves the blocked head WAITING after 4000 steps under a sustained follower stream; needs an ageing bound before it can be considered."
+  ],
+  "proposals": [
+    {
+      "id": "harness-since-192243",
+      "decision": "approved",
+      "kind": "tooling/evidence-integrity"
+    },
+    {
+      "id": "api-server-192243",
+      "decision": "rejected",
+      "kind": "api contract"
+    },
+    {
+      "id": "bench-provenance-192243",
+      "decision": "rejected",
+      "kind": "benchmark provenance"
+    },
+    {
+      "id": "correctness-stop-ids-192243",
+      "decision": "rejected",
+      "kind": "correctness"
+    },
+    {
+      "id": "docs-errata-192243",
+      "decision": "rejected",
+      "kind": "docs"
+    },
+    {
+      "id": "memory-test-pin-192243",
+      "decision": "rejected",
+      "kind": "test-integrity"
+    },
+    {
+      "id": "prefill-hol-192243",
+      "decision": "rejected",
+      "kind": "scheduler"
+    },
+    {
+      "id": "verify-closure-192243",
+      "decision": "rejected",
+      "kind": "verification/governance"
+    }
+  ],
+  "main_touched": false,
+  "recorded_at": "2026-12-01T20:12:00+08:00",
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "passed": 993,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 989,
+    "new_tests": 4,
+    "summary": "993 passed, 1 warning in 36.41s",
+    "new_test_file": "tests/test_check_evidence_since.py (+122, new: 4 cases pinning the --since-scanned-nothing guard, loadable by path in the same style as tests/test_check_evidence_scan_scope.py)",
+    "red_before": "4 failed on the pristine aa9cfb6 script; green after the +9/-0 predicate. Existing harness subset 104 passed on both sides."
+  },
+  "code_commit": "d11ac17da7c949b942058e8987d791369651f9a0"
+}

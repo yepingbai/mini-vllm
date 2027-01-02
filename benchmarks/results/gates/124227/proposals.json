@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "cycle": "124227",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "124227-c1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/124227/lane_p1.json"
+  },
+  {
+   "id": "124227-c2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/124227/lane_p2.json"
+  },
+  {
+   "id": "124227-c3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/124227/lane_p3.json"
+  },
+  {
+   "id": "124227-c4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/124227/lane_p4.json"
+  },
+  {
+   "id": "124227-c5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/124227/lane_p5.json"
+  },
+  {
+   "id": "124227-c6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/124227/lane_p6.json"
+  },
+  {
+   "id": "124227-c7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/124227/lane_p7.json"
+  },
+  {
+   "id": "124227-c8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/124227/lane_p8.json"
+  }
+ ],
+ "note": "eight read-only lanes, one JSON proposal each, transcribed from their own files. Every verdict was already inside the lane vocabulary (PROPOSED|NO-PROPOSAL), so no verdict was normalised. The only normalisation is the ``lane`` field: the briefs asked for the role string, the record contract numbers lanes 1..8, so the ordinal was written at transcription and the role text is kept in each lane's hypothesis. Six lanes filed PROPOSED (c1, c2, c4, c6, c7, c8), two filed NO-PROPOSAL with their own arithmetic (c3 linear/GEMM, c5 sampler+tokenizer). Two independent pairs converged on the same defect: c1 and c8 on A317's exemption predicate, c2 and c4 on the CUDA branch of `allocate_kv_cache` never charging the dense KV mirror."
+}

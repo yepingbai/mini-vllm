@@ -1,0 +1,21 @@
+{
+ "passed": 1300,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1300 passed, 1 warning in 44.99s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_loader_tp_span.py::test_a_column_shard_from_a_smaller_world_size_is_refused",
+  "tests/test_loader_tp_span.py::test_a_column_shard_is_refused_on_every_silent_rank",
+  "tests/test_loader_tp_span.py::test_a_row_shard_from_a_smaller_world_size_is_refused",
+  "tests/test_loader_tp_span.py::test_an_unsharded_checkpoint_still_loads_at_tp4",
+  "tests/test_loader_tp_span.py::test_an_unsharded_row_parallel_checkpoint_still_loads_at_tp4",
+  "tests/test_loader_tp_span.py::test_an_unsharded_packed_checkpoint_still_loads_at_tp4",
+  "tests/test_loader_tp_span.py::test_a_shard_equal_to_the_parameter_shape_is_indistinguishable",
+  "tests/test_loader_tp_span.py::test_a_replicated_tensor_is_untouched_by_the_span_rule",
+  "tests/test_loader_tp_span.py::test_tp1_is_unchanged_by_the_span_rule"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 9 tests above (tests/test_loader_tp_span.py), so the total is 1300. Run on the cycle branch with the round's artifacts in place, which is the tree that gets published. The 3 refusal tests are red at base with loader.py reverted -- at world size 4 a C=2 checkpoint loads rows 0-3 into rank 0 and rows 4-7 into rank 1 at exit code 0, so the refusal is what turns them green -- and the other 6 pin that the unsharded, packed-at-tp4, replicated and tp=1 forms are untouched."
+}

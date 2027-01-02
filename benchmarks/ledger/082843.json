@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "082843",
+  "created_at": "2026-12-01T08:40:11+0800",
+  "branch": "bench-dev-improved-082843-agent1",
+  "proposal_id": "082843-decode-sampling-empty-support-ban-leak",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:082843-decode-sampling-empty-support-ban-leak",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "The 081107 degenerate-row fallback re-admitted ids that min_tokens had banned: an empty-support row drew uniformly over the whole vocabulary (58/400 fixed-seed draws were the banned id, drawn set covered all 8 ids), and the patch draws uniformly over the unbanned ids instead (0/400, drawn set {0,2,3,4,5,6,7}) for all-NaN, all-+inf and NaN-with-banned--inf rows. Silent wrong-token emission in code that shipped one cycle ago; healthy digests identical, accuracy 12/12, suite 838 to 839.",
+  "notes": "no_gate cycle: no timing burned, perf_index 1.0 and b8_level carried. Basis is the sampler-boundary deterministic A/B plus the negative control (new test 1 failed / 10 passed on pristine b6871d9, 11 passed patched). Entry needs a row with no finite logit at all, which the lane could not force end-to-end on Qwen3-0.6B through the public API and I confirm that limit; the branch exists for exactly that shape.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/082843/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

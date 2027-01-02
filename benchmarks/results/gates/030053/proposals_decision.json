@@ -1,0 +1,37 @@
+{
+  "run_id": "030053",
+  "cycle": "030053",
+  "branch": "bench-dev-improved-030053-agent1",
+  "base_sha": "2d67600fde2bdae8409340cb3ae3faafe26a7851",
+  "filed": [
+    "030053-p1",
+    "030053-p2",
+    "030053-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "030053-p1",
+    "title": "提案记录的 branch 必须与它自己那份回执一致",
+    "landed": {
+      "commit": "2d67600fde2bdae8409340cb3ae3faafe26a7851",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_filing_branch_is_the_receipt.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "030053-p2",
+      "reason": "9 处缺失是文件被后续轮次合法删除（git log --all 能查到它们的提交），关系本身不成立"
+    },
+    {
+      "id": "030053-p3",
+      "reason": "14 处破例是 landed 指向施工提交、而 proposals 产物在之后的提交里落地；语义含混且需 300+ 次 git 调用"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:030053-p1",
+  "decided_at": "2026-12-23T03:02:03+08:00"
+}

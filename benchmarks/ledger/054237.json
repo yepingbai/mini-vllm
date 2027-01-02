@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-054237-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T05:59:23+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/054237/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：05:42:37 取锁，05:43:03 就把施工提交 `396895b06` 落下（盒 05:48:37 内），然后才跑套件。臂读放置摘要 `by_moved` 的桶键集合是否恰好等于 `moved` 的取值集合：实测 1 份摘要在 20 个窗口上分 5 个桶（{0,1,2,3,4}），恰好等于它 5 个不同移动数、0 条破。与臂 645 不同：645 只校验已存在桶的 `n` 数值，缺桶与多桶都看不见。同 record 的 `windows` 对两列长度、各桶 `mean`/`sd_pct` 的有限性、摘要自身的 `mean`/`sd_pct`/`corr_moved_vs_toks`/`largest_persistent_split` 的域，以及放置 run 侧的各关系已在臂 610-646 里读着，二十八句话不同。这是第 647 条臂 `_a_placement_summary_files_a_bucket_per_move_number_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（646→647 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 682 文件 10727 用例（上一轮 681/10710 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "054237-p1",
+ "proposals_record": "benchmarks/results/gates/054237/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a placement summary files moved, the number of threads each window moved, and by_moved, one bucket per move number. The buckets are meant to part the windows: a window whose move number has no bucket falls out of every count, so a reader who adds the buckets up gets fewer windows than the run measured, and a bucket no window reaches carries a weight nothing stands behind -- while each bucket's own count reads fine beside the series. The round lands arm 647, _a_placement_summary_files_a_bucket_per_move_number_unbound, measured on the archive: 1 summary files 5 buckets over the 5 move numbers its 20 windows hold, 0 breaks, no grandfather set. Arm 645 only checks the n of the buckets that are there, so a missing bucket or an extra one passes it unseen; this arm reads the key set itself. Arms 610-646 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's move buckets against its own series, and its windows against the two lists beside them; this one reads which buckets exist at all, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "054237",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base a4303b68d lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:054237-p1",
+ "tl_signoff": "REJECTED"
+}

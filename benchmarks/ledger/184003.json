@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "184003",
+  "created_at": "2026-12-05T18:45:10+0800",
+  "branch": "bench-dev-improved-184003-agent1",
+  "proposal_id": "184003-pytest-delta-arithmetic",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:184003-pytest-delta-arithmetic",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "every shipped benchmarks/results/gates/*/pytest.json whose own numbers support a subtraction must have delta == passed - baseline. A48 recomputes that subtraction only on the test_suite block the row copies, and A59/A122 compare the two spellings' passed count, so the artifact's own delta was re-derived by no arm: the file a reader opens can claim a net test change its own passed and baseline do not produce while the copy beside it is sound. A231 reads 588 shipped pytest.json files, compares 49 delta claims and finds 2 contradicted (091641 files delta=0 where 994-986 is 8; 120420 files delta=19 where 921-905 is 16). No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/184003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,24 @@
+{
+ "baseline": {
+  "files": 759,
+  "passed": 12105
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope060515.txt)",
+ "cycle": "060515",
+ "failed": 0,
+ "files": 760,
+ "new_tests": 19,
+ "passed": 12124,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "6089a6c678e86600836376459b81258b8bee3d8d",
+  "final_tree": "044f0ded0bfaf878e2272e640ec9620721999041",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-060515-agent1",
+   "refs/heads/prerelease"
+  ]
+ },
+ "recorded_at": "2027-01-02T06:05:20+08:00",
+ "scope": "the 759 files and 12105 cases round 043108 ran plus tests/test_check_release_state_receipt_approves_a_filed_proposal.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 760 files and 12124 cases",
+ "suite_size": 12124
+}

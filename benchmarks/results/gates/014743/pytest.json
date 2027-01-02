@@ -1,0 +1,22 @@
+{
+  "run_id": "014743",
+  "branch": "bench-dev-improved-014743-agent1",
+  "agent": "agent1",
+  "gate": "not_run",
+  "artifact": "/tmp/scope014743.txt",
+  "command": "python -m pytest -q @/tmp/scope014743.txt",
+  "passed": 1149,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1134,
+  "note": "Suite 1149 = 1134 + 15 new cases; the pre-publish run reds only the registry tests until publish regenerates them.",
+  "published": {
+    "final_head": "8f2df14ea225053bdfdb7900eddf655d64d4f184",
+    "final_tree": "c1f88d70b228232d5d09e962904b25d794243c5b",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-014743-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

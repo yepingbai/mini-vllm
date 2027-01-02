@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "013001-r3",
+  "id": "cli-flag-census",
+  "note": "写 §7.183：cli.py 27 个开关的普查（文档覆盖、Config 覆盖面、默认值）"
+ },
+ "filed": [
+  "cli-flag-census",
+  "cli-flag-census-w2",
+  "cli-flag-census-w3",
+  "cli-flag-census-w4",
+  "cli-flag-census-w5",
+  "cli-flag-census-w6",
+  "cli-flag-census-w7",
+  "cli-flag-census-w8"
+ ],
+ "record": "benchmarks/results/gates/013001-r3/proposals.json",
+ "refuted": [
+  "cli-flag-census-w2",
+  "cli-flag-census-w3",
+  "cli-flag-census-w4",
+  "cli-flag-census-w5",
+  "cli-flag-census-w6",
+  "cli-flag-census-w7",
+  "cli-flag-census-w8"
+ ]
+}

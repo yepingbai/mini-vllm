@@ -1,0 +1,9 @@
+{
+  "summary": "1307 passed, 1 warning",
+  "passed": 1307,
+  "failed": 0,
+  "elapsed_s": 50.33,
+  "command": "python -m pytest -q",
+  "run_id": "154001",
+  "note": "full suite green on branch bench-dev-improved-154001-agent1 with gate_in_flight() in scripts/prelease_publish.py and five new marker-liveness tests in tests/test_prelease_unrecorded_gate_dir.py; 1302 baseline + 5 new tests, no engine file touched"
+}

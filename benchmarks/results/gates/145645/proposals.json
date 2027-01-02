@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-145645-agent1",
+  "cycle": "145645",
+  "filed_at": "2026-12-24T14:58:30+08:00",
+  "proposals": [
+    {
+      "id": "145645-p1",
+      "lane": "verification",
+      "one_variable": true,
+      "read_only": true,
+      "title": "母版必须列全自己真正持有的文件",
+      "relation": "versions/v*/manifest.json files -> 目录内普通文件（反向）",
+      "measured": {
+        "binds": 66,
+        "breaks": 0,
+        "detail": "11 个快照共持 66 个文件，逐个都在母版 files 里，0 处未列、0 处重复登记"
+      },
+      "filed_at": "2026-12-24T14:58:30+08:00"
+    },
+    {
+      "id": "145645-p2",
+      "lane": "release",
+      "one_variable": true,
+      "read_only": true,
+      "title": "版本快照必须切自 accepted 轮",
+      "relation": "versions/v*/manifest.json run_id -> ledger/<run>.json decision",
+      "measured": {
+        "binds": 11,
+        "breaks": 0,
+        "detail": "11 个快照的 run_id 都能在台账里查到且都是 accepted，但既有臂已读这条关系，不重提"
+      },
+      "filed_at": "2026-12-24T14:58:30+08:00"
+    },
+    {
+      "id": "145645-p3",
+      "lane": "evidence",
+      "one_variable": true,
+      "read_only": true,
+      "title": "no_gate 收据必须给出失败原因",
+      "relation": "gates/*/no_gate.json decision 存在 -> failure_reasons 非空字符串列表",
+      "measured": {
+        "binds": 1629,
+        "breaks": 1089,
+        "detail": "1629 份声明了 decision 的收据里 1089 份没有 failure_reasons（早期轮次不写），关系立不住"
+      },
+      "filed_at": "2026-12-24T14:58:30+08:00"
+    }
+  ]
+}

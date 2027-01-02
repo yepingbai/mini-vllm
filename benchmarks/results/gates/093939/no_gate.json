@@ -1,0 +1,58 @@
+{
+  "base_sha": "beeb14ffb301ba12cdf2a5422a3ea50373fdfaf1",
+  "branch": "bench-dev-improved-093939-agent1",
+  "changed_files": [
+    "benchmarks/ledger/093939.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/093939/no_gate.json",
+    "benchmarks/results/gates/093939/proposals.json",
+    "benchmarks/results/gates/093939/proposals_decision.json",
+    "benchmarks/results/gates/093939/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_side_measures.py"
+  ],
+  "cycle": "093939",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 656 条臂：门禁比较产物每个 case 的两侧必须报同一组测量项（093939，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds the measure names of a case's candidate block to those of its baseline block -- a side that reports a measure the other does not is a break -- so no case's ratio can divide two readings of different measures",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "093939-p1",
+    "filed": [
+      "093939-p1"
+    ],
+    "record": "benchmarks/results/gates/093939/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a comparison files, per case, a baseline and a candidate block of measurements, and reads the case's ratio off the two. The blocks are one measurement taken twice by construction, so a case whose sides report different measures was compared across two different readings: a reader who pairs baseline.decode_tok_s with candidate.decode_tok_s, or takes the ratio as one number over another, divides measures that were never both taken, while each block reads fine alone. The round lands arm 656, _a_comparison_reports_the_same_measures_on_both_sides_unbound, measured on the archive: 74 comparisons file 222 cases and every case reports the same 9 measures on both sides, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and moves inside a case where 652-655 read the file's frame: 652 holds the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, and this one the two blocks of one case. Arms 610-655 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage and its metrics' case keys; this one reads one case's two measure lists against each other, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 656 条臂：门禁比较产物每个 case 的两侧必须报同一组测量项（093939，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/093939/pytest.json",
+    "failed": 0,
+    "files": 691,
+    "passed": 10881
+  },
+  "timed_path_proof": "`git diff --stat` against base beeb14ffb lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

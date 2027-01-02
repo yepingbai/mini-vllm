@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "064001",
+  "id": "run-id-hhmmss-rerun-suffix-is-date",
+  "note": "run_id is HHMMSS only: 898 rows hold 780 base ids, 95 bases repeat 2-4 times always on different dates, and cycle_guard allocates -rN by archive occupancy so the suffix stands in for the date"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "2a677487",
+ "branch": "bench-dev-improved-064001-agent1",
+ "cycle": "064001",
+ "decision": "rejected",
+ "filed": [
+  "run-id-hhmmss-rerun-suffix-is-date",
+  "run-id-hhmmss-rerun-suffix-is-date-w2",
+  "run-id-hhmmss-rerun-suffix-is-date-w3",
+  "run-id-hhmmss-rerun-suffix-is-date-w4",
+  "run-id-hhmmss-rerun-suffix-is-date-w5",
+  "run-id-hhmmss-rerun-suffix-is-date-w6",
+  "run-id-hhmmss-rerun-suffix-is-date-w7",
+  "run-id-hhmmss-rerun-suffix-is-date-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/064001/proposals.json",
+ "run_id": "064001"
+}

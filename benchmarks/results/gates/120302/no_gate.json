@@ -1,0 +1,71 @@
+{
+ "cycle": "120302",
+ "run_id": "120302",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-120302-agent1",
+ "base_sha": "158a667936dae5ebdcfd1a0db1981f57d9f9d97b",
+ "approved_proposal": "p1spec -- approved as the round's single main proposal (APPROVED:p1spec)",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
+ "one_variable": "the recorder reads a non-mapping accuracy as no verdict: one site, one isinstance test, the same idiom accuracy_gate (:337) and accuracy_identity_mismatches (:224) already use in the same file; no threshold, no golden file, no thread count, no benchmark load",
+ "reason": "tooling, zero tok/s: the writer half of the rule the report readers received in 114242 (CYCLE_RUNBOOK 7.539-7.540). record_ledger.py:901 read `accuracy = comparison.get(\"accuracy\") or {}`, which survives every falsy shape and then dies on a truthy non-mapping -- \"12/12 exact\", [\"12/12 exact\"], 12, True -- at the nine accuracy.get() calls in the row literal (:986-994), with a 16-line AttributeError that names neither --comparison nor accuracy. Two functions in the same file already read the field the guarded way (accuracy_gate :337, accuracy_identity_mismatches :224), so the row literal was the one site disagreeing with them. Reproduced on 158a6679 with the committed test file: 4 failed / 14 passed, all four truthy shapes, each `AttributeError: '<str|list|int|bool>' object has no attribute 'get'` at :977; after the guard 18 passed. The row is not fabricated by the fix: a non-mapping accuracy now yields G2_accuracy=false and the same nine null fields the falsy shapes already produced, i.e. 'wrong shape carries nothing', which is the outcome accuracy_gate already returns for the same payload. Fail-loud-and-clean: the crash is before `out.exists()` (:1002) and before _write_entry, so no partial row and no gates directory; nothing was corrupted, a publish simply could not run. Reachable only at P7 step 1 of a *gated* cycle with a hand-edited comparison: no_gate rows never pass through the writer (their row is hand-written, CYCLE_RUNBOOK:212-220), check_accuracy.py:174 always writes a dict, `--decision accepted` refuses earlier at :905, and `--dry-run` still crashes, so even a rehearsal dies. Census: 0 of 1371 ledger rows carry a wrong-typed accuracy (1336 dict / 1 null / 34 absent) and 0 of the 74-79 on-disk gates/*/comparison.json do either (dict or null only) -- so the honest claim is 'the recorder no longer dies', never 'this crash happened'; the fix is prophylactic. Byte-neutral on the real archive: three real archived comparisons (gates/172002, gates/231304) produce byte-identical rows before and after, and PERF_TREND.md / GATE_REGISTRY.md / gate_registry.json / dashboard.json / index.html rebuild identically, which is structural -- those fields are dict or null throughout the archive. Filed, not landed: the same shape rule applies to failure_reasons, a different variable, with three unguarded iteration/concatenation sites (:136 `any(... for r in ...)`, :344 same, :900 `list(comparison.get(\"failure_reasons\") or [])`). p3risk measured it fail-open: the proper list [\"accuracy_failed\"] leaves G2 false, the mistyped string \"accuracy_failed\" is iterated character-wise and flips G2 true, and rounds_incomplete behaves the same for G4 -- that is a way to *open* a gate, not to crash a writer, so it deserves its own round rather than a rider here. p4alt argued against this item outright (a second variable; reachability requires an artifact no documented workflow produces; coercion on an append-only row could be read as laundering) and preferred a field-shape refusal inside load_comparison or a failure_reasons marker naming the malformed field; the dissent and its ranking are recorded in proposals_decision.json rather than absorbed.",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_comparison_guard.py",
+  "benchmarks/ledger/120302.json",
+  "benchmarks/results/gates/120302/no_gate.json",
+  "benchmarks/results/gates/120302/proposals.json",
+  "benchmarks/results/gates/120302/proposals_decision.json",
+  "benchmarks/results/gates/120302/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963, consumed only by A319 (:25171) as a `git diff --name-only base anchor -- <roots>` filter. Both shipped files are outside every root; run_gate.py imports stdlib+torch and lazily check_evidence only. record_ledger.py's only importers are the post-gate publishers (prelease_publish.py, version_snapshot.py, check_release_state.py) -- which is precisely why a crash there lands after the gate has been spent. Confirmed by reading the import graph, not by timing.",
+ "defect_provenance": "site: scripts/record_ledger.py:901 (`accuracy = comparison.get(\"accuracy\") or {}`) at base 158a6679, dereferenced nine times at :977-985 of that tree (now :986-994). Already guarded in the same file: accuracy_gate :337, accuracy_identity_mismatches :224, _ledger_provenance :584-587, branch_identity_mismatch :423. Injection path: load_comparison (:520-551) refuses only an unreadable file or a non-object top level by design, so a comparison whose accuracy is a string is accepted and copied; the machine producer writes a dict (check_accuracy.py:174), so the wrong shape can only arrive by hand. Reachability: P7 step 1 of a gated cycle with such a comparison; the refusal path that would have stopped it earlier (`--decision accepted` when a gate did not pass) is at :905, after the crash.",
+ "correctness_evidence": "one guarded site, 6 new cases: four truthy non-mapping shapes (str, list, int, bool -- the shapes `or {}` cannot absorb), one falsy shape proving the old behaviour is unchanged, one well-formed mapping proving the guard is a type test and not a drop. Red 4 failed / 14 passed on 158a6679 with this exact test file; green 18 passed after 7891cf6d. p2test reproduced 4 failed / 12 passed and 16 passed independently on its own copy (its file predates the two non-regression cases).",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/120302/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py",
+  "passed": 390,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 384
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "artifact": "benchmarks/results/gates/120302/proposals.json",
+  "dispatched": 4,
+  "submitted": 4,
+  "approved": 1
+ },
+ "deferred_findings": [
+  {
+   "finding": "record_ledger.py:136, :344 and :900 iterate comparison['failure_reasons'] without a shape test; a non-iterable raises, and a bare string is iterated character-wise so `any(r in ... for r in ...)` silently succeeds",
+   "why_deferred": "a different variable on a different field, and it fails open rather than loud: the mistyped string flips G2 (accuracy_failed) and G4 (rounds_incomplete) from false to true. That is a gate-opening bug and should be argued as its own round, not smuggled in beside a crash fix."
+  },
+  {
+   "finding": "load_comparison (:520-551) validates only that the file is readable and the top level is an object, so every field-level wrong shape is accepted and copied into an append-only row",
+   "why_deferred": "a field-shape contract at the loader would be the strongest place for the rule (p4alt's first preference), but it changes what a cycle is allowed to record and it would still leave hand-written no_gate rows one edit away; this round could only carry one of the two."
+  },
+  {
+   "finding": "p4alt's alternative ranking for the next round: (1) a field-shape refusal inside load_comparison, (2) the meaning of gates: [] / gates: \"x\" (silently coerced to no-gates, which can flip accepted), (3) the case-side reads check_evidence.py:28200-28201/:28303",
+   "why_deferred": "carried verbatim from the opposing lane so the next cycle does not have to rediscover the ordering."
+  }
+ ],
+ "note": "The value of this round is not throughput: 1223+ no_gate rows have produced 0 accepts and this is the third tooling round running. It is argued from the defect instead -- the last reader-side sibling of the rule 114242 landed, in the one file where the wrong shape kills a *writer* rather than a report, after the gate is already spent, on a field a human can mistype. The census is clean (0 of 1371 rows, 0 of ~75 comparisons), so nothing was repaired: the guard is prophylactic and is described that way in the commit, the tests and this row.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

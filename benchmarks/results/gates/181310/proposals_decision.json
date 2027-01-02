@@ -1,0 +1,24 @@
+{
+ "run_id": "181310",
+ "tl": "agent1",
+ "approved": {
+  "id": "181310-reader-e2e-clears-first-token",
+  "landed": {
+   "commit": "4b025dad",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_end_to_end_clears_its_first_token.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "181310-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "181310-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,92 @@
+{
+ "id": "131017-c3",
+ "lane": 3,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The premise of the assignment does not survive contact with HEAD: the op at mini_vllm/layers/linear.py:119 (`out.transpose(0, 1).reshape(rows, out_features)`) is NOT a weight copy and is NOT a copy at all on the batch-1 path. (a) The weight side is already zero-copy: `_panel_plan` returns `weight.view(C, N/C, K).transpose(1, 2)` (linear.py:63), a pure stride view sharing the parameter storage (probe: `wp.data_ptr() == w.data_ptr()` True, stride (256,1,32)). So 'let the weight be stored in the layout bmm wants, or do the copy once at load time' has nothing to remove: no weight copy exists on this path, and a load-time pre-permute of weight rows would still have to be *undone* or matched on the activation side. (b) The thing that looks like a copy is an activation-side panel interleave, and for rows==1 it is already free: shape after transpose is (1, C, P) whose size-1 leading dim collapses the contiguity test, so `reshape` returns a VIEW (probe: shape (1,8,8) stride (8,8,1), is_contiguous() True, data_ptr unchanged). rows=2 and rows=8 are real copies (stride (2,16,1) / (8,64,1), not contiguous, new data_ptr). (c) For rows=8 the copy is real (the 1.19 ms/step figure) but cannot be dropped bit-exact: the only way to avoid materialising [rows, C*P] is to let the consumer read the panel-major (K-permuted) activation, which changes the summation order of the next linear's dot product, and RELEASE_STANDARD.md §3.1 (fp32 greedy 逐 token 相同) + the G2 gate (golden 12/12 exact, docs/RELEASE_STANDARD.md:26) and §3.3 (docs/RELEASE_STANDARD.md:110-117) forbid it; tests/test_linear_layout.py:104 asserts `torch.equal`, not a bound, for rows 1/8. Pre-permuting the *next* weight's columns by the inverse permutation would restore correctness only by re-ordering the same fp32 accumulation, i.e. still not bit-exact, and it is a multi-file/multi-variable change, not a single variable. Therefore: b1 has no copy to save (0.52 ms/step is a misattributed measurement, likely taken on a rows>=2 or `.contiguous()`-forcing probe), b8's copy dies on bit-exactness. Lane stays closed by the same arithmetic as before; the ceiling is unchanged as an upper bound but its 'copy' term should be revised down.",
+ "single_variable": "none - no legal single variable exists. The candidate ('remove the linear.py:119 interleave') fails twice: it does not exist on b1 (zero-copy view), and on b8 removing it requires a K-order (summation-order) change, which is exactly §3.3 / G2 territory and is also not a single-file variable. All the adjacent legal-looking axes are already closed: transposed weights / packed bmm operands / panel widths 8,16,32,64,128 are CLOSED_DOORS #3, #5, #6 and the assignment's explicit no-go list.",
+ "files": [
+  "mini_vllm/layers/linear.py:43-66 (_panel_plan: zero-copy weight view, _BMM_PANELS=8, _BMM_PANELS_LARGE=4, _LARGE_WEIGHT_ELEMS=64_000_000)",
+  "mini_vllm/layers/linear.py:96-121 (_linear: panel branch, bmm at :117, transpose+reshape interleave at :119)",
+  "tests/test_linear_layout.py:93-160 (bit-exactness / tolerance / prefill fall-through / forced 4-panel pinning)",
+  "docs/RELEASE_STANDARD.md:26 (G2), :100-117 (§3.1 fp32 greedy, §3.3 approximate numerics)",
+  "docs/CLOSED_DOORS.md #3, #5, #6"
+ ],
+ "expected_effect": "0.000 (no change proposed). If the interleave copy could be deleted for free the prize would be only the b8 half: 1.19 ms of a 99.69 ms step = 1.19%, and 0 ms on b1 (its interleave is already a view) -> index contribution ~(1/(1-0.0119))^(1/3) = 1.004, not the 1.0145 the runbook's copy term assumes. Even the physically-impossible 'delete it entirely' case cannot reach 1.03.",
+ "risk": "Zero (read-only lane, no patch proposed). The real risk is the opposite one and it is already latent in the record: the runbook (§7.486 area, CYCLE_RUNBOOK.md:46352) prices 'linear.py:119 bmm 输出交织拷贝 0.52 ms/step (b1)' as a live remaining operator. That b1 number is not reproducible against HEAD's code path (rows==1 => view). Carrying it forward overstates the lane's remaining headroom and invites a future round to re-propose deleting a copy that does not exist. Recommend a one-line errata in the runbook/CLOSED_DOORS, not a code change.",
+ "test_plan": "No new test (nothing to pin). Re-verification performed read-only today: (1) rows=1/2/8 contiguity probe on the exact [C, rows, N/C].transpose(0,1) shape - rows=1 is contiguous (stride (8,8,1), data_ptr unchanged), rows=2/8 are not; (2) weight-panel view shares storage with the parameter (data_ptr equality), proving no weight copy exists to hoist to load time; (3) panel bmm vs F.linear on a 2048x512 shape at rows=8: maxdiff 0.0, torch.equal True - confirming the interleave itself is arithmetic-free and bit-exact, i.e. any elimination would be trivially bit-exact and the blocker is purely the downstream layout/summation order. If a future round ever tries the K-permutation variant, the red must appear on tests/test_linear_layout.py::test_small_weights_rows_1_and_8_are_bit_exact's `torch.equal(got, ref)`, not on a throughput number.",
+ "ceiling_estimate": "Unchanged at 1.0239 as an UPPER bound (derivation re-checked at HEAD 3166fd93: _BMM_PANELS=8, _BMM_PANELS_LARGE=4, _LARGE_WEIGHT_ELEMS=64_000_000 all as recorded in CYCLE_RUNBOOK.md:18915, and _panel_plan keeps its four preconditions bias/2D/contiguous/out%8, with the shipped rows==1 path taking 4 panels for the 151936x1024 head). Byte floor 1.0225 likewise stands (2.38 GB stream at 67.5-70.3 GB/s read wall vs the 70.7 GB/s that b1 alone would need). Both are < 1.03 and inside the 0.97-1.03 empty-run band, so the lane remains closed on the same arithmetic: r_b1*r_b8 >= 1.03^3 = 1.092727 with r_pre ~= 1. Today's correction only lowers the copy term (b1 half is 0), it never raises it.",
+ "measurements": {
+  "head": "3166fd93 (bench-dev-improved-131017-agent1), working tree read-only",
+  "rows1_interleave_is_view": {
+   "shape_after_transpose": [
+    1,
+    8,
+    8
+   ],
+   "stride": [
+    8,
+    8,
+    1
+   ],
+   "is_contiguous": true,
+   "reshape_shares_data_ptr": true
+  },
+  "rows2_interleave_is_copy": {
+   "shape_after_transpose": [
+    2,
+    8,
+    8
+   ],
+   "stride": [
+    8,
+    16,
+    1
+   ],
+   "is_contiguous": false,
+   "reshape_shares_data_ptr": false
+  },
+  "rows8_interleave_is_copy": {
+   "shape_after_transpose": [
+    8,
+    8,
+    8
+   ],
+   "stride": [
+    8,
+    64,
+    1
+   ],
+   "is_contiguous": false,
+   "reshape_shares_data_ptr": false
+  },
+  "weight_panel_view_shares_param_storage": true,
+  "panel_bmm_vs_F_linear_rows8_2048x512": {
+   "maxdiff": 0.0,
+   "torch_equal": true
+  },
+  "prior_readings_reused_not_re_measured": {
+   "b1_interleave_ms_per_step": 0.52,
+   "b8_interleave_ms_per_step": 1.19,
+   "b8_step_ms": 99.69,
+   "b1_step_ms": 63.4455,
+   "lane_published_best_legal_product": 1.0239,
+   "lane_byte_floor_index": 1.0225,
+   "thp_superset_rejected_index": 1.02399
+  },
+  "derived": {
+   "b8_copy_share_of_step": 0.0119,
+   "index_if_b8_copy_free_only": 1.004
+  }
+ },
+ "evidence": [
+  "mini_vllm/layers/linear.py:63 - `weight.view(n_panels, panels, weight.size(1)).transpose(1, 2)`: pure view, no copy, shares parameter storage (verified by data_ptr equality)",
+  "mini_vllm/layers/linear.py:117-120 - bmm then `out.transpose(0, 1).reshape(rows, out_features)`: arithmetic-free data movement; free for rows==1 (size-1 dim collapses contiguity), a real copy for rows>=2",
+  "tests/test_linear_layout.py:104 - `assert torch.equal(got, ref)` for EXACT_ROWS (1 and 8); :116 only bounds rows 5/6/7 with atol=1e-3 because those take a different reduction order - this is the existing proof that reduction-order changes are treated as a different (non-shipped) class",
+  "docs/RELEASE_STANDARD.md:26 (G2: golden 12/12 exact, default fp32 greedy unchanged) and :110-117 (§3.3: approximate numerics needs its own proposal at a lower bar and is off by default)",
+  "docs/CLOSED_DOORS.md #3 (b8 M=8 panel/oneDNN/transpose: +-3% noise, 33-35 GB/s is the M=8 sgemm platform), #5 (b1 head rows==1 panel 8/16: 1.0085-1.0147, never measured past 1.0374*), #6 (b1 body 16/24/32 panel: 8 panels already saturated)",
+  "docs/CYCLE_RUNBOOK.md:46352 - the '0.52 ms/step (b1)' attribution this lane contradicts; CYCLE_RUNBOOK.md:18915 - the three constants this lane re-verified; CYCLE_RUNBOOK.md:43655 - the 1.0239 = b8 panel 1.0581 x copy 1.0145 decomposition whose copy term is overstated for b1"
+ ],
+ "patch_sketch": "none - NO-PROPOSAL. The only shapes a patch could take, and why each is illegal: (A) load-time weight re-layout: nothing to move, the weight is already a view (linear.py:63); a genuine pre-permute of weight rows cannot remove an activation-side interleave. (B) let downstream consume the panel-major activation (skip :119): the next op's last-dim reduction runs over a permuted K, changing fp32 summation order -> violates G2/§3.1, and is the K-reorder door already ruled out. (C) write the bmm output straight into the [rows, C*P] buffer via strided `out=` column slices: those slices are non-contiguous, so ATen materialises internally anyway, and it is the closed 'packed bmm operands' / panel-width family. (D) persist the output buffer across steps: saves allocation, not the 1.19 ms of byte movement, and the copy is memory-bound at the same read+write wall.",
+ "red_first": "Not applicable - there is no candidate to make red. If a future round proposes variant (B), the red must be tests/test_linear_layout.py::test_small_weights_rows_1_and_8_are_bit_exact failing on `torch.equal(got, ref)` (today green, and today's panel-vs-F.linear maxdiff is 0.0 at rows=8 on a 2048x512 shape), not any timing number. If a future round proposes reusing the '0.52 ms/step b1 copy' figure, the red is the contiguity probe: rows==1 gives is_contiguous() True and an unchanged data_ptr.",
+ "transcribed": false
+}

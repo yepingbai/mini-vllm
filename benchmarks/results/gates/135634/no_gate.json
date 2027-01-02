@@ -1,0 +1,58 @@
+{
+  "base_sha": "f191617bf65523c9e25e677c6538af5afae31e36",
+  "branch": "bench-dev-improved-135634-agent1",
+  "changed_files": [
+    "benchmarks/ledger/135634.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/135634/no_gate.json",
+    "benchmarks/results/gates/135634/proposals.json",
+    "benchmarks/results/gates/135634/proposals_decision.json",
+    "benchmarks/results/gates/135634/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_decode_primary_rate.py"
+  ],
+  "cycle": "135634",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 663 条臂：门禁比较产物 decode case 的主速率必须等于它自己落的 decode 速率（135634，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a decode case side's primary_tok_s to the decode_tok_s beside it (relative 1e-12) -- a side whose primary rate is not its decode rate is a break -- so no ratio or floor is read against a rate the side did not measure",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "135634-p1",
+    "filed": [
+      "135634-p1"
+    ],
+    "record": "benchmarks/results/gates/135634/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: every side of a case files a primary_tok_s -- the number the case's ratio and the gate's floors are read against -- and beside it the rate the run measured for that case. On a decode case those are one measurement: a side whose primary rate is not its decode rate puts a number into the ratio and the floors that its own measurement does not give, while the two fields each read fine alone. The round lands arm 663, _a_comparison_decode_cases_file_their_decode_rate_as_the_primary_rate_unbound, measured on the archive: 74 comparisons file 148 decode case sides, and every one files its decode rate as the primary rate within 1e-12 relative, 0 breaks, no grandfather set. It stays in the comparison family arm 652 opened and moves from the summaries to the rate a case is judged by: 652 the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, 657 one case's ratio against its two rates, 658 the rotation between rounds, 659 the value each round files per case, 660 the sample count against the rate list, 661 the p50 against the latency samples, 662 the sample count against the declared minimum, and this one the primary rate against the decode rate. Arms 610-662 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys, its cases' two measure lists, its cases' ratios against their rates, its rounds' rotation, the values it files per round, its sample counts, its p50 and its sample floors; this one reads a decode case's primary rate against its decode rate, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 663 条臂：门禁比较产物 decode case 的主速率必须等于它自己落的 decode 速率（135634，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/135634/pytest.json",
+    "failed": 0,
+    "files": 698,
+    "passed": 11001
+  },
+  "timed_path_proof": "`git diff --stat` against base f191617bf lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

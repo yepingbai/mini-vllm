@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-101550-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T11:52:00+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gate_artifact": "benchmarks/results/gates/101550/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "publish 重建清单可解析性只读轮：571 轮 0 处缺失、0 处重复，但这条不变式早已由 _regenerated_artifacts_unbound（23643 行）读着；施工臂与测试模块随之撤回、被覆盖的既有模块已复原，本轮不落任何代码，timed path 未动",
+  "perf_index": null,
+  "proposal_id": "101550-p1",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "101550",
+  "schema_version": 1,
+  "tl_approval": "REJECTED:no-unread-variable",
+  "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "063108-p1",
+  "title": "第 606 条臂：提案普查自己数的缺口要对得上（063108，只读）"
+ },
+ "approved_proposal": "063108-p1",
+ "base_sha": "92cb8dd6fa62bce224ed8370fd38293eb1f8bd66",
+ "branch": "bench-dev-improved-063108-agent1",
+ "cycle": "063108",
+ "decided_at": "2026-12-30T06:31:49+08:00",
+ "filed": [
+  "063108-p1"
+ ],
+ "landed": {
+  "commit": "f82fe9942",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_proposal_census.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

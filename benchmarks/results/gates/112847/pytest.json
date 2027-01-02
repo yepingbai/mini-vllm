@@ -1,0 +1,36 @@
+{
+ "passed": 67,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "67 passed, 1 warning in 5.04s",
+ "summary": "67 passed, 1 warning in 5.04s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_engine_admission_after_exit.py tests/test_engine_e2e.py tests/test_generate_owns_only_its_own_batch.py tests/test_generate_step_failure_rollback.py tests/test_scheduler_add_admission.py tests/test_async_engine.py tests/test_async_engine_shutdown_window.py tests/test_llm_engine_stop_token_id_bounds.py tests/test_cache_view_scope.py",
+ "suite": [
+  "tests/test_engine_admission_after_exit.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_generate_owns_only_its_own_batch.py",
+  "tests/test_generate_step_failure_rollback.py",
+  "tests/test_scheduler_add_admission.py",
+  "tests/test_async_engine.py",
+  "tests/test_async_engine_shutdown_window.py",
+  "tests/test_llm_engine_stop_token_id_bounds.py",
+  "tests/test_cache_view_scope.py"
+ ],
+ "collected_repo_wide": 5308,
+ "red_first": {
+  "base": "f141a44a403f9adb87d6db448608f518ec3ea2b5",
+  "run": "the new test file copied into the clean base worktree and nothing else: `3 failed, 1 passed in 0.37s`. The reds are behavioural -- admission on a dead engine did not raise at all (`DID NOT RAISE RuntimeError` twice) and the block-accounting case saw `1 waiting` left behind -- not import or helper errors; the fourth case (a live engine still admits and finishes) passes on HEAD and is the regression pin.",
+  "after": "new file on the patched tree: `4 passed in 0.33s`; the nine-file set in `command` above: `67 passed, 1 warning in 5.04s`; `tests/test_benchmarks.py` 49 passed.",
+  "why_it_mattered": "after `exit()` the engine accepted a request, charged 3 KV blocks, moved it to RUNNING and only then raised a bare `AttributeError` on the deleted `model_runner`; the blocks were never returned and `generate()` stayed refused for the life of the process."
+ },
+ "note": "`-p no:cacheprovider` used. The whole suite (~24 minutes on this host) was not run this round; every caller of `exit()` is inside `suite` above, plus `tests/test_benchmarks.py` (49 passed). Collected count moved 5304 -> 5308, so README.md:252 was bumped in the same commit (A119 exact equality).",
+ "published": {
+  "final_head": "a294dd31f0064def26204d8c373fa82dd2756d13",
+  "final_tree": "2e367ff3ff7816da62fb02d03d0d7f166e5757ae",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-112847-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

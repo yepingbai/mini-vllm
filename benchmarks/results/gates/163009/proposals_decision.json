@@ -1,0 +1,28 @@
+{
+ "run_id": "163009",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-commit-identity-163009",
+  "landed": {
+   "commit": "803e0991325918e91443c69a1e35932daeffb0fa",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_commit_identity.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "published-suite-green-163009",
+   "why": "160143 is published with a failing slice (failed 1)"
+  },
+  {
+   "id": "comparison-has-accuracy-163009",
+   "why": "113627 and 122003 have no accuracy.json"
+  },
+  {
+   "id": "candidate-baseline-same-sha-163009",
+   "why": "58 of 74 time against a different commit by design"
+  }
+ ]
+}

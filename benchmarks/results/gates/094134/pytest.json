@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 522,
+  "passed": 8039
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope094134.txt)",
+ "cycle": "094134",
+ "failed": 0,
+ "files": 523,
+ "new_tests": 15,
+ "passed": 8054,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "3ab2922d891e3af1e97bff8bfbd4e8a5486fae87",
+  "final_tree": "ad77de81633171988149986a318ab8363908afaf",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-094134-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-27T09:56:33+08:00",
+ "scope": "the 522 files the previous round ran plus tests/test_check_release_state_raw_whole_tokens.py",
+ "suite_size": 8054
+}

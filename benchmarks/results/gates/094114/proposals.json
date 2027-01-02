@@ -1,0 +1,63 @@
+{
+ "run_id": "094114",
+ "agent": "agent1",
+ "base_sha": "9e6c1c0346a35227a087cc04a849bd118770712c",
+ "proposals": [
+  {
+   "id": "registry-entry-reading-094114",
+   "lane": "read-only-checker",
+   "claim": "each gate_registry entry's own reading of its row is that row's: its metrics word is the shape of the row's metrics block (measured/empty/null) and its recorded_g4 is the row's G4_reproducibility tick",
+   "measured": {
+    "entries": 1457,
+    "rows": 1457,
+    "measured": 93,
+    "empty": 11,
+    "null": 1353,
+    "metrics_word_mismatches": 0,
+    "recorded_g4_mismatches": 0,
+    "contradictions": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_registry_reading.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gate_registry.json and benchmarks/ledger/*.json only"
+  },
+  {
+   "id": "registry-reading-status-word",
+   "lane": "read-only-checker",
+   "claim": "each entry's status word is re-derived from its row",
+   "outcome": "rejected",
+   "measured": {
+    "note": "status is a builder classification (measured_clean / unmeasured / ...) computed by the registry's own pass; re-deriving which rows deserve a name would invent a second rule over the first, and the by_status cross already counts the words the file itself uses"
+   }
+  },
+  {
+   "id": "registry-reading-evidence-cell",
+   "lane": "read-only-checker",
+   "claim": "each entry's evidence cell names an artifact that exists",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the cell is a rendered display string (an em dash for most rows, a relative link for some), so its shape is a presentation choice; the artifact-exists rule is already read by the record arm"
+   }
+  },
+  {
+   "id": "registry-reading-structural-g4",
+   "lane": "read-only-checker",
+   "claim": "each entry's structural_g4 is re-derived from the row",
+   "outcome": "rejected",
+   "measured": {
+    "note": "structural_g4 is the builder's structural probe of the gate clause, not a field the ledger row stores; the registry's invariant block already binds what that probe concluded"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}

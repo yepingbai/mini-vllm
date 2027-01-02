@@ -1,0 +1,148 @@
+{
+ "cycle": "173826",
+ "run_id": "173826",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-173826-agent1",
+ "base_sha": "ab0bd0ef4cfdde68796fe17b81640d8ce077a56d",
+ "approved_proposal": "173826-correctness",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "WHETHER A29's DECLARED unreadable code is reachable. scripts/check_evidence.py's check_index_table now calls add(..., 'A29-index-table-unreadable') on every read-failure path whose subject is this arm's own artifact -- benchmarks/results/dashboard/index.html cannot be opened (including bytes that are not UTF-8), carries no `<table class=\"cycles\">`, that table has no `<tbody>`, and the body holds no `<tr id=\"cycle-...\">` row -- naming which of the four shapes failed and keeping the table_counts[4] bump; a ledger-directory listdir failure is counted once and never reported (that directory is not this arm's artifact, and one defect must not be billed to two ids); an absent page stays silent and uncounted. The drift predicate, the 6141 re-derived comparisons, the [tables, rows, values, matched, unreadable] shape, every other arm and every threshold are untouched; the only other edited file is the test that used to pin the fail-open.",
+ "reason": "No perf lane produced a single variable above the 1.03 bar or the 1.0423 four-round MDE -- all five closed by arithmetic below the bar, three of them at a measured hardware roof (host tail 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both); decode attention+KV 7.56 ms (index 1.02582, and the one-case bar 1.09273 exceeds the case's entire attainable 1.07946); prefill GEMM share 88.08% x 9.6% deficit = 8.46% of TTFT (r_pre 1.09237 -> index 1.02989, short of 1.03 by 0.00011); head-major KV mirror 1.80 ms/step (index 1.01185 both cases, and the shipped mirror lever was already measured at 1.0278); whole output path 0.109 ms/step (index 1.00071)) -- so the eight read-only lanes converged on the one class of work that is both provable and load-bearing: the fail-open family in scripts/check_evidence.py, where an arm declares an '-unreadable' code in its docstring and never reaches an add() on any read-failure path. This round took the previous round's recorded first pick, A29, because it is the arm that carries the board's per-cycle table (6141 re-derived cells over 1228 rows) and because the same round measured the whole family on the real tree and established the queue by silent surface rather than by taste (counted on base's tree, 1228 cycles): A35 7368, A29 6141, A30/A31/A38 3684, A32 240, A24 60, A28 40. That measurement reorders the remaining work (A35, not A28, is next) and is the round's second deliverable. The other seven proposals were rejected as a matter of kind (no_gate: nothing measured, perf_index 1.0 means NOT MEASURED), not as failed experiments.",
+ "changed_files": [
+  "benchmarks/ledger/173826.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/173826/no_gate.json",
+  "benchmarks/results/gates/173826/proposals.json",
+  "benchmarks/results/gates/173826/proposals_decision.json",
+  "benchmarks/results/gates/173826/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_table.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat ab0bd0ef -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+  "The authored change is scripts/check_evidence.py (four silent read-failure returns replaced by findings that name the artifact and the failing shape, the `except OSError` widened to `(OSError, UnicodeDecodeError)`, the count-only listdir path, the docstring rule they obey) and tests/test_check_evidence_index_table.py (one fail-open pin flipped, seven cases added); the rest of the diff is this run's ledger row, artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md.",
+  "scripts/check_evidence.py is a read-only auditor run by hand and by the publish checklist; no benchmark process imports it and no case's step time can observe it.",
+  "No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": [
+  "The declaration was in the docstring from the start: scripts/check_evidence.py:3492-3493 on this round's bytes reads \"Codes: ``A29-index-table-drift`` and ``A29-index-table-unreadable``.\"",
+  "The emission was absent on four read-failure paths at base ab0bd0ef: the open (:3509-3511, a bare `except OSError` that did not even catch UnicodeDecodeError, so a non-UTF-8 page raised out of the arm), the missing '<table class=\"cycles\">' (:3512-3514), the missing '<tbody>' (:3515-3519) and the empty row set (:3520-3524) each executed `table_counts[4] += 1` followed by a bare `return`, so the unreadable count only ever reached the closing 'index-table: ... N unreadable' print line -- never rep, never the exit code.",
+  "The fifth path did not even count: the ledger-directory listdir handler (:3526-3529) was a bare `return`, so '0 unreadable' read identically whether nothing was unreadable or nothing could be read.",
+  "The consequence is structural, and it was pinned as intended behaviour by the arm's own test: tests/test_check_evidence_index_table.py at base asserted `rep == []` with counts[4] == 1 for a page that does not carry the table. A board this arm cannot read certified itself as clean (0 errors, RESULT: PASS) with 0 of its 6141 cells compared -- exactly the shape A27 (533f77d0), A34 (6dc267dc) and A25 (the previous round) repaired.",
+  "The family is now 7 arms by AST (A24, A28, A30, A31, A32, A35, A38), down from 8 after this round, and the same AST rescan measured each one's silent surface on the real tree for the first time; the queue in the runbook was previously ordered without those counts."
+ ],
+ "correctness_evidence": {
+  "bite": "Red-first on base ab0bd0ef (scripts/check_evidence.py swapped to the base bytes, sha256 534d401c7051549c981f14546c794f210bc202945dbf1f56ae190edc259a93d4, archived as ce_base.py; new tests in place): tests/test_check_evidence_index_table.py reads '5 failed, 7 passed in 1.46s' -- the flipped no-table case plus the four new emitting cases red (no '<tbody>', empty body, unopenable, non-UTF-8) while the seven pre-existing witnesses stay green on both trees. On the patched tree (sha256 ad0a057fac97478860bf6ddcdd9900638e685cc7db1e2bf4f3a4dc40b499508a) the same file reads '13 passed in 0.46s' (6 -> 13 tests), the targeted subset `tests/test_check_evidence_index_table.py tests/test_check_evidence_arm_id_emission.py tests/test_check_evidence.py` reads '45 passed in 0.81s', and the module's sha256 is restored and verified after every mutation.",
+  "mutation_matrix": [
+   "emit-level: replacing the add() call with `pass` reddens the five unreadable cases (5 failed, 8 passed).",
+   "marker: disabling the no-'<table class=\"cycles\">' branch reddens the missing-table case and the pre-existing vocabulary witness (2 failed, 11 passed).",
+   "tbody: disabling the missing-'<tbody>' branch reddens exactly the no-tbody case (1 failed, 12 passed).",
+   "no-rows: disabling the empty-row-set branch reddens exactly the no-rows case (1 failed, 12 passed).",
+   "undecodable: narrowing `except (OSError, UnicodeDecodeError)` back to `except OSError` reddens exactly the non-UTF-8 case (1 failed, 12 passed).",
+   "listdir: removing the count-and-return in the ledger-listdir handler reddens exactly the 'listdir is counted, not reported' case (1 failed, 12 passed)."
+  ],
+  "before_after": [
+   "Before: an unopenable, undecodable, table-less, tbody-less or row-less board produced no finding at all (count 1 in the print line, ERRORS 0), and a non-UTF-8 index.html raised UnicodeDecodeError out of the arm; a ledger-directory listdir failure produced no count either.",
+   "After: all four table-shaped failures emit A29-index-table-unreadable (ERROR, the artifact named, the failing shape named); a listdir failure is counted once and never reported; an absent page is still silent and still uncounted.",
+   "The real tree does not move by one byte: 'index-table: 1 table(s) considered, 1229 row(s), 6146 value(s) re-derived from the ledger, 6146 matched, 0 unreadable', ERRORS 0, WARNINGS 521, RESULT: PASS (this run's own ledger row is the 1229th)."
+  ]
+ },
+ "test_suite": {
+  "result": "5034 passed, 1 xfailed, 1 warning in 1270.48s (0:21:10)",
+  "failed": 0,
+  "errors": 0,
+  "command": "python3 -m pytest -q",
+  "duration_s": 1270.48,
+  "artifact": "benchmarks/results/gates/173826/pytest.json",
+  "note": "full suite on branch bench-dev-improved-173826-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). tests/test_check_evidence_index_table.py went 6 -> 13 tests; the 1 xfailed is pre-existing. This is the only full run of the round and it was taken on the bytes that ship (commit 2825d93d, wall 1277.36 s); no earlier launch was killed. No lane, microbenchmark or gate process was alive during the run."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "173826-correctness",
+  "filed": [
+   "173826-scheduler",
+   "173826-attention",
+   "173826-linear",
+   "173826-memory",
+   "173826-sampling",
+   "173826-benchmark",
+   "173826-correctness",
+   "173826-release"
+  ],
+  "record": "benchmarks/results/gates/173826/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "G",
+   "finding": "NEXT ROUND'S FIRST ENTRY: A35 (check_index_timeline, scripts/check_evidence.py:4213). Measured on base's real tree (1228 cycles): timeline_counts = [1, 1228, 7368, 7368, 0] -- 7368 cell-by-cell comparisons, and 7374 on the published tree after this round's own row, 1.20x A29's 6141 and the largest remaining silent surface (A30/A31/A38 3684, A32 240, A24 60, A28 40). Two extra faces the attention lane demonstrated on a scratch tree: an empty timeline strip is currently turned into a fabricated A35-index-timeline-drift, and a non-UTF-8 index.html raises UnicodeDecodeError out of the un-try/except'd arm dispatch at :30400, aborting A36-A52+ for the whole audit."
+  },
+  {
+   "lane": "G",
+   "finding": "The index.html batch repair this round declined to fan out: A28 must emit A28-index-heat-unreadable for `<table class=\"heat\">` (it binds the 40-column axis at :3426-3427, while A32 binds cells indexed by that axis at :3930-3940 and never reads the cycles table), and A30/A31/A32 must keep counting but retire the unreadable ids they can never emit (A30-index-range-unreadable :3650, A31-index-cv-reason-unreadable :3753, A32-index-heat-cell-unreadable :3894), plus count the ledger-listdir failures they currently drop (:3684, :3787, :3911-3928). That takes the AST family from 7 to 3 (A24, A35, A38). One defect must not be billed to two ids: A29 owns the cycles table's container, A28 the heat table's."
+  },
+  {
+   "lane": "G",
+   "finding": "A131: benchmarks/check_accuracy.py:164 divides token agreement by `min(len(a), len(b))` while the producer emits `max`. A real contract defect, archive-inert -- 0 of 129 archived token files discriminate between the two denominators, so no recorded number moves and no real-data test can tell the fix from a no-op. Needs a red-first fixture where min and max disagree."
+  },
+  {
+   "lane": "G",
+   "finding": "The board's cv_max is six cells (benchmarks/make_dashboard.py:184-214) while scripts/run_gate.py:372-387 enforces twelve: 51 of 90 rows disagree, 16 print <= 8% while carrying a decisive cv failure reason, and 9 of 11 frozen bundles understate. Needs a versioned `cv_max_cells` marker across three writers (renderer, version_snapshot, A13/A41 replay) so frozen v001-v011 still verify -- its own round. The old 'literal median at run_gate.py:446' item is DROPPED: CONSISTENCY_THRESHOLD = 1.0 makes the two readings value-identical, so it is a readability nit, not a defect."
+  },
+  {
+   "lane": "G",
+   "finding": "scripts/prelease_publish.py:87 RUN_DIR_RE cannot match '<id>-rN' re-gate dirs, so 191 of 1191 gate dirs (16.0%) are invisible to unrecorded_gate_dir (:1334); the release lane adds `aa_calibration` as a 192nd non-matching directory. Every one already has a ledger row, so widening raises 0 refusals and changes 0 recorded numbers. Own round, red-first fixture."
+  },
+  {
+   "lane": "G",
+   "finding": "The meta-audit blind spot is unchanged and is why this family keeps growing: check_arm_docstring_id and check_arm_id_emission compare only the arm prefix ('A29'), so a docstring promising an extra '-unreadable' companion code is invisible to them. The one-line extension must compare only codes carrying the arm's OWN prefix (or only the 'Codes:' line)."
+  },
+  {
+   "lane": "G",
+   "finding": "mini_vllm/layers/linear.py:38-47 states the reverse of the measured M-dependence for large weights at rows==1 (comment '8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB reach ~52 GB/s' generalises M=2/M=8 readings to rows==1, where the same 622 MB object measures 8 panel 64.6-65.0 GB/s vs 4 panel 52.4-53.5 GB/s per docs/CLOSED_DOORS.md row #5). The stale sentence has propagated into docs/CYCLE_RUNBOOK.md:19027 as the 64M threshold's rationale. Comment-only fix plus a doc-to-ledger coupling test; cannot move perf_index."
+  },
+  {
+   "lane": "G",
+   "finding": "Lane arithmetic that closes the perf search this round: host tail 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both); decode attention+KV 7.56 ms (index 1.02582, and the one-case bar 1.09273 exceeds the case's entire attainable 1.07946); prefill GEMM share 88.08% x 9.6% deficit = 8.46% of TTFT (r_pre 1.09237 -> index 1.02989, short of 1.03 by 0.00011); head-major KV mirror 1.80 ms/step (index 1.01185 both cases, and the shipped mirror lever was already measured at 1.0278); whole output path 0.109 ms/step (index 1.00071). None reaches 1.03, let alone the 1.0423 four-round MDE."
+  }
+ ],
+ "filed": [
+  "173826-scheduler",
+  "173826-attention",
+  "173826-linear",
+  "173826-memory",
+  "173826-sampling",
+  "173826-benchmark",
+  "173826-correctness",
+  "173826-release"
+ ],
+ "lane_count": 8,
+ "record": "benchmarks/results/gates/173826/no_gate.json",
+ "not_approved": [
+  "173826-scheduler",
+  "173826-attention",
+  "173826-linear",
+  "173826-memory",
+  "173826-sampling",
+  "173826-benchmark",
+  "173826-release"
+ ],
+ "approved": {
+  "id": "173826-correctness",
+  "note": "the A29 fail-open repair is on the branch as commit 2825d93d; the lane also supplied the ownership ruling that keeps the index.html batch from billing one bad table to four ids"
+ },
+ "record_only_note": "no_gate round: no variable was measured. perf_index 1.0 means NOT MEASURED and b8_tok_s is the frozen v011 level, not a reading. The round landed one evidence-integrity repair (A29's declared unreadable code is now reachable on all four table-shaped read failures, a ledger-directory listdir failure is count-only, and an absent page stays silent) with red-first, a six-site mutation matrix and a byte-identical reading on the real tree; no TIMED file was touched. The round's second deliverable is the first measurement of every remaining fail-open arm's silent surface on the real tree, which reorders the queue: A35 7368 is next, not A28 40."
+}

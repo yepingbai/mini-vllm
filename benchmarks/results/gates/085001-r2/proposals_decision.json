@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "085001-r2",
+  "id": "env-knob-coverage",
+  "note": "11 MINI_VLLM_* knobs: 2 documented files, 2 with no test, 6 that can move throughput; gate.json has 26 keys and no env block, and all 27 archived mentions of these names sit in prose fields"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "6912d04a12c7afc4dea99895da15efb99998fd1e",
+ "branch": "bench-dev-improved-085001-r2-agent1",
+ "cycle": "085001-r2",
+ "decision": "rejected",
+ "filed": [
+  "env-knob-coverage",
+  "env-knob-coverage-w2",
+  "env-knob-coverage-w3",
+  "env-knob-coverage-w4",
+  "env-knob-coverage-w5",
+  "env-knob-coverage-w6",
+  "env-knob-coverage-w7",
+  "env-knob-coverage-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/085001-r2/proposals.json",
+ "run_id": "085001-r2"
+}

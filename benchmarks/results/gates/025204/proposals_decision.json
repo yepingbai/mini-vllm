@@ -1,0 +1,31 @@
+{
+ "run_id": "025204",
+ "cycle": "025204",
+ "branch": "bench-dev-improved-025204-agent1",
+ "base_sha": "c93c3ab",
+ "lane_count": 0,
+ "filed": [],
+ "filed_note": "Four candidate lanes measured, none survived: every one was already bound by A13/A22/check_release_state or would only add advisories about immutable rows. No construction was started before the T+6 deadline, so the cycle records a timeout.",
+ "not_filed": [
+  "025204-version-manifest-row",
+  "025204-accepted-row-needs-bundle",
+  "025204-cumulative-product",
+  "025204-ledger-row-reason"
+ ],
+ "rejected": {
+  "025204-version-manifest-row": "A13 binds the copied scalars; all 11 bundles agree anyway.",
+  "025204-accepted-row-needs-bundle": "check_release_state.py re-derives accepted==versions; 11/11 today.",
+  "025204-cumulative-product": "exact 11/11 and already bound by A13/A22.",
+  "025204-ledger-row-reason": "99 of 454 rows state no reason -- the arm would be 99 advisories about rows that cannot be repaired."
+ },
+ "approved": null,
+ "tl_signoff": "agent1 (TL)",
+ "carried": {
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone.",
+  "accuracy-omitted-flag": "16 legacy artifacts omit accuracy.passed while the shipped file says true.",
+  "timed-path-flag": "timed_path_untouched is still unread.",
+  "citation-content": "A54 reads line counts, not content.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'."
+ },
+ "candidates_measured": 4
+}

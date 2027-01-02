@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "CI 会跑仓库自己的门禁脚本，所以循环不必本地跑",
+  "id": "ci-workflow-census",
+  "measured": "两份 workflow 共 22 step，scripts/ 只被调 1 个（run_gate.py）且只在手动 workflow；7 个循环/发布脚本 0 次出现",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.186",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "CI 断了就会因为产物名不存在而空转",
+  "id": "ci-workflow-census-w2",
+  "measured": "7/7 断言产物名都出现在 make_report.py；finish_reason= 在 cli.py 出现 2 次",
+  "variable": "benchmarks/make_report.py",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "perf-gate 与 run_gate 参数不一致",
+  "id": "ci-workflow-census-w3",
+  "measured": "8 个入参全部存在；但 inputs.rounds.default 是 2，run_gate 默认 4",
+  "variable": "scripts/run_gate.py",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "CI 的 pytest 与本地 4490 用例等价",
+  "id": "ci-workflow-census-w4",
+  "measured": "矩阵 3.10/3.11/3.12，pytest -v --durations=10，无 -W error；是否 25 分钟内跑完未知",
+  "variable": "无（未跑 CI）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "CI 配置与机器无关",
+  "id": "ci-workflow-census-w5",
+  "measured": "perf-gate 有 2 处硬编码 /data/home/lucasbai/models/Qwen3-0.6B",
+  "variable": "无（假设错）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "perf-gate 会自动在每次合入时跑",
+  "id": "ci-workflow-census-w6",
+  "measured": "只有 workflow_dispatch，且需自托管 runner [self-hosted, mini-vllm-perf]",
+  "variable": "无（假设错）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "bench-dev 分支不会触发 CI",
+  "id": "ci-workflow-census-w7",
+  "measured": "ci.yml 的 push 过滤是 bench-dev-*，本轮分支名匹配",
+  "variable": "无（假设错）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "harness job 只是装依赖",
+  "id": "ci-workflow-census-w8",
+  "measured": "10 个 step 走 tiny_model→CLI→bench_cpu smoke→make_report，并断言 7 个产物",
+  "variable": "无（假设错）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

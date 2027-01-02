@@ -1,0 +1,65 @@
+{
+  "run_id": "055236",
+  "cycle": "055236",
+  "base_sha": "139a9e5b34c208705a52f7722524d1740cd2d874",
+  "branch": "bench-dev-improved-055236-agent1",
+  "recorded_at": "2026-12-19T06:11:08+08:00",
+  "approved": null,
+  "approved_proposal": "",
+  "lane_count": 3,
+  "filed": [
+    "055236-l3",
+    "055236-l6",
+    "055236-l8"
+  ],
+  "rejected": [
+    "055236-l1",
+    "055236-l2",
+    "055236-l4",
+    "055236-l5",
+    "055236-l7"
+  ],
+  "tl_approval": "NONE (TL self-judged; gate never started, so no approval line was issued)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "tl_judgement": {
+    "l1pad12b8": {
+      "verdict": "NOT FILED",
+      "reason": "End-to-end decode_b8 shows no registerable win for uniform pad 12: paired candidate/baseline step ratios [1.0071,0.9918,1.0250,0.9865,1.0157], median 1.0071 (stdev 0.015), i.e. +0.7% and within noise. The lane's own A/A null, an identically constructed but UNPADDED fresh copy of every weight, read 1.0938 (spread 1.0834-1.1341), so re-materialising 2.27 GiB moves the step ~9x more than the pad does"
+    },
+    "l2pad12b1": {
+      "verdict": "NOT FILED",
+      "reason": "b1 does not hold its floor under pad 12. 8 alternating paired blocks (16 steps each, first 4 dropped): medians 80.96 vs 81.31 ms, ratio 0.996 speed (median-of-medians), per-pair time ratios [0.844,0.948,0.998,1.016,1.035,1.036,1.080,1.140] -> median 1.025 in time (0.975 speed) and ratio-of-mins 0.954 speed. Two of three estimators say the pad costs 2-5% at b1, none says it is faster. A/A null over"
+    },
+    "l3diff": {
+      "verdict": "FILED",
+      "reason": "The requested diff was empty: the tree already carried exactly the uniform-pad-12 change as 4b4e1184 (45 insertions, 4 deletions, one file). Both 7.520.2 red lines hold operationally: the pad is built into the buffer before the view and the module parameter itself stays contiguous, so the M=1/M=8 panel route still opens; and _PANEL_STRIDE_PAD is a module constant, so the plan key stays pad-agnosti"
+    },
+    "l4plan": {
+      "verdict": "NOT FILED",
+      "reason": "The padded copy is a snapshot of the weight, and nothing in the shipped design makes it follow a rewrite: weight_loader writes through param.data, which does not bump the version counter (measured: version stays 0 across param.data.copy_), and the plan cache holds the padded view rather than the live storage. Consequences the lane flagged as blocking: the added pad is only 22.7 MiB (496,000 rows x"
+    },
+    "l5tests": {
+      "verdict": "NOT FILED",
+      "reason": "Two concrete G1 failures on the tree before the loader hook: tests/test_linear_panel_plan_cache.py::test_copy_keeps_the_key_and_tracks_new_values fails outright (7.499 absolute at one row, 32/32 mismatched), and tests/test_lm_head_last_token.py fails only when the suite order recycles a 4096x1024 address first -- per-file runs hid it. Root cause is a padded buffer cached on a recyclable pointer th"
+    },
+    "l6admiss": {
+      "verdict": "FILED",
+      "reason": "TL ruling APPROVE to gate, one variable, single file, both red lines honoured, with the honest point estimate 1.032 (band 1.030-1.034) and p(perf_index < 1.03) ~0.45-0.55. Adversarial findings that mattered: the repo's two headroom numbers disagree by 4-6x (7.520.6 caps the whole pad family at 8.82 ms; 7.520.2 projects 0.75-1.2 ms of additional step time) and only the hot-L3 microbench supports th"
+    },
+    "l7alt": {
+      "verdict": "NOT FILED",
+      "reason": "No un-tried single-file lever beats ~1.033. The KV-gather index_select lever alone is ~1.0155, in-place RMSNorm plus cached cos/sin ~1.004, head-panel ceiling 1.0085-1.0147, dispatch-merge ~1.025 de-biased, THP 1.0103 de-biased after its erratum, and every other family is a closed door or negative. Two-lever combinations (pad 12 + KV gather) are explicitly non-compliant with the one-variable rule."
+    },
+    "l8guard": {
+      "verdict": "FILED",
+      "reason": "Timed-path containment verified: every hit for _BMM_PANELS / _panel_plan / _linear_cache under mini_vllm/ is inside layers/linear.py, so the engine, sampler, attention and KV manager need no edit; the pad is 48 B of row slack and touches no dtype, thread count, block size or gate clause. Restated the signing rule with the implemented median-of-rounds consistency test rather than the stricter writt"
+    }
+  },
+  "proposals": {
+    "dispatched": 8,
+    "submitted": 8,
+    "filed": 3,
+    "approved": null,
+    "record": "benchmarks/results/gates/055236/proposals.json"
+  }
+}

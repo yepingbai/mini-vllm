@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 1,
+ "role": "scheduler-batching",
+ "perf_index_upper_bound": 1.0033,
+ "title": "The scheduler/batch-assembly path is worth 0.272-0.370 ms/step in total, so deleting all of it is index 1.0033 - there is no shared three-case variable",
+ "hypothesis": "A single shared batch-assembly/scheduling function touches b1, b8 and prefill, so removing it would lift all three cases at once. Refuted: the shared segment is the whole Python engine ring, already priced at 0.272-0.370 ms/step by 7.508 r5, and the three cases each need -2.91% (b8 -2.96 ms, b1 -1.85 ms, prefill -25.5 ms).",
+ "evidence": {
+  "shared_path": "llm_engine.step (llm_engine.py:157) = schedule -> run -> postprocess; model_runner.run (model_runner.py:853) = block-size check, plan_kv_mirror, prepare_sample/prepare_seeds/prepare_bans, reset_context; only prepare_prefill (:582) and prepare_decode (:641) fork",
+  "per_row_work": "prepare_decode (:641) appends one element per seq to six lists; prepare_sample (:684); postprocess (scheduler.py:276). Paired median for the six torch.tensor(list) calls is 0.0603 ms/step, hard ceiling 0.135 ms for the whole block",
+  "mirror_gate": "plan_kv_mirror (model_runner.py:463) decides once per step for the whole batch with three bail-outs (:471 len>mirror_seqs, :475 batch<2, :479 mixed lengths); attention.py:323 mirrored predicate is cached per step by _step_memo (:259/:294); no per-layer or per-row recomputation",
+  "shared_share_pct": {
+   "b8": 0.36,
+   "b1": 0.58,
+   "prefill": 0.042
+  },
+  "delete_everything_ratio": {
+   "b8": 1.00366,
+   "b1": 1.00587,
+   "prefill": 1.00042
+  },
+  "index_upper_bound": 1.0033,
+  "prior_ceiling": "CLOSED_DOORS #11 ceiling 1.0081 (gates/133419 b1_host_tail_case_ratio 1.008059), index 1.004306 - the reading did not exceed it",
+  "loadavg": "0.88 / 2.06 / 6.80 at 13:46:30 (read-only checks, no microbenchmark)"
+ },
+ "why": "The per-row work is the Python list construction only: prepare_decode, prepare_sample, prepare_bans, postprocess. It is 8 rows x a constant and totals 0.27-0.36% of a step. The mirror-vs-paged decision is already once-per-step for the whole batch (and its failure mode is a whole-batch fallback at +14.07 ms, not a per-row one). Deleting the entire ring - not a legal variable, just the ceiling - gives 1.00366 / 1.00587 / 1.00042, index 1.0033, below the already-archived r5 1.0036 and r1 1.0112 and 8-70x below each case's -2.91% requirement.",
+ "files": [
+  "mini_vllm/engine/llm_engine.py:157",
+  "mini_vllm/engine/scheduler.py:102",
+  "mini_vllm/engine/scheduler.py:176",
+  "mini_vllm/engine/scheduler.py:276",
+  "mini_vllm/engine/model_runner.py:463",
+  "mini_vllm/engine/model_runner.py:582",
+  "mini_vllm/engine/model_runner.py:641",
+  "mini_vllm/engine/model_runner.py:684",
+  "mini_vllm/engine/model_runner.py:853",
+  "mini_vllm/layers/attention.py:294",
+  "mini_vllm/layers/attention.py:323"
+ ],
+ "change_scope": "none - read-only falsification",
+ "expected_effect": "none (ceiling index 1.0033)",
+ "accuracy_risk": "none (no change proposed)",
+ "risk": "Deleting the ring outright would break KV accounting, batch shapes, min_tokens/stop semantics; correctness risk is high for a 1.0033 ceiling",
+ "test_plan": "No variable burned. If revisited: only read-only instrumentation of llm_engine.py:167-171 trace (schedule_ms/forward_ms/postprocess_ms) over 15 steps at the gate geometry, paired medians, loadavg reported; never run_gate.py, never write benchmarks/results",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "REJECTED - ceiling 1.0033 < 1.03 and below the archived r5 1.0036; nothing to spend a variable on"
+}

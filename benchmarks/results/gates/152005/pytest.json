@@ -1,0 +1,11 @@
+{
+ "baseline": 3105,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "12 new tests for A213 (a snapshot bundle's ledger copy must be the row it was cut from); the rest of the archive is unchanged.",
+ "passed": 3117,
+ "raw": "3117 passed, 1 warning",
+ "skipped": 0
+}

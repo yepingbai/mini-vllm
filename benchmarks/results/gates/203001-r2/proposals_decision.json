@@ -1,0 +1,39 @@
+{
+ "approved_proposal": "203001-r2-gate-suite-pair",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "74b2afe7faa5730e1e7c9b385f7229e42628fa18",
+ "branch": "bench-dev-improved-203001-r2-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_suite_pair.py",
+  "benchmarks/results/gates/203001-r2/pytest.json"
+ ],
+ "cycle": "203001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3478 to 3492 tests with the A242 arm, which reads both copies of a gate directory's pytest run",
+ "one_variable": "gate-suite-pair",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/203001-r2/proposals.json"
+ },
+ "reason": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm reads each gate directory's no_gate.json test_suite against the pytest.json beside it and closes 429 of 429 comparable pairs, so a directory can no longer quote one suite to the ledger and another to the reader who opens the run; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/203001-r2/pytest.json",
+  "baseline": 3478,
+  "delta": 17,
+  "failed": 0,
+  "note": "A242 and its 17 tests",
+  "passed": 3495,
+  "raw": "3495 passed, 1 warning"
+ },
+ "timed_path_proof": "no file under benchmarks/, mini_vllm/ or scripts/run_gate.py was modified",
+ "timed_path_untouched": true
+}

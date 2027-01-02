@@ -1,0 +1,205 @@
+{
+ "id": "110549-y5",
+ "lane": "tokenizer/sampling",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Four in-lane doors were opened one at a time on cb1f60b9 (fp32 greedy, Qwen3-0.6B): (1) stopping off-by-one / stop strings that cross token boundaries get emitted but never stop; (2) ignore_eos + skip_special_tokens leaking a special token that is part of a multi-token stop string; (3) repetition_penalty applied to the wrong slice (prompt vs completion) or off-by-one at the window edge / leaking across rows; (4) n>1 per-request params applied per row or 'last row wins'. All four are refuted below: no reachable defect survived.",
+ "single_variable": "none - no single-variable change is proposed. The four candidate variables (stop-string floor/matching, special-token visibility, repetition-penalty window, per-candidate params) each measured clean.",
+ "files": [
+  "mini_vllm/utils/detokenizer.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/sampling_params.py",
+  "mini_vllm/server/api_server.py"
+ ],
+ "expected_effect": "no effect - no change proposed; the measured behaviour on HEAD already matches the documented contract in every cell probed.",
+ "risk": "none (read-only lane; no repo file touched, no commit, no checkout, no run_gate.py).",
+ "test_plan": "Re-run the three artifacts to reproduce: (a) probe_fuzz_stop.py -> 576/576 cells clean (streamed==text, text is a prefix of decode(produced ids), no stop string left in text at min_tokens=0, exact cut position); (b) probe_engine.py -> 20 real-engine checks across max_tokens/min_tokens/stop/stop_token_ids/ignore_eos/repetition_penalty; (c) pytest subset (72 tests) tests/test_sampling.py + test_detokenizer_{finalize_no_retraction,rewrite_resync,floor_growth}.py + test_min_tokens_pre_draw_ban.py + test_sampler_seed.py + test_repetition_penalty_below_one.py -> 72 passed.",
+ "ceiling_estimate": 0,
+ "measurements": {
+  "engine_battery": {
+   "probe": "/data/home/lucasbai/dsh_output/l5-110549/probe_engine.py",
+   "artifact": "/data/home/lucasbai/dsh_output/l5-110549/engine_battery.json",
+   "checks": 20,
+   "failed": 0,
+   "ref_run": {
+    "prompt_ids_len": 8,
+    "max_tokens": 32,
+    "ignore_eos": true,
+    "n_tokens": 32,
+    "finish_reason": "length",
+    "text_equals_decode": true,
+    "special_ids_in_run": [],
+    "text_head": " a tapestry woven from threads of conquest, culture, and the enduring legacy of its people."
+   },
+   "angle1_stop_strings": [
+    {
+     "stop": "a ",
+     "start": "mid-token (char 1 inside token 0)",
+     "finish_reason": "stop",
+     "n_tokens": 2,
+     "text_emitted": " ",
+     "stop_in_text": false,
+     "text_is_prefix_of_reference": true
+    },
+    {
+     "stop": "ta",
+     "start": "mid-token (char 3)",
+     "finish_reason": "stop",
+     "n_tokens": 2,
+     "text_emitted": " a ",
+     "stop_in_text": false,
+     "text_is_prefix_of_reference": true
+    },
+    {
+     "stop": " wo",
+     "start": "token boundary char 11",
+     "finish_reason": "stop",
+     "n_tokens": 4,
+     "text_emitted": " a tapestry",
+     "stop_in_text": false,
+     "text_is_prefix_of_reference": true
+    },
+    {
+     "stop": " fr",
+     "start": "token boundary char 17",
+     "finish_reason": "stop",
+     "n_tokens": 5,
+     "text_emitted": " a tapestry woven",
+     "stop_in_text": false,
+     "text_is_prefix_of_reference": true
+    }
+   ],
+   "angle1_length_exactness": [
+    {
+     "max_tokens": 1,
+     "n_tokens": 1,
+     "finish_reason": "length"
+    },
+    {
+     "max_tokens": 2,
+     "n_tokens": 2,
+     "finish_reason": "length"
+    },
+    {
+     "max_tokens": 5,
+     "n_tokens": 5,
+     "finish_reason": "length"
+    }
+   ],
+   "angle1_min_tokens_window": [
+    {
+     "min_tokens": 0,
+     "stop_token_id": 16971,
+     "n_tokens": 2,
+     "finish_reason": "stop"
+    },
+    {
+     "min_tokens": 1,
+     "stop_token_id": 16971,
+     "n_tokens": 2,
+     "finish_reason": "stop"
+    },
+    {
+     "min_tokens": 4,
+     "stop_token_id": 16971,
+     "n_tokens": 7,
+     "finish_reason": "stop"
+    },
+    {
+     "min_tokens": 8,
+     "stop_token_id": 16971,
+     "n_tokens": 8,
+     "finish_reason": "length"
+    }
+   ],
+   "angle2_specials": "the 32-token ignore_eos run sampled none of {151643,151644,151645}; with the prior-cycle 0/3648 sampled-eos measurement a special token inside completion text is not reachable by sampling on this checkpoint, so the multi-token-stop-vs-special-token leak has no reachable trigger.",
+   "angle3_penalty": {
+    "prompt": "The history of the Roman Empire is (8 ids)",
+    "repetition_penalty": 1.3,
+    "max_tokens": 16,
+    "alone": [
+     264,
+     16971,
+     4617,
+     55774,
+     504,
+     14564,
+     315,
+     61266,
+     11,
+     7674,
+     11,
+     323,
+     18770,
+     13,
+     5542,
+     1181
+    ],
+    "batch_ab_row0": "identical",
+    "batch_ba_row1": "identical",
+    "rp1_0_control": [
+     264,
+     16971,
+     4617,
+     55774,
+     504,
+     14564,
+     315,
+     61266,
+     11,
+     7674,
+     11,
+     323,
+     279,
+     51776,
+     19588,
+     315
+    ],
+    "conclusion": "per-row penalty is batch-position invariant in both orders and demonstrably active (rp=1.3 diverges from rp=1.0 at position 12)."
+   },
+   "angle4_n_gt_1": "static: each candidate gets its own Sequence + its own IncrementalDetokenizer (llm_engine.py:201 per seq_id; async_engine.py:356 per request state), params are read per row in prepare_sample/prepare_bans and in Sampler.forward, and _candidate_params only rewrites seed per j (tests/test_sampler_seed.py:112-116). No shared-object path exists for stop/min_tokens/penalty; 'last row wins' is not implementable in this layout."
+  },
+  "fuzz": {
+   "probe": "/data/home/lucasbai/dsh_output/l5-110549/probe_fuzz_stop.py",
+   "artifact": "/data/home/lucasbai/dsh_output/l5-110549/fuzz_stop.json",
+   "cells": 576,
+   "bad": 0,
+   "grid": "12 texts x (stop strings present in the text + 1 absent) x min_tokens {0,1,2,4} x max_tokens {unbounded, exactly at first stop token, one before it}",
+   "invariants": [
+    "streamed deltas == final text",
+    "text is a prefix of decode(produced ids)",
+    "min_tokens=0: no stop string survives in text",
+    "min_tokens=0: every present stop fires with reason=stop",
+    "min_tokens=0: cut position == first occurrence"
+   ]
+  },
+  "detok_sweep": {
+   "probe": "/data/home/lucasbai/dsh_output/l5-110549/probe_detok.py",
+   "artifact": "/data/home/lucasbai/dsh_output/l5-110549/detok_sweep.json",
+   "cases": 56,
+   "crisp_pass": 54,
+   "explained": 2,
+   "explanation": "the only two flags are stop=['def '] with min_tokens 1 and 3 where the text itself starts with 'def ': the occurrence at char 0 lies inside the min_tokens-protected prefix and is deliberately skipped (char floor == len(decode(ids[:min_tokens]))), the later occurrence fires and the request stops there. The first 'def ' stays in the returned text because finalize never retracts already-emitted text. That is the documented min_tokens + no-retraction contract, not a leak."
+  },
+  "pytest": {
+   "cmd": "pytest -q tests/test_sampling.py tests/test_detokenizer_finalize_no_retraction.py tests/test_detokenizer_rewrite_resync.py tests/test_detokenizer_floor_growth.py tests/test_min_tokens_pre_draw_ban.py tests/test_sampler_seed.py tests/test_repetition_penalty_below_one.py",
+   "result": "72 passed in 1.44s"
+  },
+  "secondary_observations": [
+   "stop_token_ids: the matched stop token IS kept in completion token_ids while text is cut before it (ids [264,16971,4617,55774], text ' a tapestry'). Same for stop strings whose start falls inside a token (3 decoded chars, 2 tokens). README documents only 'stop at these tokens' with no inclusion rule, and this matches upstream vLLM, so it is an API-contract gap to document, not a behavioural defect: text is always a prefix of decode(token_ids).",
+   "SamplingParams.max_stop_len (sampling_params.py:218) is dead code - referenced nowhere; the detokenizer computes its own holdback = max(len(stop))-1."
+  ]
+ },
+ "evidence": [
+  "/data/home/lucasbai/dsh_output/l5-110549/engine_battery.json: 20/20 checks ok (stop strings starting mid-token stop correctly and never appear in text; max_tokens exact at 1/2/5; min_tokens window honoured; stop_token_ids fires; rp batch-invariant in both orders).",
+  "/data/home/lucasbai/dsh_output/l5-110549/fuzz_stop.json: 576/576 cells clean after the oracle was corrected to decode(ids[:n]).",
+  "/data/home/lucasbai/dsh_output/l5-110549/detok_sweep.json: 56 cases, 54 clean, 2 explained by the min_tokens char floor + no-retraction rule.",
+  "code: llm_engine.py:201 and async_engine.py:356 create one detokenizer per sequence/state; model_runner.py:670-740 builds the penalty span and ban rows per row from cu_seqlens; sampler.py _apply_repetition_penalty indexes token_ids[cu_seqlens[i]:cu_seqlens[i+1]].",
+  "pytest subset 72 passed in 1.44s."
+ ],
+ "patch_sketch": "n/a - NO-PROPOSAL; no diff. (If a later cycle wants documentation work only: state in README whether the matched stop token is included in token_ids, and drop the dead SamplingParams.max_stop_len.)",
+ "red_first": "Refuting measurement (no red test exists because nothing is red): probe_engine.py on HEAD prints 'TOTAL {\"checks\": 20, \"failed\": 0}' and probe_fuzz_stop.py prints '# cases=576 bad=0' after the oracle fix; the two detok_sweep flags reproduce as intended min_tokens behaviour (stop=['def '], min_tokens=1 -> reason=stop at the second occurrence). Any lane claiming one of these four doors is open must beat those two artifacts on HEAD.",
+ "transcribed": false
+}

@@ -1,0 +1,25 @@
+{
+ "kind": "no_gate",
+ "run_id": "174108",
+ "decision": "rejected",
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a fifty-ninth reader arm: a gate's accuracy pass must fit inside the duration it reports. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "cases": {},
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "candidates_measured_and_refused": [
+  "a gate's duration_s against its ledger row's gate_duration_s (74 of 74 agree, but the row copies the number)",
+  "the four round records summing to the gate duration (0 of 296 store a duration)",
+  "a gate's recorded script digest against the tree (3 of 65 match; run_gate.py changes every round)"
+ ]
+}

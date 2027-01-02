@@ -1,0 +1,50 @@
+{
+  "id": "040656-p4",
+  "lane": "memory/residency/allocator (model_runner.py, block_manager.py, KV mirror rows)",
+  "agent": "r4-040656",
+  "hypothesis": "No single-variable memory/residency/allocator edit can reach the 1.092727 single-case bar on Qwen3-0.6B CPU fp32 B8. The dense KV mirror is already incremental (a row is only rebuilt when filled[row] != start, model_runner.py:471), and its row count saturates at 8 == B8 by construction, so neither raising MIRROR_BUDGET_MB nor enlarging rows adds anything at batch 8; allocator/block-manager edits are pure bookkeeping with no token-compute effect.",
+  "single_variable": "MINI_VLLM_KV_MIRROR_MB (mirror budget -> mirror rows), i.e. the strongest available memory knob; the bound also covers any block_manager/allocator constant since those change zero per-step FLOPs or bytes on the B8 decode path.",
+  "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/block_manager.py"
+  ],
+  "expected_effect": "Upside is bounded by removing the mirror's copy traffic, which is not per-step: a row is rebuilt only on (re)assignment (model_runner.py:471, filled[row] != start), otherwise the step writes just the new token. For the B8 short-context workload the whole rebuild volume is 8 seqs x 128 prompt tokens x 229376 B = 235 MiB, ~16 ms at 15 GB/s, against 8 seqs x 32 steps x 101.57 ms = ~3.25 s of step time, i.e. <=0.5%. Raising budget from 300 MiB to any larger value gives exactly 0 because rows = min(max_num_seqs=512, 8) = 8 already, and batch 8 already fits. Expected perf_index ~1.000, hard ceiling 1.005.",
+  "perf_index_max": 1.005,
+  "below_bar": true,
+  "ceiling_basis": "Bar 1.092727 (== 1.03^3) requires 78.76 -> 86.063 tok/s, i.e. 101.574 ms/step -> 92.955 ms/step at B8: 8.62 ms/step must be saved. Mirror write in steady-state decode is 1 token/seq/step (8 x 229376 B = 1.75 MiB, ~0.12 ms at 15 GB/s) and is zero when filled[row] == start; block_manager/allocator code never appears in the per-step hot path. Total removable memory work < ~16 ms over a 3.25 s B8 run (0.5%), so the lane's arithmetic ceiling is ~1.005, ~18x short of the 8.62 ms/step the bar demands.",
+  "measurements": [
+    {
+      "what": "per-token mirror bytes = 2 * layers(28) * kv_heads(8) * head_dim(128) * itemsize(4 fp32)",
+      "value": "229376 B",
+      "source": "computed from _kv_mirror_plan(), model_runner.py:297-327; matches the 229376 in the task statement"
+    },
+    {
+      "what": "one mirror row = stride(160) * per_token(229376)",
+      "value": "36700160 B = 35.0 MiB",
+      "source": "MIRROR_MAX_LEN_DEFAULT=160, model_runner.py:60"
+    },
+    {
+      "what": "mirror rows = min(max_num_seqs, floor(300 MiB / 36700160))",
+      "value": "min(512, 8) = 8 rows = 280.0 MiB (131.2 MiB of the 300 MiB budget unused)",
+      "source": "model_runner.py:324-327; config.max_num_seqs=512 at mini_vllm/config.py:37"
+    },
+    {
+      "what": "frozen B8 baseline and bar target",
+      "value": "78.76 tok/s -> 86.063 tok/s for perf_index 1.092727",
+      "source": "task statement, frozen baseline (bf16/quant banned)"
+    },
+    {
+      "what": "required per-step saving at B8",
+      "value": "101.574 ms -> 92.955 ms = 8.62 ms/step",
+      "source": "computed: 8/78.76*1000 and 8/(78.76*1.092727)*1000"
+    },
+    {
+      "what": "mirror row rebuild is not per-step",
+      "value": "guarded by filled[row] != start",
+      "source": "model_runner.py:471-473"
+    }
+  ],
+  "risk": "Low correctness risk overall, but the admission bound is exact-fit and hence brittle: mirror_seqs is 8 and B8 uses all 8 rows. Any batch of 9+ distinct sequences (max_num_seqs=512 allows it) drops the entire step to the paged gather path for ALL sequences, a silent capacity cliff with no error and no warning. Env MINI_VLLM_KV_MIRROR_MB below ~280 makes rows < 8 and silently disables the mirror for B8. Mirror is also eagerly gated: it is never allocated unless enforce_eager (model_runner.py:307-309), so CUDA-graph runs get no mirror at all.",
+  "test_plan": "1) No benchmark/gate runs in this read-only lane (budget). 2) Static checks performed: confirm per_token=229376 and rows=8 by re-reading _kv_mirror_plan; confirm incremental write at model_runner.py:471. 3) If validated later: run B8 with MINI_VLLM_KV_MIRROR_MB=300 vs 0 and expect <=0.5% delta, proving the lane is bar-dead; run B9 to confirm the silent fallback to gather (throughput drop, identical outputs).",
+  "transcribed": false
+}

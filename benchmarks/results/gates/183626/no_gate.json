@@ -1,0 +1,124 @@
+{
+ "cycle": "183626",
+ "run_id": "183626",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-183626-agent1",
+ "base_sha": "a9fab458b02da74a1f88ddb45b886c42c8f862ce",
+ "approved_proposal": "memory-headroom-183626",
+ "tl_approval": "SIGNED:memory-headroom-183626",
+ "tl_verdict": ".orchestrator/tl/183626.json (8 verdicts: 1 approved, 5 deferred, 2 rejected as honest NO-OP)",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "perf_index_basis": "sentinel, not a measurement: no gate was run (kind=no_gate). The change is a CPU-only memory probe at engine construction, and the gate pins num_kvcache_blocks=256, which makes the probe dead code on every gate case, so a 4-round gate could only re-sample the archived A/A envelope (8 rows, mean 1.0080, sd 1.75 pp) and attribute nothing to the change. 172746, 173425, 175339, 180643 and 182416 recorded the same sentinel for the same reason.",
+ "b8_tok_s": 78.56844743754657,
+ "b8_basis": "unchanged; no timing was run this cycle. Reference is cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s), the same denominator every no-gate row since has quoted.",
+ "one_variable": "The quantum of memory.current that the cgroup KV headroom counts as consumed: raw memory.current (platform.py:159-160 before this commit) versus memory.current minus that scope's own reclaimable clean page cache (inactive_file in memory.stat), subtracted exactly once per directory and clamped at 0. The ancestor walk and its tightest-wins min, the None-for-'max'/no-limit contract, the final max(0, ...) clamp, the CUDA short-circuit, and every downstream budget formula in model_runner.allocate_kv_cache are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --numstat a9fab45..HEAD` touches one production file: mini_vllm/platform.py (+30/-1: one private helper, its docstring, one sentence of the public docstring, and the single credit line inside the ancestor loop). mini_vllm/engine/model_runner.py, mini_vllm/engine/scheduler.py, mini_vllm/engine/block_manager.py, mini_vllm/layers/, the attention kernels, the sampler, the loader, benchmarks/bench_gate.py, benchmarks/golden/**, check_accuracy.py, run_gate.py and every gate threshold are untouched.",
+  "Statically dead in the gate: benchmarks/bench_gate.py:222-233 builds the engine with kvcache_block_size=32, num_kvcache_blocks=256; the only production caller of available_memory_bytes() is mini_vllm/engine/model_runner.py:241, inside `if config.num_kvcache_blocks <= 0:` at :223, which is False for 256, so neither the patched function nor the new helper executes for any gate case. benchmarks/bench_gate.py:356 also records num_kvcache_blocks=256 in the result payload, so the archived row states which pool was used.",
+  "Dynamically dead: dsh_output/cycle-183626/verify/gate_inert.py builds an LLMEngine with bench_gate.build_engine()'s exact kwargs while replacing BOTH mini_vllm.platform.available_memory_bytes and the name imported into mini_vllm.engine.model_runner -- and mini_vllm.platform._cgroup_reclaimable_bytes -- by functions that raise. Result: num_kvcache_blocks=256, 0 calls, exit 0.",
+  "A no-op on this host even when it does execute: the live cgroup here is v2-only with memory.max=max on the engine's own scope and every ancestor (the root has no memory.max file), so cgroup_memory_headroom_bytes() returns None and available_memory_bytes() returns exactly _mem_available_bytes() before and after the patch. A real tiny-checkpoint start publishes the same 16 blocks on both trees.",
+  "Other callers of the probe are also unaffected in the gate: benchmarks/check_accuracy.py:111 and benchmarks/make_golden.py:130 pin 256 blocks, scripts/run_gate.py:38 constructs no Config of its own, and benchmarks/bench_cpu.py:574 defaults to an explicit 128 with a CLI flag."
+ ],
+ "defect_provenance": {
+  "defect": "cgroup_memory_headroom_bytes() computed headroom = memory.max - memory.current with memory.current read raw (platform.py:159-160 at a9fab45), so a scope was charged for the clean, kernel-evictable page cache that memory.current includes: a checkpoint's just-mmap'd safetensors shards (loader.py:200 safe_open) that ModelRunner sizes the pool against at :111 immediately after load_model(:107) and warmup_model(:110). The pool was therefore sized against a phantom deficit and the shipped allocator refused with an error that blames max_model_len/max_num_seqs/gpu_memory_utilization, none of which is the cause.",
+  "why_invisible": "It only bites where a cgroup limit exists (else headroom is None and MemAvailable is used) and the scope is dominated by clean file pages rather than anon memory; this host has no numeric memory.max anywhere, so every local run takes the None branch. It is also construction-time only: nothing re-reads the probe per step, so no gate or benchmark can see it.",
+  "measurement": "Fake cgroup v2 scope injected through the module's own seams (MINI_VLLM_CGROUP_ROOT + _cgroup_self_path): memory.max=8589934592, memory.current=8053063680, inactive_file=6979321856 -> base headroom 536,870,912 B against 7,516,192,768 B genuinely free, and allocate_kv_cache() on the real Qwen3-0.6B geometry (block_bytes=7,340,032) refuses: '36 blocks x 32 tokens cannot hold a single sequence of max_model_len=2048 tokens (needs at least 64 blocks)'. Patched: 7,516,192,768 B and 64 blocks admitted.",
+  "provenance": "Deferred as memory-alloc-182416 (rank 2 in cycle 182416) with the blocker 'a cgroup change rebaselines every non-gate run'; this cycle's specialist falsified that blocker on the live host (v2-only, no memory.max anywhere on the walk, real start publishes the same 16 blocks on both trees) and reproduced the defect, so it was promoted to the head of the queue."
+ },
+ "correctness_evidence": {
+  "red_before": "dsh_output/cycle-183626/red/red_headroom.py against the unpatched tree at a9fab45: headroom 536870912 != 7516192768 (6,979,321,856 reclaimable bytes charged as used) and allocate_kv_cache() refused a scope with 7.0 GiB genuinely free -> RED, 2 assertions failed, exit 1. The same script against this branch -> 7516192768 B, available 7168 MiB, 64 blocks (448.0 MiB of KV) -> GREEN, exit 0.",
+  "after": "tests/test_platform_cgroup_reclaimable.py: 14 passed; with the pre-existing tests/test_platform_cgroup.py: 21 passed in 0.12 s. Full suite: see test_suite.",
+  "mutants": "M1 credit not applied at all -> 5 failed. M2 the max(0, ...) clamp removed, so a bogus inactive_file larger than memory.current pushes headroom above memory.max -> 1 failed. M3 the helper reads active_file instead of inactive_file -> 6 failed. All three run in throwaway copies (dsh_output/cycle-183626/verify/mut183626/); the repo tree was never mutated and the suite was re-run green afterwards.",
+  "invariant": "headroom = limit - max(0, current - inactive_file(scope)), credited exactly once per directory; it is never above limit, never below 0, never None for a numeric limit, and byte-identical to the previous implementation whenever the scope reports no reclaimable cache (missing/unreadable/malformed/missing-key stat, or CUDA, or a 'max' limit)."
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": "exact",
+  "git_commit": "a9fab458b02da74a1f88ddb45b886c42c8f862ce",
+  "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "duration_s": 11.87909209728241,
+  "note": "12/12 exact, greedy, 8 threads, run on this branch before the commit (tree dirty only by the untracked gate artifact directory and this patch), which is the arithmetic-neutrality check for a no-gate round: on this unlimited host the probe returns exactly the same number as before."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "passed": 1003,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "base_passed": 989,
+  "new_tests": 14,
+  "summary": "1003 passed, 1 warning in 33.54s"
+ },
+ "main_touched": false,
+ "changed_files": [
+  "mini_vllm/platform.py",
+  "tests/test_platform_cgroup_reclaimable.py",
+  "benchmarks/results/gates/183626/no_gate.json",
+  "benchmarks/results/gates/183626/pytest.json",
+  "benchmarks/results/gates/183626/pytest.log",
+  "benchmarks/results/gates/183626/accuracy.json"
+ ],
+ "gate_skipped_reason": "Construction-time-only memory probe that the gate never reaches (bench_gate pins num_kvcache_blocks=256, so model_runner.py:223 is False and :241 never runs - proved dynamically by monkeypatching the probe to raise and still building the exact gate config), and a measured no-op on this host anyway. A gate run could not attribute a delta to it; the release standard's no-gate convention (172746, 173425, 175339, 180643, 182416) requires the substitute evidence recorded above instead of a perf_index.",
+ "reason": "Correctness round, rejected under the release standard because no gate pass exists (perf_index is a declared sentinel, not a measurement). It repairs a real capacity-accounting defect: under any cgroup memory.max, a scope whose memory.current is dominated by reclaimable clean file cache (exactly the state after a checkpoint mmap) was charged for those pages, so the KV pool was sized from a phantom deficit and the engine refused to start with an error blaming max_model_len.",
+ "notes": "Every perf lane remains a measured closure this cycle: a fresh decomposition at HEAD measured decode_b8 step 101.50 ms as GEMM 53.91% + attn 12.70% + elementwise/dispatch 32.76% + host 0.62%, decode_b1 61.18 ms as 50.34/9.59/39.10/0.96 and prefill_512 1354.56 ms as 78.88/14.18/6.89/0.06, and all non-forward surfaces (scheduler 0.016 ms, postprocess 0.028 ms, sampler 0.33 ms, block manager no-op, prep_* <= 0.12 ms) sum to 0.59-0.94% of a b8 step - 3x to 150x short of the 9.27% single-case bar. Two domains stay closed (attn-kv, gemm-linear); the only live single-variable perf lever (B==1 KV mirror read, 1.0266 alone) still fails the bar by itself and the pairing that reaches 1.0310 is two variables.",
+ "deferred_findings": [
+  "harness-since-183626",
+  "api-server-183626",
+  "bench-provenance-183626",
+  "prefill-hol-183626",
+  "docs-closed-doors-183626",
+  "correctness-carry-forward-183626-sequence-plan-kv-mirror",
+  "correctness-carry-forward-183626-block-manager-last-block"
+ ],
+ "proposals": [
+  {
+   "id": "memory-headroom-183626",
+   "decision": "approved",
+   "kind": "correctness"
+  },
+  {
+   "id": "harness-since-183626",
+   "decision": "deferred",
+   "kind": "tooling"
+  },
+  {
+   "id": "api-server-183626",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "bench-provenance-183626",
+   "decision": "deferred",
+   "kind": "tooling"
+  },
+  {
+   "id": "prefill-hol-183626",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "docs-closed-doors-183626",
+   "decision": "deferred",
+   "kind": "docs"
+  },
+  {
+   "id": "correctness-coverage-183626",
+   "decision": "rejected",
+   "kind": "no-op"
+  },
+  {
+   "id": "lever-falsification-183626",
+   "decision": "rejected",
+   "kind": "no-op"
+  }
+ ],
+ "recorded_at": "2026-12-01T18:57:00+08:00"
+}

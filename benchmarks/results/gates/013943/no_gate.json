@@ -1,0 +1,56 @@
+{
+  "base_sha": "d278b6bce7d06efda307af31ea51b3b705aee58e",
+  "branch": "bench-dev-improved-013943-agent1",
+  "changed_files": [
+    "benchmarks/ledger/013943.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/013943/no_gate.json",
+    "benchmarks/results/gates/013943/proposals.json",
+    "benchmarks/results/gates/013943/proposals_decision.json",
+    "benchmarks/results/gates/013943/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/probe_relation.py"
+  ],
+  "cycle": "013943",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一轮让量法工具自己去找候选：`--mine` 把一个 glob 下每个叶子列连同「几份写了 / 检查器提了几行」列成表（013943，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the probe now proposes candidates as well as measures them -- it lists the archive's own columns so a round no longer spends its construction box guessing field names from memory, and reports beside each column the two numbers that decide it, how many records state it and how many checker lines already read it",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "013943-p1",
+    "filed": [
+      "013943-p1"
+    ],
+    "record": "benchmarks/results/gates/013943/proposals_decision.json"
+  },
+  "reason": "construction landed a tooling round with no performance claim: scripts/probe_relation.py grew a --mine mode that needs no --field -- it enumerates every leaf column the records under a glob state, prints how many records state each one and how many lines of scripts/check_release_state.py already name it, with --min-records hiding one-off prose keys and --unread keeping only columns the checker never names; the bottleneck had moved from measuring a guessed field to guessing which field to measure. Run once over benchmarks/results/gates/*/no_gate.json it read 1893 records, mined 3002 leaf columns, and surfaced 12 columns stated by at least 25 records that the checker never mentions, led by proposals.approved_round (130 records), correctness_evidence.positive_control (100) and test_suite.tree_clean_when_run (36). Nothing under mini_vllm/ or tests/ moved and no test module was added, so there is no gate to run and no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一轮让量法工具自己去找候选：`--mine` 把一个 glob 下每个叶子列连同「几份写了 / 检查器提了几行」列成表（013943，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/013943/pytest.json",
+    "failed": 0,
+    "files": 618,
+    "passed": 9599
+  },
+  "timed_path_proof": "`git diff --stat` against base d278b6bce lists only docs/CYCLE_RUNBOOK.md, scripts/probe_relation.py and this round's own artifacts and boards: no file under mini_vllm/ or tests/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

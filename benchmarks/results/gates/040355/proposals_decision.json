@@ -1,0 +1,135 @@
+{
+ "run_id": "040355",
+ "cycle": "040355",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-040355-agent1",
+ "base_sha": "cb735ddb8711dd6fdc280a2b369aeec0fe8f85a5",
+ "decided_at": "2026-12-13T04:12:34+08:00",
+ "decided_clock": "04:12:34",
+ "decided_at_note": "裁决文件只写一次；本时间戳与文件 mtime 同源，写盘发生在任何代码改动与任何计时之前。",
+ "decision_precedes_b1": true,
+ "b1_note": "本轮不跑门禁（批准物不在 TIMED 集合内），所以 B1 不存在；裁决先于一切施工。",
+ "proposals_written_after_decision": [],
+ "proposals_written_after_decision_note": "8 份提案在裁决写入前已全部落盘，见 filed_clocks；裁决后没有再改任何提案。",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": false,
+ "decision": "rejected",
+ "kind": "no_gate",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "carried：78.76 tok/s 仍是 015712 发布行的 b8 基线；本轮零计时用例，不重测、不改写这个数。",
+ "one_variable": "A20 的 contract-vs-row 线程比较从裸 `!=` 换成 A13 已经在同一对值上使用的数值规则（`_a13_float` 两侧，scripts/check_evidence.py:2415-2418 对 :1166-1168）。除此之外不改任何检查、不改任何阈值、不碰 mini_vllm/。",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_perf_variable: 本轮批准的是非计时文件（scripts/check_evidence.py）上的检查器修复；按 TIMED=('mini_vllm/','benchmarks/bench_gate.py','scripts/run_gate.py') 口径不需要门禁，perf_index 记 1.0、不新增版本。"
+ ],
+ "approved": {
+  "id": "lane3-040355-a20-threads-numeric-compare",
+  "lane": "lane3",
+  "title": "A20's contract-vs-row thread comparison must use the numeric rule A13 already uses, not a bare != ",
+  "single_variable": "scripts/check_evidence.py:2415-2418：`if cfg.get(\"threads\") != contract.get(\"threads\")` 改为两侧 `_a13_float` 后比较；任一侧解析不出数字时回落到字面量相等（与 HEAD 行为相同，不新增静默面）。",
+  "gate_required": false,
+  "why": [
+   "它是上一轮 §7.363.G 队列的第一顺位，且本轮由提案人独立在 HEAD 上复现：文本 \"8\" vs 整数 8 在 A20 计成 [1,1,0,0,0] 并报 1 条 ERROR，同一对值在 A13 里是安静的（A13 用 _a13_float）。",
+   "修完的真实归档整份 checker 日志逐字节相同（ERRORS: 0 / WARNINGS: 503，A20 11/4/4/7/0，两侧 md5 相同），合成行 [1,1,0,0,0] -> [1,1,1,0,0]。也就是说改动的收益面是清楚的、副作用面是可逐字节证否的。",
+   "它没有发明新语义：数值规则是 A13 对同一对值已经在用的（_a13_float，:914-928，:1166-1168）。让同一个值在同一份文件里只服从一种比较规则，本身就是这个改动要修的东西。",
+   "回落分支保证「两侧都解析不出」时仍按字面量比较，等于 HEAD；因此它只删假阳性、不新增假阴性——这正好避开 lane1 那份提案指出的风险面。",
+   "验证成本可在本轮内跑完：合成 RED->GREEN、真实归档日志 byte-identical、既有 tests/test_check_evidence_contract.py 的 A20 钉子全部不动。"
+  ]
+ },
+ "not_approved_ids": {
+  "lane1-040355-a20-threads-positive-int": "同一处值的补集（读取端正整数守卫，:2386 的 presence 推导式），与 lane3 争夺同一个值 \"8\" 的判定，不能同轮落；而且本轮实测还发现它把 carried 的 GREEN 元组写错了（§7.363.G#3 写的 [1,1,0,0,1] 在结构上不可能，实测补丁后是 [1,0,0,0,1]），并且它会把文本 \"8\" 判成「没有写 threads」——在 lane3 落地后这是错的（\"8\" 可用且等于 8），所以必须收窄成「解析后为非正整数才拒」才能再提。",
+  "lane2-040355-a198-command-tail-span": "它自己推翻了三条 carried 断言（24->9 实际是 24->18；总量是 503->488 不是 504->489；83 条命令位引用不可复现）并量出代价：收紧后 125 行/150 个 flag 只检查 90 行/107 个 flag，28 个相邻 span 里的合法 flag 不再被检查。用 15 条假阳性换 28 条覆盖损失不是净收益，退回重设计谓词。",
+  "lane4-040355-keyed-unusable-threads-refusal": "写入端（version_snapshot.py `_freeze_preconditions`）的没收条款，方向对、0/1193 真行受影响、11/11 bundle 不变，但落在发布路径上、且要 30-40 分钟；等读取端这一族（lane3 本轮、lane1 收窄后）排完再轮，避免同一缺陷的两端在同一窗口内互相掩盖。列为下一轮第二顺位。",
+  "lane5-040355-linear-roof-ledger": "自报本 lane 没有合法的单变量可落（b8 linear 已 129.7 GFLOP/s = 93.2% 平台；b1 线性路径 12.5% 的读墙差要拿到 97% 才能过线）。它唯一的产物是同进程量测。注意它算出的删除上界 r_b1=1.0961 -> index 1.0310 刚好在线上方，所以这条 lane 不能被算术关死，只能被量测关死——这是下一轮量测第一顺位。",
+  "lane6-040355-sdpa-operand-contiguity-bound": "自报天花板：即使 SDPA 整块免费，两个 decode case 同时取上界也只得 index 1.0263 < 1.03。量测价值真实，但与 lane5/lane7/lane8 的量测重复，本轮不批。",
+  "lane7-040355-fixed-overhead-not-a-lever": "实测引擎壳只有 0.034 ms/step（0.05%）、可摘尾巴 0.287 ms，index 1.00235，离两 case 门槛差 9.6x/17.2x；CLOSED_DOORS #11 已登记。不再批准重复测量。",
+  "lane8-040355-tailclock-close": "同 lane7 的同一块预算（argmax 0.217 ms 不可摘），index 1.0025，自报 P(过线) ~0.2%。不批。"
+ },
+ "verdicts": {
+  "lane1-040355-a20-threads-positive-int": "REJECTED_NEEDS_INFO",
+  "lane2-040355-a198-command-tail-span": "REJECTED_NEEDS_INFO",
+  "lane3-040355-a20-threads-numeric-compare": "APPROVED",
+  "lane4-040355-keyed-unusable-threads-refusal": "REJECTED_QUEUED",
+  "lane5-040355-linear-roof-ledger": "REJECTED_MEASUREMENT_ONLY",
+  "lane6-040355-sdpa-operand-contiguity-bound": "REJECTED_MEASUREMENT_ONLY",
+  "lane7-040355-fixed-overhead-not-a-lever": "REJECTED_CLOSED",
+  "lane8-040355-tailclock-close": "REJECTED_CLOSED"
+ },
+ "verdict_field_note": "verdicts 是本轮 TL 对 8 份提案的去向标签；VERDICT_NEEDS_INFO 表示本轮不施工、下轮要么收窄要么补证据，不是永久否决。",
+ "queue_carried": [
+  "1. 量测：lane5 的 linear roof 同进程 A/B（删除上界 index 1.0310 是唯一还在线上方的算术路径，必须用同进程量测关死或打开）",
+  "2. 写入端：lane4 `_freeze_preconditions` 的 keyed-unusable threads 没收（收窄后的 lane1 之后）",
+  "3. lane1 收窄版：正整数守卫改成「解析后为非正整数才拒」，且用独立 message，不与 lane3 的值判定纠缠",
+  "4. lane2 A198 谓词重设计：必须在保留相邻 span 合法 flag 的前提下才降假阳性",
+  "5. lane6 SDPA 操作数连续性量测（与 lane5 合并进同一次同进程探针，省一次 12 分钟）"
+ ],
+ "note_process": "8 份提案全部只读、全部落在 dsh_output/040355/laneN/proposal.json，仓库在裁决时 git status 为空；批准后只改 scripts/check_evidence.py 与 tests/，不碰 TIMED 集合。",
+ "notes": [
+  "本轮 4 个性能 lane（lane5/6/7/8）各自独立给出「本 lane 无可落单变量」的结论，且都用算术给出了自己的上界；这是连续第二轮把一个方向用测量而不是拼接关死。",
+  "4 个卫生 lane 里有 2 份（lane1、lane2）推翻了自己或上一轮 carried 的数字——lane1 推翻 §7.363.G#3 的 GREEN 元组，lane2 推翻 §7.363.G#7 的 24->9、504->489 与 83 条引用。这两条要在 runbook 里如实更正，不能沿用。"
+ ],
+ "proposals": {
+  "filed": [
+   "lane1-040355-a20-threads-positive-int",
+   "lane2-040355-a198-command-tail-span",
+   "lane3-040355-a20-threads-numeric-compare",
+   "lane4-040355-keyed-unusable-threads-refusal",
+   "lane5-040355-linear-roof-ledger",
+   "lane6-040355-sdpa-operand-contiguity-bound",
+   "lane7-040355-fixed-overhead-not-a-lever",
+   "lane8-040355-tailclock-close"
+  ],
+  "required": 8,
+  "approved": "lane3-040355-a20-threads-numeric-compare",
+  "approved_lane": "lane3",
+  "record": "benchmarks/results/gates/040355/proposals_decision.json"
+ },
+ "lane_count": 8,
+ "filed": [
+  "lane1-040355-a20-threads-positive-int",
+  "lane2-040355-a198-command-tail-span",
+  "lane3-040355-a20-threads-numeric-compare",
+  "lane4-040355-keyed-unusable-threads-refusal",
+  "lane5-040355-linear-roof-ledger",
+  "lane6-040355-sdpa-operand-contiguity-bound",
+  "lane7-040355-fixed-overhead-not-a-lever",
+  "lane8-040355-tailclock-close"
+ ],
+ "filed_clocks": {
+  "lane1-040355-a20-threads-positive-int": {
+   "path": "dsh_output/040355/lane1/proposal.json",
+   "mtime": "04:07:02"
+  },
+  "lane2-040355-a198-command-tail-span": {
+   "path": "dsh_output/040355/lane2/proposal.json",
+   "mtime": "04:10:11"
+  },
+  "lane3-040355-a20-threads-numeric-compare": {
+   "path": "dsh_output/040355/lane3/proposal.json",
+   "mtime": "04:11:42"
+  },
+  "lane4-040355-keyed-unusable-threads-refusal": {
+   "path": "dsh_output/040355/lane4/proposal.json",
+   "mtime": "04:07:20"
+  },
+  "lane5-040355-linear-roof-ledger": {
+   "path": "dsh_output/040355/lane5/proposal.json",
+   "mtime": "04:08:30"
+  },
+  "lane6-040355-sdpa-operand-contiguity-bound": {
+   "path": "dsh_output/040355/lane6/proposal.json",
+   "mtime": "04:06:40"
+  },
+  "lane7-040355-fixed-overhead-not-a-lever": {
+   "path": "dsh_output/040355/lane7/proposal.json",
+   "mtime": "04:08:57"
+  },
+  "lane8-040355-tailclock-close": {
+   "path": "dsh_output/040355/lane8/proposal.json",
+   "mtime": "04:07:56"
+  }
+ },
+ "filed_note": "8 份提案均早于本次裁决写入；filed_clocks 是 proposal.json 的 mtime，与裁决时间同一时钟。"
+}

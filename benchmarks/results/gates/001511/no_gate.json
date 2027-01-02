@@ -1,0 +1,116 @@
+{
+ "cycle": "001511",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-001511-agent1",
+ "base_sha": "94bd192",
+ "approved_proposal": "mem-001511",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the change is in the CPU KV auto-size branch, which benchmarks/bench_gate.py never enters because it pins num_kvcache_blocks=256.",
+ "one_variable": "whether the CPU KV auto-size budget is net of the dense decode mirror that is allocated immediately afterwards. allocate_kv_cache() computed budget = util * available, divided it by block_bytes and stated the invariant 'num_kvcache_blocks * block_bytes <= util * available' -- a comment that even claims to cover 'the *sum* of everything this method and allocate_kv_mirror() reserve' -- then called allocate_kv_mirror(), which reserves a sibling buffer of up to 300 MiB (280 MiB measured) that was never subtracted. The mirror plan is now a pure function _kv_mirror_plan(num_kv_heads, head_dim) -> (stride, rows, bytes) and the sizer does budget = max(0, budget - plan_bytes) before dividing.",
+ "changed_files": [
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_kv_budget_charges_mirror.py",
+  "benchmarks/results/gates/001511/no_gate.json",
+  "benchmarks/results/gates/001511/accuracy.json",
+  "benchmarks/results/gates/001511/pytest.json",
+  "benchmarks/ledger/001511.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "grep -n num_kvcache_blocks benchmarks/bench_gate.py prints the pinned 256 at :227 and :356, so `if config.num_kvcache_blocks <= 0` -- the only branch this patch changes -- is never entered by the gate",
+  "two full bench_gate.py runs on the same model and geometry (--reps 1 --no-prefix-cache), base vs patched, report identical out_tokens in all three cases and peak_rss 4283.56 vs 4283.43 MiB, i.e. the mirror allocation is byte-identical: /data/home/lucasbai/dsh_output/cycle-001511/tl/bench_base.json vs bench_patched.json",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B produced benchmarks/results/gates/001511/accuracy.json with exact=12/12, token_agreement=1.0000, invalid=0 on this tree",
+  "the refactored _kv_mirror_plan is pure and returns exactly the bytes the removed inline code allocated: 280.0 MiB in both the 3 GiB and the 4 GiB real-scope runs"
+ ],
+ "reason": "Two siblings are one reservation, and only one of them was charged. allocate_kv_cache() sizes the paged KV pool from util * available and asserts that the pool fits that budget; it then calls allocate_kv_mirror(), which reserves a dense decode mirror of up to 300 MiB that was never deducted. On CPU enforce_eager is forced True, so the mirror is always live, and every deployment that leaves num_kvcache_blocks at its default (-1) over-reserves by exactly the mirror. Measured with the real Qwen3-0.6B in a real systemd cgroup v2 scope at MemoryMax=3G (a plain `docker run --memory=3g` for a 2.79 GiB resident model): the base tree sized 3 blocks (168 MiB) + a 280 MiB mirror = 448 MiB against 377 MiB of real headroom, i.e. 1.19x of what was available and 2.38x of the budget the method advertises, allocated successfully, and was SIGKILLed by the memcg OOM killer after touching 384 of those 448 MiB -- exit 137, memory.peak == memory.max, dmesg 'Memory cgroup out of memory: Killed process (python) anon-rss:3133356kB', no traceback and no diagnosable error. The patched tree raises RuntimeError('not enough memory for a single KV-cache block; lower max_model_len/max_num_seqs or gpu_memory_utilization') at allocation time in 14.2 s, peak 2.82 GB < 3.22 GB, oom_kill 0. At 4 GiB both survive, but base spends the safety margin it promised (pool 672 + mirror 280 = 952 MiB, 1.36x its own 700 MiB budget, 89% of the limit) while the patched tree reserves 672 MiB (0.96x budget, 82% of the limit).",
+ "defect_provenance": [
+  "mini_vllm/engine/model_runner.py allocate_kv_cache() (base) -- the CPU auto-size branch computes budget from available memory, states the invariant in a comment, and then allocates only the paged pool inside it",
+  "mini_vllm/engine/model_runner.py allocate_kv_mirror() (base) -- allocates a second heap buffer of up to MIRROR_BUDGET_MB_DEFAULT (300) MiB and returns early when rows < 2, with no reference to the budget just consumed",
+  "the two methods are called one after the other from allocate_kv_cache(), so there is no layer that can reconcile them; the auto-sizer cannot know the mirror size because it was computed only inside the allocator",
+  "no test covered the sum: tests/test_kv_mirror_budget.py pins the mirror's own arithmetic at the b8 cliff, and nothing asserted pool + mirror <= util * available"
+ ],
+ "correctness_evidence": {
+  "bite": "Real systemd cgroup v2 scope, real model, default num_kvcache_blocks=-1, max_model_len=512, max_num_seqs=8: base exit 137 with a memcg OOM kill after touching 384 of its 448 MiB reservation (log stops mid-fill); patched exit 3 with RuntimeError at 14.2 s, memory.peak 2818736448 B < memory.max 3221225472 B, memory.events oom_kill 0, no dmesg OOM. At MemoryMax=4G both survive; base 12 blocks = 952 MiB reserved (1.36x budget, 89% of limit), patched 7 blocks = 672 MiB (0.96x budget, 82% of limit).",
+  "before_after": "before: pool is sized inside util*available and the mirror is allocated outside it; a scope sized to the model plus a little slack is killed by the kernel. after: pool + mirror fit util*available, or the engine fails fast naming gpu_memory_utilization/max_model_len/max_num_seqs. Verified with the same probe on both trees.",
+  "positive_control": "large scopes are unchanged in behaviour: at 4 GiB patched still serves (7 blocks, 392 MiB pool), the explicit-block path used by the gate is untouched, and the CUDA path is untouched. Two bench_gate.py runs (base vs patched) produce identical out_tokens and peak_rss within 0.13 MiB.",
+  "red_first": "tests/test_kv_budget_charges_mirror.py on base 94bd192: 2 failed, 1 passed (the two that bind on the budget: 512 MiB scope and a 1024 MiB scope with a long-context batch). Patched: 3 passed; the three pre-existing mirror/budget test files stay green (10 passed together).",
+  "regression_matrix": [
+   "a large scope still gets the same blocks (worst_case, not the budget, binds) and the mirror is byte-identical to before",
+   "an explicit num_kvcache_blocks (including the gate's 256) bypasses the changed branch entirely",
+   "MINI_VLLM_KV_MIRROR_MB=0 disables the mirror and the charge correctly becomes 0",
+   "a scope too small for one block still raises the original named RuntimeError rather than clamping upwards"
+  ]
+ },
+ "test_suite": {
+  "passed": 0,
+  "failed": 0,
+  "baseline": 989,
+  "raw": "PENDING",
+  "artifact": "benchmarks/results/gates/001511/pytest.json",
+  "note": "989 tests on base 94bd192 plus 3 new in tests/test_kv_budget_charges_mirror.py."
+ },
+ "proposals": [
+  {
+   "id": "mem-001511",
+   "lane": "memory",
+   "verdict": "approved",
+   "gist": "the CPU KV sizer charges the paged pool but not the 280 MiB mirror it allocates next, so a 3 GiB container sized to a 2.79 GiB model reserved 448 MiB against 377 MiB of headroom and was SIGKILLed by the memcg OOM killer (exit 137, dmesg, no traceback). Mirror planning is now pure and charged: 2.38x its own budget becomes <= 1.00x or a named RuntimeError; 2 red -> 3 green."
+  },
+  {
+   "id": "api-001511",
+   "lane": "server-contract",
+   "verdict": "deferred",
+   "gist": "non-streaming completions never observe http.disconnect, so an abandoned request is decoded to the last token: base generated 100/100 tokens in 3/3 reps after the client left at 0.4 s (engine busy 8.8-31.7 s) and a 4-client burst spent 256/256 tokens, vs 0/0 and a slot released in 0.01 s patched. Fix polls request.receive() because is_disconnected() was measured dead behind the logging middleware. Real waste, bounded and self-healing; second api round in a row."
+  },
+  {
+   "id": "ver-001511",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "check_evidence.py never reads a row's kind, so any of the 121 no_gate rows can be rewritten into an accepted 1.5x win with fabricated A11-replayable samples and a deleted citation and the tree still prints RESULT: PASS exit 0 (accepted_cycle() returns True). Additive arm (+250/-3, 2 files) rejects all four corruptions while the untouched 191 rows / 143 gate dirs stay green with 0 verdict changes."
+  },
+  {
+   "id": "smp-001511",
+   "lane": "sampling",
+   "verdict": "deferred",
+   "gist": "with min_tokens > 0 the detokenizer starts the stop search at the decode of completion_token_ids[:min_tokens], so a stop beginning inside the protected window is vetoed permanently: 74/252 requests returned the client's stop text as content (README says stop never appears) vs 0/252 with the general fix. Real wrong output; +126/-199, 8 red -> 17 green."
+  },
+  {
+   "id": "rel-001511",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "no_gate cycles carry a constructed perf_index 1.0 with metrics null, yet every renderer tests only `perf_index is not None`, so 103 sentinel cells/dots render as measured 1.000 (141 circles vs 39 measured points) and the publish summary says measured 141 where gate_registry says 39. One predicate in ledger_integrity.measured_perf_index(), +56/-8, deterministic, 117 tests green."
+  },
+  {
+   "id": "sched-001511",
+   "lane": "scheduler",
+   "verdict": "deferred",
+   "gist": "max_consecutive_prefill_steps=1 removes the 101x prefill starvation (14 zero-decode steps, 172.7 ms gap) but measured perf_index median 1.0199 over 20 samples/side (b8 median 0.9787, spread 0.9273-1.2045) against an in-run A/A control of 0.98775: inside the noise, below 1.03, and it costs b8 throughput. Not certifiable by a gate; keep as a latency fix to evaluate with a fairness policy, not as a perf round."
+  },
+  {
+   "id": "gem-001511",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "decode is 77% aten::bmm over 2.38 GB of fp32 weights, running 48.2 GB/s at M=1 and 32.0 GB/s at M=8 against a 53.9 GB/s measured read wall; every bit-exact regrouping is worse (head-8 0.854, 32 panels 0.663, single mm 0.358). The only knob that moves (LM head panel 4->8) is a closed door and projects to 1.019. Prefill is compute-bound at 91% of a same-process sgemm probe. Lane closed with a concrete reopen bar."
+  },
+  {
+   "id": "akv-001511",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "attention is 9.3/12.4/14.5% of the three metric windows but 4.0/7.0/12.5% is SDPA math itself; the only removable item is the duplicate paged+mirror KV write (<=2.0% of b8). Deleting 100% of KV writes -- an unrealizable state -- yields perf_index 1.0271, below the bar. Lane closed."
+  }
+ ],
+ "deferred_findings": [
+  "api-001511: non-streaming completions decode abandoned requests to completion (100/100 tokens after the client left); patch polls request.receive(), 3 red -> 3 green.",
+  "ver-001511: any no_gate row can be forged into an accepted win and check_evidence still prints PASS exit 0; +250/-3 additive arm rejects 4/4 corruptions with no historical verdict change.",
+  "smp-001511: stop strings starting inside the min_tokens window leak into the completion (74/252 measured); the general fix makes min_tokens a pure delay gate.",
+  "rel-001511: 103 sentinel rows render as measured 1.000 in PERF_TREND.md, the SVG and the dashboard; publish summary says measured 141 vs gate_registry 39.",
+  "sched-001511: prefill starvation fix is real for latency but measures 1.0199 median against a 0.98775 A/A control, below the 1.03 bar and negative on b8.",
+  "mem-233337 (cgroup v1 blind spot) and mem-235932 (unreadable memory.current) were both reproduced only under a simulated /proc; recorded as such, not proposed.",
+  "gem-001511 reopen bar: loadavg<3 paired A/B moving the M=1 block to <=44.5 ms or the M=8 block to <=69.0 ms with the paired CI excluding 1.0.",
+  "akv-001511 reopen bar: a causal CPU attention kernel above ~460 GFLOPS with unchanged token ids, or a geometry change that brings real per-block gathers back."
+ ],
+ "main_touched": false
+}

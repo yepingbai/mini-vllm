@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-085517-agent1",
+ "cycle": "085517",
+ "filed_at": "2026-12-27T09:16:31+08:00",
+ "proposals": [
+  {
+   "binds": 72,
+   "breaks": 72,
+   "detail": "本轮实测 72 份 comparison.json 的 metrics 案例名集合与 accuracy 案例名集合，72 份两个集合不同，立不住",
+   "filed_at": "2026-12-27T09:16:31+08:00",
+   "filed_clock": "09:16:31",
+   "id": "085517-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "72 份里 72 份两个集合不同：metrics 的键是 decode_b1/decode_b8，accuracy 的案例记在别的字段里",
+   "rel": "comparison.json 的 metrics 键集合 -> accuracy.cases 的案例名集合",
+   "title": "计时的案例就是打分的案例",
+   "why": "同一个门禁对同一批案例既计时又打分。"
+  },
+  {
+   "binds": 444,
+   "breaks": 0,
+   "detail": "本轮实测 444 个案例块的 ttft_values，全为正，但这是上一轮刚立的主速率序列为正的同形臂，读数不新",
+   "filed_at": "2026-12-27T09:16:31+08:00",
+   "filed_clock": "09:16:31",
+   "id": "085517-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 块全对，但与 081958 刚立的 3552 读数臂同形，等于把同一条关系换个字段再写一遍",
+   "rel": "comparison.json 的 ttft_values 每一项 -> 大于零",
+   "title": "首 token 的每次重复都量到了时间",
+   "why": "量到首 token 的那一次总花了点时间。"
+  },
+  {
+   "binds": 2240,
+   "breaks": 0,
+   "detail": "本轮实测 2240 个样本的 itl_p99_ms 与 e2e_p50_ms，全对，但这是已立的百分位序臂加 e2e 包住 ttft 臂的推论，量不出新东西",
+   "filed_at": "2026-12-27T09:16:31+08:00",
+   "filed_clock": "09:16:31",
+   "id": "085517-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2240 对全对，但由 itl_p99>=itl_p50 与请求包住首 token 两条已立关系推得，不新",
+   "rel": "raw.json 的 itl_p99_ms -> 同一样本的 e2e_p50_ms",
+   "title": "最慢的 token 间隔短于整个请求",
+   "why": "一段间隔总是整个请求的一段。"
+  },
+  {
+   "binds": 3360,
+   "breaks": 0,
+   "detail": "本轮实测 3360 个样本的 out_tokens，全为正，0 破",
+   "filed_at": "2026-12-27T09:16:31+08:00",
+   "filed_clock": "09:16:31",
+   "id": "085517-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "3360 个样本的 token 数全为正，0 破",
+   "rel": "raw.json 的 out_tokens -> 大于零",
+   "title": "3360 个轨迹样本都生成了至少一个 token：0 破",
+   "why": "被计时的请求至少吐出了首 token。"
+  }
+ ]
+}

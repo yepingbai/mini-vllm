@@ -1,0 +1,237 @@
+{
+  "steps": 10,
+  "cases": [
+    {
+      "case": "decode_b1",
+      "steps": 10,
+      "wall_ms_per_step": 141.6209103539586,
+      "python_self_ms_per_step": 141.6116081,
+      "engine_python_self_ms_per_step": 0.23593820000000001,
+      "torch_python_frames_ms_per_step": 2.4054657,
+      "python_share_of_wall": 0.9999343158158259,
+      "top": [
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<built-in method torch.bmm>",
+          "ncalls": 1130,
+          "tottime_s": 0.805110827
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/attention.py",
+          "line": 184,
+          "func": "_gather_cached",
+          "ncalls": 280,
+          "tottime_s": 0.201734343
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<built-in method torch._C._nn.scaled_dot_product_attention>",
+          "ncalls": 280,
+          "tottime_s": 0.078342383
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'mean' of 'torch._C.TensorBase' objects>",
+          "ncalls": 1130,
+          "tottime_s": 0.029039561000000002
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'index_copy_' of 'torch._C.TensorBase' objects>",
+          "ncalls": 560,
+          "tottime_s": 0.024806972
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/layernorm.py",
+          "line": 20,
+          "func": "_norm",
+          "ncalls": 1130,
+          "tottime_s": 0.022174099000000003
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/rotary_embedding.py",
+          "line": 15,
+          "func": "apply_rotary_emb",
+          "ncalls": 560,
+          "tottime_s": 0.015481382
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/linear.py",
+          "line": 68,
+          "func": "_linear",
+          "ncalls": 1130,
+          "tottime_s": 0.015160076000000001
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/rotary_embedding.py",
+          "line": 38,
+          "func": "forward",
+          "ncalls": 280,
+          "tottime_s": 0.012671942
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/models/qwen3.py",
+          "line": 69,
+          "func": "forward",
+          "ncalls": 280,
+          "tottime_s": 0.011703485000000001
+        },
+        {
+          "file": "/data/home/lucasbai/.local/lib/python3.11/site-packages/torch/nn/modules/module.py",
+          "line": 1963,
+          "func": "__getattr__",
+          "ncalls": 7360,
+          "tottime_s": 0.011210159
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/layernorm.py",
+          "line": 43,
+          "func": "add_rms_forward",
+          "ncalls": 560,
+          "tottime_s": 0.011155672
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'pow' of 'torch._C.TensorBase' objects>",
+          "ncalls": 1130,
+          "tottime_s": 0.009785467
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<built-in method torch.chunk>",
+          "ncalls": 840,
+          "tottime_s": 0.009045462
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/layernorm.py",
+          "line": 34,
+          "func": "rms_forward",
+          "ncalls": 570,
+          "tottime_s": 0.008209253
+        }
+      ]
+    },
+    {
+      "case": "decode_b8",
+      "steps": 10,
+      "wall_ms_per_step": 226.47620271891356,
+      "python_self_ms_per_step": 226.46664139999984,
+      "engine_python_self_ms_per_step": 0.41773340000000014,
+      "torch_python_frames_ms_per_step": 2.4193244,
+      "python_share_of_wall": 0.9999577822358423,
+      "top": [
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<built-in method torch.bmm>",
+          "ncalls": 1130,
+          "tottime_s": 1.5754972440000001
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<built-in method torch._C._nn.scaled_dot_product_attention>",
+          "ncalls": 280,
+          "tottime_s": 0.193294333
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'reshape' of 'torch._C.TensorBase' objects>",
+          "ncalls": 1130,
+          "tottime_s": 0.097361662
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'index_copy_' of 'torch._C.TensorBase' objects>",
+          "ncalls": 1120,
+          "tottime_s": 0.04385377
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'mean' of 'torch._C.TensorBase' objects>",
+          "ncalls": 1130,
+          "tottime_s": 0.03970039
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/linear.py",
+          "line": 68,
+          "func": "_linear",
+          "ncalls": 1130,
+          "tottime_s": 0.022991904
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/layernorm.py",
+          "line": 20,
+          "func": "_norm",
+          "ncalls": 1130,
+          "tottime_s": 0.021412362
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<built-in method torch._C._nn.silu>",
+          "ncalls": 280,
+          "tottime_s": 0.019536073
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/rotary_embedding.py",
+          "line": 15,
+          "func": "apply_rotary_emb",
+          "ncalls": 560,
+          "tottime_s": 0.018412528
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'pow' of 'torch._C.TensorBase' objects>",
+          "ncalls": 1130,
+          "tottime_s": 0.017007041
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/layernorm.py",
+          "line": 43,
+          "func": "add_rms_forward",
+          "ncalls": 560,
+          "tottime_s": 0.015528189000000001
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/rotary_embedding.py",
+          "line": 38,
+          "func": "forward",
+          "ncalls": 280,
+          "tottime_s": 0.012159721
+        },
+        {
+          "file": "/data/home/lucasbai/code/mini-vllm/mini_vllm/models/qwen3.py",
+          "line": 69,
+          "func": "forward",
+          "ncalls": 280,
+          "tottime_s": 0.011372286
+        },
+        {
+          "file": "/data/home/lucasbai/.local/lib/python3.11/site-packages/torch/nn/modules/module.py",
+          "line": 1963,
+          "func": "__getattr__",
+          "ncalls": 7360,
+          "tottime_s": 0.011353103000000002
+        },
+        {
+          "file": "~",
+          "line": 0,
+          "func": "<method 'transpose' of 'torch._C.TensorBase' objects>",
+          "ncalls": 1700,
+          "tottime_s": 0.010785132000000001
+        }
+      ]
+    }
+  ]
+}

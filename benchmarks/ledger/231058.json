@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-231058-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-28T23:45:14+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 23:10:58 and the T+6min construction box (23:16:58) expired while this round replaced a duplicate arm; the approved construction landed at 23:29:55, i.e. T+19min, so the round is recorded as a timeout rather than as a construction inside its budget. Nothing was gate-burned, nothing was merged; the branch is kept."
+ ],
+ "gate_artifact": "benchmarks/results/gates/231058/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "no_gate 的 authored_files 必须是 changed_files 的子集（70 份 69 合、1 份列在案，0 破）；同轮否掉 baseline.files < files（327 份 10 破）、回执自列进 changed_files（1760 份 126 破）、approved_proposal == approved.id（187 份 1 破）；本轮为只读工具轮，计时路径未动，未跑门禁，施工 commit 落在 T+6 之外故记 timeout：分支保留不合并，main 未动；",
+ "perf_index": 1.0,
+ "proposal_id": "231058-p4",
+ "proposals_record": "benchmarks/results/gates/231058/proposals.json",
+ "provenance": null,
+ "reason": "construction_timeout: read-only tooling round -- one checker arm (an authored file is one the round changed: 70 receipts judged, 69 agree, 1 grandfathered, 0 breaks) plus 15 tests, green at 23:29:40 but committed at 23:29:55, T+19min past the 23:10:58 lock and outside the T+6min box; the timed path is untouched, so no gate was run and the index stays flat at 1.0. Nothing was merged and the branch is kept",
+ "rounds": null,
+ "run_id": "231058",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:231058-p4",
+ "tl_signoff": "REJECTED"
+}

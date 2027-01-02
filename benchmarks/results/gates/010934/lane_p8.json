@@ -1,0 +1,19 @@
+{
+ "id": "010934-p8",
+ "role": "p8 release-engineering/docs",
+ "hypothesis": "The runbook's section numbering has forked into two schemes and the tail is out of order, so a cross-reference like '7.400' can resolve to two different sections and A28-A35 line tables point 30-140 lines behind the byte.",
+ "single_variable": "Renumber docs/CYCLE_RUNBOOK.md to one scheme and repair the stale line tables.",
+ "files": [
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "expected_effect": "No perf_index change: 449 sections today, two schemes (619 `### 7.NNN` vs 75 `## §7.NNN`), duplicate 7.399 (:41388, :44534) and 7.400 (:41457, :44561), and the tail is out of order after 7.450. Also reports that prelease_publish.py:89's RUN_DIR_RE now fullmatches `\\d{6}(?:-r\\d+)?|\\d{8}-\\d{6}` and that the committed registry digest already equals the recomputed sha256:edaa96f6... over the 1281 working-tree rows.",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "Docs/engineering arm: it cannot move a millisecond."
+ },
+ "risk": "Renumbering breaks existing cross-references, and the runbook is the artefact every later round reads; it needs a link check plus the doc quartet, so it is a round of its own.",
+ "test_plan": "Renumber with a script, then run the doc quartet (tests/test_check_evidence.py, _doc_links, _document_references, _markdown_table) and a grep for every '7.NNN' reference that moved.",
+ "transcribed": true,
+ "transcription_note": "TL digest of the filed lane."
+}

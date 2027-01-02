@@ -1,0 +1,11 @@
+{
+  "lane": "l1pad12b8",
+  "role": "measurement",
+  "admissible": false,
+  "confidence": "low",
+  "finding": "End-to-end decode_b8 shows no registerable win for uniform pad 12: paired candidate/baseline step ratios [1.0071,0.9918,1.0250,0.9865,1.0157], median 1.0071 (stdev 0.015), i.e. +0.7% and within noise. The lane's own A/A null, an identically constructed but UNPADDED fresh copy of every weight, read 1.0938 (spread 1.0834-1.1341), so re-materialising 2.27 GiB moves the step ~9x more than the pad does. A layer-level check on the real gate_proj still shows the L1 de-alias is real in isolation (0.235 -> 0.158 ms, 0.672), it just does not survive the full step: 2.27 GiB per 110 ms step is ~21 GB/s, far below the 50-78 GB/s those bmms reach alone.",
+  "proposal": "055236-l1",
+  "run_id": "055236",
+  "cycle": "055236",
+  "recorded_at": "2026-12-19T06:11:08+08:00"
+}

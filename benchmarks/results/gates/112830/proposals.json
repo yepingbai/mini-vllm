@@ -1,0 +1,39 @@
+{
+  "run_id": "112830",
+  "cycle": "112830",
+  "branch": "bench-dev-improved-112830-agent1",
+  "filed_at": "2026-12-22T11:27:20+08:00",
+  "proposals": [
+    {
+      "id": "112830-p1",
+      "lane": "correctness",
+      "title": "An artifact's passed flag must agree with the verdict it states",
+      "why": "the boolean and the decision word were each read by different arms and never compared inside the same file",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_artifact_passed_matches_its_own_verdict.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "112830-p2",
+      "lane": "performance",
+      "title": "Raise decode attention block reuse in the paged kernel",
+      "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+      "files": [
+        "mini_vllm/attention/paged.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "112830-p3",
+      "lane": "performance",
+      "title": "Widen the prefill micro-batch to 8",
+      "why": "prefill_512 is the weakest case; batching may lift it",
+      "files": [
+        "mini_vllm/scheduler/core.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

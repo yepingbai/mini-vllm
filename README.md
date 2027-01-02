@@ -14,6 +14,8 @@ continuous batching、分块 prefill、前缀缓存、请求抢占分别如何�
 ## 特性
 
 - **Paged KV cache**：按 block 分配，哈希去重做前缀缓存，支持跨请求共享。
+- **启动即校验**：`num_kvcache_blocks` 装不下一条 `max_model_len` 序列（`< ceil(max_model_len / kvcache_block_size)`）时引擎拒绝启动并给出补救项——`config.py` 只在 `0 < num_kvcache_blocks` 时提前报错，`-1`（默认）和 `0` 都会绕过这个早期检查，真正的保证是自适应之后 `model_runner.py` 里的无条件重查。另有一处独立保护：`add_request` 直接拒绝 `len(prompt) >= max_model_len` 的 prompt。
+- **死线程不再静默**：异步引擎的 step 线程一旦因异常退出，`generate()`/`abort()` 立刻抛 `RuntimeError`（原始异常挂在 `__cause__` 上），已在飞的请求同样收到错误而不是空 `abort` 结果，`/health` 转为 503；不会再出现"进程活着、请求永久挂起"。
 - **Continuous batching**：每一步重新组 batch，prefill 与 decode 分别成批。
 - **Chunked prefill**：长 prompt 按 token 预算切成多步，避免饿死短请求。
 - **请求抢占与重算**：KV block 不够时抢占队尾请求，释放 block 后重新 prefill。
@@ -158,7 +160,7 @@ mini-vllm generate --model /path/to/Qwen3-0.6B --device cpu --dtype float32 \
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/` | 服务信息 |
-| GET | `/health` | 存活探针（不需要 API key） |
+| GET | `/health` | 存活探针（不需要 API key）；引擎 step 线程死亡后返回 503 `{"status":"error","detail":...}` |
 | GET | `/version` | 版本与模型名 |
 | GET | `/v1/models`、`/v1/models/{id}` | 模型列表 / 详情 |
 | POST | `/v1/tokenize` | 文本 → token id（支持批量） |
@@ -222,8 +224,11 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 
 1. `add_request()` 生成 `Sequence`，进入 scheduler 的 waiting 队列。
 2. `schedule()` 先做 prefill 遍：按 `max_num_batched_tokens` 预算把 waiting 队首
-   切成 chunk，分配 KV block（命中前缀缓存则直接复用）；没排上 prefill 的
-   running 请求各出 1 个 token 组成 decode batch。
+   切成 chunk，分配 KV block（命中前缀缓存则直接复用）；只要这一遍排上了任何请求
+   就立刻返回，本步是纯 prefill 步。只有当 prefill 遍一个也没排上时，才进入 decode
+   遍，为每个 running 请求各出 1 个 token——一步只做 prefill 或 decode，不混批。
+   两个遍都受 `max_num_seqs` 约束，且计数包含已在 running 的序列，所以新请求
+   到来不会把运行中的并发推过上限。
 3. `ModelRunner.run()` 按 batch 组织 `input_ids / positions / slot_mapping`，
    一次前向把 K/V 写进 paged cache，返回每序列最后一个位置的 logits。
 4. `postprocess()` 记录已缓存 token 数、做 block 哈希、采样 token、判断
@@ -244,7 +249,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 | 前缀缓存 | 有 | 有，另可在 `--no-prefix-caching` 关闭以便对比 |
 | 指标 | 无 | `/metrics` Prometheus 文本 + `engine.stats()` |
 | KV 不足 | `assert` 直接崩 | 抢占并重算；彻底放不下时抛可读的 `RuntimeError` |
-| 测试 | 无 | 214 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
+| 测试 | 无 | 5367 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
 | 压测 | 无 | `benchmarks/`：10 个场景（S0–S9）+ 一键出 SVG 图表与 RESULTS.md |
 | CI | 无 | GitHub Actions：PR 与合并各跑一次，3 个 Python 版本 + CLI/压测链路冒烟 |
 
@@ -276,7 +281,7 @@ pytest -q
   （`S6on`→`S6`）、空数据降级、刻度与 SVG 结构、roofline/MFU/线程效率/前缀缓存
   收益的计算、SLO 判定、章节编号连续、`main()` 端到端。
 
-共 214 个；`pytest -q` 在 CPU 上约 3 秒跑完（不加载真权重）。
+`tests/` 下共 525 个 `test_*.py`、5,367 个用例；`pytest -q` 整套视主机负载约 21 分钟（不加载真权重；单文件仍是秒级）。
 
 ## 持续集成
 
@@ -345,6 +350,8 @@ python benchmarks/make_report.py                                            # �
 
 ### 本机实测结论（Qwen3-0.6B / fp32 / 16 线程）
 
+> 线程口径：这一节的数来自 16 线程的扫描；发布门禁跑的是 `--threads 8`（`scripts/run_gate.py:111` 的默认值，每轮 artifact 都按 8 线程记账），两套数不要混着引用。
+
 完整报告见 [benchmarks/results/RESULTS.md](benchmarks/results/RESULTS.md)，这里只放结论：
 
 | 结论 | 数字 |
@@ -364,8 +371,10 @@ python benchmarks/make_report.py                                            # �
   跨 CCX 访存上，不是算力不够。
 - **B=1 → B=2 每步反而更快**（ITL 182 → 131 ms）：说明每 step 有一大块与批大小无关的
   固定开销（Python 调度 + kernel launch + 权重读），批到 2 才把它摊薄。
-- **KV 池在 B=8 就已打满**（`kv_usage=1.0`，开始抢占重算），S8 里 B=32 的 TTFT 冲到
-  37.6 s、e2e p99 76 s —— 容量是这批场景的实际天花板，不是算力。
+- **KV 池在 B=8 就已打满**（`kv_usage=1.0`，开始抢占重算），S8 里 B=32 的 TTFT p50 冲到
+  32.9 s（p99 53.2 s）、e2e p99 56.9 s —— 打满的是上面钉住的 128 × 32 = 4096 token 评测池
+  （`num_kvcache_blocks=-1` 才是引擎按可用内存自动推导的默认值），所以这条曲线量的是评测池
+  容量，不是算力。
 - **框架开销很小**：HTTP 端到端 26.1 tok/s vs 引擎层 27.9 tok/s，L2/L1 ≈ 0.93，
   说明瓶颈确实在引擎的 kernel 层而不是 FastAPI。
 - 本机 **bf16 GEMM 只有 fp32 的 0.07%**（无原生 BF16 指令，torch 走模拟），所以这条

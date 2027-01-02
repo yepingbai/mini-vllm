@@ -1,0 +1,105 @@
+{
+ "cycle": "130003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-130003-agent1",
+ "base_sha": "7b41b83",
+ "approved_proposal": "corr-130003: A11 baseline/validity integrity (unreadable-or-damaged reference values must not be usable)",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is one evidence-integrity variable in scripts/check_evidence.py: an A11 reference value that is damaged or that a baseline must not be allowed to silence is no longer treated as usable. Both halves are in the same function pair, are one conjunct and one set-comprehension filter respectively, and are off the timed path by construction.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger.py",
+  "benchmarks/results/gates/130003/no_gate.json",
+  "benchmarks/results/gates/130003/pytest.json",
+  "benchmarks/ledger/130003.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "scripts/check_evidence.py is the archive validator; it is never imported by the engine, the server or run_gate.py, so no line in it can be reached during a timed run: `grep -rn 'check_evidence' mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` finds only prose references",
+  "the two edits are (i) one conjunct added to a JSON-envelope validity test and (ii) one filter in the baseline loader; both run only inside the validator's own CLI",
+  "no benchmark input, golden file, threshold or measurement convention was touched: benchmarks/golden/, benchmarks/bench_gate.py and scripts/run_gate.py are unmodified, so the timed path and its pricing are untouched",
+  "the real archive's report is byte-for-byte unchanged by both edits today: `python3 scripts/check_evidence.py --since 125019` reports ERRORS 0 (0 baselined, 0 new) and WARNINGS 16 both before and after"
+ ],
+ "reason": "A correctness landing in the evidence validator, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: corr-130003's A11 integrity pair. H2: scripts/check_evidence.py:600 tested envelope usability with `bool(num(value)) and math.isfinite(value)` only, so `envelope.max = -1.0` (or 0.5, or 0.0) parsed as a perfectly good float. max is the largest perf_index ever seen between two runs of the same commit -- a noise CEILING -- so a value below parity is damaged, not conservative; with -1.0 accepted the four real A11-accepted-within-null WARNs (042006/081008/082254/172002) vanished and the report stayed PASS with no finding at all. H1: load_baseline returned every key unfiltered, and the freeze guard compares the cycle part lexically against an ISO frozen_at, so a '-:<check>' entry (the whole-archive findings A9 and A11 are reported at cycle '-') sorts below every date and is therefore immortal once accepted -- exactly the class -- 'the calibration is damaged' -- that must never expire. Red-first: reverting scripts/check_evidence.py fails both new tests (2 failed); with the patch they pass. Full suite 1036 passed, 0 failed. The shipped baseline is empty, so both edits are a zero diff on today's report.",
+ "correctness_evidence": {
+  "bite": "corr-130003 reproduced both on a throwaway /tmp copy at HEAD 7b41b83. H1: damaged envelope + baseline {\"frozen_at\":\"2026-11-01\",\"known\":[\"-:A11-envelope-malformed\"]} -> 0 baselined, ERRORS 1, exit 1 but the finding is marked KNOWN; with the filter -> 1 new, FAIL. H2: summary.json with envelope.max=-1.0 -> ERRORS 0, WARNINGS 12 (down from 16), RESULT: PASS, i.e. the four dispersion findings disappeared with nothing put in their place; with the conjunct -> 1 new ERROR A11-envelope-malformed. And envelope.min=-1.0 stays valid under both, confirming the new conjunct reads only max.",
+  "red_first": "git checkout scripts/check_evidence.py with the two new tests kept: `python3 -m pytest tests/test_check_evidence_ledger.py -q -k 'sub_unity or cycle_less'` -> 2 failed, 46 deselected in 0.47s (the cycle-less test reports the leaked key '-:A11-envelope-malformed' still present in the known set). With the patch restored: 2 passed in 0.18s.",
+  "positive_control": "The sub-unity test ends by asserting _a11_envelope returns 1.0290213670611388 for the real envelope and still returns 1.029 when envelope.min is set to -1.0, so the new half cannot pass by rejecting envelopes wholesale and cannot leak onto min. The cycle-less test asserts a normal dated key ('990294:A11-index-not-reproduced') survives the filter, and that frozen_at is still returned."
+ },
+ "proposals": [
+  {
+   "id": "corr-130003-a11-integrity",
+   "lane": "correctness",
+   "verdict": "ACCEPTED and landed",
+   "gist": "Two halves of one variable. H2 (scripts/check_evidence.py:600): add `and value >= 1.0` to the envelope-usability test, because max is an A/A noise ceiling and cannot be below parity; before the fix max=-1.0 was accepted and the four real A11-accepted-within-null WARNs vanished silently. H1 (scripts/check_evidence.py:1489 load_baseline): drop baseline keys whose cycle part is '-', because the freeze guard's lexical comparison can never retire them, so a whole-archive finding (A9/A11) could be baselined once and silenced forever. Zero diff on the shipped empty baseline."
+  },
+  {
+   "id": "rel-130003-a16-accuracy-cert",
+   "lane": "release/evidence-engineering",
+   "verdict": "ready_to_construct, deferred",
+   "gist": "scripts/check_evidence.py never parses accuracy.json. The A16 arm is now fully specified: insertion at :1335 as a new A16_CERT constant + check_ledger_accuracy(rep, paths, accuracy_counts=None) in the A14 region, called at :1556 right after check_ledger_identity. Severity ERROR, scoped to the gate dirs of accepted rows only (3 dirs today, all valid, so it is green on construction and needs no bootstrap date). True certificate schema is exact (int 12), total (int 12), passed (bool true), mode 'exact', token_agreement 1.0 -- there is NO 'ok' key, so an arm probing 'ok' would fire on all 84 certs. Predicate: exact == total and passed is True. gates/231304's commit mismatch (cert 70d98807 vs comparison.json d08285e8) is real but A16 does not fire on it because 231304 is not the gate_artifact of any accepted row; that is a separate provenance arm (A16b) and stays deferred. Census correction: 200 gate dirs, 84 certificates, 116 without."
+  },
+  {
+   "id": "mem-130003-memory-high",
+   "lane": "memory",
+   "verdict": "argued_only, deferred",
+   "gist": "`memory.high` is never consulted: `grep -rn 'memory.high' --include=*.py` is 0 hits, and mini_vllm/platform.py:180 reads only memory.max while :183 reads only memory.current. When memory.high sits below memory.max the kernel reclaims/throttles long before the OOM kill, so a sizer reading only max over-commits: max=1024 MiB, high=512, current=100 gives 924 MiB of headroom today versus 412 MiB throttle-aware, a 512 MiB / 55.4% overcommit; with memory.high absent the delta is 0, so it is regression-free. Bonus defect: a memory.high-only ancestor (high numeric, max=max) is skipped entirely by the `if limit is None: continue` guard at :181-182, i.e. invisible to the sizer today. NOT reproduced -- /sys/fs/cgroup is not writable in this sandbox and no experiment was faked; the kernel semantics are cited, not measured. Test needs _make_cgroup(..., high=None) added to tests/test_platform_cgroup.py:29-49, which writes only memory.max and memory.current today. Thread A (the 300 MiB mirror being outside the :242 invariant) was verified but rejected: the mirror is allocated after the pool at :282/:296 and does sit outside the pre-allocation budget at :246, but util is capped at min(0.5, ...), so it eats slack rather than margin."
+  },
+  {
+   "id": "lin-130003-b1-pricing-errata",
+   "lane": "gemm-linear",
+   "verdict": "errata_only",
+   "gist": "The archive's 'body-only vs body+head' settlement is itself the errata. Run 142609's 35.41 ms is not a measurement at all: .orchestrator/proposals/142609/gl.json hypothesis projects all 2,383,937,536 B onto a 67.3 GB/s wall (2.3839/67.3 = 35.42), and its ledger row is kind no_gate with metrics null. Run 120335's 46.73 ms IS measured: 35.23 ms body (gates/105040, 1.7616 GB at 50.0 GB/s) + ~11.5 ms head (0.6223 GB at 54.1) = all linear, 51.0 GB/s, 73.65% of the step. Reading (a) is refuted by 142609's own numbers: body-only would imply 49.75 GB/s, not 67.3. The 77.0 GB/s 'impossibility' is an artifact of subtracting 3.42 ms (the 16.47->13.05 head pair, inside a 79.74->76.17 ms step) from a total whose head is already 11.63-11.93 ms; no 16.47 baseline exists inside 46.73, so there is nothing to subtract. Valid readings: 46.73-35.23 = 11.50 ms -> 54.1 GB/s (0.80x wall), and 2.3839/46.73 = 51.0 GB/s (0.76x wall). Honest single b1 price = 46.73 ms / 51.0 GB/s; 35.41 is a floor at an unachieved wall, already recorded as an 'all-bytes projection' at gates/123320/no_gate.json:116."
+  },
+  {
+   "id": "meth-130003-null-calibration",
+   "lane": "methodology/statistics",
+   "verdict": "confirmed, publish",
+   "gist": "Definitive null-calibration paragraph, all figures re-derived from stored JSON with zero compute: eight same-sha draws (four in runs[].perf_index, four in post_freeze_same_sha.draws[].perf_index); only the six with candidate_dirty=false are admissible as a null, because the other two are same-sha only through an uncommitted timed-path edit and so bind null-plus-effect. On those six the between-draw mean is 1.00504 and the n-1 sd is 0.0202660, giving a one-sided 5% line of 1.038374; versus the 1.03 bar that is a per-read FAR of 10.90% clean, 14.08% all-eight, 18.05% frozen-four. All three are P(perf_index >= 1.03) only and therefore upper bounds on full-gate pass probability, since the per-case floors and the median-round rule still bind. The clean-six mean sits +0.50% above nominal and 1.03 is only 1.22 sd above it, so roughly 4 of the 10.9 points are residual common-mode bias, not dispersion: narrowing the null means removing bias, not adding rounds. 1.0491 is exactly the frozen-four line (1.0062119 + 1.6449 x 0.0260448 = 1.049052) and is retired as 'frozen-4 subset, superseded'. No sqrt(pi/2) median correction applies, because 0.0202660 is already the between-draw sd of the median-aggregated perf_index.",
+   "note": "CV provenance: neither 4.3951 nor 4.5714 is stored anywhere in the repo. Only the inputs exist, at benchmarks/ledger/064432.json:198 and :227, whose plain mean is (0.05510540351221883+0.036322293365882274)/2 = 4.5714%. So 34 samples/side, 6.16% MDE and 27.6% power are NOT citable until 4.3951's estimator is named and written down; the one-sided 5.5105% remains the only fully-traced CV input."
+  },
+  {
+   "id": "sched-130003-timer-boundary",
+   "lane": "scheduler/census",
+   "verdict": "settled, no lever",
+   "gist": "primary_tok_s is NOT a per-step timer: scripts/run_gate.py:293-301 medians decode_tok_s from the child, and the timing lives at benchmarks/bench_gate.py:143-201, where decode_wall = max(all_times) - min(all_times) (:187) over perf_counter() stamps taken AFTER engine.step() returns (:159-160, :164). Outside the window: the 8 add_request calls (:148-154), KV allocation, the full prefill step and TTFT (:158-159, removed by :182-184), tokenization (prompt ids arrive tokenized, :143), detokenization (the loop carries raw token ids, :163/:181) and the results/metrics append (:188-201, after wall at :168). Inside: engine.step(), is_finished() (:158) and ~24 dict writes per step -- about 1-10 us on a 99.688 ms step, 0.01%, and they LOWER tok/s. The closure is conservative rather than leaky: decode_tokens = 8*16-8 = 120, 120/80.25 = 1.49533 s over 15 inter-token intervals = 99.688 ms per timed step, and (15x99.688 + 273.0)/16 = 110.52 ms, i.e. the census mean carries the ~273 ms prefill step the gate deliberately excludes, over-covering the timed window by 10.83 ms/step (10.9%). A leak would have to be negative. One field to record if the 16-step-mean vs steady-state ambiguity ever matters: decode_wall_s plus decode_step_count at bench_gate.py:187, emitted into the rep dict at :188-201."
+  },
+  {
+   "id": "attn-130003-b8-attention-errata",
+   "lane": "attention",
+   "verdict": "errata_only",
+   "gist": "The predecessor's '3.80 ms is a 3.5x outlier flagged in its own file' is false in a way that matters. benchmarks/results/gates/125347/no_gate.json lane_summary.attention_kv_b1.measured says 'b1 attention+KV = 6.72 ms of a 60.37 ms step (11.1%): SDPA 3.80 + KV store 2.40 + _cache_view 0.52' -- the field label is b1, and there is no flag: outlier/flag/anomal/3.5x are 0 hits in both 125347 artifacts. The 'flagged' sentence is gates/125019/no_gate.json proposals[6].note, i.e. the accuser was quoted as the evidence. Run 130009's 38.8 us/layer is a b1 decode SDPA call site covering all 16 query heads via enable_gqa (not one KV head group), so x28 = 1.086 ms is arithmetically right but is a hot isolated micro, and in-situ b1 SDPA is 105-136 us/layer (035026/041759 record 105 in situ vs 45.6 isolated; cold/permuted replay is 2.22x). Cite b8 = 9.56-11.30 ms and b1 = 3.80 ms in situ; 3.80 is wrong only when mislabeled b8. Other numbers needing an 'after the mirror' qualifier, each 1.8-2.2x under the band and mirror-residual-only in scope: 114552 (b8 5.659 ms, SDPA 5.11), 102416 (184.6 us/layer = 5.17 ms), 115006 (174.7/184.6 us/layer); plus 130009's internal 2.11 ms micro-sum against the 6.72 ms block it repeats (3.2x), which is the mechanism that made 1.09 ms look authoritative."
+  },
+  {
+   "id": "samp-130003-round-sides",
+   "lane": "sampling/dispersion",
+   "verdict": "ready_to_construct, deferred",
+   "gist": "Minimal additive recording so a dispersion claim becomes verifiable from the ledger alone. At scripts/run_gate.py:659, beside `row[case] = case_ratio(...)`, write row['sides'][case] = {'baseline_primary_tok_s': ..., 'candidate_primary_tok_s': ...} from the base/cand dicts at :657, keeping row[case] a float; and initialise 'loadavg_start': None in the literal at :599, filling it pre-run and writing it beside the end-of-run value at :680. Costs ~1.0-1.4 KB (6-7%) for the 24 per-round medians and ~40 B for the start loadavg. rounds_sd is rejected: it is a pure function of the per-round values and two stores can disagree. perf_index is explicitly unchanged -- decide() reads only the pooled metrics and no new key is ever read. It is better than A11's bootstrap, which resamples pooled values and treats 4 rounds x 2 samples as 8 independent draws; the per-round values enable a cluster bootstrap over rounds. Consumer risk is low: make_dashboard.py:195-215 and version_snapshot.py:386/450 read only named keys and older artifacts already lack the field, which is exactly why it needs a presence test rather than a reader. Red-first: a new tests/test_gate_round_sides.py asserting row['sides'] has the 3 cases with finite positive floats on both sides, plus isinstance(row['decode_b8'], float) to pin the legacy scalar type."
+  }
+ ],
+ "deferred_findings": [
+  "rel-130003: implement A16 as specified -- scripts/check_evidence.py:1335 (A16_CERT + check_ledger_accuracy) called at :1556, severity ERROR, scoped to the gate dirs of accepted rows only. Predicate exact == total and passed is True; there is no 'ok' key in the certificate schema. Green on construction (3 dirs, all valid), so no A16_ENFORCE_FROM bootstrap is needed. A second arm (A16b) binding the certificate's commit to the comparison.json commit is a separate variable and stays deferred: gates/231304 mismatches today (70d98807 vs d08285e8) but owns no accepted row.",
+  "mem-130003: consult memory.high in cgroup_memory_headroom_bytes() (mini_vllm/platform.py:180-188) and stop skipping a memory.high-only ancestor at :181-182. Argued-only so far: this sandbox cannot write /sys/fs/cgroup, so the 512 MiB / 55.4% overcommit at max=1024/high=512/current=100 is formula arithmetic, not measurement. The test fixture needs a high=None parameter first.",
+  "samp-130003: record row['sides'][case] and loadavg_start in run_gate.py (:659, :599, :680). Additive, perf_index-neutral, and the only route to a round-level dispersion claim that the ledger can actually verify; A11 today assumes 8 independent draws where the archive really holds 4 rounds x 2 samples.",
+  "meth-130003: publish the null-calibration paragraph verbatim as the single archive statement, with the rule 'quote only clean-six sd 0.0202660 / mean 1.00504 -> 5% line 1.038374, FAR(1.03)=10.90%; forbidden: max-or-pooled CV as a side CV, mixing one-sided lines with two-sided power/MDE, and any sqrt(pi/2) correction'.",
+  "meth-130003 provenance gap: 4.3951 appears nowhere in the repo and 4.5714 is not stored either; only the two inputs at benchmarks/ledger/064432.json:198 and :227, whose plain mean is 4.5714%. The two-sided numbers 34/side, 6.16% MDE and 27.6% power must not be quoted until 4.3951's estimator is named and written down. The one-sided 5.5105% is the only fully-traced CV input.",
+  "lin-130003: the final report must price b1 as 46.73 ms / 51.0 GB/s and describe 35.41 ms (run 142609) as an all-bytes projection onto an unachieved 67.3 GB/s wall, not as a measurement. gates/123320/no_gate.json:116 already says 'all-bytes projection'; the 77.0 GB/s 'impossibility' derived from subtracting the 3.42 ms head delta from 46.73 is a scope splice and should be dropped.",
+  "attn-130003: an errata sweep is needed over attention numbers that silently omit an 'after the mirror' qualifier -- 114552 (b8 5.659 / SDPA 5.11 ms), 102416 (184.6 us/layer = 5.17 ms) and 115006 (174.7/184.6 us/layer) are all 1.8-2.2x under the 9.56-11.30 ms band for that reason. Also: the '3.80 ms was flagged as a 3.5x outlier in its own file' claim is false and the errata must name 125347's 3.80 ms as a correct b1 in-situ number that was mislabelled b8, not an outlier.",
+  "sched-130003: the census's 110.52 ms step mean is a 16-step mean that includes the ~273 ms prefill step the gate excludes, so it over-covers the 99.688 ms timed step by 10.83 ms (10.9%). Any future comparison of census money against the gate step must use 99.688 ms, not 110.52 ms, or the ceiling is overstated by ~11%.",
+  "The 'damaged input read as absent/benign' defect class is now at 7 instances after this cycle (accuracy.json never parsed; memory.max `or 0`; memory.current `or 0` fixed at 125019; A11 envelope fail-open fixed at 06b9a5d; the sub-unity envelope max fixed here; the cycle-'-' baseline immortality fixed here; duplicate JSON keys last-wins). It remains worth a sweep."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1036,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/130003/pytest.json",
+  "result": "1036 passed, 1 warning in 37.98s",
+  "note": "full suite on the patched tree: `python3 -m pytest tests -q` -> 1036 passed, 0 failed. That is 7b41b83's 1034 plus the 2 new tests in tests/test_check_evidence_ledger.py."
+ }
+}

@@ -1,0 +1,52 @@
+{
+  "cycle": "112845",
+  "base_sha": "6234aab60d0d8103375fe1dee0c6a46e3b030ac6",
+  "approved": {
+    "id": "112845-lane7-llmengine-kwargs-typo",
+    "proposal_id": "112845-lane7-llmengine-kwargs-typo",
+    "lane": "correctness / tests",
+    "cycle": "112845",
+    "tl_approval": "APPROVED:112845-lane7-llmengine-kwargs-typo",
+    "why": "It is the only viable unit whose correctness is falsifiable from shipped bytes with a one-line edit and no regenerated artifact. mini_vllm/engine/llm_engine.py:36-37 filters **kwargs through a fields(Config) allow-list, so a misspelled keyword such as max_model_lne is dropped and the engine runs on the default the caller never asked for; Config is a @dataclass(slots=True) whose generated __init__ already raises TypeError naming the offending keyword, so the filter converts a hard error into a wrong-but-green run. It was deferred once already (rejected in 103629 behind the README unit) and it is queue item 3. It is one variable -- one deleted filter between **kwargs and Config -- and it cannot interact with any timed path: no arithmetic, no kernel, no configuration default changes, and the AST census finds 8 direct LLMEngine(...) constructor sites with zero offending keywords, so the full suite plus a new call-site census test is the whole verification. lane6 (README conclusions) is deferred, not dismissed: its renderer fix must land in a round that can prove git diff --stat benchmarks/results is exactly the one regenerated line, and lane8's new arm necessarily raises the audit WARN baseline from 531, which this round's final audit has to end at 531 PASS. No timed byte moves, so this is a no_gate round with perf_index 1.0 meaning NOT MEASURED.",
+    "changed_files_expected": [
+      "mini_vllm/engine/llm_engine.py",
+      "tests/test_engine_unknown_kwarg_rejected.py"
+    ]
+  },
+  "tl_approval": "APPROVED:112845-lane7-llmengine-kwargs-typo",
+  "one_variable": "one variable: an unknown LLMEngine keyword must reach Config unfiltered so the dataclass raises TypeError naming it at construction, instead of being dropped by the fields(Config) allow-list and silently running on defaults",
+  "lanes": 8,
+  "filed": [
+    "112845-lane1-host-tail-ceiling-erratum",
+    "112845-lane2-gather-test-pins-truncation",
+    "112845-lane3-rows-2-3-4-layout-pin",
+    "112845-lane4-kv-pool-arith-runbook",
+    "112845-lane5-sampler-unmasked-tail-id",
+    "112845-lane6-readme-conclusions-render",
+    "112845-lane7-llmengine-kwargs-typo",
+    "112845-lane8-a320-ledger-row-shape"
+  ],
+  "viable": [
+    "112845-lane6-readme-conclusions-render",
+    "112845-lane7-llmengine-kwargs-typo",
+    "112845-lane8-a320-ledger-row-shape"
+  ],
+  "abstained": [
+    "112845-lane1-host-tail-ceiling-erratum",
+    "112845-lane2-gather-test-pins-truncation",
+    "112845-lane3-rows-2-3-4-layout-pin",
+    "112845-lane4-kv-pool-arith-runbook",
+    "112845-lane5-sampler-unmasked-tail-id"
+  ],
+  "rejected": {
+    "112845-lane6-readme-conclusions-render": "viable and well specified, but it is three coupled files plus a regenerated artifact: it needs benchmarks/make_report.py:615 best_itl[0] -> min(itls), a regenerated benchmarks/results/RESULTS.md:11, seven README rows rewritten verbatim from RESULTS.md section 1, and A88 requires the fresh render to differ from the committed file in exactly that one line. That is a real integrity win (13 numbers and two inverted conclusions) but it cannot be proven inside this round's remaining budget, and it would put an unverifiable regenerated artifact in the same commit as a code change. Carried as the queue head for the next round.",
+    "112845-lane8-a320-ledger-row-shape": "viable and correct, but the arm's first run necessarily prints one WARN for benchmarks/ledger/084149.json, which is append-only and cannot be repaired; adding it would move this round's audit from the 531 WARN baseline to 532 and force either a baseline edit or an accepted erratum in the same commit. Land it in a round whose only job is the arm plus its baseline decision. Carried."
+  },
+  "abstain_notes": {
+    "112845-lane1-host-tail-ceiling-erratum": "perf impossible: host tail is 0.287-0.504 ms of a 63.4455 ms b1 step; legal argmax-kept bound is case ratio 1.004544 / index 1.001512. Sharpest docs unit in the tree (five incompatible published ceilings plus a self-inconsistent gate row at gates/133419/no_gate.json:67-68) and the queue head after lane6.",
+    "112845-lane2-gather-test-pins-truncation": "no timed byte moves; tests/test_attention_kv.py:24 makes its reference out of _gather_cached itself and :48 pins a silent 96-of-128 truncation, which blocks the banked length assert. Carried.",
+    "112845-lane3-rows-2-3-4-layout-pin": "lane mass bound (1.0318*1.0558)^(1/3) = 1.0289-1.0291 < 1.03; test-only pin of linear rows 2/3/4 and head rows 5/6/7. Queued item is stale (TOLERANCE_ROWS already committed).",
+    "112845-lane4-kv-pool-arith-runbook": "docs only, zero tok/s: gate pool has ~7x slot headroom, so block geometry cannot reject or preempt at the gate cases. Verified 8x arithmetic error at CYCLE_RUNBOOK.md:6192 (58,720,256 B vs shipped 7,340,032 B) with archive proof from raw/S8_B8_L512_out32_T16_r0.jsonl:1. Carried.",
+    "112845-lane5-sampler-unmasked-tail-id": "index bound 1.000184 < 1.03; the queued claim was wrong (no engine/sampler.py) but a live one remains: sampler.py:167 argmax is unbounded, so ids in [151669, 151936) whose decode() is '' can be emitted, contradicting api_server.py:105. Carried."
+  }
+}

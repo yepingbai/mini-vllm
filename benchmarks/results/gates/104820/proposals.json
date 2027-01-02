@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-104820-agent1",
+ "cycle": "104820",
+ "filed_at": "2026-12-27T11:18:45+08:00",
+ "proposals": [
+  {
+   "binds": 1396,
+   "breaks": 411,
+   "detail": "本轮实测 1396 份提案的 id 与自己轮次的前缀，411 份的 id 提的不是它自己那一轮，立不住",
+   "filed_at": "2026-12-27T11:18:45+08:00",
+   "filed_clock": "11:18:45",
+   "id": "104820-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1396 份里 411 份的提案 id 不带着自己轮次的前缀：一份提案最该提名的就是它自己那一轮",
+   "rel": "proposals.json 的 cycle -> 提案 id 的前缀",
+   "title": "提案的 id 该提名它自己那一轮",
+   "why": "id 是跨文件追一份提案的唯一把手。"
+  },
+  {
+   "binds": 772,
+   "breaks": 8,
+   "detail": "本轮实测 772 份 proposal_decision 的 approved id 与 filed 列表，8 份批的 id 不在自己列的提案里，立不住",
+   "filed_at": "2026-12-27T11:18:45+08:00",
+   "filed_clock": "11:18:45",
+   "id": "104820-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "772 份里 8 份批准的提案 id 不在自己列的 filed 列表里：批的不是自己收过的那几份",
+   "rel": "proposals_decision.json 的 approved.id -> 同文件 filed 列表",
+   "title": "批的必须是收上来的那几份之一",
+   "why": "批准要能指回一份被收上来的提案。"
+  },
+  {
+   "binds": 208,
+   "breaks": 3,
+   "detail": "本轮实测 208 份 no_gate 的 proposals 计数与同轮 proposals.json 的条数，3 份对不上，立不住",
+   "filed_at": "2026-12-27T11:18:45+08:00",
+   "filed_clock": "11:18:45",
+   "id": "104820-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "208 份里 3 份 no_gate 记的提案数与同轮 proposals.json 的条数不一致",
+   "rel": "no_gate.json 的 proposals 计数 -> gates/<run>/proposals.json 的条数",
+   "title": "轮次记的提案数要和收上来的一致",
+   "why": "同一轮的两个文件该说同一件事。"
+  },
+  {
+   "binds": 1099,
+   "breaks": 0,
+   "detail": "本轮实测 1099 份 pytest 记录的 skipped，全部为零，0 破",
+   "filed_at": "2026-12-27T11:18:45+08:00",
+   "filed_clock": "11:18:45",
+   "id": "104820-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1099 份切片记录的 skipped 全为零，0 破",
+   "rel": "pytest.json 的 skipped -> 等于零",
+   "title": "1099 份切片记录的 skipped 都是零：0 破",
+   "why": "跳过的用例是没有跑过的用例，绿线盖不住它。"
+  }
+ ]
+}

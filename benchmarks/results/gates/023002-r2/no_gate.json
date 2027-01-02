@@ -1,0 +1,56 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "tp-state-cpu-refusal",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "346b37f9766782abe81d8ab20d1b98fb56600e7a",
+ "baseline": null,
+ "branch": "bench-dev-improved-023002-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/023002-r2/no_gate.json",
+  "benchmarks/results/gates/023002-r2/proposals.json",
+  "benchmarks/results/gates/023002-r2/proposals_decision.json",
+  "benchmarks/results/gates/023002-r2/pytest.json"
+ ],
+ "config": null,
+ "cycle": "023002-r2",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety 记录：只读审计 mini_vllm/utils/parallel.py（26 行/3 函数/2 全局）：tp 状态在层构造时快照，CPU 上 tp>1 在 model_runner.py:83 被 NotImplementedError 拒绝（本机 nccl 不可用、gloo 可用），全仓两处 all_reduce 无测试覆盖，tp=2 分片算术离线验证前向 0.0 与 2.4e-07；无 perf 车道开放，未跑门禁",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.189（parallel.py 的 tp 状态与 CPU 上的 tp>1）",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/023002-r2/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning",
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/023002-r2/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:tp-state-cpu-refusal",
+ "tl_approved": true,
+ "tl_proposal_id": "tp-state-cpu-refusal",
+ "tl_signoff": "SIGNED:023002-r2"
+}

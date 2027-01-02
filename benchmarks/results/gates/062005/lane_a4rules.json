@@ -1,0 +1,30 @@
+{
+  "lane": "a4-governance",
+  "admissible": false,
+  "one_variable_reading": "a hypothesis/mechanism unit, not a call-site unit (TEAM_PROTOCOL:93 + :143 + :150); multiple hunks in one subsystem are one variable when they implement one mechanism (7.393.A, 050019's two pad constants)",
+  "stacking_allowed": false,
+  "carry_over_allowed": false,
+  "retest_rule": "a rejected-for-index-only candidate may be re-offered only through a NEW paired measurement that exceeds its recorded ceiling (CLOSED_DOORS 314-325); re-scoring or re-running the same gate is banned (P4); substituting the 1.0221 empty-distribution mean for a drawn b1 is not permitted",
+  "bar_note": "1.03 sits inside the instrument's own noise: P(pass|true 1.03)=0.501, MDE 1.0423 (RELEASE_STANDARD 4.2)",
+  "recommended_path": "no admissible perf landing remains; the only landing channels are a TL/human protocol amendment (bar or admission rule, 7.519.6's 'one case >= +9.3% with parity elsewhere') or a non-perf landing, and PROPOSAL_NON_PERF_LANDING.md is still draft",
+  "citations": [
+    "TEAM_PROTOCOL.md:93",
+    "TEAM_PROTOCOL.md:143",
+    "TEAM_PROTOCOL.md:150",
+    "TEAM_PROTOCOL.md:159-164",
+    "TEAM_PROTOCOL.md:212-214",
+    "SCHEDULED_CYCLE_PROMPT.md:8",
+    "SCHEDULED_CYCLE_PROMPT.md:76",
+    "RELEASE_STANDARD.md:243-280",
+    "CLOSED_DOORS.md:21",
+    "CLOSED_DOORS.md:314-325",
+    "CYCLE_RUNBOOK 7.519.6",
+    "CYCLE_RUNBOOK 7.520.3",
+    "CYCLE_RUNBOOK 7.520.6",
+    "CYCLE_RUNBOOK 7.521.7"
+  ],
+  "confidence": "medium (Q1 is a ruling; Q2-Q4 are textual)",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1"
+}

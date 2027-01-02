@@ -1,0 +1,32 @@
+{
+ "run_id": "153703",
+ "agent": "agent1",
+ "base_sha": "054898646aa9b5331b7e097d847e7104b4ecef76",
+ "proposals": [
+  {
+   "id": "153703-reader-raw-sample",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a raw sample's throughput must be its own tokens over its own wall time",
+   "why": "raw.json is the per-sample record every gate median is built on, and no arm divided a sample's tokens by its wall time, so a sample can state a throughput its other fields do not produce",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_throughput_is_its_own_tokens.py"
+   ]
+  },
+  {
+   "id": "153703-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "153703-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

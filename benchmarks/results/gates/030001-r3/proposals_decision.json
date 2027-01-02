@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "030001-r3",
+  "id": "request-field-consumption-census",
+  "note": "文档记录：请求字段读点普查，无 perf 变量"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

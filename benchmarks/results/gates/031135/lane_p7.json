@@ -1,0 +1,32 @@
+{
+ "id": "031135-p7",
+ "lane": "correctness/audit-integrity",
+ "hypothesis": "A40 (check_version_readme) is the only ERROR arm that re-derives a frozen bundle's README, but when README.md exists and cannot be opened (except OSError) it only does vreadme_counts[3] += 1; continue with no add() - scripts/check_evidence.py:5186-5190. RESULT/PASS and the exit code are decided exclusively by findings (:33249-33250), so an unreadable README silently yields PASS. The same-branch no-header path (:5191-5196) is also counts-only. This is the A43 class: an unreadable witness is counted, not reported, and no other arm covers it - README.md is a declared bundle artifact (:143-144), A13's inventory compares the name set only (:1481-1495, so a directory named README.md satisfies it), and the sibling README arms skip silently too (:27164-27168 A218, :27445-27449 A215).",
+ "single_variable": "whether the A40 README-open failure path emits a finding (add ERROR A40-version-readme-unreadable) or only bumps vreadme_counts[3]; everything else in check_version_readme unchanged.",
+ "files": [
+  "scripts/check_evidence.py:5186-5190",
+  "scripts/check_evidence.py:5313-5316",
+  "scripts/check_evidence.py:143-144",
+  "scripts/check_evidence.py:1481-1495",
+  "scripts/check_evidence.py:27164-27168",
+  "scripts/check_evidence.py:27445-27449",
+  "scripts/check_evidence.py:33249-33250",
+  "scripts/check_evidence.py:4882-4895",
+  "tests/test_check_evidence_version_readme.py:107-117"
+ ],
+ "expected_effect": "A bundle whose README.md exists but cannot be read (IsADirectoryError/PermissionError, or a 0-byte/no-header page) raises ERROR A40-version-readme-unreadable naming the path instead of scoring 1 unreadable and PASS. Existing drift detection and the deliberate row-lost silence (:5194-5196) stay untouched.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "No performance dimension: audit-only change; 1.0 is the neutral placeholder because no engine benchmark is run or timed.",
+ "measurements": [
+  "In-memory probe (no files written): imported check_evidence, stubbed ledger_root/versions_root/os.listdir/os.path and made open(README) raise IsADirectoryError; ce.check_version_readme(rep, ['dummy'], counts) returned rep=[] and counts=[0,0,0,1] - silent skip, no finding, while RESULT:PASS keys only off rep (:33249-33250).",
+  "Read :5186-5188: the open is guarded by 'except OSError: vreadme_counts[3] += 1; continue'; the only add(...) in the arm is the drift finding at :5313, so counts[3] is never a finding.",
+  "Read :143-144 (README.md in A13_BUNDLE_FILES) and :1481-1495 (inventory compares on_disk name sets, never readability/isfile), so a README.md directory satisfies A13; A215/A218 gate on os.path.isfile and 'except OSError: continue', leaving zero readers for the tampered path.",
+  "Read :4887-4895 (A39's _unreadable) as the in-repo precedent: an ERROR arm whose input cannot be read emits a dedicated -unreadable ERROR rather than counting it.",
+  "tests/test_check_evidence_version_readme.py:47-117 already pins counts==[1,19,19,0] for the healthy page and rep==[]/counts[3]==1 for the row-lost case."
+ ],
+ "risk": "Scope creep risk: broadening except OSError to (OSError, ValueError) is needed (invalid UTF-8 raises UnicodeDecodeError) but must not swallow genuine comparison failures. Do not touch the row-lost branch (:5194-5196), pinned as unreadable-not-finding. A215/A218 remain counts-only, acceptable because they are advisory; A40 is the ERROR owner.",
+ "test_plan": "Add one test to tests/test_check_evidence_version_readme.py: build the existing _tree(), replace the README file with a directory, run _scan, assert the finding set is ['A40-version-readme-unreadable'] with the README path in msg; plus a monkeypatched open raising PermissionError. Verify base returns rep==[] for both, then apply the minimal fix mirroring A39's _unreadable and rerun that file.",
+ "agent": "r7-031135",
+ "transcribed": true
+}

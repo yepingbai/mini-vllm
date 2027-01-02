@@ -1,0 +1,58 @@
+{
+  "base_sha": "2b53f6a13bc05508201f6f0cae27a2fdd2eee87c",
+  "branch": "bench-dev-improved-133814-agent1",
+  "changed_files": [
+    "benchmarks/ledger/133814.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/133814/no_gate.json",
+    "benchmarks/results/gates/133814/proposals.json",
+    "benchmarks/results/gates/133814/proposals_decision.json",
+    "benchmarks/results/gates/133814/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_decode_rate.py"
+  ],
+  "cycle": "133814",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 621 条臂：线程放置探针报的解码速率大于零（133814，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement probe's decode_tok_s against zero -- a rate that is zero or negative is a break -- so a probe can no longer file a rate for a run that produced no tokens",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "133814-p1",
+    "filed": [
+      "133814-p1"
+    ],
+    "record": "benchmarks/results/gates/133814/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files decode_tok_s, the tokens per second it measured on the arrangement it just placed; a rate of zero or less states a run that produced no tokens, or gave them back, while the placement it files beside the rate reads fine. The round lands arm 621, _a_placement_probe_reads_a_positive_decode_rate_unbound, measured on the archive: 32 probes file such a rate and all 32 are above zero (14.65 to 18.18 tok/s), 0 breaks, no grandfather set. Arms 610-620 read the same records' cpus against the placement, thread counts, thread sets, movement, pin state, t_s order, probe numbering, the cpu list's shape and the cpu-vs-thread bound; this one reads the rate's own sign, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 621 条臂：线程放置探针报的解码速率大于零（133814，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/133814/pytest.json",
+    "failed": 0,
+    "files": 656,
+    "passed": 10285
+  },
+  "timed_path_proof": "`git diff --stat` against base 2b53f6a13 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

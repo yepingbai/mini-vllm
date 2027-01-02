@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-030149-agent1",
+ "cycle": "030149",
+ "filed_at": "2026-12-28T03:21:15+08:00",
+ "proposals": [
+  {
+   "binds": 18,
+   "breaks": 18,
+   "detail": "本轮实测 18 份 admissible 为 false 的 lane 记录，18 份的 filed_reason/why/reason 都没有字，立不住",
+   "filed_at": "2026-12-28T03:21:15+08:00",
+   "filed_clock": "03:21:15",
+   "id": "030149-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "18 份里 18 份只把 admissible 打 false，filed_reason/why/reason 三个字段都没字：不可受理不一定留理由",
+   "rel": "lane 文件的 admissible=false -> 必有理由",
+   "title": "判了不可受理就该写理由",
+   "why": "老轮的 lane 只报数，裁的理由在 TL 那边。"
+  },
+  {
+   "binds": 56,
+   "breaks": 6,
+   "detail": "本轮实测 56 份写 kind 的 lane 记录，按 no_admissible/propose/measurement 这三个词判有 6 破：档里还有 docs-audit、evidence-tooling-audit、methodology、governance、rails、arithmetic 六种现起的名字，立不住",
+   "filed_at": "2026-12-28T03:21:15+08:00",
+   "filed_clock": "03:21:15",
+   "id": "030149-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "56 份里 6 份的 kind 是读队列的人现起的名字（docs-audit、governance、rails 等）：这一栏本来就是自由词，不是固定的几个枚举值",
+   "rel": "lane 文件的 kind -> 只取固定的几个短词",
+   "title": "kind 该是固定的几个短词之一",
+   "why": "写 lane 的人按这一轮干的活现起名字，档里从来没有一张枚举表。"
+  },
+  {
+   "binds": 54,
+   "breaks": 52,
+   "detail": "本轮实测 54 份写 filed 的 lane 记录，52 份是 false：这一栏报的是本轮的提案有没有真的入档，不是自主报名的意思",
+   "filed_at": "2026-12-28T03:21:15+08:00",
+   "filed_clock": "03:21:15",
+   "id": "030149-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "54 份里 52 份的 filed 是 false：lane 先报名、后面才入档，false 是常态而不是缺口",
+   "rel": "lane 文件的 filed -> 报名的 lane 最终都入档",
+   "title": "报了名的 lane 最后都该入档",
+   "why": "只读探针大量落选，filed 记的就是这件事。"
+  },
+  {
+   "binds": 57,
+   "breaks": 0,
+   "detail": "本轮实测 57 份写了 base_sha 的 lane 记录，与本轮 no_gate/proposals/gate 里写的基线逐字相同，0 破",
+   "filed_at": "2026-12-28T03:21:15+08:00",
+   "filed_clock": "03:21:15",
+   "id": "030149-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "57 份写了 base_sha 的 lane 与本轮自己的记录逐字相同，0 破：一份 lane 跨一次合并拷过来而没改这一栏，就会指着一个本轮从没站过的树，按 base 去复核的人会查错对象",
+   "rel": "lane 文件的 base_sha -> 本轮 no_gate/proposals/gate 里写的 base_sha",
+   "title": "57 份 lane 报的基线全都是本轮自己写的：0 破",
+   "why": "读 base_sha 的臂都是一轮读一份：已入档的行对它的 verdict、decision 对它的行，`_verdict_base_sha_is_the_rows_unbound` 也是 verdict 对 row；lane 文件里自己写的那份，没有任何一条臂读过。"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-211650-agent1",
+ "cycle": "211650",
+ "filed_at": "2027-01-01T21:17:49+08:00",
+ "proposals": [
+  {
+   "binds": 712,
+   "breaks": 0,
+   "detail": "本轮候选：`docs/CHECKER_ARM_INDEX.md` 每行的 line 格是 `scripts/check_release_state.py` 里该臂的起始行。归档当前页 712 行全部对上，0 破；已有臂读条数、名字、编号、note 列与 line 列单调顺序，不照行号开核查器。",
+   "filed_at": "2027-01-01T21:17:49+08:00",
+   "filed_clock": "21:17:49",
+   "id": "211650-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "index 行 line 格 == 该臂在核查器里的 `lineno`",
+   "title": "臂索引的行号就是那条臂开始的那一行",
+   "why": "整页按另一版重生成时条数、名字与顺序照样对，而每次跳转都落在别的臂上。"
+  }
+ ],
+ "run_id": "211650"
+}

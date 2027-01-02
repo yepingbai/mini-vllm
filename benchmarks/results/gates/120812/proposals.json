@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-120812-agent1",
+ "cycle": "120812",
+ "filed_at": "2027-01-01T12:12:00+08:00",
+ "proposals": [
+  {
+   "binds": 24,
+   "breaks": 0,
+   "detail": "本轮候选：`gates/<run>/gate.json` 里写下的 `failure_reasons`，必须就是旁边 `comparison.json` 里写下的那份清单、同一顺序。同族的臂把一份理由清单只读形状（各不相同、不是空的、与同一份文件里的判定一致），把判定对测量的那条臂只读 `perf_index` 与 `passed`，但没有一条把两份清单摆在一起读。机械扫描 34 个归档门禁：24 个两份清单都写了，每一对完全相同，0 条破。",
+   "filed_at": "2027-01-01T12:12:00+08:00",
+   "filed_clock": "12:12:00",
+   "id": "120812-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`gate.json` 的 `failure_reasons` 与同目录 `comparison.json` 的 `failure_reasons` 是同一份清单",
+   "title": "门禁对自己的说法必须给出它测量给出的那些理由",
+   "why": "本轮可以对着台账说它因为一条理由失败，而旁边的测量因为另一条失败，两份文件各自的读者都还绿。"
+  }
+ ],
+ "run_id": "120812"
+}

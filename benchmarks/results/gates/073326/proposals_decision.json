@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "073326-p5",
+    "landed": {
+      "commit": "fae40d6323fd8c66533e8d0112ae45059b83acf9",
+      "files": [
+        "benchmarks/ledger/073326.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/073326/no_gate.json",
+        "benchmarks/results/gates/073326/proposals.json",
+        "benchmarks/results/gates/073326/proposals_decision.json",
+        "benchmarks/results/gates/073326/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_low_run_bound.py"
+      ]
+    },
+    "title": "报出来的低跑次数，不能多于它自己数的那批跑次"
+  },
+  "approved_proposal": "073326-p5",
+  "base_sha": "096d23119bb2d0fd4777570e72e3f9e0fc4419f9",
+  "branch": "bench-dev-improved-073326-agent1",
+  "cycle": "073326",
+  "decided_at": "2026-12-26T07:35:51+08:00",
+  "filed": [
+    "073326-p1",
+    "073326-p2",
+    "073326-p3",
+    "073326-p4",
+    "073326-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "073326-p1",
+      "reason": "8 份写 viable: false 却没有 abstain_reason（130743/121604）"
+    },
+    {
+      "id": "073326-p2",
+      "reason": "44 组 below_bar 与 perf_index_max 对不上，各 lane 的 bar 口径不统一"
+    },
+    {
+      "id": "073326-p3",
+      "reason": "34 个 cluster 的 n_branches 与自己列的 subjects 条数不同"
+    },
+    {
+      "id": "073326-p4",
+      "reason": "84 行里没有一行 wall_s 大于等于 t_s，关系方向相反"
+    }
+  ],
+  "run_id": "073326",
+  "tl_approval": "APPROVED:073326-p5",
+  "tl_signoff": "REJECTED"
+}

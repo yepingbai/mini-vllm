@@ -1,0 +1,27 @@
+{
+ "id": "031135-p8",
+ "lane": "release/docs",
+ "hypothesis": "docs/CLOSED_DOORS.md:10 (row #1, ceiling cell) still advertises '删除上限 1.052（gather+store 18.17 ms 全删，不可实现）' while the same file already voids 1.052 at :364 (CD1-E1: '旧读数（1.0280、1.052、1.083…）一律保留为历史，只标作废') and the newest measurement refutes the 18.17 ms numerator: gates/013815/no_gate.json:131 records the absolute ceiling as 1.006032 and :77 records that the 5.33 ms 'paged scatter' is a profiler attribution (117 us/op vs ~18 us/op in situ; real b8 scatter 1.012-1.070 ms, whole store+mirror 1.811 ms). So :10 both contradicts :364 in-tree and quotes a refuted component.",
+ "single_variable": "Replace the clause '删除上限 1.052（gather+store 18.17 ms 全删，不可实现）' inside the ceiling cell of docs/CLOSED_DOORS.md:10 with the same literal 1.052 marked 作废 plus its frozen provenance and the measured absolute ceiling 1.006032 - no row inserted, no line added or removed, no change to :12/:390/:391, no heading touched.",
+ "files": [
+  "docs/CLOSED_DOORS.md:10"
+ ],
+ "expected_effect": "Docs-only, one table cell, same line count and same pipe count (6). perf_index unchanged (sentinel 1.0, no gate burned, timed path untouched). :10 stops advertising an 18.17 ms/1.052 lever the tree's own newest evidence refutes and becomes consistent with :364 without deleting the frozen 1.052 literal.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "No new measurement: prose annotation of an already-archived ceiling. The number written is 1.006032 from gates/013815/no_gate.json:131, derived at :77 (r_b8 = 101.3/99.489 = 1.018203 -> index 1.006032 after the 5.33 ms component is re-priced as a profiler attribution). The superseded number stays visible as a 作废 literal because :364 already sets that rule and 18.17/1.052 are frozen in benchmarks/ledger/133419.json:12 and gates/133419/no_gate.json:76. Even the voided 1.052 is only a delete-everything projection (:76 'not implementable').",
+ "measurements": [
+  "docs/CLOSED_DOORS.md:10 - current text contains '1.0278（实测 in-situ…); 删除上限 1.052（gather+store 18.17 ms 全删，不可实现），1.083 需连 SDPA 一起删；1.0397 作废'; row #1, 6 pipes, so a single-cell substitution cannot shift any line.",
+  "docs/CLOSED_DOORS.md:364 - CD1-E1 already voids the same figures in-file, so '作废-and-keep' is the file's own convention.",
+  "docs/CLOSED_DOORS.md has 393 lines; :390/:391 are untouched by an in-place :10 edit.",
+  "benchmarks/results/gates/013815/no_gate.json:131 - 'write-once KV ceiling 1.006032 (absolute) / 1.003353 (as specified)'",
+  "benchmarks/results/gates/013815/no_gate.json:77 - the 5.33 ms 'paged scatter' is a profiler attribution (117 us/op) against ~18 us/op in situ; real b8 scatter 1.012 ms (second 1.070), whole store+mirror 1.811 ms",
+  "benchmarks/results/gates/133419/no_gate.json:76 - 'Deleting gather+store = 18.17 ms = 14.2% -> b8 x1.165 -> index 1.0522' (frozen origin of the literal) and benchmarks/ledger/133419.json:12",
+  "docs/SCHEDULED_CYCLE_PROMPT.md:98 and :113 still carry 1.052 / 18.17 ms - a SECOND site, deliberately excluded to keep this round to one table cell.",
+  "RENUMBER SAFETY, checked and NEGATIVE: CYCLE_RUNBOOK.md has SIX top-level headers after the last in-order one (### 7.450 at :44476): :44534 ## §7.399, :44561 ## §7.400, :44581 ## §7.451, :44634 ## §7.452, :44661 ## §7.453, :44686 ## §7.454. The pair-only renumber is arithmetically impossible (7.399->7.452, 7.400->7.453 would collide), so it needs a 6-header cascade, and §7.451 at :44581 is pinned by immutable benchmarks/results/gates/010934/no_gate.json:56. The duplicate pair is also recorded BY LINE NUMBER in frozen artifacts (gates/013815/no_gate.json:156, gates/010934/proposals.json:141) and in-file prose (:44594, :44647), so a renumber would have to move frozen artifacts."
+ ],
+ "risk": "Low mechanical, non-zero citation risk: 1.052/18.17 must be marked 作废 in place, never deleted or renumbered (frozen in ledger/133419.json:12 and gates/133419/no_gate.json:76); the edit must stay on one line with 6 pipes so the markdown-table/doc-link arms keep passing (adding a row would move :12/:390/:391); adjacent docs/SCHEDULED_CYCLE_PROMPT.md:98/:113 keep saying 1.052 until that second variable lands - disclosed, not smuggled in.",
+ "test_plan": "grep -c '删除上限 1.052' must stay 1; grep -c '1.006032' 0 before / 1 after; grep -n '1.019' unchanged at :12/:390/:391; wc -l stays 393; awk pipe count at :10 stays 6; pytest -q the doc quartet subset stays green; python scripts/check_evidence.py keeps ERRORS: 0.",
+ "agent": "r8-031135",
+ "transcribed": true
+}

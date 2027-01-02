@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "093525",
+  "created_at": "2026-12-10T09:38:58+0800",
+  "branch": "bench-dev-improved-093525-agent1",
+  "proposal_id": "rope-convention-precision-boundaries",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:rope-convention-precision-boundaries",
+  "tl_signoff": "SIGNED:093525",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "§7.264 RoPE 约定/精度/位置布线只读探针：半维交错 rotate_half；fp32 三角表长位置最大 3.2e-3；上界排他下界回绕；分块预填 positions/slot 对齐；rope_scaling 只认 rope_theta。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/093525/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

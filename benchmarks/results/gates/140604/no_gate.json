@@ -1,0 +1,57 @@
+{
+  "base_sha": "1c9940c875826664c3c00af473c9b9c2eda1c617",
+  "branch": "bench-dev-improved-140604-agent1",
+  "changed_files": [
+    "benchmarks/ledger/140604.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/140604/no_gate.json",
+    "benchmarks/results/gates/140604/proposals.json",
+    "benchmarks/results/gates/140604/proposals_decision.json",
+    "benchmarks/results/gates/140604/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_b8_basis.py"
+  ],
+  "cycle": "140604",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "b8_basis: every version id a record cites must resolve to a bundle under benchmarks/results/versions/",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "140604-p1",
+    "filed": [
+      "140604-p1",
+      "140604-p2",
+      "140604-p3",
+      "140604-p4"
+    ],
+    "record": "benchmarks/results/gates/140604/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a record's B8 basis may only cite version bundles the archive holds; 1654 records, 1120 naming a bundle, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/140604/pytest.json",
+    "failed": 0,
+    "files": 449,
+    "passed": 7015
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

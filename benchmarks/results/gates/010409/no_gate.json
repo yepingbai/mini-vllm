@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "010409",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-010409-agent1",
+  "base_sha": "7d64efd6627154843b9aea2e8355002f94790d7c",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:protocol-laxness-map-and-normalize-assumptions",
+  "tl_signoff": "SIGNED:010409",
+  "tl_approved": true,
+  "tl_proposal_id": "protocol-laxness-map-and-normalize-assumptions",
+  "approved_proposal": "protocol-laxness-map-and-normalize-assumptions",
+  "one_variable": "文档记录：pydantic 松紧线、prompt 四形态与 _normalize_prompts 判族、bool/str 宽松转换、extra=allow 后果、text() 不对称守卫",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/010409/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/010409/no_gate.json",
+    "benchmarks/results/gates/010409/proposals.json",
+    "benchmarks/results/gates/010409/proposals_decision.json",
+    "benchmarks/results/gates/010409/timed_path_proof.json",
+    "benchmarks/results/gates/010409/pytest.json",
+    "benchmarks/ledger/010409.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/010409/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1047.85s (0:17:27)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.298",
+  "runbook_heading": "protocol.py：OpenAI 兼容 schema 的松紧线——pydantic 管住了上下界，管不住 bool 和 int 的互换",
+  "probe_dir": "/data/home/lucasbai/dsh_output/010409/protocol",
+  "note": "release-safety record: no perf lane is open; runbook §7.298 added（server/protocol.py，pydantic 2.13.5）。（1）六个模型五个 extra=allow、Usage 默认 ignore 且无校验。（2）必填只有 prompt/role/messages/prompt/tokens 五处；上下界只覆盖 7 个采样字段，top_k 无界。（3）prompt 四形态联合；[True,False] 被 lax 规则变成 [1,0]，bool 与 int 不可区分。（4）_normalize_prompts 按「首元素是否 int」判族；[[]] 靠 handler 的 length==0 拦下。（5）max_tokens=3.0/'7' 通过、3.7 报 int_from_float；temperature=NaN 被拒但 +inf 通过。（6）stream/skip_special_tokens 接受 'true'/'false'/0/1；stop_token_ids=['5']→[5]。（7）extra=allow：额外字段进 model_dump、拼错字段名不报错；max_completion_tokens 对 /v1/completions 静默忽略。（8）effective_max_tokens 是 or（5/4→4）；max_completion_tokens=0 被 schema 拒。（9）ChatMessage.text() 两条分支守卫不对称：type='text' 的整数 text 抛 TypeError，type='image_url' 的整数 text 被跳过。探针落 /data/home/lucasbai/dsh_output/010409/protocol/{protocol_probe.py,protocol_probe.json}（54 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1047.85s (0:17:27), EXIT=0。"
+}

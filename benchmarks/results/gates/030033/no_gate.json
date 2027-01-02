@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "030033",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-030033-agent1",
+  "base_sha": "d4ba92ac411fc451e87b53eca5010858a8cbc8cf",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:min-tokens-floor-stop-stream",
+  "tl_signoff": "SIGNED:030033",
+  "tl_approved": true,
+  "tl_proposal_id": "min-tokens-floor-stop-stream",
+  "approved_proposal": "min-tokens-floor-stop-stream",
+  "one_variable": "文档记录：min_tokens 的 floor 边界是字符级精确的；窗口未填满时 finalize 的 legacy 裁切与流式发送不一致，停串整串上线且 reason 被翻成 stop",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/030033/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/030033/no_gate.json",
+    "benchmarks/results/gates/030033/proposals.json",
+    "benchmarks/results/gates/030033/proposals_decision.json",
+    "benchmarks/results/gates/030033/timed_path_proof.json",
+    "benchmarks/results/gates/030033/pytest.json",
+    "benchmarks/ledger/030033.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/030033/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1026.12s (0:17:06)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.247",
+  "runbook_heading": "`min_tokens` 保护区 × 停串：floor 的分界是精确的（起点早一个字符就永不生效）；窗口没填满时 `finalize` 仍按 legacy 裁停串，但流式早已把整个停串发上线（比最终 text 长 10 字符），且 `finish_reason` 被翻成 `stop`",
+  "probe_dir": "/data/home/lucasbai/dsh_output/030033/min_tokens_floor",
+  "note": "release-safety record: no perf lane is open; runbook §7.247 added（min_tokens floor × 停串流式一致性）。（1）桩 tokenizer（id 1..5 各解 a,b,c,d,e）：stop='abc'、min_tokens=2 时 floor 恒为 2，停串起点 0 < 2 永不命中，joined='abcde'；stop='cde'、min_tokens=2 时起点 2 = floor 2 正常裁，joined='ab'；同一 stop='cde' 把 min_tokens 抬到 3（floor=3）就不再裁（joined='abcde'）——边界在字符级。（2）stop='cde'、min_tokens=10（5 个 token 结束）时帧为 a/b/c、最终 text='ab'，流里已发 'abc'（多 1 字符）。（3）真引擎（toy Qwen3，max_model_len=16）：prompt 'w1 w2' + stop='w96' 的 stop_no_window / window_filled(2) 两臂 text 与 concat 都是 'w102 w100 '；长 prompt（10 token，只剩 6 个补全位）+ stop='w5 w5'：trunc_no_min concat==text=='w100 w96 '；trunc_unfilled（min_tokens=10）ids 6、text='w100 w96 '、concat='w100 w96 w5 w5 w'（多 10 字符，正是停串）、concat_eq_text=False，且 reason='stop' 而调度器是 length；trunc_filled（min_tokens=6）reason=length、text 里 'w5 w5' 出现两遍（floor=19 越过停串起点 9）。（4）llm_engine.py:231 的 `reason = 'stop' if detokenizer.finished_by_stop else ...` 是 reason 被翻转的位置。探针落 /data/home/lucasbai/dsh_output/030033/min_tokens_floor/{min_tokens_floor_probe.py,min_tokens_floor_probe.json,min_tokens_engine_probe.py,min_tokens_engine_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1026.12s (0:17:06), EXIT=0。"
+}

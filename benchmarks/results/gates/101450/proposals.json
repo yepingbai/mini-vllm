@@ -1,0 +1,64 @@
+{
+ "cycle": "101450",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "a1spec",
+   "question": "does benchmarks/make_trend.py:219 really crash on a present-but-null created_at, and what is the minimal fix?",
+   "filed": true,
+   "proposal_id": "a1spec",
+   "finding": "Yes, executed. /tmp/a1spec/repro.py monkeypatches make_trend.LEDGER and calls _cli: a one-row ledger with created_at:null raises TypeError: 'NoneType' object is not subscriptable at make_trend.py:219, exit 1, leaving two 71-byte empty SVGs and no PERF_TREND.md. The missing-key control renders fine ('| 1 | `999999` |  | rejected | ...') because .get(k, default) only applies when the key is ABSENT. :219 is the only created_at read in the file that trusts the value to be a string: :34 sorts on (e.get('created_at') or ''), :182 renders str(latest.get('created_at') or '')[:10]. The one-line fix str(entry.get('created_at') or '')[:19] makes the null row byte-identical to the absent-key control. Adjacent, out of scope: :215 renders the literal None for a null decision."
+  },
+  {
+   "lane": "a2test",
+   "question": "where does the falsifiable test go and does an existing helper already do the setup?",
+   "filed": true,
+   "proposal_id": "a2test",
+   "finding": "New file tests/test_bench_trend_null_created_at.py, because the existing ENTRIES fixtures sort on created_at directly and a null row breaks the test's own guard. No new harness needed: tests/test_trend_canonical_accepted.py:62-79 already has the fixture+_write+_render shape, and _row() takes created_at positionally so None needs no change. Measured: red today (1 failed in 1.07s at :219), green with the fix applied in memory (1 passed in 1.03s). The six files that import make_trend run 36 passed in 1.90s and write nothing into the repo. No existing test pins the old expression, and all trend fixtures use string stamps, so a revert is caught by nothing today."
+  },
+  {
+   "lane": "a3risk",
+   "question": "what is the blast radius, and does the archive render change?",
+   "filed": true,
+   "proposal_id": "a3risk",
+   "finding": "Zero output change on the real archive, proven not argued: renderer before vs after on all 1366 rows gives a 0-byte diff for PERF_TREND.md and diff -rq silence for both SVGs; sha256 df51611e... matches the committed copy. Reason: created_at is Counter({'str': 1366}), and str(x or '') == x for every non-empty string. make_trend.py is outside GATE_TIMED_ROOTS (check_evidence.py:24962: mini_vllm, bench_gate.py, run_gate.py, benchmarks/golden), so no timed-path claim is implicated. prelease_publish's byte gate (:371-376) is unaffected. Two checkers parse the cell: A23 (:31093) already canonicalises with str(entry.get('created_at') or '')[:19] and agrees with the fix; A208 (:28671-28673) would emit an advisory WARN on the resulting empty cell."
+  },
+  {
+   "lane": "a4perf",
+   "question": "is there any already-built perf candidate worth the round's gate slot?",
+   "filed": true,
+   "proposal_id": "a4perf",
+   "finding": "No. 996 unmerged branches carry 1320 non-HEAD commits, of which only 17 are perf(...) on mini_vllm/. Best off-hazard bit-exact build is 807d44dd (170725) at index ~1.0278 (r_b8 1.0285), i.e. 0.22 pp under the bar and inside the A/A null band that has drawn 1.0316; its mechanism (panel count) is already CLOSED_DOORS #3/#5/#6. The nearest 1.0292 (0b299163, 050019) is the +2.4 GiB packed-resident hazard (#4). Every other >=1.03 row is either a 24-thread scoped prefill widen superseded by 091641, an A/A noise null with no candidate build, or a rejected sign-inconsistent draw. With 4-round MDE 1.0423 and P(pass|1.03)=0.50, a gate cannot certify any of them."
+  },
+  {
+   "lane": "a6comply",
+   "question": "what does the run-tree stamp contract require of this round's commits, given 095547's squash defect?",
+   "filed": true,
+   "proposal_id": "a6comply",
+   "finding": "The published block must name the publish-time HEAD, i.e. the commit whose tree the tests ran on, which is always the PARENT of the commit carrying the block (prelease_publish.py:810-842, :1748-1755); A314 (check_evidence.py:19907-19932) turns an unreachable named commit into an ERROR whenever a published block exists, and the block is a frozen snapshot that is never re-checked. Required order for a no_gate row: author code+tests+row+gate dir (pytest.json WITHOUT a published block) -> commit B1 -> prelease_publish --run-id -> commit M2 (stamp + projections, child of B1) -> one push. Never amend B1 afterwards. A313 couples this: 095547's final_head is reachable ONLY via the cycle branch and its origin mirror, so deleting that branch after landing flips A314 to ERROR."
+  },
+  {
+   "lane": "a7frozen",
+   "question": "is editing benchmarks/make_trend.py and tests/ admissible in a normal cycle?",
+   "filed": true,
+   "proposal_id": "a7frozen",
+   "finding": "Yes. The TL-reserved set is exactly benchmarks/golden/**, RELEASE_STANDARD.md, gate thresholds and benchmark load/thread counts (TEAM_PROTOCOL.md:213-214, :151; RELEASE_STANDARD.md:343); benchmarks/make_trend.py is on the verification role's own surface (:47) and prelease_publish.py:1497-1499 names it as editable SOURCE as opposed to a derived artifact. A test under tests/ is required, not merely tolerated (RELEASE_STANDARD.md:49-50), inside approved_scope (:149). The permission sentence is TEAM_PROTOCOL.md:143 (1 main proposal + 1 pure test/tool supplement). No gate is owed: a render-only diff produces no comparison.json, which is the hand-written kind:no_gate shape of CYCLE_RUNBOOK.md:216-218. Precedent for the same file pair: commit 51a7ac98 bench(094311). What is forbidden is hand-editing the rendered PERF_TREND.md (A23, check_evidence.py:30975)."
+  },
+  {
+   "lane": "a8red",
+   "question": "is the crash reachable, does the fix hide a defect, and is it worth a slot?",
+   "filed": true,
+   "proposal_id": "a8red",
+   "finding": "Unreachable as framed, and the round should file rather than land. ledger_integrity.py:45-47 requires only a non-empty string run_id, so a null created_at is legal-but-unproduced; record_ledger.py:951 hardcodes a strftime stamp on every path, and 1366/1366 rows are truthy strings. The repo's model of a hand-made row OMITS the key (tests/test_record_ledger_pin_hint.py:260-268), which renders fine. The fix is harmless and provably byte-neutral, and it makes the writer agree with A23, but it picks the one sibling behaviour (a blank cell, no marker) that loses information, over load()'s own stated abort-and-name policy (make_trend.py:30-32); A306's present-but-null case is a no-op WARN (:20550-20553), so the honest minimum would also upgrade A306 to ERROR, a second file the plan did not include. Net: file with the red-first test, land it when make_trend.py is next touched for a measurable reason."
+  },
+  {
+   "lane": "a5alt",
+   "question": "is there any other landable tooling defect better than the make_trend crash?",
+   "filed": true,
+   "proposal_id": "a5alt",
+   "finding": "Yes, and it is reachable. scripts/ledger_integrity.py:37 catches only OSError around read_text, so a row whose bytes are not valid UTF-8 escapes as a bare UnicodeDecodeError (a ValueError) instead of the documented LedgerIntegrityError, and the message carries no path; the same byte class escapes scripts/check_release_state.py:171 (except (json.JSONDecodeError, OSError), read_text() without encoding). Reproduced in /tmp/a5alt: the same real row truncated at 700 B (ASCII, bad JSON) raises LedgerIntegrityError and yields a 998-byte check_release_state report, while truncated mid-CJK at 1016 B it raises UnicodeDecodeError with 0 bytes of stdout. Reachable: rows are non-ASCII (001002.json carries Chinese), so any interrupted or hand-edited write that cuts a multibyte character produces exactly these bytes; the link-then-rename in record_ledger narrows but does not remove that window (its own comment at record_ledger.py:53 says such a row aborts every reader). Fix is four lines: except (OSError, UnicodeDecodeError) in _check, read_text(encoding='utf-8') plus UnicodeDecodeError in check_release_state.load's tuple; the falsifiable test asserts both truncations raise LedgerIntegrityError and fails on base with UnicodeDecodeError. Caveat: the locale-only variant needs PYTHONUTF8=0 or a non-UTF-8 locale, so lead with the corrupt-bytes case."
+  }
+ ],
+ "note": "All eight lanes filed, all read-only; every finding is reproduced by the lane itself. Nothing under mini_vllm/, benchmarks/golden/ or the gate harness was edited."
+}

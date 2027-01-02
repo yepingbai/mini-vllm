@@ -1,0 +1,60 @@
+{
+ "run_id": "190752",
+ "agent": "agent1",
+ "base_sha": "1abdfadc17897177524dd4f9d4d4e488b0a44ce0",
+ "proposals": [
+  {
+   "id": "pytest-scope-file-agreement-190752",
+   "lane": "read-only-checker",
+   "claim": "a pytest record's files list and the scope file it cites name the same set of files",
+   "measured": {
+    "records_with_both": 24,
+    "records_agreeing": 24,
+    "records_with_a_different_order": 5,
+    "records_with_a_missing_scope_file": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_scope_file_agreement.py"
+   ],
+   "note": "no timed file is written; the arm compares two statements the same record makes"
+  },
+  {
+   "id": "scope-file-inside-the-tree-190752",
+   "lane": "read-only-checker",
+   "claim": "a pytest record keeps its scope file inside the repository",
+   "measured": {
+    "records_with_a_scope_file": 24,
+    "scope_files_under_tmp": 24
+   },
+   "outcome": "rejected",
+   "why": "all 24 scope files live under /tmp by convention (the runbook writes them there); demanding one in-tree would red every record for a path choice, and the approved arm already compares the content when the file is readable",
+   "files": []
+  },
+  {
+   "id": "scope-file-required-190752",
+   "lane": "read-only-checker",
+   "claim": "every pytest record cites the scope file it expanded",
+   "measured": {
+    "pytest_json_records": 1404,
+    "citing_a_scope_file": 24
+   },
+   "outcome": "rejected",
+   "why": "1380 of 1404 records predate the field, so requiring it would red history for a convention it never had",
+   "files": []
+  },
+  {
+   "id": "scope-file-order-190752",
+   "lane": "read-only-checker",
+   "claim": "the files list preserves the scope file's order",
+   "measured": {
+    "records_with_both": 24,
+    "records_whose_order_differs": 5
+   },
+   "outcome": "rejected",
+   "why": "5 of 24 records list the same set in a different order; the order is a spelling of the same scope and says nothing about what ran, which is why the approved arm compares sets",
+   "files": []
+  }
+ ]
+}

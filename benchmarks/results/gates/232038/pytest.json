@@ -1,0 +1,23 @@
+{
+  "baseline": {
+    "files": 464,
+    "passed": 7212
+  },
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope232038.txt)",
+  "cycle": "232038",
+  "failed": 0,
+  "files": 465,
+  "new_tests": 13,
+  "passed": 7225,
+  "recorded_at": "2026-12-25T23:28:38+08:00",
+  "scope": "the 464 files the previous round ran plus tests/test_check_release_state_expected_effect.py",
+  "suite_size": 7225,
+  "published": {
+    "final_head": "3265e574c145918047a7b92815197de16689e57d",
+    "final_tree": "b147724792ece644101ee35045e45715470e84e2",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-232038-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

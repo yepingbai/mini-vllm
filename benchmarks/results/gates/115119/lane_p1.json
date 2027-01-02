@@ -1,0 +1,38 @@
+{
+ "id": "115119-c1",
+ "lane": 1,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Candidate closed this round: the scheduler/batching path is where a decode-step win could come from without touching kernels -- stripping or restructuring the per-step bookkeeping (Scheduler.schedule() + Scheduler.postprocess(), i.e. the O(running) queue scan, block can_append/may_append, prefix-cache hash_blocks, admission bookkeeping) would cut the 8x decode step and lift decode_b8 above the 1.0927 single-case bar. Refuted by measurement: the entire scheduler share of a decode step is 0.030-0.048% (0.049 ms of a 97-164 ms measured step / 0.049 ms of the frozen 104.7 ms step), so even a scheduler that cost exactly zero buys ratio 1.0003-1.0005, i.e. a 0.03-0.05% win where 9.27% is required. No scheduler decision is even exercised by the gate cases (1 prefill pass, 15 decode passes, all 8 sequences admitted in pass 0, 0 preemptions, 0 chunk splits), and a second, preemption-heavy probe found 0 violations of the block-accounting/queue invariants, so there is no measurable correctness damage to file either.",
+ "single_variable": "per-step scheduler+batching work -- Scheduler.schedule() (mini_vllm/engine/scheduler.py:102-122, :176-211) plus Scheduler.postprocess() (:276-303) including block_manager.can_append/may_append/hash_blocks -- and nothing else (no kernel, no model_runner, no config).",
+ "files": [],
+ "expected_effect": "refuted: ratio 1.0003-1.0006 per case if the scheduler became free; perf_index impact <= 1.0002. The step is the forward and nothing else (forward_ms 97.0-164.2 of step_ms 97.05-164.23 in the b8 reps), so no change confined to the scheduler can move decode_b8 by >=3%.",
+ "risk": "n/a -- nothing is changed. The reason the candidate is closed is the risk that any revival must carry: the only way left to cut a decode step by 8.9 ms from the batching side is to change what the step computes (more tokens per step, e.g. speculative/self-draft decoding), which is a multi-file feature rather than a single-variable change, sits outside the 10-minute contract, and has to prove token identity against the fp32 greedy golden before the gate.",
+ "test_plan": "none this round (no change). If the candidate is ever revived as a perf change: pytest -q tests/test_scheduler.py tests/test_block_manager.py tests/test_engine_e2e.py + golden token identity + a paired ABBA gate on all three cases, with the pre-registered reject rule ratio < 1.0927 on decode_b8 -- given the measured ceiling of 1.0005 that rule is unreachable by construction, which is the finding.",
+ "ceiling_estimate": "decode_b8 <= 1.0005, decode_b1 <= 1.0004, prefill <= 1.0006 (ceiling_ratio_if_scheduler_free per rep: b8 1.000301/1.000377/1.000482, b1 1.000365/1.000380/1.000416, prefill b8 1.000411-1.000611); perf_index ceiling <= 1.0002; single-case bar 1.0927 is 180x away from the whole scheduler budget.",
+ "measurements": [
+  "decode_b8, 3 reps x 15 decode steps: step_ms 97.05 / 116.72 / 164.23, schedule_ms 0.0180 / 0.0174 / 0.0190, postprocess_ms 0.0288 / 0.0266 / 0.0303 -> scheduler share 0.048% / 0.038% / 0.030%, ceiling ratio 1.000482 / 1.000377 / 1.000301, preemptions 0, free blocks back to 256/256 at the end (python /data/home/lucasbai/dsh_output/l1-115119/probe_sched_share.py)",
+  "decode_b1, 3 reps x 15 decode steps: step_ms 70.06 / 69.72 / 66.65, schedule_ms 0.0114 / 0.0111 / 0.0120, postprocess_ms 0.0152 / 0.0144 / 0.0157 -> share 0.038% / 0.037% / 0.042%, ceiling ratio 1.000380 / 1.000365 / 1.000416 (same command)",
+  "prefill passes of the same 6 runs: decode_b8 0.2961+0.1345 ms of 1046.9 ms = 0.041% (ceiling 1.000411), decode_b1 0.0754+0.0538 ms of 269.1 ms = 0.048% (ceiling 1.000480) (same command)",
+  "budget arithmetic: frozen v011 decode_b8 = 78.7643590802359 tok/s is 8 tokens per ~101.6 ms decode step (benchmarks/bench_gate.py:186-192 counts 120 decode tokens over the 15-step decode window); a -8.5% time win needs 8.9 ms off the 104.7 ms step (docs/CYCLE_RUNBOOK.md:46223), i.e. ~180x the measured 0.049 ms of schedule+postprocess, and forward_ms alone is 97.0-164.2 ms of every step",
+  "scheduling decisions actually exercised in decode_b8 (3 reps): 1 prefill pass + 15 decode passes per rep, all 8 sequences admitted in pass 0, n_tokens set {-8} for every decode step, prefill n_tokens 256 = 8x32 (only 32 tokens/seq are uncached because benchmarks/bench_gate.py:250-257 warm() primes the prefix cache with the same prompts), 0 preemptions, 0 chunk splits, 0 admissions after pass 0 (probe_sched_share.py) -- the chunked-prefill, preemption and fairness-streak policies are on no measured path",
+  "preemption-heavy invariant sweep: 32 steps / 2 preemptions at num_kvcache_blocks=24 and 49 steps / 1 preemption at 16 (max_model_len=512, block_size=32, 8 requests x 128 prompt + 16 output): 0 violations of 6 per-step families (free+live==total, used set == refcount>0 set, per-block ref_count == table references, block table covers num_cached_tokens and never exceeds num_blocks, no duplicate/stranded sequence, every prefix-index entry points at a block whose .hash is the key), terminal free 24/24 with 0 nonzero refcounts, 8/8 requests 16 tokens with finish_reason 'length' (L1_BLOCKS=16 python /data/home/lucasbai/dsh_output/l1-115119/probe_preempt_invariants.py)",
+  "caveat on absolutes: this batch runs 7 sibling lanes concurrently, which is why the same b8 decode step read 97.05, 116.72 and 164.23 ms across reps (frozen reference step 104.7 ms); the refutation rests on the microsecond readings and their ratio to the step, not on the tok/s absolutes"
+ ],
+ "evidence": [
+  "mini_vllm/engine/scheduler.py:102-122",
+  "mini_vllm/engine/scheduler.py:124-174",
+  "mini_vllm/engine/scheduler.py:176-211",
+  "mini_vllm/engine/scheduler.py:276-303",
+  "mini_vllm/engine/block_manager.py:210-215",
+  "mini_vllm/engine/block_manager.py:217-231",
+  "mini_vllm/engine/llm_engine.py:157-180",
+  "benchmarks/bench_gate.py:186-192",
+  "benchmarks/bench_gate.py:217-232",
+  "benchmarks/bench_gate.py:250-257",
+  "benchmarks/results/raw/S1_B8_L128_out32_T16_r1.jsonl:10",
+  "docs/CYCLE_RUNBOOK.md:46223"
+ ],
+ "patch_sketch": "",
+ "red_first": "no test fails on HEAD and none can be written for this variable: a scheduler perf change has no red-first test by construction (the code is correct and 0.05 ms of the step), and the correctness side is green under measurement -- the invariant probe reports 0 violations over 81 preemption-heavy steps (3 preemptions) with clean terminal accounting, so there is no failing assertion to file; HEAD 1f5bb442 needs no change from lane 1.",
+ "transcribed": false
+}

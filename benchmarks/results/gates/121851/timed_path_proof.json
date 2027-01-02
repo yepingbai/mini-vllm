@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "cycle": "121851",
+ "measured": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/121851.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/121851/no_gate.json",
+  "benchmarks/results/gates/121851/proposals.json",
+  "benchmarks/results/gates/121851/proposals_decision.json",
+  "benchmarks/results/gates/121851/pytest.json",
+  "benchmarks/results/gates/121851/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_no_gate_proof_intersection.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851",
+  "bench_gate_forbidden_module_occurrences": {
+   "http": 0,
+   "uvicorn": 0,
+   "api_server": 0,
+   "socket": 0,
+   "starlette": 0,
+   "fastapi": "n/a（本轮未重数；bench_gate.py 的 sha256 与 101251 逐字节相同，那次计数为 0）"
+  },
+  "what_changed_is_not_on_the_timed_path": "本轮唯一的源码改动是 scripts/check_evidence.py（+29/−0，离线证据扫描器）与其测试文件；`git diff --name-only da6ea78f..HEAD | grep -c '^mini_vllm/'` = 0。这是本轮第三次连续「mini_vllm/ 零改动」，但**这次的证明强度不如前两轮**：改动落在被 A243 自己扫描的工具里，所以我额外量了误报（1110 个历史目录，ERRORS 0 / WARNINGS 439 前后一致），见 §7.316.C。",
+  "intersection_is_computed_not_asserted": "本文件的 timed_path_intersection 是本轮实际算出来的空集（changed_files_this_cycle 与 timed_path_files 无交集），不是抄上一轮。**注意**：从本轮起 A243 会打开本文件并检查这个字段——如果它是非空却配合 perf_index=1.0，仓库会报 ERROR。也就是说这份 witness 第一次真的被读，而不是只被引用（§7.316.A）。",
+  "listing_is_author_written": "`timed_path_files` 仍由作者手写，仓库内无脚本定义/校验它（`grep -rn timed_path_files scripts/*.py` → 0 命中）。本轮修的 A243 只覆盖「witness 自相矛盾」，**不覆盖清单本身是否完整**；这条限制如实记下，不当成通过的门。"
+ },
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：变量是离线证据扫描器的一条 arm，不在生成/计时路径上"
+ },
+ "why_no_gate": "本轮是 release-safety 的证据臂修复（A243 解引用自己的许可证），没有构建可跑门禁的性能变量；16 条编号性能车道全部关闭，任何 perf_index 都不可能在本轮被真实测出，故记 1.0 并复用 v011 的 B8 中位数。",
+ "measured_this_round": false
+}

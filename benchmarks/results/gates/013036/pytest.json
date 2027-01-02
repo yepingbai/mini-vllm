@@ -1,0 +1,27 @@
+{
+ "passed": 5370,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5366,
+ "raw": "5370 passed, 1 xfailed, 1 warning in 1574.42s (0:26:14)",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_version_snapshot_index_atomic.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-013036-agent1: 5370 passed + 1 xfailed = 5371 collected, against a 5367-collected baseline (5366 passed + the same 1 xfailed), i.e. 4 new tests for the atomic version-catalogue write. Exit 0.",
+ "published": {
+  "final_head": "54ce27a53f553f0145c60bc96b07c893244438c7",
+  "final_tree": "b79b6d9ec44eb3172bf0bf58f82f99e8d901bf2a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-013036-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ },
+ "delta": 4,
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true
+}

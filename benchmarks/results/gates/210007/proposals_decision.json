@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "210007",
+  "id": "dashboard-kpi-row-sources",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/210007/no_gate.json",
+ "base_sha": "1190b98a",
+ "branch": "bench-dev-improved-210007-agent1",
+ "cycle": "210007",
+ "decision": "rejected",
+ "filed": [
+  "dashboard-kpi-row-sources",
+  "dashboard-kpi-row-sources-w2",
+  "dashboard-kpi-row-sources-w3",
+  "dashboard-kpi-row-sources-w4",
+  "dashboard-kpi-row-sources-w5",
+  "dashboard-kpi-row-sources-w6",
+  "dashboard-kpi-row-sources-w7",
+  "dashboard-kpi-row-sources-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/210007/proposals.json",
+ "run_id": "210007"
+}

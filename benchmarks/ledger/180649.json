@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-180649-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T18:29:02+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/180649/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：索引页与检查器里的臂保持同一份清单（574 行对脚本声明的 574 条 *_unbound，0 条多、0 条少，页首计数等于行数；上一轮生成页面后没有臂读它，脚本长臂页面就少算）；同轮否掉索引页行号（574 行 0 漂移）与说明文字（574 行 0 不一致）——同一页的第二个变量，一轮只改一个；仓储条目 status 落在计数面键里（1983 条 0 例外，已有臂读着）、加用例必然加文件（288 份里 1 份只加用例不加文件）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "180649-p1",
+ "proposals_record": "benchmarks/results/gates/180649/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (the arm index lists every arm: 574 rows read against the 574 *_unbound functions the script declares, 0 missing and 0 extra) plus 18 tests, green at 18:07:29 and committed at 18:07:35, inside the T+6 box from the 18:06:49 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "180649",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:180649-p1",
+ "tl_signoff": "REJECTED"
+}

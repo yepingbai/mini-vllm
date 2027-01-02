@@ -1,0 +1,120 @@
+{
+ "schema_version": 1,
+ "cycle": "101334",
+ "run_id": "101334",
+ "kind": "no_gate",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "approved_proposal": "101334-r4",
+ "tl_approval": "APPROVED:101334-r4",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "101334-r4",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not re-measured. 78.7643590802359 is v011's decode_b8 candidate (ledger row 033005, copied through the version bundle). This cycle's only production change is scripts/check_evidence.py, the offline archive auditor: nothing under mini_vllm/, nothing in benchmarks/bench_gate.py, benchmarks/golden/ or scripts/run_gate.py moved, and check_evidence is imported by no gate path (scripts/run_gate.py:228 imports it lazily, after decide() has already consumed the timing comparison, to print the archive scan at the end of the run). A gate would therefore compare byte-identical timed code, so the index is pinned at the parity value 1.0 -- not measured, not 1.03 -- rather than burning a gate on an empty distribution (this round's 4-round MDE is 1.0423 and the bar is 1.03; 7 of 71 archived gates cleared 1.03 and every one of them died on the CV arm).",
+ "one_variable": "One reading of one stored measurement: A327 compares the median peak_rss_mb of a gate's baseline samples with the median of its candidate samples per frozen case, and fires one WARN per gate when the candidate's median differs by at least 128 MB absolute AND at least 2.5% relative. Nothing else moves -- A146's twelve-name presence check, A145's case set, A69/A194/A252/A253/A254/A255's timing reads, the GATE_TIMED_ROOTS set, every archived row's perf_index and every timed code path are held fixed.",
+ "reason": "The TL approved 101334-r4 and rejected the other seven. None of the eight lanes filed an admissible speed lever: every gate-legal term any lane could still name folds to at most 1.0052 in perf_index against a bar that needs 8.62 ms/step of b8 (1.0927 when only one case improves) and a 4-round MDE of 1.0423, and the levers the perf lanes did name are the ones this project has already closed by measurement. r1, r2, r5, r7 and r8 are readers whose populations are 21 pre-schema pairs, two prose-dependent findings, 0 findings, 0 certificates naming the field and 42/42 already-true digests -- each is noise or green by construction. r3 re-proposes the A326 arm cycle 083307 already spent its variable on. r6 is a correct statistic with an illegal surface: its remedy edits scripts/run_gate.py, a GATE_TIMED_ROOTS member. r4 was approved because the defect it names is live, measurable on this base and inside one legal surface: every gate stores peak_rss_mb on both sides, no arm compares them, and 6 of 67 both-sided gates recorded a candidate footprint differing from the baseline's by >=128 MB and >=2.5% -- one of them (172002) an ACCEPTED row publishing perf_index 1.043554161820279 whose reason never mentions memory. The fix is an advisory arm, so the round is a parity no_gate row and no gate ran.",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "timed_path_proof.json",
+ "metrics": null,
+ "config": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "baseline": null,
+ "candidate": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "correctness_evidence": {
+  "what_moved": "scripts/check_evidence.py gains one arm: A327_RSS_ABS_MB = 128.0, A327_RSS_REL = 0.025, _a327_rss(samples) and check_gate_rss_asymmetry(rep, paths, rssasym_counts=None) inserted before run(), plus four wiring points (the rssasym_counts parameter on run(), the call after check_registry_evidence, rssasym_counts = [] in main(), the keyword argument and a print block after the config-threads line). It fires add(rep, name, \"WARN\", \"A327-gate-rss-asymmetry\", ...) when a gate's raw.json stores finite peak_rss_mb on both sides, the median of some frozen case differs by >= 128 MB absolute AND >= 2.5% relative, and the message names the ledger row's own decision and perf_index when it has one. tests/test_check_evidence_gate_rss_asymmetry.py (new, 9 tests) pins the predicate, both limbs, the accepted-row naming, the memory-word clause, the one-sided gate, the counters and the archive census. README.md's two quoted counts move 5367->5376 and 525->526 test files.",
+  "why_it_matters": "perf_index is a ratio of timings, but a round pays for it in two currencies and the archive only records one. peak_rss_mb is the only measurement a gate stores that costs something other than time; A146 asks that it exist and be finite and no arm compares the two sides, so a comparison that bought its ratio with 2.2 GB of resident memory reads exactly like one that cost nothing. The archive contains 6 such gates, and the largest (200739, +2274.1 MB, +48.26%) is the '+2.38 GB' that CLOSED_DOORS.md #4 states only as prose -- the number lives in a document no arm reads instead of in a finding. 172002 is worse: it is an accepted row whose published 1.043554161820279 sits on a candidate that held 251.9 MB more than its baseline, and neither its reason nor its notes mention memory.",
+  "red_first": "Differential, not self-satisfaction: base bf9dcba6 with the new tests kept is 9 failed (the arm does not exist there at all); four behavioural mutants applied in place to the landed file each fail the test that names the behaviour (absolute limb dropped 1F, relative limb dropped 1F, candidate compared with its own baseline 5F, both-sided gate not counted 7F), with the landed bytes restored after every run; landed 9 passed; the 9 meta-arm modules that police the scanner are 114 passed with no pre-existing assertion changed. The two limbs are individually killable because the fixtures are chosen at the opposite corners: a 40 MB -> 44 MB wobble is +10% but 4 MB, and a 10 GB -> 10.2 GB drift is +200 MB but 2%.",
+  "sharpest_assertion": "test_the_shipped_archive_states_six_footprints: on benchmarks/ledger it asserts counts == [67, 201, 6] and that the six named cycles include the accepted row 172002 with its decision word in the message. The census is exact rather than bounded because the population is frozen archive data: a later edit that changes what the arm counts changes this number and must be argued for, not absorbed.",
+  "neighbourhood": "targeted: the new module 9 passed; the 9 meta-arm modules that police the scanner 114 passed in 2.42 s; the whole suite is recorded in pytest.json (5375 passed, exit 0).",
+  "verdict_safety": "Archive scan on the branch: ERRORS 0 (0 baselined, 0 new), WARNINGS 602 = the base tree's 596 + 6 A327 findings. One of the six is an accepted row, and it stays exactly as accepted: the arm is WARN by construction because ledger rows are immutable. No decision word, no perf_index and no frozen bundle changes.",
+  "population_is_measured_not_assumed": "The census was taken on the base tree, not estimated: 67 gates store finite peak_rss_mb on both sides, 201 case pairs compare over the three frozen cases, and 6 gates clear both limbs -- 053002 -586.6 MB (-12.05%), 085813 +326.4 MB, 112001 +1672.5 MB, 172002 +251.9 MB, 200739 +2274.1 MB, 231304 +493.6 MB. The absolute spread of the whole population is p50 6.0 MB / p90 36.6 MB, which is why both limbs are needed.",
+  "tooling_only": "check_evidence.py is not on any timed path. timed_path_proof.json records an empty diff against GATE_TIMED_ROOTS (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden), zero references to check_evidence under mini_vllm/ and benchmarks/bench_gate.py, the one lazy import at scripts/run_gate.py:228 (post-decide), and the three file sha256s."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/101334/pytest.json",
+  "baseline": 5366,
+  "passed": 5375,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "delta": 9,
+  "raw": "5375 passed, 1 xfailed, 1 warning in 1467.18s (0:24:27)",
+  "note": "full suite on branch bench-dev-improved-101334-agent1 at b1d3beb2 with the cycle's gate directory present but no_gate.json/pytest.json not yet written (no_gate.json cites benchmarks/ledger/101334.json, and A6/A7 cannot see the tree green until both exist; writing them needs these numbers -- so the suite was taken first, the records after). 5375 passed + 1 xfailed = 5376 collected, against a 5367-collected baseline (5366 passed + the same 1 xfailed), i.e. 9 new tests for the A327 gate-rss-asymmetry arm. Exit 0, log pytest_full_run2.log. This is the SECOND of two runs of the identical command on the identical bytes: the first (pytest_full_run1.log) ended '1 failed, 5374 passed, 1 xfailed in 1482.57s' with tests/test_kv_mirror_mixed_length.py::test_mixed_length_batch_is_bit_identical_to_the_gather diffing one greedy token ([63,112,76,26] vs [63,112,76,0]) between a mirror-live and a mirror-off engine. It is a flake, not a regression and not this round's: that node passes in isolation on the same bytes (4 passed in 3.03s), passes with its four kv-mirror sibling modules (26 passed in 0.75s), and passed on the immediate re-run of the whole suite. Nothing in this diff can reach it -- the round's only production change is scripts/check_evidence.py, the offline archive auditor, on no timed path and imported by no engine module -- and the first run's own failure sits inside the mirror/gather engine path the 130141 cycle last touched, carrying that file's documented history of order-dependent divergence. Both runs are recorded; the green one is the reading, the red one is not deleted and not explained away.",
+  "suite": [
+   "tests/"
+  ],
+  "whole_suite": true
+ },
+ "proposals": {
+  "filed": [
+   "101334-r1",
+   "101334-r2",
+   "101334-r3",
+   "101334-r4",
+   "101334-r5",
+   "101334-r6",
+   "101334-r7",
+   "101334-r8"
+  ],
+  "approved": "101334-r4",
+  "record": "benchmarks/results/gates/101334/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_rss_asymmetry.py",
+  "README.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/101334.json",
+  "benchmarks/results/gates/101334/lane_p1.json",
+  "benchmarks/results/gates/101334/lane_p2.json",
+  "benchmarks/results/gates/101334/lane_p3.json",
+  "benchmarks/results/gates/101334/lane_p4.json",
+  "benchmarks/results/gates/101334/lane_p5.json",
+  "benchmarks/results/gates/101334/lane_p6.json",
+  "benchmarks/results/gates/101334/lane_p7.json",
+  "benchmarks/results/gates/101334/lane_p8.json",
+  "benchmarks/results/gates/101334/proposals.json",
+  "benchmarks/results/gates/101334/proposals_decision.json",
+  "benchmarks/results/gates/101334/timed_path_proof.json",
+  "benchmarks/results/gates/101334/red_first_A327_rss_symmetry.json",
+  "benchmarks/results/gates/101334/no_gate.json",
+  "benchmarks/results/gates/101334/pytest.json"
+ ],
+ "main_touched": false,
+ "version": null,
+ "note": "no_gate round: a measurement-visibility defect, not a speed lever. All eight lanes closed on arithmetic they measured (ceilings at most 1.0052 against a 1.03 bar that needs 8.62 ms/step of b8), so no lane proposed a perf change and the gate is deliberately not burned: the only changed production file is the offline archive auditor, so the index is the parity value 1.0 and no comparison ran; the proof is in timed_path_proof.json. perf/accuracy fields stay null because nothing on the timed path was measured, and `passed` is False because it describes the gate, not the suite. Timebox, recorded honestly: the round branched from prerelease bf9dcba6 (10:13:14), the lock was taken at 10:13:34, and the construction commit b1d3beb2 landed at 10:47:26, i.e. T+33m52s against the prompt's T+6min construction box, so the ledger row files this cycle as `timeout` while this artifact keeps its own verdict word `rejected` (RELEASE_STANDARD 6.1) -- the structural A52 advisory that pairing produces is expected. The full suite alone is 17-24 minutes, so no round that runs it can fit the construction box; the box was not skipped, it was exceeded, and this record says so rather than shortening the suite.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

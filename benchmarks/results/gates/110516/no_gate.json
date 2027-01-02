@@ -1,0 +1,56 @@
+{
+  "base_sha": "93ec30df84d36e82d378999d6d7e54618f936500",
+  "branch": "bench-dev-improved-110516-agent1",
+  "changed_files": [
+    "benchmarks/ledger/110516.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/110516/no_gate.json",
+    "benchmarks/results/gates/110516/proposals.json",
+    "benchmarks/results/gates/110516/proposals_decision.json",
+    "benchmarks/results/gates/110516/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_approves_decision_id.py"
+  ],
+  "cycle": "110516",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂要求回执批准的 id 与决策同名：930 份、923 同名，7 轮 lane 标签已列入祖父集，只读轮（110516）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm requiring the no_gate receipt's proposals.approved to name the id the decision beside it approved; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "110516-p1",
+    "filed": [
+      "110516-p1"
+    ],
+    "record": "benchmarks/results/gates/110516/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that binds a receipt's approved id to its decision's approved id: the arms read the receipt's approved string against the lists the same receipt files and read the decision's filing against the proposal file, but no arm compared the two artifacts one round writes, so a receipt can name one proposal while the decision names another and each still reads as a round that took something. The round lands _a_receipt_approves_the_id_the_decision_approved_unbound -- 930 archived receipts state both, 923 approve the id their decision approved, and seven rounds (143901, 152935, 161031, 170621, 175853, 190205, 200748) write a lane label in the receipt beside the proposal id in the decision and are listed rather than rewritten in RECEIPT_APPROVED_ID_GRANDFATHERED. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 11:05:16. construction committed at 11:06:10, inside the T+6 box (11:11:16): no perf claim and no gate burned.",
+  "runbook_heading": "回执批准的那条必须与决策批准的同名（732）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/110516/pytest.json",
+    "failed": 0,
+    "files": 767,
+    "passed": 12257
+  },
+  "timed_path_proof": "`git diff --stat` against base 93ec30df84d36e82d378999d6d7e54618f936500 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,68 @@
+{
+ "cycle": "022954",
+ "lane_count": 8,
+ "filed": [
+  "022954-p1",
+  "022954-p2",
+  "022954-p3",
+  "022954-p4",
+  "022954-p5",
+  "022954-p6",
+  "022954-p7",
+  "022954-p8"
+ ],
+ "approved": {
+  "id": "022954-p8",
+  "approval": "APPROVED:022954-p8",
+  "what": "docs/CYCLE_RUNBOOK.md:41467-41474: the seven stale 函数入口 cells in the arm cost table are corrected to the current definition lines (A35 :4213->:4353, A29 :3478->:3542, A30 :3635->:3699, A31 :3733->:3808, A38 :4549->:4742, A32 :3880->:3965, A28 :3389->:3421); A24 :2760 was already exact and is untouched. No count, ratio, prose, header or numbering changes.",
+  "why": "TL 逐条核对八条车道自报的 perf_index_max：p1 1.0048、p2 1.0280、p3 1.026、p4 1.0088、p5 1.000247、p6 1.0、p7 1.0、p8 1.0——八条车道全部 <1.03，p2 的 1.0280 还是把 SDPA 本身删掉的物理不可能上界，因此没有任何一条可以诚实地烧门禁（prompt 附录：有量测上限就放弃烧门禁）。三个 perf-neutral 候选里选 p8：p6 是这轮最强的真实缺陷（G3/G4 双重记账，9 行真正错记），但它改的是 append-only 台账的写入器、必须连带 G4 拒绝分支，1168 行的翻转向量需要单独一轮做 red-first；p7 的 A43 是 ERROR 级臂，改它要新增测试文件并在发布门上承担假阳性风险；p8 是唯一在施工窗口已经过期后仍能安全落地、且五个数字可以当场对工作树复核的变量（本条已逐行核过 2760/3421/3542/3699/3808/3965/4353/4742 全部命中 def 行）。本轮记为 timeout，不是因为选错了变量，而是八条车道的 fan-out 在 T+6min 施工盒关闭时还没收完。"
+ },
+ "approval": "APPROVED:022954-p8",
+ "gate_burned": false,
+ "gate_burned_reason": "every lane self-priced below the bar (max 1.0280, and that one is a physically impossible bound that deletes SDPA); the appendix forbids burning a gate whose own ceiling is under 1.03",
+ "tl_signoff": "REJECTED",
+ "screened_out": [
+  {
+   "id": "022954-p1",
+   "role": "scheduling/batching",
+   "ceiling": 1.0048,
+   "why": "whole host surface 0.619 ms/step; delete-everything bound 1.0043-1.0050"
+  },
+  {
+   "id": "022954-p2",
+   "role": "attention/kv-cache",
+   "ceiling": 1.028,
+   "why": "1.0280 requires deleting SDPA itself (7.98 ms of residual attention, 8.619 ms needed); the read side is already the fast path and the paged gather is dead at gates/025020/no_gate.json:82"
+  },
+  {
+   "id": "022954-p3",
+   "role": "linear/prefill",
+   "ceiling": 1.026,
+   "why": "M=512 panel epilogue is 64.9 ms of the 74.4 ms needed and the measured cousin 1.0536 is only index 1.0176 (cbrt trap)"
+  },
+  {
+   "id": "022954-p4",
+   "role": "memory/residency",
+   "ceiling": 1.0088,
+   "why": "premise unsound: the 'duplicate' append is the mirror's only write, deleting it costs 10.10 ms/step (index 0.9719)"
+  },
+  {
+   "id": "022954-p5",
+   "role": "tokenizer/sampling",
+   "ceiling": 1.000247,
+   "why": "26.8 us of glue, 322x short; the detokenizer never exists on the gate path"
+  },
+  {
+   "id": "022954-p6",
+   "role": "bench-methodology",
+   "ceiling": 1.0,
+   "why": "strongest real defect of the round (G3 bound to the run-wide passed flag, G4 computed and never enforced, 9 rows genuinely mis-charged of the carried 17) but it edits the writer of append-only history and needs the companion G4 refusal; 1168-row flip vector deserves its own round with red-first"
+  },
+  {
+   "id": "022954-p7",
+   "role": "audit/evidence",
+   "ceiling": 1.0,
+   "why": "A43 silently skipping whole bundles is real, but the fix is a new ERROR arm plus a new test file; second in queue after p6"
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+{
+ "schema_version": 1,
+ "run_id": "102652",
+ "cycle": "102652",
+ "created_at": "2026-12-19T10:47:30+0800",
+ "branch": "bench-dev-improved-102652-agent1",
+ "proposal_id": "u1spec",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:u1spec",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "reason": "tooling, zero tok/s: scripts/ledger_integrity._check guarded path.read_text(encoding='utf-8') with except OSError only, so a row whose bytes are not valid UTF-8 raised UnicodeDecodeError -- a ValueError, not an OSError -- and escaped as a bare traceback with no path, contradicting the module docstring and breaking check_release_state, the only caller that converts LedgerIntegrityError into a reported integrity_problem. check_release_state.load had the same hole on the other half: it caught (json.JSONDecodeError, OSError) around src.read_text() with no encoding, and its entries map is a bare glob('*.json') that never reaches ledger_integrity, so the two files had to ship together. Both guards widened, the encoding pinned, three tests added that fail on base_sha with a bare UnicodeDecodeError and pass with the patch. No perf claim, no gate owed: neither file is under GATE_TIMED_ROOTS.",
+ "notes": "no gate, no perf claim, timed path untouched. The change only converts an already-fatal decode error into the module's own named error; no row that decodes today changes meaning, and prelease_publish.py:1616's except ValueError preflight now aborts instead of silently skipping G4 (fail-closed).",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/102652/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "changed_files": [
+  "benchmarks/ledger/102652.json",
+  "benchmarks/results/gates/102652/no_gate.json",
+  "benchmarks/results/gates/102652/proposals.json",
+  "benchmarks/results/gates/102652/proposals_decision.json",
+  "benchmarks/results/gates/102652/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "scripts/ledger_integrity.py",
+  "tests/test_ledger_integrity.py",
+  "tests/test_release_state_load_shape.py"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/102652/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_ledger_integrity.py tests/test_release_state_load_shape.py tests/test_ledger_g1_unreadable.py tests/test_record_ledger_atomic.py tests/test_release_state.py tests/test_check_release_state_stamp_containment.py tests/test_check_release_state_test_evidence.py tests/test_prelease_publish_freeze.py tests/test_check_evidence_dashboard_projection.py tests/test_check_evidence_version_trend.py tests/test_ledger_branch_binding.py tests/test_ledger_signoff_prefix.py tests/test_record_ledger_approval_receipt.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_ledger_stem.py",
+  "passed": 152,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 149
+ },
+ "failure_reasons": [],
+ "main_touched": false,
+ "gates": {
+  "G0_scope": false,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "gate_duration_s": null,
+ "timed_path_untouched": true
+}

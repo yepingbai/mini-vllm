@@ -1,0 +1,101 @@
+{
+ "schema_version": 2,
+ "cycle": "230001",
+ "run_id": "230001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-230001-agent1",
+ "base_sha": "a567bd41b369f5f590bab119d957a78ee02de88c",
+ "candidate_sha": "78b43a57e4cfbf43ef92cf3869a917572c99ed00",
+ "approved_proposal": "g230001",
+ "tl_approval": "APPROVED:g230001",
+ "approval_note": "g230001 filed the only PROPOSE that arrived before the T+6min construction deadline (a/b/c/d filed measured ABSTAINs; e and f filed construction-ready PROPOSEs at T+6:0x, after the commit). It was approved as filed and built as its own self-contained rule. Important base-state fact, recorded rather than glossed: cycle 225002's judged_sample_count_mismatch rule (commit 1e8e9aa) is NOT in this branch's base a567bd4, because a no_gate round publishes only its artifacts to prerelease and never its code -- so the guard built here adds its own judged_values() helper and does not assume last round's.",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed: the change is reason-list logic in the gate harness plus a test file; mini_vllm/, benchmarks/bench_gate.py, benchmarks/golden/ and every threshold are byte-identical to the base, so the gate was deliberately not run.",
+ "one_variable": "the --min-samples floor described a field the verdict does not use. collect() sets samples = len(primary_tok_s_values) -- the THROUGHPUT field -- while case_ratio() judges prefill_512 on ttft_p50_ms. So on prefill_512 the floor could be satisfied by eight throughput samples while the ratio rested on two surviving TTFT points, and ttft_cv does not save it because a CV is computable from two samples. The rule adds JUDGED_FIELDS/judged_values(case, side) and, in the per-case loop, appends {case}.{side}.insufficient_judged_samples=N<M when the judged field is a DIFFERENT list from the throughput one and holds fewer than --min-samples usable values. Returning None for metrics that never carried the key keeps hand-built/legacy dicts out of scope, and the 'different list' condition keeps decode cases at exactly one reason.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat a567bd4..78b43a5  # scripts/run_gate.py (+36) and tests/test_gate_judged_sample_floor.py (+192); nothing under mini_vllm/, no bench, no golden, no threshold",
+  "python -m pytest -q -p no:cacheprovider  # 1297 passed, 1 warning in 45.67s",
+  "python3 benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/230001/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "A gate verdict must rest on the number of usable measurements of the field it actually compares. prefill_512 is compared on TTFT medians, but every floor in decide() reads 'samples', which collect() fills from the throughput array; a run where six of eight repetitions produced throughput but no TTFT therefore satisfied --min-samples on both sides, computed a prefill ratio from two points, and passed. The probe (lane g230001) drives the real collect()/case_ratio()/decide() path: both sides 8 throughput / 2 TTFT samples, prefill 430ms -> 390ms, decode at parity, four complete rounds -> perf_index 1.033082, failure_reasons [], verdict PASS -- and the asymmetry rule landed on cycle 225002's branch cannot see it, because the two counts are equal. With this rule the same metrics return False with one added reason per affected side while perf_index is unchanged, so it can only ADD reasons. Honest runs are untouched: when a run is healthy len(ttft_values) == len(primary_tok_s_values), so the extra check cannot fire -- the six new tests assert both directions, plus the sentinel carve-out, the decode no-duplicate case and the hand-built-metrics case. No timing is claimed and perf_index is recorded at parity, so the change stays on the cycle branch: the scheduled-cycle contract only merges a round with perf_index >= 1.03.",
+ "defect_provenance": "Sibling of cycle 225002's h225002 (asymmetric judged-field counts, commit 1e8e9aa on branch bench-dev-improved-225002-agent1, unmerged and absent from this base). h225002 closed 'the two sides disagree about how many judged samples they have'; this round closes 'both sides have too few judged samples and the floor was counting the wrong field'. The family is the same: collect() reports a count for the throughput field only, while case_ratio() can judge a different field.",
+ "correctness_evidence": {
+  "red_on_base": "tests/test_gate_judged_sample_floor.py -- 5 of 6 failed at a567bd4 (the sixth, the honest-run test, passes by design); the two-of-eight TTFT case returns verdict True at perf_index 1.0331 with no failure reason",
+  "green_on_candidate": "6 passed; python -m pytest -q tests/test_gate_judged_sample_floor.py tests/test_gate_min_samples.py tests/test_gate_finite_guard.py  # 28 passed -- the pinned None-silence assertions at test_gate_min_samples.py:74,:105,:109 are untouched and still green",
+  "sibling_suites": "the full suite is 1297 (1291 at v010 + 6), 0 failed",
+  "probe": "/data/home/lucasbai/dsh_output/probe-230001-g/probe_prefill_min_samples.py",
+  "known_follow_ups": [
+   "the symmetric-null prefill rep is reachable mainly through imported, edited or older raw artifacts: benchmarks/bench_gate.py:183-193 only writes ttft None when a rep produced no token timestamps, which also zeroes out_tok_s and is already a hard failure",
+   "the stronger reading of the rule -- redefine collect() to emit judged_samples -- was not taken, because it changes an artifact field consumers already read; the reason-list version is purely additive",
+   "the two judged-field rules (225002 asymmetric, 230001 floor) both live only on their own branches; if either is ever promoted, the other should be rebased rather than merged blind"
+  ]
+ },
+ "rule7": {
+  "t0": "23:00:01",
+  "deadline_commit": "23:06:01",
+  "construction_commit_at": "23:05:03",
+  "overrun_s": 0,
+  "note": "Committed at T+5:02, inside the T+6min budget, after a first red run of the new tests (the honest-run case needed explicit rounds so the round-consistency check did not fire). No gate was needed, so the T+7min gate-start guidance did not apply; accuracy finished at T+6:20."
+ },
+ "test_suite": {
+  "passed": 1297,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1297 passed, 1 warning in 45.67s",
+  "artifact": "benchmarks/results/gates/230001/pytest.json",
+  "note": "1291 passed on the published prerelease at v010; the candidate adds 6 tests (tests/test_gate_judged_sample_floor.py), so the total is 1297."
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/230001/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "passed": true
+ },
+ "proposals": {
+  "received": 8,
+  "approved": [
+   "g230001"
+  ],
+  "abstained": [
+   "a230001",
+   "b230001",
+   "c230001",
+   "d230001"
+  ],
+  "deferred": [
+   "e230001",
+   "f230001"
+  ]
+ },
+ "deferred_findings": [
+  "e230001 (PROPOSE, construction-ready, and the most valuable item on the queue): body.model is accepted, echoed and never validated -- at base a567bd4 five rows are red: completions and chat, streaming and not, return 200 with the foreign name echoed (in every SSE chunk too) while GET /v1/models/<name> is 404 on the same server. A single _check_model(body_model, served_model_name, engine) placed immediately before each _build_sampling_params (api_server.py:424 and :572) and reused by get_model makes 12/12 rows green, 404 in the same error envelope GET uses, with None/\"\" still meaning unspecified and 'default'/engine.model_path still accepted; 126 tests across all ten create_app-importing files stay green. CRITICAL PRECEDENT the lane surfaced: the identical change already existed as api-045005 and gate 045005 REJECTED it with perf_index 0.994729 and rounds 1.006/1.004/0.967/0.989 -- a pure-noise rejection, because bench_gate.py drives the engine directly and never imports api_server, so this code is outside the timed path. Re-filing it under the perf gate will be re-rejected on noise; it needs to be routed as a correctness change (or explicitly pre-declared non-timed) and cite that gate record. Wire-visible risk to state up front: a proxy that relies on the server echoing a cosmetic model string would now get 404.",
+  "f230001 (PROPOSE, construction-ready): the loader accepts a checkpoint whose tensor-parallel span is neither 1 nor the world size. At base a567bd4 with W=4, a C=1 checkpoint is bit-exact on all four ranks (torch.equal), while a C=2 checkpoint lets ranks 0-1 load the wrong window at exit 0 (Column relerr 1.5004/1.6517, Row 1.1513/1.4279) and ranks 2-3 raise from narrow -- one directory, two different models, no error where it mattered. Fix: _require_tp_span(span, world) in the shape-equal branch of _require_exact_shape, span = world * dst_dim / ckpt_dim on the single differing dim, accepting only 1 or world and raising the file's existing ValueError with a re-shard message: 6 red rows become 12 green, C=1 stays torch.equal at W=1/2/4, a real Qwen3-0.6B load is clean at tp=1 and tp=4 (qkv (4096,1024)/(1024,1024), all finite), and 26 pre-existing loader tests stay green. False-positive scan: fused qkv/gate_up keys are refused earlier in _plan_one, per-shard loaders recover span 1, and embed_head already enforces rows == world*shard. Branch-local relerrs differ from the earlier lane's (1.15-1.65 vs 1.30-1.73) because the probe construction differs; the exit-0/raise split is reproducible, so a test should assert relerr > 0, not a magnitude."
+ ],
+ "other_lane_results": [
+  "a230001 (ABSTAIN): decode attention is not the lever. Paired min-of-9 per-layer SDPA is 0.157/0.282/0.863 ms at L=128/256/512 (4.4/7.9/24.2 ms per 28-layer step), i.e. ~7% of a 130 ms step, and every bit-exact variant is equal or slower: kvcache_block_size 32->128 saves 0.53 ms/step (0.4%), GQA group-splitting is bit-exact but slower (0.200/0.334/1.153), materialising the KV expansion is 3-5x slower, forcing contiguous k/v is 3x slower. Methodological warning worth keeping: an unpaired first run showed the group split 2.5x FASTER; the ordering reversed under paired warm min-of-9, so unpaired microbenchmarks on this contended 32-thread box invent wins.",
+  "b230001 (ABSTAIN): per-op profile of one 512-token prefill. GEMM is 28.2% across 112 calls (avg 29.4 ms) and no single GEMM reaches the 27 ms bar; ~70% of self time is a long tail of small elementwise kernels (mul 29.0%, pow 8.4%, sum 7.3%, add 7.1%, sub 3.7%), with the largest single named non-elementwise op being RoPE's cat at 6.4% -- a single contiguous copy of two 2 MB halves, so any replacement moves the same bytes with more dispatches. add_rms_forward and SiluAndMul are already fused; attention softmax at 512 tokens is 3.5%. Conclusion: the prefill is aggregate-elementwise-bound, which is a kernel-fusion problem, and fusion is not bit-exact under eager torch -- out of scope for this program. Absolutes in that probe were inflated 3-7x by host contention; only ratios are usable.",
+  "c230001 (ABSTAIN): the stepping loop is 0.0057% of a decode step. Instrumented decode_b8: forward 970.185 ms median vs schedule 0.020 + postprocess 0.034; the whole invariant-rebuild set is 0.0553 ms/step. Detokenizer is entirely off the gate-timed path (bench_gate drives engine.step(); detokenizer lives in generate()), worth 0.122 ms/step for 8 seqs if it were inline. No hoistable 3.9 ms item exists in runner/scheduler.",
+  "d230001 (ABSTAIN): interleaved decode_b8 A/B at 8/16/24 threads. Medians 65.05 / 71.95 / 52.40 tok/s but within-arm CV 0.216 / 0.446 / 0.275, so the apparent 16-thread win is smaller than its own noise; prefill is flat 8 vs 16 (280.05 vs 284.35 ms) and 13% worse at 24. Also confirmed platform.prefill_threads() already decouples prefill width from --threads, and at --threads 24 that widening becomes a no-op, which is why 24 regresses prefill. No thread count ships."
+ ],
+ "main_touched": false,
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_sample_floor.py",
+  "benchmarks/results/gates/230001/no_gate.json",
+  "benchmarks/results/gates/230001/accuracy.json",
+  "benchmarks/results/gates/230001/pytest.json",
+  "benchmarks/ledger/230001.json"
+ ],
+ "candidate_changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_sample_floor.py"
+ ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "133041",
+  "created_at": "2026-12-02T13:35:01+0800",
+  "branch": "bench-dev-improved-133041-agent1",
+  "proposal_id": "corr-133041-a11-dangling-symlink-is-damage",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:corr-133041-a11-dangling-symlink-is-damage",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "A dangling symlink at the A/A calibration path raised FileNotFoundError and was mapped to the benign ABSENT sentinel, so a damaged dispersion guard read as 'no envelope' and the run PASSed; one lexists line, zero clean-archive diff, off the timed path.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/133041/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

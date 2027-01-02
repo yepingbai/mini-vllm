@@ -1,0 +1,27 @@
+{
+  "passed": 89,
+  "failed": 0,
+  "raw": "89 passed in 27.49s",
+  "summary": "89 passed in 27.49s",
+  "suite": [
+    "tests/test_prelease_status_entries.py",
+    "tests/test_prelease_stamp_regenerated_artifacts.py",
+    "tests/test_prelease_publish_commit_scope.py",
+    "tests/test_prelease_publish_run_tree.py",
+    "tests/test_prelease_check.py"
+  ],
+  "red_first": {
+    "base": "f661a5e56433aac4c7a3ddc64f70d18d0e91d852",
+    "run": "A `git worktree` at f661a5e5 with the new test file copied in: `5 failed, 1 passed in 0.50s`. Four fail with AttributeError because `status_entries` did not exist; the fifth is the behavioural one -- `commit_sweep_violations` answered `[]` for a porcelain whose first line is `benchmarks/make_trend.py`. The single pass is the DERIVED_ROOTS case, which is `[]` on both sides. Shipped tree: `89 passed in 27.49s`; the whole `tests/test_prelease*.py` set is `205 passed in 36.12s`.",
+    "why_it_mattered": "`--commit` stages `benchmarks/` with `git add -A`, so a foreign file the sweep fails to see is shipped inside a commit that says it contains artifacts -- run 209999 was that defect, and the sweep was written to refuse it."
+  },
+  "note": "`PYTHONDONTWRITEBYTECODE=1`, `-p no:cacheprovider`. Collected count moved 5288 -> 5294, so README.md was bumped in the same commit (A119 exact equality).",
+  "published": {
+    "final_head": "75a80878eeaaa434434370902cc898b41dd0aa9b",
+    "final_tree": "761db705d35a27e65963b5be8e1c33194db9193d",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-094414-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

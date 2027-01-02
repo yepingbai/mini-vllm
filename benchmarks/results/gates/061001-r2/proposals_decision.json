@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "061001-r2",
+  "id": "dashboard-reason-150-char-cut",
+  "note": "the dashboard cycles table prints reason[:150] plus an ellipsis and keeps the full text only in title= (make_dashboard.py:776-777,790); 717 of 895 rows exceed the cut and 585 put their last sentence past it"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "54a2206c",
+ "branch": "bench-dev-improved-061001-r2-agent1",
+ "cycle": "061001-r2",
+ "decision": "rejected",
+ "filed": [
+  "dashboard-reason-150-char-cut",
+  "dashboard-reason-150-char-cut-w2",
+  "dashboard-reason-150-char-cut-w3",
+  "dashboard-reason-150-char-cut-w4",
+  "dashboard-reason-150-char-cut-w5",
+  "dashboard-reason-150-char-cut-w6",
+  "dashboard-reason-150-char-cut-w7",
+  "dashboard-reason-150-char-cut-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/061001-r2/proposals.json",
+ "run_id": "061001-r2"
+}

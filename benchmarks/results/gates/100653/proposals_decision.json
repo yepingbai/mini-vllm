@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "100653-p1",
+  "title": "门禁比较产物的 case 比值要等于它自己报的两侧速率之比，按 timeout 记（100653，只读）"
+ },
+ "approved_proposal": "100653-p1",
+ "base_sha": "0518ba80f2e6a8c64b599fc74afd9c4878ae52f4",
+ "branch": "bench-dev-improved-100653-agent1",
+ "cycle": "100653",
+ "decided_at": "2026-12-31T10:14:44+08:00",
+ "filed": [
+  "100653-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

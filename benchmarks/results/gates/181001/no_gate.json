@@ -1,0 +1,43 @@
+{
+  "cycle": "181001",
+  "kind": "no_gate",
+  "reason": "single variable is async-facade liveness after shutdown; the gate never constructs AsyncLLMEngine, so perf_index is 1.0000 by construction, below the 1.03 bar",
+  "approved_proposal": "corr-181001",
+  "changed_files": [
+    "README.md",
+    "docs/TEAM_PROTOCOL.md",
+    "mini_vllm/engine/async_engine.py",
+    "tests/test_async_engine.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": {
+    "gate_harness_engine": [
+      "benchmarks/bench_gate.py:66 (from mini_vllm import LLMEngine, SamplingParams)",
+      "benchmarks/bench_gate.py:219 (return LLMEngine(...))"
+    ],
+    "async_engine_construction_sites": [
+      "mini_vllm/server/cli.py:87 (engine = AsyncLLMEngine(args.model, **_engine_kwargs(args)))",
+      "mini_vllm/server/api_server.py:25 (import only; type annotation at :130, :154)"
+    ],
+    "hot_path_files_changed": []
+  },
+  "bite_proof": {
+    "revert_async_engine_only": "2 failed, 12 passed (test_generate_after_shutdown_raises_instead_of_hanging, test_shutdown_landing_after_the_entry_check_is_also_refused) - both fail with asyncio TimeoutError, i.e. the hang itself",
+    "with_fix": "14 passed"
+  },
+  "test_suite": {
+    "result": "449 passed",
+    "duration_s": 11.26
+  },
+  "perf_index": 1.0,
+  "decision": "rejected",
+  "generated_at": "2026-11-30T18:20:00",
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "accuracy_note": "not re-measured: no gate run (gate-inert by import graph)",
+  "passed": false
+}

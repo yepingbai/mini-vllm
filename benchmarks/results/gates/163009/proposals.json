@@ -1,0 +1,57 @@
+{
+ "run_id": "163009",
+ "agent": "agent1",
+ "base_sha": "0187e62267baf90f983d000acb5fbbfb48222495",
+ "proposals": [
+  {
+   "id": "gate-commit-identity-163009",
+   "lane": "read-only-checker",
+   "claim": "a gate's accuracy block certifies the commit its perf block timed",
+   "measured": {
+    "gates_recording_both_commits": 72,
+    "commit_mismatches": 0,
+    "gates_recording_both_branches": 72,
+    "branch_mismatches": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_commit_identity.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json candidate.sha/branch against the accuracy block's git_commit/git_branch"
+  },
+  {
+   "id": "published-suite-green-163009",
+   "lane": "read-only-checker",
+   "claim": "an artifact is only published after a green slice",
+   "measured": {
+    "published_artifacts_with_integer_counts": 214,
+    "recording_a_non_green_slice": 1
+   },
+   "outcome": "rejected",
+   "note": "160143 is published with passed 5360 / failed 1, so a green-only rule would red on the archive"
+  },
+  {
+   "id": "comparison-has-accuracy-163009",
+   "lane": "read-only-checker",
+   "claim": "a timed gate also carries its accuracy artifact",
+   "measured": {
+    "gates_with_a_comparison": 74,
+    "missing_accuracy_json": 2
+   },
+   "outcome": "rejected",
+   "note": "113627 and 122003 are timed gates with no accuracy.json beside them, so the sibling rule is already broken on the archive"
+  },
+  {
+   "id": "candidate-baseline-same-sha-163009",
+   "lane": "read-only-checker",
+   "claim": "a gate times the candidate against a baseline at the same commit",
+   "measured": {
+    "gates_with_both_shas": 74,
+    "shas_that_differ": 58
+   },
+   "outcome": "rejected",
+   "note": "58 of 74 time the candidate against a different commit (the baseline ref is prerelease at the base), which is the intended design, so equality is not a rule"
+  }
+ ]
+}

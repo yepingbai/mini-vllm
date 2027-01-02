@@ -1,0 +1,28 @@
+{
+  "run_id": "110539",
+  "tl": "lead",
+  "approved": {
+    "id": "proposal-outcome-word-110539",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_outcome.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "proposal-outcome-empty-claim",
+      "why": "an empty proposal list is a legitimate shape and appears in no real gate dir, so the rule would judge intent rather than a stated claim"
+    },
+    {
+      "id": "proposal-outcome-coverage",
+      "why": "measured 42 of 84 gate dirs leave proposals undecided, so the rule would red half the archive for its normal shape"
+    },
+    {
+      "id": "proposal-outcome-notes",
+      "why": "whether prose cites a measurement is not parseable; the arm would have to guess at wording"
+    }
+  ]
+}

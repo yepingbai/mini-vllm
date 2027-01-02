@@ -1,0 +1,9 @@
+{
+ "approved": {
+  "cycle": "103005",
+  "id": "arm-id-crowding",
+  "note": "TL 复核：只归档核对"
+ },
+ "record": ".orchestrator/proposals/103005/proposals.json",
+ "reviewed": 8
+}

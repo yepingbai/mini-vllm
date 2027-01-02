@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "232533",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-232533-agent1",
+  "base_sha": "0a210c7fcb6e11034784c84ffbfb7b199323df9a",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:max-model-len-window-contract",
+  "tl_signoff": "SIGNED:232533",
+  "tl_approved": true,
+  "tl_proposal_id": "max-model-len-window-contract",
+  "approved_proposal": "max-model-len-window-contract",
+  "one_variable": "文档记录：可服务提示长度是 1..L-1 的半开区间，max_tokens 被剩余预算夹住且先判 length 再判 min_tokens，超长提示是 per-request 异常而非终态，批量 generate 整体回滚",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/232533/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/232533/no_gate.json",
+    "benchmarks/results/gates/232533/proposals.json",
+    "benchmarks/results/gates/232533/proposals_decision.json",
+    "benchmarks/results/gates/232533/timed_path_proof.json",
+    "benchmarks/results/gates/232533/pytest.json",
+    "benchmarks/ledger/232533.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/232533/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1031.19s (0:17:11)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.238",
+  "runbook_heading": "max_model_len 的端到端契约是半开区间：可服务提示长度 1..L-1（空提示被 Sequence 拒、满长被 add_request 的 >= 拒，L=1 能建不可用），max_tokens 被剩余预算夹住、min_tokens 只跟 max_tokens 比所以贴边界时静默失效",
+  "probe_dir": "/data/home/lucasbai/dsh_output/232533/maxlen",
+  "note": "release-safety record: no perf lane is open; runbook §7.238 added（max_model_len 端到端可服务边界）。三处比较决定边界：add_request（llm_engine.py:76-81）len(prompt) >= max_model_len 拒绝；Scheduler._finish_reason（scheduler.py:174-185）用 min(max_tokens, max_model_len - num_prompt_tokens) 夹预算且先判长度再判 min_tokens；Config（config.py:78-108）先静默夹到 hf max_position_embeddings 再用夹后值校验块池。（1）prompt 长度：0→'prompt must contain at least one token'；32/33（str 与 list[int]）→'prompt has N tokens, max_model_len is 32'；31 正常。L=1 引擎构造成功，空提示与 'w1' 两条都抛，可服务窗口为空。（2）同步网格（L=32）：p31/max1、p31/max8、p31/max8_min8 → 1 token、length、text_len 3；p16/max15→15（58 字符）、p16/max16|17|100→16（62 字符）；p8/max4→4（11 字符）；text_eq_decode 全 true；结果键正好 finish_reason/prompt_token_ids/text/token_ids，无 usage。（3）min_tokens 校验只看 max_tokens（sampling_params.py:144-147），p31+max8+min8 合法但只有 1 token 预算，_finish_reason 先返回 length，min_tokens 保护区轮不到——静默失效、无告警。（4）async 超长：ValueError 从生成器抛出（_submit 的 except 把 add_request 异常 _emit 成异常再补 _DONE，:341-347），is_fatal False、active 0、requests 仍 0（拒绝不进 _totals）；之后 3 token 健康请求 → 2 token、length、requests=1。（5）批量回滚：批 [2 token, 33 token, 2 token] → ValueError，waiting/running/free_blocks 调用前 0/0/8、拒绝后仍 0/0/8，之后 3 token 请求正常（llm_engine.py:187-200 的 scheduler.abort 回滚）。（6）Config：0/-4 → 'max_model_len must be positive, got ...'；请求 10^6 → effective 256；blocks=32 的报错点名 256 与 needs 64 块；L=64+blocks=8 → needs 16；blocks=16 通过；blocks=0 时 max_model_len 保留 64。（7）async 构造器：RuntimeError('failed to initialize the engine')，__cause__ 是块池 ValueError（async_engine.py:61-65）。探针落 /data/home/lucasbai/dsh_output/232533/maxlen/{maxlen_probe.py,maxlen_probe.json}；合成小模型（tests.tiny_model，词表 128）每 wN 恰 1 token，文本长度只属玩具词表，不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1031.19s (0:17:11), EXIT=0。"
+}

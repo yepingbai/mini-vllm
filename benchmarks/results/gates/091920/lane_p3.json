@@ -1,0 +1,23 @@
+{
+  "id": "091920-y3",
+  "lane": "y3-a183-page-scoping",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "Scoping A183 to the current page first puts 116 of the 119 unbacked decimals out of scope.",
+  "single_variable": "Which pages A183 walks.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "A 3-item fix instead of a 119-item one.",
+  "risk": "Medium: a page-level skip is easy to widen by accident; it needs a section-index convention.",
+  "test_plan": "Not proposed this round.",
+  "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+  "measurements": {
+    "in_scope_after_scoping": 3
+  },
+  "evidence": [
+    "A183 walk over docs/CYCLE_RUNBOOK.md sections"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

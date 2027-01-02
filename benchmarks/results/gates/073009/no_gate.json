@@ -1,0 +1,52 @@
+{
+ "cycle": "073009",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-073009-agent1",
+ "base_sha": "140a8aa",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 82.46,
+ "b8_basis": "no candidate code: the b8 value quoted here is the *candidate arm* of this cycle's true A/A run (benchmarks/results/gates/073009/aa/comparison.json, decode_b8 candidate 82.46 tok/s vs baseline 84.25 tok/s, ratio 0.9787). It is an instrument reading of an unchanged tree, not a lever.",
+ "one_variable": "none built。本轮是仪器复核轮：用真门禁在 07:30 跑了一次真 A/A（--baseline-ref prerelease=140a8aa，candidate 为同一 sha 的干净工作区），检验 072010 那份标定提案赖以定价的 2.59 pp/轮 噪声模型今天是否仍成立。",
+ "aa_measurement": {
+  "path": "benchmarks/results/gates/073009/aa/",
+  "arms": "baseline=prerelease 140a8aa, candidate=clean worktree at the same sha (identical code)",
+  "rounds_perf_index": [0.9808294317950177, 1.0186109219442043, 0.975180110205972, 1.003114023914252],
+  "median": 0.9949494040688022,
+  "per_round_log_sd_pp": 2.02,
+  "archived_model_pp": 2.59,
+  "pooled_with_archived_df12_pp": 2.38,
+  "per_case_log_sd_pp": {"decode_b1": 6.16, "decode_b8": 2.01, "prefill_512": 1.89},
+  "gate_verdict_on_identical_code": "rejected: median 0.992<1.0, perf_index 0.995<1.03, decode_b8_regressed 0.979, plus two CV breaches (decode_b1.baseline.ttft_cv=0.082, decode_b8.candidate.ttft_cv=0.089)",
+  "accuracy": "12/12 exact, token_agreement 1.0"
+ },
+ "changed_files": [
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/073009/aa_noise_today.json",
+  "benchmarks/results/gates/073009/aa_noise_today.py",
+  "benchmarks/results/gates/073009/aa/",
+  "benchmarks/results/gates/073009/no_gate.json",
+  "benchmarks/results/gates/073009/pytest.json",
+  "benchmarks/ledger/073009.json",
+  ".orchestrator/proposals/073009/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/073009/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 140a8aa -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "本轮的 comparison.json 在 benchmarks/results/gates/073009/aa/，两臂是同一份代码（baseline 由 run_gate 用 prerelease 的独立 worktree 检出，candidate 为同 sha 干净工作区）",
+  "阈值与脚本默认值一字未改（config.min_perf_index=1.03, rounds=4 留在 comparison.json 里作为证据）"
+ ],
+ "reason": "072010 的标定提案（bar 1.03 在 4 轮下 MDE 1.0422、真实 1.028 只有 44.5% 认证率）全部价格都建立在 2.59 pp/轮 这个别日测得的噪声上。本轮用真门禁复核：4 轮 perf_index 0.9808/1.0186/0.9752/1.0031，median 0.9920，逐轮 log-sd 2.02 pp；2.59 落在今天自身 2σ 带 [0.50,3.67] 内，与历史三次合并（df=12）为 2.38 pp —— 噪声模型站得住，提案不需要重定价。用同一模拟器按今天与合并的 σ 重算 A/E/H：A 的 MDE 1.0394/1.0413（模型 1.0422）、E 1.0271/1.0284（1.0292）、H 1.0253/1.0261（1.0267），P(认证 1.028) 的次序 E>A、H>E 在每个 σ 下都不变；因为 MDE≈bar+0.84σ，分辨率由 bar 决定而非当天噪声，所以「首选 E、次选 H」的结论对噪声估计不敏感。附带两个新事实：(1) 同代码 A/A 被真门禁判失败（median 0.992<1.0、两处 ttft_cv 越界），是『没改也拿 rejected 台账』的实证，已写进提案 §2.5/§5；(2) 今天 perf_index 的方差约 83% 来自 decode_b1（分 case log-sd 6.16 pp，四轮极差 14.0 pp），若要便宜地压低仪器噪声，去处是 b1 这个 case 的采样密度而不是降 bar（n=4，指示性，需独立提案）。未改任何阈值/脚本：不合并、不分配版本（最新 v011）。",
+ "correctness_evidence": {
+  "bite": "前一轮我把「改仪器」写成了决策件，但没验过那 2.59 pp 是不是今天的数——如果今天机器安静一半，提案里的 MDE 和推荐选项就该换。本轮用真门禁把这根柱子验了：2.02 pp（合并 2.38），模型成立；并且顺手拿到一个更强的证据——同代码 A/A 被判失败。",
+  "before_after": "before: '2.59 pp/轮来自三次归档 A/A，可以直接用来定价。' after: '今天真 A/A 是 2.02 pp、合并 2.38 pp，模型在 2σ 带内；而且噪声水平在 2.0–2.6 pp 之间怎么动，A/E/H 的 MDE 只挪 0.003——分辨率是 bar 的问题，不是噪声的问题。'"
+ },
+ "next_variable": "无代码变量可派（三个 case 的在位分解与噪声复核都已完成，剩余动作是等人类对 docs/PROPOSAL_GATE_CALIBRATION.md 的裁决）。下一轮若仍无裁决：做 b1 case 采样密度的独立提案（今天 83% 方差来源），或台账/证据质量工作（fix(scope) 落地路径、未合并分支清单），不再开单 case 微优化轮。",
+ "extra": "仪器复核轮；无 --no-ff 合并；无新版本；阈值/脚本默认值未改；A/A 产物在 gates/073009/aa/（含 comparison/accuracy/raw 与两侧 server 日志）。"
+}

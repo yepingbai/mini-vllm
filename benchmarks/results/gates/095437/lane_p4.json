@@ -1,0 +1,31 @@
+{
+ "id": "095437-y4",
+ "lane": "y4-allocator-block-table-extent",
+ "verdict": "DEFERRED-DUPLICATE",
+ "hypothesis": "Read from the allocator side, the y2 defect also has a residency consequence: when a block table names fewer blocks than the declared length needs, the blocks the table does name stay allocated for the life of the sequence while the decode silently consumes fewer KV rows than the sequence believes it has. The allocator and the attention path therefore disagree about how many blocks a sequence owns.",
+ "single_variable": "the same one variable as y2 -- whether a block table that is shorter than ceil(length/block_size) is refused -- read for its residency consequence rather than its numerics; no separate lever was filed, because the fix and the counter are the same three lines.",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/block_manager.py"
+ ],
+ "expected_effect": "None on its own: filed as the second witness for y2, so that the refusal is written where the extent is declared rather than only where the tensor is built.",
+ "risk": "A residency-counting fix would need its own measurement (free-block accounting before/after a refused gather), which is a second variable; that is exactly why it is deferred behind y2 rather than filed as a lever.",
+ "test_plan": [
+  "folded into y2's tests/test_attention_gather_coverage.py: the short table must raise before any block is handed to the kernel",
+  "if ever filed alone: assert the block manager's free-block count is unchanged by a refused gather"
+ ],
+ "ceiling_estimate": "perf_index_max 1.000",
+ "measurements": {
+  "distinct_kv_slots_for_two_rows": 1,
+  "short_table_rows_returned": 64,
+  "short_table_rows_declared": 130
+ },
+ "evidence": [
+  "mini_vllm/layers/attention.py:184-193 `_gather_cached` materializes only the blocks the table names and hides the shortfall with `[:length]`",
+  "mini_vllm/layers/attention.py:210 `_cache_view` already refuses the identical shape (`if len(ids) < num_blocks: return None`)",
+  "mini_vllm/engine/model_runner.py:425 `_can_rebuild_mirror_row` applies the same agreement today"
+ ],
+ "patch_sketch": "no separate patch; the refusal lives in y2's three lines",
+ "red_first": "Witnessed by y2's probe on HEAD: a table of 2 blocks at block_size 32 for a declared length of 130 returns 64 rows with no exception.",
+ "transcribed": false
+}

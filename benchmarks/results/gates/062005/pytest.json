@@ -1,0 +1,20 @@
+{
+  "run_id": "062005",
+  "passed": 0,
+  "failed": 0,
+  "completed": false,
+  "g1_earned": false,
+  "note": "no candidate was built this round, so no suite run was owed; the ownership suite run started by lane a5 did not complete inside the cycle window and is not counted",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1",
+  "published": {
+    "final_head": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+    "final_tree": "3477d0083dcbfc8aaf9aa8d57105fe5a3f579bbd",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-062005-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

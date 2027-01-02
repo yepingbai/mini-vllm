@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/config.py（189 行）契约二十二条（只读探针：真 Qwen3 config.json + 7 个合成 config.json 目录，37 个观测点，不载权重）：（1）16 槽 slots=True dataclass，唯一必填字段 model，必须是已存在目录；文件路径同样报 model must be a local directory；（2）真 checkpoint 默认：max_num_batched_tokens 16384、max_num_seqs 512、max_model_len 40960、gpu_memory_utilization 0.9、tp 1、enforce_eager False、device cpu、dtype torch.bfloat16、eos -1、kvcache_block_size 256、num_kvcache_blocks -1、enable_prefix_caching True、seed 0、served_model_name Qwen3-0.6B、hf_config Qwen3Config；（3）slots：实例无 __dict__，__slots__ 16 项；vocab_size 151936、num_hidden_layers 28 两个只读别名透传 hf_config；（4）kvcache_block_size=0 得 kvcache_block_size must be positive；tp=0 与 tp=9 都得 in [1, 8]，tp=8 通过；（5）gpu_memory_utilization=0.0/nan/1.5 都是 must be in (0, 1], got 0.0/nan/1.5，1.0 通过（NaN 被同一条比较收下）；（6）max_num_seqs=0 得 must be positive, got 0；num_kvcache_blocks=-2 得 must be -1 or >= 0, got -2；max_model_len=0 得 must be positive, got 0；（7）max_model_len=None 取 checkpoint 的 max_position_embeddings（假模型 2048、Qwen3 40960）；=100000 被压到 2048 不报错；=512 保留；（8）max_num_batched_tokens=32 且 block=256 被静默抬到 256；=4096 保留；（9）min_blocks=ceil(max_model_len/kvcache_block_size)=8；num_kvcache_blocks=7 报 num_kvcache_blocks=7 cannot hold a single sequence of max_model_len=2048 tokens at kvcache_block_size=256 (needs at least 8 blocks)…；=8 通过；（10）num_kvcache_blocks=0 与 -1 都豁免下界检查（两种自动语义）；（11）dtype 矩阵：auto（checkpoint bf16）-> bfloat16；AUTO（checkpoint 无元数据）-> float32；float16/half -> float16；float/float32 -> float32；bfloat16 -> bfloat16；torch.float64 通过；（12）dtype=torch.int8 报 unsupported dtype from dtype: torch.int8 (mini-vllm can only run torch.float16, torch.bfloat16, torch.float32, torch.float64; torch.set_default_dtype refuses integer and float8 types…)；（13）dtype='int8'/'float8_e4m3fn'/0 都在查表阶段报 unsupported dtype: 'int8'/'float8_e4m3fn'/0；（14）checkpoint 声明 dtype=int8 且 dtype=auto 时同一条白名单报 unsupported dtype from checkpoint '<path>': torch.int8（错误里带模型路径）；（15）checkpoint 只有 torch_dtype=float16 时回落得到 float16；无任何 dtype 元数据得到 float32（不是常用的 bf16）；（16）float8 是浮点类型但被白名单而非 is_floating_point 拒绝；（17）served_model_name 默认 basename(normpath(model))，带尾斜杠路径同样得 plain；显式 alias 被保留；（18）token_id_upper_bound(100,None)=100；tokenizer len=80 得 80、len=200 得 100、len=0 得 100、len=100 得 100；（19）tokenizer 的 __len__ 抛 TypeError 时退回表上界 100；真实 Qwen3 词表上界 151936；（20）构造即 AutoConfig.from_pretrained(model, trust_remote_code=True)，不做权重 mmap。（21）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "Config 的构造期拒绝面、两条静默钳制（max_model_len 压小 / max_num_batched_tokens 抬高）、块预算下界的豁免区间、dtype 的四种来源与同一张白名单、token_id_upper_bound 的取小语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "config-construction-gate-and-dtype-resolution"
+  },
+  {
+    "agent": "w2",
+    "claim": "Config 应接受 HF hub 上的模型名而不要求本地目录",
+    "measured": false,
+    "variable": "目录校验",
+    "verdict": "refuted",
+    "id": "config-accept-remote-model-id-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "gpu_memory_utilization 在 CPU 上无用，应跳过检查",
+    "measured": false,
+    "variable": "构造期拒绝",
+    "verdict": "refuted",
+    "id": "config-drop-gpu-util-check-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "max_model_len 超过 checkpoint 上限时应报错而非静默压小",
+    "measured": false,
+    "variable": "钳制策略",
+    "verdict": "refuted",
+    "id": "config-max-model-len-raise-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "max_num_batched_tokens 小于块大小时应报错而非静默抬高",
+    "measured": false,
+    "variable": "钳制策略",
+    "verdict": "refuted",
+    "id": "config-batched-tokens-no-raise-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "num_kvcache_blocks=0 也应受 min_blocks 下界约束",
+    "measured": false,
+    "variable": "豁免区间",
+    "verdict": "refuted",
+    "id": "config-blocks-zero-strict-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "dtype 白名单应接受 float8（它是浮点类型）",
+    "measured": false,
+    "variable": "白名单理由",
+    "verdict": "refuted",
+    "id": "config-allow-float8-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "token_id_upper_bound 应只按词表行数取上界",
+    "measured": false,
+    "variable": "取小语义",
+    "verdict": "refuted",
+    "id": "config-token-bound-from-table-only-k7"
+  }
+]

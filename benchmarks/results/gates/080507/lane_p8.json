@@ -1,0 +1,23 @@
+{
+ "id": "080507-y8",
+ "lane": "y8-prefill-wall",
+ "verdict": "CLOSED (no perf door)",
+ "hypothesis": "A prefill-only edit has to save 74.4 ms of the 876.6 ms prefill_512 case on its own (the same 1.03^3 product, single-case), and the three named prefill paths are closed in code: `_panel_plan` does not receive rows, the only padding branch is rows==1, and the LM head already takes just the last token's logits.",
+ "single_variable": "None this round: code reading, no edit.",
+ "files": [],
+ "expected_effect": "Keeps the prefill axis closed by argument plus the earlier measurements.",
+ "risk": "None (read-only).",
+ "test_plan": "Would need an M-blocked A/B over prefill shapes; not run this round.",
+ "ceiling_estimate": "perf_index_max 1.0 (no waste identified in the prefill path).",
+ "measurements": {
+  "prefill_512_ms": 876.6,
+  "required_saving_ms": 74.4
+ },
+ "evidence": [
+  "mini_vllm/layers/linear.py:99",
+  "mini_vllm/layers/embed_head.py:66-70"
+ ],
+ "patch_sketch": "none",
+ "red_first": "Not applicable (analysis lane).",
+ "transcribed": false
+}

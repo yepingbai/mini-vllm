@@ -1,0 +1,35 @@
+{
+  "approved_proposal": "none -- the timebox expired before construction, no lane was approved",
+  "b8_basis": "unchanged and unmeasured this round: 78.7643590802359 tok/s is the frozen accepted level at benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (v011 = run 033005). This cycle changed no engine file, no gate code, no golden case and no benchmark input, so there is no candidate number to report. perf_index is 1.0 rather than null because the parity is structural here -- base_sha bb7180f8 is HEAD, there is no diff at all.",
+  "b8_tok_s": 78.7643590802359,
+  "base_sha": "bb7180f86aeb958b748165db94896d01ef88bbc3",
+  "branch": "bench-dev-improved-150907-agent1",
+  "changed_file_sha256": {},
+  "changed_files": [],
+  "created_at": "2026-12-16T15:17:10+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "note": "Recorded in the pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. The row's decision is timeout while the artifact's decision is rejected, which is the permanent mismatch RELEASE_STANDARD.md 6.1 documents (the gate schema has no timeout verdict and the row is append-only), so A52 keeps one advisory WARN here by design -- the artifact carries failure_reasons ['construction_timeout'] so the pair reads as a timebox rather than a rejection. changed_files is empty and that is the honest statement: base_sha bb7180f8 is HEAD, so the cycle shipped no source, no test, no golden case, no threshold and no 评测口径 change -- only this row, the gate/proposal records and the runbook section. Eight lanes were launched in one message with the 3.5-minute write deadline; all eight filed (viable:true for seven, viable:false for the KV-mirror lane); zero were approved. Approved would have been 150907-samp-logprobs-typed-400 on merit, but its own filing calls it a POLICY change (README.md:382 documents logprobs as unsupported and ledger 161533 records a previous rejection of the same 400) and a policy change is not something a round with no gate window should settle half-made. The unmerged twin 623f98f5 (cycle 050157) must still not be cherry-picked: HEAD has converged on four separate helpers instead of its _reject_unsupported_options, and it declares int|None/bool|None so junk values 422 instead of refusing.",
+  "one_variable": "none built: the timebox expired at T+6min with HEAD still at the base commit, so no variable was spent. No mini_vllm/ file, no benchmark input, no threshold, no golden case and no test is modified.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposal_id": "",
+  "proposals": {
+    "approved": 0,
+    "filed": 8,
+    "record": "benchmarks/results/gates/150907/proposals.json"
+  },
+  "proposals_record": "benchmarks/results/gates/150907/proposals.json",
+  "reason": "construction timeout: the timebox expired before construction began, so no proposal was approved and no code was written. All eight read-only lanes filed inside their 3.5-minute deadline, but the last one landed at 15:15 = T+6min, and the rule measures from the lock: at that mark `git status --porcelain` on bench-dev-improved-150907-agent1 was empty and HEAD was still the base bb7180f8, so there was no construction commit to spend a gate window on. What the box bought instead is on the record: the KV-mirror residual that 7.431 left open is closed (the empty-block_table skip is a latent shape RuntimeError with no live path -- plan_kv_mirror admits it, prepare_prefill:511 skips it, and warmup's bail-out at :429 makes it unreachable -- and the redundant rebuild costs 1.42 ms, 1.26% of the 112.46 ms decode_b8 step, exactly 0 on the gate because --no-prefix-cache forces the :401-402 early return); the logprobs refusal's blast radius is pinned to exactly one test flip with three named keeps and a measured error-body template; and the no_gate eligibility question is settled from scripts/check_evidence.py:24675-24676 (make_trend.py is outside GATE_TIMED_ROOTS, mini_vllm/** is not, so the trend relabel is the round that can be recorded honestly without a gate). perf_index is pinned at 1.0 because no timed path moved and nothing measured a ratio; ver is untouched at v011.",
+  "run_id": "150907",
+  "schema_version": 1,
+  "timed_path_proof": "git status --porcelain on bench-dev-improved-150907-agent1 is empty at the timebox mark and HEAD is the base commit bb7180f8, so the cycle's diff against prerelease is bookkeeping only: this cycle's own ledger row, benchmarks/results/gates/150907/, the runbook section and the publish-regenerated registry/dashboard/trend artifacts. No file under mini_vllm/ is modified, benchmarks/bench_gate.py and scripts/run_gate.py are untouched, and no golden case, threshold or 评测口径 is changed.",
+  "timed_path_untouched": true,
+  "tl_approval": "NO_LANE_APPROVED",
+  "tl_record": ".orchestrator/tl/150907.json",
+  "tl_signoff": "agent1 (TL)"
+}

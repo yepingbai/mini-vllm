@@ -1,0 +1,115 @@
+{
+ "run_id": "162157",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-162157-agent1",
+ "base_sha": "e3538fd1386c3660ce6ba2c7dfd1105079c6b0b9",
+ "generated_at": "2026-11-30T16:26:10+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-inert tooling landing, no gate burned)",
+ "reason": "This cycle lands the release-tooling defect the methodology lane reported twice: scripts/prelease_publish.py --check was documented as verify-only and was not. It rendered make_dashboard.py straight into benchmarks/results/dashboard and returned 0 unconditionally, so a clean tree turned dirty on --check and a stale dashboard was reported as fine. No gate: the change touches scripts/ and tests/ only, bench_gate.py never imports this module, and no engine, model, scheduler, sampler, layer or KV code is involved. Host loadavg was 15.4 at cycle start and 13.1 during the suite run -- the lowest of any recent cycle -- but there was nothing perf-relevant to measure, and the perf lane remains closed for the reasons recorded below.",
+ "approved": "meth-161533-prelease-check-verify-only",
+ "supplement": "the six tests in tests/test_prelease_check.py ship with the approved change; no separate pure-test supplement was spent this round",
+ "gate_inert_proof": {
+  "claim": "The --check fix cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "The diff is confined to scripts/prelease_publish.py plus one new test file and four doc count strings. No file under mini_vllm/ changes at all, so the model, scheduler, KV layout, sampler and linear layers are byte-identical to the base commit.",
+   "benchmarks/bench_gate.py imports neither scripts/prelease_publish.py nor anything it imports; the gate drives LLMEngine directly and never runs the release tooling.",
+   "The one new dependency is the standard library (re, tempfile), and the code path added under --check renders the dashboard into a TemporaryDirectory that no gate process can observe.",
+   "Verified after landing: pytest -q gives 428 passed / 0 failed, and the new --check returns 0 on the released tree while leaving git status --porcelain -- benchmarks/results/dashboard empty."
+  ],
+  "measured_cost": "Zero in-gate: the changed code is not on the gate's path."
+ },
+ "defect": {
+  "where": "scripts/prelease_publish.py, step 3 of main() (HEAD: `cmd = [sys.executable, \"benchmarks/make_dashboard.py\"]` plus `if args.check: cmd += [\"--no-figs\", \"--out-dir\", str(DASHBOARD)]`)",
+  "what": "The module docstring says `python scripts/prelease_publish.py --check  # no writes, just verify` and argparse says 'verify only, write nothing'. But the --check branch passed the real DASHBOARD directory as --out-dir, so make_dashboard rewrote benchmarks/results/dashboard/dashboard.json and index.html every time --check ran; and main() ended with an unconditional `return 0`, so the flag that exists to report staleness could only ever report success.",
+  "impact": "Two failures at once. A verification flag mutated the working tree, which is how a cycle's `git add -A` charter commit picks up dashboard churn nobody asked for. And a genuinely stale dashboard -- the state that means the published artifacts no longer describe the ledger -- was indistinguishable from a fresh one, because the command repainted them and then said nothing was wrong. There are currently zero repo callers (grep over scripts/, docs/, tests/, .github/, pyproject and the shell scripts finds none), so the damage is latent rather than active, which is why it stayed deferred behind correctness landings.",
+  "repro": "On a pristine tree, `python scripts/prelease_publish.py --check; echo $?` prints 0 and leaves `M benchmarks/results/dashboard/dashboard.json` and `M benchmarks/results/dashboard/index.html`. That is exactly what the new test's failure output shows on the pre-fix script: 2 failed / 4 errors, with those two paths appearing as added lines in test_cli_leaves_the_working_tree_clean.",
+  "fix": "Under --check, render into tempfile.TemporaryDirectory and diff the two artifacts a render produces against the committed copies: dashboard.json compared as parsed JSON with generated_at removed and the git block normalised, index.html compared as text with the same values masked. Print `stale: <path>` per mismatch and return 1; on a match, say so and return 0. The publish path is untouched -- still `run([sys.executable, \"benchmarks/make_dashboard.py\"])` into the real directory, then the same summary.",
+  "hard_part": "The mask. The committed dashboard records the release commit (c71cb77b) while the tree sits one commit later on a bench branch (e3538fd1), and the renderer copies branch, short sha and subject verbatim into the HTML -- truncating the subject to 46 characters in the KPI note. Masking only generated_at therefore false-staled index.html while dashboard.json compared clean, which is what the first implementation did. The fix masks both the current git provenance AND the provenance embedded in the committed dashboard.json, so a checkout on any branch is compared on content alone. Only values the renderer copies from git are blanked, so a real content difference still shows: mutating one summary metric returns exactly one stale path."
+ },
+ "bite": {
+  "method": "Revert only scripts/prelease_publish.py with the new test file kept, then restore.",
+  "result": "Pre-fix: 2 failed / 4 errors in 0.36 s, and the failure output is the defect itself -- the run leaves M benchmarks/results/dashboard/dashboard.json and M .../index.html behind, and the four tests that patch module-level constants error out because the constants do not exist. Post-fix: 6 passed in 1.31 s. Full suite 428 passed, 0 failed, 15.67 s."
+ },
+ "proposal_lanes": {
+  "meth-161533": {
+   "verdict": "approve (SELECTED; carried from the deferred queue)",
+   "one_variable": "scripts/prelease_publish.py --check: render to a temp dir, mask volatile provenance, exit 1 listing each 'stale:' path; publish branch unchanged",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Reported twice and reproduced on a pristine archive copy at both 505a3d2 and e3538fd. The lane's own replay established the three facts that made this landable: zero repo callers of --check, so the exit-code change is unobserved; the publish path stdout is identical modulo cwd and timestamp; and masking only generated_at is not enough because the committed dashboard's git block is a commit behind. The TL reproduced the dirty-tree symptom before writing any code, and the first implementation's false-stale on index.html is the reason the mask now also reads the committed provenance."
+  },
+  "mem-162157": {
+   "verdict": "approve loud guard (deferred; report-only)",
+   "one_variable": "`assert self.block_size == Sequence.block_size` at ModelRunner.run entry",
+   "effort": "S: 1 line + 1 test",
+   "note": "Settled the question left open by the 161533 landing: two live engines at different kvcache_block_size is theoretical here (every engine site pins one value -- tests 4, benchmarks 32 -- build_ctx makes no engine, and run_gate runs each side in its own server process), but it is silent rather than loud. With engine A at bs=8 alive, engine B at bs=4 made A.generate diverge at L=9/12/16/33 with clean, plausible token ids; the reverse order raised IndexError. Also found a real accepted-wrong-number: any num_kvcache_blocks <= 0 auto-sizes, so -5 ran fine with a silent 16384-block pool although only -1/0 are documented sentinels; similarly max_num_batched_tokens=4 becomes 32 and max_model_len=99999 becomes 256 without a word. Config floor and deallocate refcounts are sound."
+  },
+  "samp-162157": {
+   "verdict": "approve (deferred; design change, not a one-liner)",
+   "one_variable": "the _emit resync else-branch under a deletion/merge rewrite",
+   "effort": "S-M",
+   "note": "CONFIRMED a residual in the 161533-era detokenizer fix: its resync assumes a rewrite changes only the boundary character. When a tokenizer rewrite deletes or merges characters, delta = new[common:] is appended to a stream that already holds old[common:], so len(old) - common stale characters survive -- more than one. Toy repro: decode = join.replace('...', '…'), ids ['a','.','.','.'] gives stream 'a..…' against a full decode 'a…', two duplicated characters, and with stop='…' the reported text is 'a' while the stream is 'a..'. Also: emitted can end up shorter than the full decode at finalize when >= 4 committed tokens decode to '' (an empty context_text makes the window check trivially prefix-stable), giving emitted 'a .' vs full 'a.'. A correct fix needs K-character holdback, which changes streaming chunking and latency, so it is a design change rather than a patch. Sampler itself is clean: no default-reachable silent-wrong path across rep-penalty, top-k, top-p, min_tokens and greedy; logprobs/seed unchanged."
+  },
+  "attn-162157": {
+   "verdict": "reject (abstain; dense is not a lever)",
+   "one_variable": "b8 decode KV read, shipped advanced-index gather vs dense contiguous slice",
+   "effort": "6 min",
+   "note": "At loadavg 10.8-18.7 the decode paged-KV gather is about 60% of the op and 1.27x [1.11,1.56] a dense read, 22/25 pairs -- but the dense read does NOT speed decode: end-to-end A/B is 0.66x [0.60,0.70] in 0/25 pairs (stack variant 0.79x, 0/25). So the mechanism that made the historical 1.0278 dense-mirror ceiling look promising does not compose. One cold-allocator run was bimodal at 2.5-13x, so read cost is allocator-unstable and only ratios from warm runs mean anything. Independently re-ran the deferred KV-content oracle at e3538fd: 4 passed in 0.09 s, and its mutants kill 1/4 and 3/4 tests respectively, so it is a usable pin whenever a supplement slot is free. Also confirmed attention.py derives block_size from the cache tensor, so the 161533 publication fix cannot stale it, and llm_engine.py:38 is now a redundant duplicate of that publication."
+  },
+  "sched-162157": {
+   "verdict": "approve pure-test pin (deferred)",
+   "one_variable": "add test_min_tokens_never_extends_past_the_length_limit to tests/test_scheduler.py",
+   "effort": "15 min",
+   "note": "Corrected the premise I carried into this cycle: at e3538fd the length guard is ALREADY unconditional and FIRST (scheduler.py:150-153 tests length_limit/max_model_len, then 154-155 tests min_tokens), so the surviving mutant is the swapped order, not the shipped code -- there is no source fix to make. The mutant emits 3 completion tokens reaching num_tokens=10 against max_model_len=8 while still reporting 'length'. All 29 targeted scheduler and min_tokens tests pass on that mutant, so it is genuinely uncaught; the pin is a no-model driver (prompt 7, max_model_len 8, max_tokens 4, min_tokens 3, block_size 1, 16 blocks) and costs about 6 s. Observationally inert at the default min_tokens=0."
+  },
+  "sched-160003 (late)": {
+   "verdict": "reject (no defect)",
+   "one_variable": "none; two harnesses sweep the lane",
+   "effort": "1 cycle",
+   "note": "Model-free scheduler fuzz over 4000 trials (block_size 1-4, prefix caching on/off, min_tokens, eos/stop ids, mid-run aborts and arrivals; asserting KV-content-per-slot, block partition, refcounts, token/seq budgets, end-of-run leaks, completion counts and finish reasons) found 0 violations, and a 10-configuration differential e2e against per-prompt greedy found 0 token diffs. Ruled out max_num_seqs under mid-run arrivals, chunk-boundary KV accounting, refcount leaks, prefix hash overwrite, preemption recompute, aborted-seq leaks and eos-at-cap labelling."
+  },
+  "doc-162157": {
+   "verdict": "accept, independently converged (redundant with the landed fix)",
+   "one_variable": "the same --check branch (+60/-4), tempdir render, masked compare, rc1 on stale",
+   "effort": "S",
+   "note": "The strongest confirmation this cycle: briefed only to produce a patch, this lane built an equivalent 116-line fix independently -- same shape, same mask set (clock + sha + subject including the 46-char truncation), same rc-1 contract -- and found the HEAD had already moved e3538fd -> 13e7a31 with it. It also pinned the change in tests/test_release_state.py rather than a new file (2 failed pre, 2 passed post). Separately verified that the deferred runbook section 7 patch still applies cleanly (38+/4-) and that a literal replay produces one commit with 7 evidence paths and gate_registry --check rc0. New drift found: SCHEDULED_CYCLE_PROMPT:29-36 still omits gate_registry and keeps the old message/make_trend fallback, so section 7's 'aligned' claim is overstated, and section 7 still assumes prerelease is checked out. Stale refs confirmed at this HEAD: CLOSED_DOORS:84 -> model_runner.py:315, linear.py:42-43 -> 41-42 (still quoting the rejected 8-panel figures), TEAM_PROTOCOL:157 -> run_gate.py:199-207, README:17 overbroad (config.py:77 only guards 0 < blocks < min, -1/0 auto-size). Also: README:265-282's test list omits the last three new files, and README:284's '~10 s' is optimistic against the 15.67 s recorded here."
+  },
+  "lin-162157": "not returned before the landing deadline; its task is the load-artifact question for the documented 39.7 GB/s b1 bandwidth ceiling.",
+  "meth-162157": "not returned before the landing deadline; its task is a fresh A/A null at the current (much lower) load.",
+  "corr-162157": "not returned before the landing deadline; its task is naming the mutants the 428-test suite still misses."
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs).",
+  "composition": "Best-end composition of the two surviving bit-exact levers is perf_index 1.0295; single-variable maximum anywhere is 1.0141-1.0145.",
+  "new_evidence": "attn-162157 closes the dense-mirror question at low load: the gather really is 1.27x the dense read, but replacing it makes decode 0.66x end to end (0/25 pairs), so the mechanism does not convert into wall clock.",
+  "conclusion": "No admissible bit-exact single variable clears 1.03. 37th consecutive rejected cycle since v007; this one spent its slot on release tooling and makes no timing claim."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 422 -> 428.",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 428 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 161533 时点整套 422 条 -> 162157 时点整套 428 条."
+  ]
+ },
+ "deferred_candidates": {
+  "sched min_tokens ordering pin": "no source fix needed at HEAD; the swapped-order mutant is uncaught by all 29 targeted tests. ~6 s.",
+  "samp detokenizer deletion rewrites": "resync duplicates >1 character on merge/deletion rewrites and emitted can end shorter than the full decode; correct fix is K-character holdback, a streaming design change.",
+  "mem cross-engine block size guard": "silent divergence today, theoretical reachability; one assert at ModelRunner.run plus one test. Per-engine geometry is the real fix (~6 call sites).",
+  "mem num_kvcache_blocks <= 0 auto-sizes": "only -1/0 are documented sentinels yet -5 runs with a silent auto-sized pool; Config silently clamps max_num_batched_tokens and max_model_len too.",
+  "attn KV-content oracle": "verified again at e3538fd, 4 tests / 0.09 s, mutants kill 1/4 and 3/4; a pin, not a defect catcher.",
+  "doc runbook P7": "doc-only replay-proven rewrite plus the corrected stale-reference table.",
+  "lin linear.py head figures": "comment-only; quotes the abandoned 8-panel config as shipped.",
+  "G4-FLOOR-1": "cv() is None below 2 samples (run_gate.py:113-118) yet the single-sample median enters perf_index (:143) and a None CV is never checked (:205-207); reproduced acceptance at perf_index 1.042 with failure_reasons []. Needs its own bar proposal (TL-protected).",
+  "A/A null at low load": "the recorded band 0.97-1.03 was measured at loadavg 30-80; meth-162157 was asked to re-establish it at loadavg ~15 and did not return.",
+  "gate-inert landing path": "still defined nowhere; record_ledger.py:100,109 enforces it and RELEASE_STANDARD.md:344-364 contradicts it (TL-protected)."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/162157/pytest.json (428 passed, 6 new tests, bite 2 failed / 4 errors on reverted source)",
+  "benchmarks/results/gates/162157/no_gate.json (this file)",
+  "benchmarks/ledger/162157.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

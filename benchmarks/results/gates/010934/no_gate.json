@@ -1,0 +1,147 @@
+{
+ "cycle": "010934",
+ "run_id": "010934",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-010934-agent1",
+ "base_sha": "04b45c1712988f69ae9f2f5298125da4d62ac282",
+ "approved_proposal": "010934-p7 -- A221 trend-figure cycle tolerance becomes max(0.3 cycles, 0.1 px) instead of a bare 0.3 cycles",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not measured this cycle: no engine file, no gate file, no golden case and no timing harness changed. 78.7643590802359 is v011's frozen decode_b8 (ledger row 033005), quoted so the row has a b8 column, not as a result of this round.",
+ "one_variable": "The x-axis (cycle) tolerance of the A221 arm inside check_trend_figure_points: the literal 0.3 becomes `max(_A221_CYCLES, _A221_PX * (c_hi - c_lo) / (x_hi - x_lo))` with `_A221_CYCLES = 0.3` and `_A221_PX = 0.1`, reusing the two tick anchors the arm already derives. Nothing else moves: the value tolerance 0.002, the tick parsers, the anchors, the two-polyline/point-count claims, the WARN text, the severity and the rendered SVG are untouched.",
+ "reason": "audit-arm calibration repair, not a performance change: the bar needs one case at 1.0927x (8.619 ms off b8) and every perf/methodology lane self-priced below it (p1 1.0005, p2 1.0182 delete-the-whole-scatter bound with an honest 1.015-1.017, p3 1.051/1.032 which are case ratios i.e. indices 1.0167/1.0106 and a lever the prompt records as +-3% noise, p4 1.004, p5 1.00071, p6 1.0, p8 1.0), so the TL approved the only admissible variable: the A221 tolerance. Measured this round: the 0.3-cycle allowance is 0.127 px on the shipped axis (0.4234 px/cycle), i.e. coarser than one printed step, so it binds today and nothing needs tightening; the defect is the other direction - the allowance shrinks in ink as the archive densifies and falls below the renderer's 0.1 px print step at about 6 cycles/px (~3250 rows), where an exact render would be reported as a mis-plot. Taking max(0.3 cycles, 0.1 px) leaves today's tree bit-identical (audit 539 WARNs, A221 24/24 clean) and makes the budget 1.417 cycles on a 1k..4k axis, which is that axis's own quantum.",
+ "changed_files": [
+  "benchmarks/ledger/010934.json",
+  "benchmarks/results/gates/010934/no_gate.json",
+  "benchmarks/results/gates/010934/proposals.json",
+  "benchmarks/results/gates/010934/proposals_decision.json",
+  "benchmarks/results/gates/010934/pytest.json",
+  "benchmarks/results/gates/010934/lane_p1.json",
+  "benchmarks/results/gates/010934/lane_p2.json",
+  "benchmarks/results/gates/010934/lane_p3.json",
+  "benchmarks/results/gates/010934/lane_p4.json",
+  "benchmarks/results/gates/010934/lane_p5.json",
+  "benchmarks/results/gates/010934/lane_p6.json",
+  "benchmarks/results/gates/010934/lane_p7.json",
+  "benchmarks/results/gates/010934/lane_p8.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/figs/perf_trend.svg",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 04b45c17 -- mini_vllm/ prints nothing: no source file changed this cycle",
+  "git diff --stat 04b45c17 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "git diff --stat 04b45c17 -- scripts/ prints one file: scripts/check_evidence.py | 22 ++++++++++++++++++++-- (20 insertions, 2 deletions). That is the approved variable: check_evidence.py is the auditor, not the benchmark. It is imported at scripts/run_gate.py:228 (lazily, inside the gate wrapper) and at scripts/prelease_publish.py:63 (publish flow); `grep -rn check_evidence --include=*.py mini_vllm/ benchmarks/` prints nothing, so no forward pass, no bench_gate.py run and no accuracy run can reach the touched lines.",
+  "the only other source change is tests/test_check_evidence_trend_figure.py growth (+2 tests, no fixture removed); no test in that file is executed by the gate."
+ ],
+ "defect_provenance": [],
+ "correctness_evidence": "red-first was run on a /tmp copy of the base checker (`git show 04b45c17:scripts/check_evidence.py` into /tmp/rf10934b/scripts plus the new test file): `3 failed, 16 passed in 1.18s`, where the two behavioural reds are a 1k..4k axis whose points are exact to within the 0.1 px print step yet sit 0.68 and 0.93 cycles from their cycle numbers - the old 0.3-cycle literal calls both a mis-plot - and the third red is the missing constant. On the landed tree the same file is `19 passed in 0.46s` and the guard direction is pinned: the same axis with a point moved 0.3 px (4.2 cycles) still fires with 'row 000001 cycle is drawn as ... but the ledger holds 1.0'. The first landed variant was pure 0.1 px, and it is recorded rather than hidden: on the shipped figure it fired on rows 031005 (0.27 cycles = 0.114 px) and 042006 (0.29 cycles = 0.123 px), i.e. the lane's estimated 0.166-cycle residual was optimistic and pure pixel pricing would have made this very call a false positive; the max() form keeps the shipped axis at 0.3 cycles (0.2362 px is what 0.1 px is worth there) and the audit returned to `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 539; RESULT: PASS` with `trend-figure: 1 figure(s) read, 24 claim(s) compared with the ledger, 24 that the figure plots, 0 that it does not`. Axis arithmetic, measured from the shipped SVG: ticks `500` at x=273.3 and `1k` at x=485.0 -> 211.7 px per 500 cycles -> 0.4234 px/cycle; 0.1 px = 0.2362 cycles there, 0.3 cycles = 0.127 px; on a 1k..4k axis the same 542 px span is 0.0706 px/cycle, so 0.3 cycles = 0.021 px (below the print step) and 0.1 px = 1.417 cycles.",
+ "new_findings_this_round": [
+  {
+   "id": "010934-p7-F1",
+   "level": "WARN",
+   "what": "The received account of A221 (004745 / runbook 7.401.E) is wrong in sign: it said the 0.3-cycle tolerance was finer than the 0.1 px print grid. Measured: 0.3 cycles is 0.127 px on the shipped axis, i.e. coarser than one print step, and the shipped figure's worst residual is 0.29 cycles = 0.123 px, not 0.166 cycles / 0.070 px.",
+   "triage": "recorded, not retro-edited: 7.401.E stays as written and 7.451.F is the correction. This is also why the round did not take the 0.5 px the previous round proposed.",
+   "action": "the landed form is max(0.3 cycles, 0.1 px); `A221_CYCLE_PX = 0.5` exists only on the unmerged branch bench-dev-improved-004745-agent1 and must not be merged as-is, because 0.5 px = 1.1804 cycles on the shipped axis would stop a whole-cycle mis-plot from firing."
+  },
+  {
+   "id": "010934-p7-F2",
+   "level": "measured residual",
+   "what": "The shipped figure's accepted points carry residuals up to 0.29 cycles (0.123 px), roughly 1.2 print steps and 1.75x the lane's estimate, so any tolerance for this arm must be at least 0.13 px to stay quiet on a correct render.",
+   "triage": "this is why pure pixel pricing was rejected mid-round; it is a bound on how tight the arm can ever be.",
+   "action": "none needed now: the cycle floor is 0.127 px on today's axis, just at that bound; if the axis ever gets denser the pixel floor takes over."
+  },
+  {
+   "id": "010934-p6-G3",
+   "level": "bookkeeping defect, not re-derived here",
+   "what": "010934-p6 reports that record_ledger.py:577 binds G3_performance to the run-wide `passed` flag rather than to the performance reasons, so 17 archived rows are mis-charged (015313 carries perf_index 1.0935 with G3 false because its CV lines, not its perf, failed).",
+   "triage": "not fixed this round: it edits the writer of an append-only history and is a second variable.",
+   "action": "queued as its own single variable with a red-first test over 015313."
+  },
+  {
+   "id": "010934-p7-A17",
+   "level": "WARN",
+   "what": "check_ledger_accuracy (scripts/check_evidence.py:1958) emits `A17-accuracy-unadmitted` while check_ledger_approval (:2052) owns `A17-approval-unbound`: one invariant id, two rules.",
+   "triage": "confirmed still open by the lane; not touched (second variable).",
+   "action": "queue with the p8 docs round."
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/010934/pytest.json",
+  "command": "python -m pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+  "passed": 89,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 89
+ },
+ "unit_evidence": {
+  "command": "python -m pytest -q tests/test_check_evidence_trend_figure.py",
+  "result": "19 passed in 0.46s",
+  "note": "the changed file's own suite: 16 pre-existing tests unchanged plus 3 new (two behavioural on a 1k..4k axis, one pinning the two constants)."
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "construction_timeout: the eight read-only lanes filed between T+7min and T+8min and the construction commit landed at about T+10min, i.e. after the T+6min construction box the prompt sets in step 7; the round is recorded as a timeout rather than as a construction that ran inside its budget. No gate was burned and nothing was merged."
+ ],
+ "proposals": {
+  "approved": "010934-p7",
+  "filed": [
+   "010934-p1",
+   "010934-p2",
+   "010934-p3",
+   "010934-p4",
+   "010934-p5",
+   "010934-p6",
+   "010934-p7",
+   "010934-p8"
+  ],
+  "record": "benchmarks/results/gates/010934/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  {
+   "id": "010934-p2",
+   "finding": "write-once KV with a head-major mirror is still the largest honest decode candidate (5.33 ms scatter + 2-3 ms SDPA contiguity), but its absolute ceiling is 1.0182 and it collapses if the deferred paged write is repaid at prefix-cache handoff.",
+   "next": "price it only after measuring the paged half in situ at b8."
+  },
+  {
+   "id": "010934-p3",
+   "finding": "the panel-count lever is worth a 1.0167 index at its claimed ratio and the prompt already records it as +-3% noise; the remaining prefill band is the closed 15-operator elementwise set.",
+   "next": "record as closed; do not re-probe."
+  },
+  {
+   "id": "010934-p4",
+   "finding": "residency/copy band empty: the 2.384 GB weight stream is a single read at 23.5 GB/s.",
+   "next": "close the lane."
+  },
+  {
+   "id": "010934-p5",
+   "finding": "measured argmax 0.233 ms (b1) / 0.243 ms (b8) exceeds the carried 0.109 ms note, and the removable glue is <=20 us.",
+   "next": "correct the carried figure in its own docs variable."
+  },
+  {
+   "id": "010934-p6",
+   "finding": "G3_performance binding defect in record_ledger.py:577; 17 archived rows mis-charged.",
+   "next": "own round, red-first over 015313."
+  },
+  {
+   "id": "010934-p8",
+   "finding": "runbook numbering forked into two schemes with duplicate 7.399/7.400 and an out-of-order tail; RUN_DIR_RE and the registry digest are fine.",
+   "next": "own round with the doc quartet and a cross-reference sweep."
+  }
+ ],
+ "note": "no_gate round by construction: the approved variable is an audit-arm calibration with perf_index 1.0, so no gate was burned and no MDE is claimed. All artifacts live under benchmarks/results/gates/010934/; nothing was stashed or reset. The round is recorded as timeout because the lane fan-out and the construction commit finished after the T+6min box; the artifact itself is complete and the accounting chain was run to the end."
+}

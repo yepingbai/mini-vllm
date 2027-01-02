@@ -1,0 +1,37 @@
+{
+ "run_id": "022249",
+ "branch": "bench-dev-improved-022249-agent1",
+ "proposals": [
+  {
+   "id": "022249-reader-sentinel-bounds",
+   "lane": "lane1-readonly-reader",
+   "title": "a gate's sentinel bounds must still be able to reject a candidate",
+   "why": "config records sentinel_min_ratio and sentinel_max_cv, the two bounds the sentinel series is judged by, and no arm reads either value -- only sentinel_cases is compared with --sentinel-cases. So a gate can declare a ratio of 0 (every sentinel result passes), a ratio above 1 (none can pass), a ratio at or below 0 (the comparison is inverted), or a spread of 0 or less (no sample can satisfy it), and every arm stays green. 65 archived configs declare both bounds; every one declares 0.9 and 0.2, so no gate in the archive states a bound that cannot catch anything.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_sentinel_bounds_can_still_catch_something.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "022249-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "022249-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

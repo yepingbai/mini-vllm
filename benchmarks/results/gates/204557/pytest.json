@@ -1,0 +1,11 @@
+{
+ "baseline": 3495,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 14,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3495 to 3509 tests with the A243 arm, which closes the index a no-touch row publishes against the proof it prints",
+ "passed": 3509,
+ "raw": "3509 passed, 1 warning",
+ "skipped": 0
+}

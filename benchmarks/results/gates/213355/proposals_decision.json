@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "213355-p1",
+  "title": "超时轮：五个候选关系都已被既有臂读过或需要新祖父集"
+ },
+ "approved_proposal": "213355-p1",
+ "base_sha": "1fa4a4dd1c7164000705a1da7439c3bd485ae24c",
+ "branch": "bench-dev-improved-213355-agent1",
+ "cycle": "213355",
+ "decided_at": "2027-01-02T21:34:18+08:00",
+ "filed": [
+  "213355-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

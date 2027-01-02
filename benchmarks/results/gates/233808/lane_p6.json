@@ -1,0 +1,27 @@
+{
+ "id": "233808-p6",
+ "lane": "Benchmark harness / gate statistics",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The gate itself may be leaving performance on the table: if the measurement window excluded setup, or if the harness's own overhead were inside the timed region, a legal harness change could lift the reported numbers by more than any kernel change this cycle.",
+ "single_variable": "Whether a legal change to the benchmark harness (measurement window, warmup, repetition accounting) can raise the measured index without touching the engine.",
+ "files": [],
+ "expected_effect": "Exactly zero. The legal harness ceiling is 0.000: the timed window already excludes setup, and the only remaining harness cost is on the wrong side of the boundary. The statistics say the same thing from the other side: 7 of 71 archived gates measured >=1.03 and every one of them failed only on CV, not on the index.",
+ "risk": "n/a -- no patch proposed. This lane's deliverable is the negative result that closes the 'improve the measurement instead of the engine' route, plus the gate's own timing budget for the next round.",
+ "test_plan": "Read the harness's timed-window construction and verify by construction which statements are inside it; measure the median gate wall time (226.3 s) and the fraction spent inside the measurement window (48.3%); then census the archive for gates that cleared the index bar and check what killed them.",
+ "ceiling_estimate": "0.000 -- there is no legal harness lever, and no arithmetic can make the harness contribute to the index. The census figure (7/71 at or above 1.03, all failing on CV) is the empirical confirmation that the bar, not the harness, is the binding constraint.",
+ "measurements": {
+  "legal_harness_ceiling": 0.0,
+  "median_gate_wall_time_s": 226.3,
+  "fraction_in_measurement_window": "48.3%",
+  "archived_gates_at_or_above_1_03": "7 of 71",
+  "what_killed_them": "CV, in every one of the 7 -- not the index"
+ },
+ "evidence": [
+  "benchmarks/bench_gate.py - the timed-window construction this lane verified by reading",
+  "benchmarks/results/GATE_REGISTRY.md - the 71-gate census behind the 7/71 figure",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL rejected p6 against this zero ceiling"
+ ],
+ "patch_sketch": "none -- a lane that proposes no patch and states why",
+ "red_first": "n/a: no code change proposed.",
+ "transcribed": false
+}

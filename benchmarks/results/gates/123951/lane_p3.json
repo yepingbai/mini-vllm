@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 3,
+ "role": "linear-compute",
+ "verdict": "NO_ADMISSIBLE",
+ "perf_index_upper_bound": 1.0031,
+ "hypothesis": "The linear layers dominate decode; a copy/quantisation or kernel-dispatch arm could shave a measurable slice.",
+ "title": "Linear share 56.71 ms of 101.63 ms; only lever is a 0.32 ms copy",
+ "evidence": "Panel sweep on this base, b8 samples median of 8: threads 2 -> 18.41 ms, 4 -> 19.10 ms, 8 -> 30.69 ms for the linear panel; the linear block is 56.71 ms of a 101.63 ms step. The only implementable lever found is the copy at mini_vllm/linear.py:119, worth at most 0.32 ms (bound 1.0031). The lane's own ceiling is 1.0239. Verified that b8 = median of 8 samples and that perf_index 1.0995477010754384 replays exactly from the stored row.",
+ "why": "Not proposed: 0.32 ms against the 8.62 ms bar, and the lane ceiling itself (1.0239) is under the threshold -- collecting it would be an A/A draw dressed up as a lever.",
+ "files": [
+  "mini_vllm/linear.py"
+ ],
+ "tl_decision": "rejected",
+ "proposal_id": "123951-r3"
+}

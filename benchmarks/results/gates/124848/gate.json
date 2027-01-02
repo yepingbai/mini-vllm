@@ -1,0 +1,73 @@
+{
+ "cycle": "124848",
+ "kind": "gate",
+ "branch": "bench-dev-improved-124848-agent1",
+ "base_sha": "508a369",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 508a369; main stayed at 882232a and was never touched. The branch was cut from that tip.",
+ "candidate_sha": "861a079116f0b4d607441f2aa0fcfec260e67ed1",
+ "approved_proposal": "gl-124848",
+ "tl_approval": "APPROVED:gl-124848",
+ "tl_verdict": ".orchestrator/tl/124848.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0138238779977857,
+ "b8_tok_s": 81.38180235512753,
+ "b8_baseline_tok_s": 81.34987410842338,
+ "b8_basis": "measured this cycle, paired ABBA, 8 samples per side over 4 rounds and two passes with opposite start order: decode_b8 primary_tok_s 81.3499 -> 81.3818 tok/s (ratio 1.00039, CV 0.98% / 1.89%).",
+ "prefill_basis": "prefill_512 ratio per round 1.0583/1.0385/1.0416/1.0540 -- the panel table is a real, repeatable win on the case it targets.",
+ "one_variable": "Prefill GEMM panelisation only: _PREFILL_PANELS keyed on (out_features, in_features) and _PREFILL_MIN_ROWS=12, both inside mini_vllm/layers/linear.py. Same pure-view bmm split the decode path already used; decode panel counts, _BMM_PANELS_LARGE, the gate thresholds, benchmarks/golden/**, the timed loop, bench_gate.py, check_accuracy.py and run_gate.py are untouched.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "This round deliberately edits the timed path (mini_vllm/layers/linear.py, the layer GEMM), which is the whole point of a perf round; the comparison below is measured, not skipped.",
+  "mini_vllm/layers/linear.py is the only non-test source file in the diff: _PREFILL_PANELS + _PREFILL_MIN_ROWS + a three-line branch, +45/-3.",
+  "benchmarks/golden/**, benchmarks/bench_gate.py, benchmarks/check_accuracy.py, scripts/run_gate.py and every threshold are byte-identical to 508a369 (git diff --stat lists only linear.py, the three test files, the ledger and the artifacts).",
+  "candidate tree was clean at gate time (comparison.json provenance sha 861a079, dirty=false).",
+  "accuracy re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0, git_commit matches candidate.sha 861a079.",
+  "the fix is bit-identical to F.linear for every row count the branch serves (torch.equal True, maxdiff 0.0) at 12/16/512 rows on all four shapes, so the measured deltas cannot be a numerics artifact."
+ ],
+ "why_not_accepted": "perf_index 1.01382 < 1.03. The targeted case moved exactly as designed (prefill_512 1.038-1.058, i.e. +4 to +6%) but perf_index is a geometric mean over three cases, so a +5% prefill win that trades ~0 on both decode cases lands at 1.014. Round indices 1.015/1.013/1.001/1.025 are all positive and the median 1.0138 is the best ever recorded here (previous best 1.005), but the bar is 1.03.",
+ "suite": "1 failed, 923 passed -- the only failure is the documented load-dependent llama flake (tests/test_models.py::test_llama_batched_generation_is_consistent). It passes in isolation (0.27s) and reproduces identically on a pristine worktree of the gate base 508a369 (904 passed, 1 failed), so it is pre-existing and not caused by this diff. G1_tests is null in the ledger row: the comparison was recorded from /tmp/gate124848, whose parent holds no pytest.json, so record_ledger could not derive the count; the shipped pytest.json says 923 passed / 1 failed and is not claimed green.",
+ "test_suite": {
+  "command": "python -m pytest -q",
+  "result": "1 failed, 923 passed, 1 warning",
+  "passed": 923,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "green": false,
+  "detail": "benchmarks/results/gates/124848/pytest.json",
+  "pre_fix_control": "pristine 508a369 worktree in /tmp/wt508 -> 1 failed, 904 passed, same node and same assertion (tokens [15,0,0,0] vs hf greedy).",
+  "new_tests": 19
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "861a079116f0b4d607441f2aa0fcfec260e67ed1"
+ },
+ "main_touched": false,
+ "rounds": [
+  1.0151936331641642,
+  1.0128380330764017,
+  1.001049914924128,
+  1.0249044499458946
+ ],
+ "changed_files": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/ledger/124848.json",
+  "benchmarks/results/gates/124848/"
+ ],
+ "reason": "Gate ran and did not clear the bar, so no perf claim is made and the dev branch is kept unmerged: perf_index 1.01382 < 1.03 (rounds 1.015/1.013/1.001/1.025) while prefill_512 measured 1.038-1.058 and accuracy stayed 12/12. The change is real and repeatable on its target case but a +5% prefill win cannot carry a three-case geometric mean past 1.03, so the round is rejected and the branch bench-dev-improved-124848-agent1 stays pushed as the evidence trail. Suite red only on the pre-existing llama flake, reproduced on a pristine 508a369 worktree."
+}

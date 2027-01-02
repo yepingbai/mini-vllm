@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-160027-agent1",
+  "cycle": "160027",
+  "filed_at": "2026-12-24T16:01:40+08:00",
+  "proposals": [
+    {
+      "id": "160027-p1",
+      "lane": "verification",
+      "one_variable": true,
+      "read_only": true,
+      "title": "没计时的轮次只能引用台账真的量过的 B8",
+      "relation": "gates/*/timed_path_proof.json measured:false b8_tok_s -> ledger metrics *b8*/*tok_s* 数值",
+      "measured": {
+        "binds": 215,
+        "breaks": 0,
+        "detail": "215 份未计时证明引用的 B8 全部能在台账 metrics 里按百分位对上"
+      },
+      "filed_at": "2026-12-24T16:01:40+08:00"
+    },
+    {
+      "id": "160027-p2",
+      "lane": "evidence",
+      "one_variable": true,
+      "read_only": true,
+      "title": "收据旁 pytest.json 的统计必须逐项一致",
+      "relation": "gates/*/{no_gate,gate}.json test_suite -> gates/*/pytest.json",
+      "measured": {
+        "binds": 1450,
+        "breaks": 106,
+        "detail": "passed 一侧 1450 份里 106 份不一致（布尔与数字的历史写法），既有 A59 建议项已在看，不重提"
+      },
+      "filed_at": "2026-12-24T16:01:40+08:00"
+    },
+    {
+      "id": "160027-p3",
+      "lane": "release",
+      "one_variable": true,
+      "read_only": true,
+      "title": "版本母版必须列全自己持有的文件",
+      "relation": "versions/v*/manifest.json files -> 目录内普通文件",
+      "measured": {
+        "binds": 66,
+        "breaks": 0,
+        "detail": "上一轮 145645 已立此臂，重提无新意"
+      },
+      "filed_at": "2026-12-24T16:01:40+08:00"
+    }
+  ]
+}

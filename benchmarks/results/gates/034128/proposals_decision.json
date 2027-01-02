@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "034128-bare-section-pointer",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "39697ebc",
+ "branch": "bench-dev-improved-034128-agent1",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/ledger/034128.json",
+  "benchmarks/results/gates/034128/no_gate.json",
+  "benchmarks/results/gates/034128/proposals_decision.json",
+  "benchmarks/results/gates/034128/pytest.json",
+  ".orchestrator/proposals/034128/"
+ ],
+ "cycle": "034128",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a section pointer must name a document that has that section). CLOSED_DOORS.md:172 cited 「慢游走」（§2.7） with no document named, inside a file whose only headings are three unnumbered narrative titles (作废登记 :38, 重开规则 :228, 已登记但不在本轮修的测量口径问题 :241), so §2.7 resolved to nothing there. The referent is PROPOSAL_GATE_CALIBRATION.md:100 '## 2.7 b1 的漂移是**单进程内的慢游走**…（080017）', whose body carries the same 081007 22.7/22.8 s step and the 11 s correlation artefact the bullet quotes. The pointer now names that document and notes that this file has no numbered sections. The file's other § refs (:29/:32/:35) already name their documents and were left alone; the 081007 archive was not touched. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "bare-section-pointer",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/034128/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. docs/CLOSED_DOORS.md:172 reads '同一轮还把 b1 的「慢游走」（§2.7）看清形状' with no document named. `grep -n '^## ' docs/CLOSED_DOORS.md` returns only :38 (作废登记), :228 (重开规则) and :241 (已登记但不在本轮修的测量口径问题) — the file has no numbered sections at all, so §2.7 cannot be resolved by any reader of it. The section meant is docs/PROPOSAL_GATE_CALIBRATION.md:100 '## 2.7 b1 的漂移是**单进程内的慢游走**，不是两臂/structure 造成的（`080017`）'; that section's body reports the same round the bullet cites (gates/081007/{b1_gc_probe.py,b1_gc_probe.json,b1_gc_probe_summary.json}) and contains the phrase 「慢游走」 that the parenthetical is abbreviating. The pointer now names the document and states that CLOSED_DOORS.md has no numbered sections, so the reader is not sent looking for one. Checked and left alone: the same file's :29 and :35 (§3.3, with RELEASE_STANDARD.md named) and :32 (§4 table, with BRANCH_TRIAGE.md named) all resolve. b1_gc_probe_summary.json confirms the quoted 22.7 s / 22.8 s steps from 18.04/18.09 to 16.05/16.40. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/034128/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 39697ebc..HEAD lists docs/CLOSED_DOORS.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

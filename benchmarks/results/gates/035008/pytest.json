@@ -1,0 +1,11 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1295,
+ "raw": "1295 passed, 1 warning in 46.9s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "A/A control: no code changed, so the count equals the base (ed60452). Suite re-run after the gate to prove the gate left the tree clean."
+}

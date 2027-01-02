@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "run_id": "103009",
+  "created_at": "2026-11-30T10:37:52+0800",
+  "branch": "bench-dev-improved-103009-agent1",
+  "proposal_id": "",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no-approvable-single-variable",
+  "decision": "rejected",
+  "reason": "no approved proposal: all lanes abstained. Measured single-variable ceilings: b8 KV gather is already at the read wall (293.6MB padded read + 293.6MB write in 4.17ms = 141 GB/s effective, so the write is L3-hot; realistic 1.006, free gather 1.039, gather+SDPA 1.083); blocked-causal prefill realistically saves 21-35ms of 1356.6ms TTFT (prefill 1.016-1.027) with an absolute ceiling of 84.25ms -> index 1.0216; THP best case 1.0253; host/runtime 1.006-1.009; sampling 0.38%; api 1.0004; the panel policy is two variables (gated b1 1.0373 x in-engine b8 1.019 => central 1.022).",
+  "notes": "pytest on untouched base acb43c5: 242 passed in 3.64s. Corrections: (1) 093004's '-16%/layer => -80ms / -5.9% TTFT' for blocked prefill is wrong - -16% is 0.75ms/layer x28 = 21ms (-1.6% TTFT); (2) the b8 gather write is not DRAM traffic (587MB in 4.17ms = 141 GB/s), which explains every null copy-elision A/B; (3) hw.json's 882.9 GFLOPS is a 16-thread number and must be retired - 8-thread sgemm is 476-540 while 62.7 GB/s read and 48.3 GB/s memcpy ARE valid 8-thread walls; with corrected denominators b8 MFU ~19% not ~10%, and the b1 perfect-linear ceiling is 1.017 at 62.7 GB/s vs 1.030 at best-observed 67.6 GB/s. Record audit of all 7 accepted versions: all 21 ratios and the cumulative product reproduce exactly, but 2.024x is a chain product (true end-to-end 1.9706x: b1 2.9862, b8 2.4298, prefill 1.0546) with no error bar, v005's reason text inverts its own prefill ratio, the byte-identical v002->v003 b1 seam moves the baseline -13.6% (inflating the b1 leg 15.6%), and v007's gate-carrying b1 win is bimodal (1.1318/1.0268/1.1260/1.0130) and ~1.5x its mechanism's 1.9-2.8ms byte budget while v007 is 1.0352 < the 1.05 release bar. No accept is arithmetically broken, but v007 needs one reproduction run before it anchors any release note. Unexplained lead: decode_b8 prefill is deterministically ~2.75s for 64 tokens vs 1.38s for 512 tokens in prefill_512. No gate burned, branch kept at base, main untouched (882232a).",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": {},
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_gate: all lanes abstained; no single-variable change reaches perf_index 1.03 (best single 1.019-1.025)"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,137 @@
+{
+ "schema_version": 1,
+ "cycle": "073056",
+ "filed_lanes": "[{\"lane\": \"laneA\", \"id\": \"laneA-073056-batching-floor-closed\", \"title\": \"The whole per-step scheduler+batching Python surface is 0.23-0.37 ms (0.33-0.35% of a decode step): ceiling 1.0025, lane closed\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneA/proposal.json\", \"filed_clock\": \"07:42:00\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneB\", \"id\": \"laneB-073056-decode-kv-read-layout\", \"title\": \"Decode attention is a mandatory KV read at ~62 GB/s: no allowed layout/copy change in the attention path can fund 1.03 (LINE CLOSED)\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneB/proposal.json\", \"filed_clock\": \"07:42:58\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneC\", \"id\": \"laneC-073056-head-panels-rows-aware\", \"title\": \"Rows-aware panel count for the 622 MB fp32 LM head: b1 head is 83% -> 99.6% of the pure-read wall, b8 head is at 77% of the M=8 GEMM platform (not the read wall) and has no capturable mechanism\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneC/proposal.json\", \"filed_clock\": \"07:42:34\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneD\", \"id\": \"laneD-073056-decode-alloc-churn-closed\", \"title\": \"Decode-step allocation churn is 1533 (b1) / 1564 (b8) small allocations per step and at most 0.54/0.55 ms, i.e. perf_index ceiling 1.0049 — allocation is closed for decode too\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneD/proposal.json\", \"filed_clock\": \"07:43:20\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneE\", \"id\": \"laneE-073056-greedy-argmax-max-ceiling\", \"title\": \"Greedy sampling+postprocess tail is only 0.4-0.8% of a decode step; the one free win is argmax->max(-1).indices (0.07 ms b1 / 0.11 ms b8) and the lane ceiling is perf_index ~1.004, so this lane cannot carry a gate\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneE/proposal.json\", \"filed_clock\": \"07:39:15\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneF\", \"id\": \"laneF-073056-estimator-definition\", \"title\": \"The gate's headline perf_index is the pooled-median geomean, not the median of per-round perf_index: correct the one document that states the opposite, and record the measured gap between the two centres\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneF/proposal.json\", \"filed_clock\": \"07:42:12\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"laneG\", \"id\": \"laneG-073056-a198-message-names-span-owner\", \"title\": \"A198's WARN message must name the parser the flag was bound to, and say when that is not the line's first script\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneG/proposal.json\", \"filed_clock\": \"07:36:48\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"laneH\", \"id\": \"laneH-073056-threads-stated-unparseable-refusal\", \"title\": \"Refuse to freeze a bundle whose ledger row states config.threads as anything but a non-bool positive int (absent still falls back to 8)\", \"filed_at\": \"/data/home/lucasbai/dsh_output/073056/laneH/proposal.json\", \"filed_clock\": \"07:35:02\", \"gate_required\": false, \"verdict\": \"APPROVED\"}]",
+ "filed": "[\"laneA\", \"laneB\", \"laneC\", \"laneD\", \"laneE\", \"laneF\", \"laneG\", \"laneH\"]",
+ "lane_count": 8,
+ "not_filed": "[]",
+ "late_filed": "[]",
+ "filed_after_decision": "[]",
+ "approved": "laneH-073056-threads-stated-unparseable-refusal",
+ "approved_lane": "laneH",
+ "record": "每份提案的完整 JSON 在 /data/home/lucasbai/dsh_output/073056/<lane>/proposal.json；本文件只留 id、单变量与裁决。",
+ "note": "8 个只读 worker 各写 1 份，全部早于裁决（最晚 07:43:20，裁决 07:44:18）；TL 只批 1 个。",
+ "proposals": {
+  "laneA": {
+   "lane": "laneA",
+   "id": "laneA-073056-batching-floor-closed",
+   "title": "The whole per-step scheduler+batching Python surface is 0.23-0.37 ms (0.33-0.35% of a decode step): ceiling 1.0025, lane closed",
+   "single_variable": "In mini_vllm/engine/model_runner.py, ModelRunner.prepare_decode now builds five fresh torch.tensor objects from Python lists per step (input_ids, positions, slot_mapping, context_lens, block_tables) plus the per-row [-1] padding lists in ModelRunner.prepare_block_tables; replacing those constructions with preallocated staging buffers filled by numpy slice assignment (one row-major buffer per dtype, reused every step) is the single change measured here -- and it is declared a non-candidate: 21-25 us/step, i.e. 0.02-0.03% of the step.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneA/proposal.json",
+   "filed_clock": "07:42:00",
+   "not_approved_why": "它按 gate 口径在进程内给真实引擎的 step 打点（bench_gate.warm() 后 decode_b1 1x128/16 与 decode_b8 8x128/16，15 个纯 decode step 取中位）：整块 scheduler+batching（schedule 0.0112/0.0186、postprocess 0.0137/0.0271、plan_kv_mirror 0.0065/0.0205、prepare_decode 0.0845/0.1071、prepare_sample 0.0351/0.0454、seeds、bans、run() 残差合计）在 b1 只占 0.2285 ms / 70.33 ms = 0.325%，b8 0.3687 ms / 104.81 ms = 0.352%。全部归零 r_b1=1.00326、r_b8=1.00353 ⇒ index 1.00226（按 gate 自己的 56.8/106.5 ms 基线 1.00250）；连 sampler 也白送才 1.00548。两个 falsifier 也测了：attention metadata 每 step 只算一次（不是每层）、prepare_decode+block_tables 合计 0.10–0.12%；可施工的 staging 缓冲只值 21–25 µs/step（1.00020）。这条线本轮**关死**。"
+  },
+  "laneB": {
+   "lane": "laneB",
+   "id": "laneB-073056-decode-kv-read-layout",
+   "title": "Decode attention is a mandatory KV read at ~62 GB/s: no allowed layout/copy change in the attention path can fund 1.03 (LINE CLOSED)",
+   "single_variable": "A single change was tested and is NOT worth gating: in mini_vllm/layers/attention.py::_naive_decode (mirrored batch >= 2 branch, lines 334-349), replace `k = k_mirror[:batch, :max_len]` / `v = ...` + `k.transpose(1, 2)` with head-major contiguous operands, i.e. `k_b = k_mirror[:batch, :max_len].transpose(1, 2).contiguous()` and the same for v (equivalently: allocate the mirror as `[rows, H_kv, stride, D]` so the read is already contiguous within a head). One variable: the decode KV read/operand layout used by the batched SDPA call.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneB/proposal.json",
+   "filed_clock": "07:42:58",
+   "not_approved_why": "真实 Attention.forward 28 层在 gate 形状（B=8/H_q=16/H_kv=8/D=128/L=143）上实测 attention 占 b8 7.72 ms/99.50 ms = 7.8%、b1 2.90 ms/56.50 ms = 5.1%，与插桩引擎的 8.6% 两个方法互相印证。它测的唯一可施工变量（把 SDPA 操作数变 contiguous）是**负的**：每层读侧省 151.7→122.2 µs，但买这个要 58.8 µs 的拷贝，按 28 层算 b8 净 **+0.82 ms/step 更慢**（b1 +0.34），CPU-time 上拷贝是收益的 6.16 倍。关死的依据是带宽恒等式：b8 每 step 必须读 263 MB KV，263 MB/4.25 ms = 62 GB/s，SDPA 已经在它必须读的字节的带宽水平上。零成本 attention（不可能）才 1.0455；最好的读侧改法 1.0038。这条线**关死**。"
+  },
+  "laneC": {
+   "lane": "laneC",
+   "id": "laneC-073056-head-panels-rows-aware",
+   "title": "Rows-aware panel count for the 622 MB fp32 LM head: b1 head is 83% -> 99.6% of the pure-read wall, b8 head is at 77% of the M=8 GEMM platform (not the read wall) and has no capturable mechanism",
+   "single_variable": "mini_vllm/layers/linear.py::_panel_plan (and its cache key in _linear): derive n_panels for a large weight (numel >= _LARGE_WEIGHT_ELEMS) from the activation row count instead of the fixed _BMM_PANELS_LARGE = 4 -- 8 panels when rows <= 2, 4 panels when rows >= 4. The cache key in _linear must gain the row bucket, because the plan is currently cached on (weight.data_ptr(), bias is None) only and would otherwise hand a b1 plan to a b8 step. Nothing else changes: same weight tensor, same bytes, same K order, no copy, no extra memory.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneC/proposal.json",
+   "filed_clock": "07:42:34",
+   "not_approved_why": "它把 LM head 的账算到了底：纯读地板 622.3 MB = 9.008 ms（69.1 GB/s），b1 现在 4 panels 10.823 ms = 57.5 GB/s = 83.2% 地板，8 panels 9.048 ms = 68.8 GB/s = 99.6% 地板（逐位相同），所以 b1 的真实可回收量是 1.775 ms ⇒ r_b1 = 63.4455/(63.4455−1.775) = 1.0288 ⇒ **index 1.0095**（绝对 1.0097）。b8 那边 18.535 ms 看似只有 49% 地板，但它证明了那是陷阱：M=8 fp32 GEMM 平台只有 175.1 GFLOP/s（权重L3 驻留时 43.8 GB/s），真实地板 14.216 ms，可回收 4.318 ms，且 8 panels/pre-transposed/MKL/padding 四个旋钮全部更差。家族天花板（所有 linear 杠杆同时吃）1.0761×1.0453 = **1.0247 < 1.03**：要过线得让 b1 省 2.75 ms，比它离读墙的整个差距还大 1.5 倍。**线上没有任何 fp32 变量能到 1.03**，只有减少head 读的字节数可以，而那是量化门。这条线**关死**（1.775 ms 的 b1 收益记为 kernel 清单第一步，不单独开轮）。"
+  },
+  "laneD": {
+   "lane": "laneD",
+   "id": "laneD-073056-decode-alloc-churn-closed",
+   "title": "Decode-step allocation churn is 1533 (b1) / 1564 (b8) small allocations per step and at most 0.54/0.55 ms, i.e. perf_index ceiling 1.0049 — allocation is closed for decode too",
+   "single_variable": "mini_vllm/layers/layernorm.py :: RMSNorm.add_rms_forward / RMSNorm.rms_forward (with the module-level _norm helper) — give each RMSNorm module one persistent per-step scratch tensor per intermediate ('total', 'variance', 'rsqrt(variance+eps)', 'normalized', '* weight') and write pow/mean/rsqrt/mul into it with out=, instead of producing 4-5 fresh [B, 1024] tensors per norm call. This is the single largest allocation site in a decode step (aten.mul 478 + aten.pow 113 + aten.mean 113 + aten.rsqrt 113 per step, ~113 norms = 4 per layer: input, post-attention, q_norm, k_norm), and it is the best case an allocation-only change can reach; it is recorded here only to show its ceiling, not as a build request.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneD/proposal.json",
+   "filed_clock": "07:43:20",
+   "not_approved_why": "decode 的分配账（gate 形状、8 线程、fp32、eager、前缀缓存关）：b1 每 step 1533 次 / 9.53 MB / 0.54 ms = 0.95%，b8 1564 次 / 76.3 MB / 0.55 ms = 0.51%，只有 prefill 2632 次的一半，所以 decode churn 不是那条大鱼。它还实测了单次分配的边际成本（0.324/0.387/0.327 µs，1.32 µs 的 5.2 MB index_select），并把上一轮 2.7 µs 的口径改正为「从 Python 调 torch.empty 的 1.92–2.17 µs，in-op 分配根本不用付」。全部归零：r_b1 ≤1.00954、r_b8 ≤1.00517 ⇒ **index ≤1.0049**；要过 1.03 需要 4.34% 的 decode 收益（2.46/4.62 ms），是整个分配账单的 4.6–8.5 倍。唯一可施工的 RMSNorm scratch hoist ≤1.002。顺带两个给别 lane 的负结果：b8 的 KV 读在 gate 形状下已经是零拷贝（mirror rows 恒等，`_mirror_rows_arg` 10/10 step 返回 None）。这条线**关死**。"
+  },
+  "laneE": {
+   "lane": "laneE",
+   "id": "laneE-073056-greedy-argmax-max-ceiling",
+   "title": "Greedy sampling+postprocess tail is only 0.4-0.8% of a decode step; the one free win is argmax->max(-1).indices (0.07 ms b1 / 0.11 ms b8) and the lane ceiling is perf_index ~1.004, so this lane cannot carry a gate",
+   "single_variable": "mini_vllm/layers/sampler.py :: Sampler.forward, greedy short-circuit (currently `if bool(greedy.all()): return logits.argmax(dim=-1)` at lines 144-146): replace `logits.argmax(dim=-1)` with `torch.max(logits, dim=-1).indices`. Exactly one change, one file, one function, one line; no other line in the sampler or the engine is touched.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneE/proposal.json",
+   "filed_clock": "07:39:15",
+   "not_approved_why": "它给 tail 逐相打点（sample-prep + Sampler.forward + postprocess）：b1 0.42–0.45 ms = 0.62–0.78%、b8 0.48–0.51 ms = 0.48%；第二遍在 loadavg 60/32 下绝对值膨胀 2–2.5 倍但占比仍 0.41%/0.73%，所以「tail 是 sub-1%」在 3 倍负载范围内成立。整块白送 ⇒ r_b1 1.00745、r_b8 1.00453 ⇒ **index ≈1.0040**；过 1.03 需要 2.4–2.5 ms/step，是整个 tail 的 5–6 倍。它仍然把唯一可施工的微改测了：greedy 的 `torch.max(logits,dim=-1).indices` 替代 `argmax`，151936 宽 fp32、250 对交错 A/B 且每对 torch.equal，p50 0.237→0.170（b1）/0.479→0.366（b8），**index 1.00075**，比 MDE 低一个数量级。同时证伪了「logits 拷回 CPU」「top-k/top-p 有开销」「有同步停顿」三个猜想（CPU 上不存在 sync；那个 7.4 ms 的p10 在 A/B 里不复现）。这条线**关死**。"
+  },
+  "laneF": {
+   "lane": "laneF",
+   "id": "laneF-073056-estimator-definition",
+   "title": "The gate's headline perf_index is the pooled-median geomean, not the median of per-round perf_index: correct the one document that states the opposite, and record the measured gap between the two centres",
+   "single_variable": "docs/ANALYSIS_ROUNDS_VS_REPEATS.md §2 (line 26, the 'actual estimator' sentence) + the label of the 'perf_index' column in the §3 table: restate the gate's decision statistic as the pooled-median geomean (per RELEASE_STANDARD §4.2 step 3 / run_gate.py:708-714 -> :404-418), state that the four-round median is the *consistency* statistic only (CONSISTENCY_RULE at run_gate.py:44-48, judged at :446), and mark the §1/§3 round-count percentages as properties of the per-round-median statistic that must not be quoted as the gate's own dispersion. Function: none - prose only, no code path touched (no .py file is modified).",
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneF/proposal.json",
+   "filed_clock": "07:42:12",
+   "not_approved_why": "提案成立且可施工，但本轮已批了 laneH（一轮一变量）。它做的是方法学**文档**更正：`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 把 gate 的估计量说成「per-round perf_index 的中位数」，而 `scripts/run_gate.py` 实际用的是把 8 个样本**池化**后取中位再算三比值几何平均（它用归档 gate 逐轮重放验证：125002 复现 1.012379、114004 复现 0.992069，误差 0.0e+00）。两者不可互换：69 个归档 gate 上 |池化 π − 逐轮中位 π| 最大 3.13pp、p90 2.51pp、21/69 超过 1pp、**3/69 会翻转 1.03 的比较**（210135 1.0311 vs 0.9999）。值得单独一轮：只改一段散文 + 一张表，不碰代码、不碰阈值。"
+  },
+  "laneG": {
+   "lane": "laneG",
+   "id": "laneG-073056-a198-message-names-span-owner",
+   "title": "A198's WARN message must name the parser the flag was bound to, and say when that is not the line's first script",
+   "single_variable": {
+    "file": "scripts/check_evidence.py",
+    "function": "check_doc_cli_flags (def at :17537; flag branch :17606-17620)",
+    "line": "scripts/check_evidence.py:17616-17620 (the `add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\", ...)` message construction); no other line of the function changes",
+    "change": "Message construction only. Keep `candidates = [span_owner] if span_owner is not None else owners` (:17612) and `any(flag in accepted[owner] for owner in candidates)` (:17613) byte-for-byte. In the failing branch, replace the interpolated `name` with `candidates[0]` (the owner the flag was actually judged against; `candidates[0] == name` whenever `span_owner is None`, because `_a198_owners()` appends the full-path `A198_SCRIPT` matches first and `name` is the first of those) and append a second `%s` after `scripts/%s` that carries a note: the empty string when `candidates[0] == name`, otherwise `\" (the parser the flag's own code span names, not scripts/\" + name + \")\"`. Concretely, on the same 6 source lines: `\"%s:%d quotes %s for scripts/%s, but ...\"` becomes `\"%s:%d quotes %s for scripts/%s%s, but ...\"` and `% (page, number, flag, name)` becomes `% (page, number, flag, candidates[0], <note>)`. The note is built by `+` concatenation, never by a new `%`-format site (so A301's site count does not move). Kept to the existing line count on purpose: one long line instead of a new `note = ...` statement, because the repo cites `scripts/check_evidence.py` line numbers in prose (runbook §7.365 cites :17467-17535 and :17605-17621) and a +2/+3 line patch would stale them. Severity WARN, check id `A198-doc-cli-flag`, path/line arguments, the missing-script branch (:17595-17603), the docstring (:17538-17551), the page set, `_a198_span/_a198_program/_a198_resolve/_a198_owners/_a198_span_owner`, A198_SCRIPT/A198_FLAG/A198_OPTION/A198_BARE and `docflag_counts` arithmetic are all untouched.",
+    "message_shapes": {
+     "compact_when_bound_owner_is_the_first_script": "a.md:1 quotes --roundz for scripts/run_gate.py, but that script's argument parser defines no such flag; the page is the command an operator copies, so the quoted line would exit on an unknown argument -- the page and the parser are both committed, so the drift stays advisory",
+     "divergent_note_when_it_is_not": "a.md:1 quotes --bogus for scripts/check_evidence.py (the parser the flag's own code span names, not scripts/run_gate.py), but that script's argument parser defines no such flag; the page is the command an operator copies, so the quoted line would exit on an unknown argument -- the page and the parser are both committed, so the drift stays advisory"
+    }
+   },
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneG/proposal.json",
+   "filed_clock": "07:36:48",
+   "not_approved_why": "提案成立且可施工，但本轮已批了 laneH。它把 A198 的 WARN 文案改成命名 span owner（只在会失败的那个分支里把 `scripts/%s` 换成 `candidates[0]` 加一句「the parser the flag's own code span names, not scripts/<line-first>」），并把「12 条现存发现逐字节不变、predicate/severity/id/docflag_counts 全部不动」实测验证过（只 +3 host-path 字面量、+1 call-signature），测试从 18 条到 19 条。比 laneH 小，价值也小（诊断可读性 vs 写侧静默伪造），排下一轮。"
+  },
+  "laneH": {
+   "lane": "laneH",
+   "id": "laneH-073056-threads-stated-unparseable-refusal",
+   "title": "Refuse to freeze a bundle whose ledger row states config.threads as anything but a non-bool positive int (absent still falls back to 8)",
+   "single_variable": {
+    "file": "scripts/version_snapshot.py",
+    "function": "_contract",
+    "line": "357-360 (the `config = ...` / `threads = _num(...)` / `if threads is not None: contract[\"threads\"] = int(threads)` block, immediately after the model block; _contract is defined at line 336)",
+    "change": "Replace only that block: keep `config = cycle.get(\"config\") if isinstance(...) else {}`; if \"threads\" in config, take the RAW value and raise BundleError unless it is a non-bool positive int (`isinstance(v, bool)` refused first, then `isinstance(v, int) and v > 0`), quoting run_id and repr(raw) with the phrase 'states threads=... , which is not a positive integer, although the row states the field'; if the key is absent (or config is not a dict), leave contract[\"threads\"] at the literal 8. Nothing else changes: the literal-8 default, the model copy, the downstream positive-int check at line 661, CONTRACT_KEYS, and _num() itself all stay as they are.",
+    "not_changed": "The absent-key path (7 legacy rows with no `config` at all) and the valid-int path (threads=4) are untouched; no bundle schema, no reader arm, no gate."
+   },
+   "gate_required": false,
+   "verdict": "APPROVED",
+   "filed_at": "/data/home/lucasbai/dsh_output/073056/laneH/proposal.json",
+   "filed_clock": "07:35:02",
+   "not_approved_why": null
+  }
+ },
+ "verdicts": {
+  "laneA-073056-batching-floor-closed": "REJECTED_CLOSED",
+  "laneB-073056-decode-kv-read-layout": "REJECTED_CLOSED",
+  "laneC-073056-head-panels-rows-aware": "REJECTED_CLOSED",
+  "laneD-073056-decode-alloc-churn-closed": "REJECTED_CLOSED",
+  "laneE-073056-greedy-argmax-max-ceiling": "REJECTED_CLOSED",
+  "laneF-073056-estimator-definition": "REJECTED_QUEUED",
+  "laneG-073056-a198-message-names-span-owner": "REJECTED_QUEUED",
+  "laneH-073056-threads-stated-unparseable-refusal": "APPROVED"
+ },
+ "verdict_vocabulary": {
+  "APPROVED": "本轮唯一施工的变量",
+  "REJECTED_NEEDS_INFO": "提案自身的事实基础有错或与已批准变量争同一个值的判定，须收窄/重测后再提",
+  "REJECTED_QUEUED": "提案成立且可施工，但本轮已批了别的变量（一轮一变量），排进下一轮队列",
+  "REJECTED_MEASUREMENT_ONLY": "本轮只交付度量与`删除上界`算术，不构成可提交的性能变量",
+  "REJECTED_CLOSED": "本轮用算术把自己的假设关死，这条线从候选池划掉"
+ },
+ "verdicts_note": "裁决原文逐条在 proposals_decision.json 的 `verdicts` / `not_approved_ids` / `notes`；本字段只做词表解释，不新增判断。"
+}

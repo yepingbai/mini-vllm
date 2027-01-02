@@ -1,0 +1,112 @@
+{
+ "cycle": "003730",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-003730-agent1",
+ "base_sha": "b772bc6",
+ "approved_proposal": "verification-003730",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the accepted change is a read-only release-state verifier plus two assertions, and the gate was not invoked.",
+ "one_variable": "whether a canonically accepted cycle's own accuracy.exact/accuracy.total pair must be a clean exact sweep before its perf_index is allowed to multiply the cumulative chain. G2_accuracy is a boolean the row asserts about itself; every other admitted field (acceptance, the chain, perf_index) had been re-derived in the two previous cycles, and these two numbers -- the accuracy figure the immutable bundle publishes -- were read by no validator. One predicate, one check tuple, no other behaviour.",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_release_state.py",
+  "benchmarks/results/gates/003730/no_gate.json",
+  "benchmarks/results/gates/003730/pytest.json",
+  "benchmarks/ledger/003730.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 7cb9914 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is the read-only release-state verifier plus its tests (the same holds against b772bc6, the merge-base of this cycle)",
+  "check_release_state.py writes nothing -- it reads the ledger, the dashboard and the version manifests, shells out to git ls-tree/show/rev-list, and prints; verified by running it and confirming git status stays clean",
+  "the gate was not invoked, so the 1.03 bar, --rounds, --reps, --max-cv and the accuracy bar are untouched by construction; perf_index is recorded 1.0 because no timing was measured"
+ ],
+ "reason": "The verifier certified accuracy from the row's own G2_accuracy boolean. Two previous cycles re-derived acceptance, the cumulative chain and perf_index; this is the last field that multiplies the chain on nothing but self-assertion, and it is the field the immutable vNNN bundle publishes as its accuracy figure. accuracy.exact/accuracy.total are read by no validator anywhere -- check_release_state.py:156 only asserts isinstance(dict) and make_dashboard.py:144 only requires passed is True -- while scripts/record_ledger.py:145 has enforced the clean-sweep rule at record time all along. Measured on a detached copy of the real tree at b772bc6: setting accepted row 172002 to exact 11 total 12 (passed true, token_agreement 0.917) and re-publishing v008/manifest.json accuracy as 11/12 leaves the base verifier at exit 0 with accepted 8, cumulative 2.1118050198979734 and problems []; the patched verifier exits 1 naming the row, while accepted stays 8 and the chain is unmoved, so the new class is the only thing that fires. Fail-closed on non-int, boolean and missing pairs; no case count is hardcoded, so a different golden size still passes and the existing 8/8 fixture stays green. Threshold-free, confined to scripts/ and tests/, and the real tree's verdict is unchanged (problems []).",
+ "defect_provenance": [
+  "scripts/check_release_state.py:156 (base) -- the accuracy check is `isinstance(e.get('accuracy'), dict)`: presence of a block, never its contents",
+  "benchmarks/make_dashboard.py:144 (base) -- the canonical predicate requires only `accuracy.get('passed') is True`, so an 11/12 row is canonically accepted and enters the chain",
+  "scripts/check_release_state.py (base) -- `accuracy.exact` and `accuracy.total` are never read by any check, while the vNNN manifest publishes `accuracy` as its own string",
+  "scripts/record_ledger.py:145 -- accuracy_gate() enforces the clean sweep at record time, so the rule exists and is applied exactly once, at the moment the row is written, and never re-checked",
+  "tests/test_release_state.py (base) -- the ACCEPTED fixture recorded a 12/12 pair but no test varied it independently of passed/G2, so the predicate had no coverage"
+ ],
+ "correctness_evidence": {
+  "bite": "Proven in /tmp/tl003730/base (cp -a of the repo at b772bc6, .git present), removed afterwards. Corruption: accepted row 172002 accuracy {passed true, exact 12->11, total 12, token_agreement 1.0->0.917} AND benchmarks/results/versions/v008/manifest.json accuracy '12/12'->'11/12' so the publish is self-coherent. BASE: exit 0, ok true, accepted 8, cumulative 2.1118050198979734, problems []. PATCHED: exit 1, problems ['accuracy block is not a clean sweep: 172002: accuracy 11/12 exact is not a clean sweep while G2_accuracy is true']. Accepted stays 8 and the chain is unmoved, so only the new class fires.",
+  "before_after": "before: a coherently re-published 11/12 cycle -> ok true, exit 0, problems []. after: -> ok false, exit 1, one problems entry naming the row and the exact/total pair. Both directions measured by the TL on the same fixture.",
+  "positive_control": "the real tree's verdict is unchanged: 114 ledger cycles, accepted 8, versions 8, dashboard_accepted 8, cumulative 2.1118050198979734, problems [], exit 0, ahead_of_main 199.",
+  "regression_matrix": [
+   "accepted row at 11/12 exact -> exit 1, problem names the pair",
+   "accepted row with exact/total as booleans, as strings, exact>total, or the pair absent -> exit 1 each (fail-closed), base exit 0 on all four",
+   "real tree, all 8 accepted rows 12/12 ints -> exit 0, problems []",
+   "the two new tests against the base script -> 2 failed / 17 passed; against the patched script -> 19 passed"
+  ],
+  "negative_control": "tests/test_release_state.py run against the unpatched scripts/check_release_state.py in the same worktree: 2 failed, 17 passed. Against the patched script: 19 passed. The new assertions fail on the old behaviour and only on it."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "660 passed, 1 warning in 19.90s",
+  "baseline": 658,
+  "delta": 2
+ },
+ "proposals": [
+  {
+   "id": "verification-003730",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "002252 made the chain TRUE for perf_index but left G2_accuracy a self-asserted boolean: check_release_state.py:156 only asserts the accuracy block exists and make_dashboard.py:144 only requires accuracy.passed is True, so accuracy.exact/total -- the figure the vNNN bundle publishes -- are read by no validator, even though record_ledger.py:145 enforces the clean sweep at record time. Tamper accepted row 172002 to exact 11/12 (passed true, token_agreement 0.917) and re-publish v008 manifest accuracy '11/12': BASE exit 0 {ok true, accepted 8, cum 2.1118050198979734, problems []} vs PATCHED exit 1 ['accuracy block is not a clean sweep: 172002: accuracy 11/12 exact is not a clean sweep while G2_accuracy is true']; accepted stays 8 and the chain is unmoved, so only the new class fires. Variants True/True, '12'/'12', 13/12, absent: base 0 / patched 1 each. Real tree patched exit 0, problems []; all 8 accepted rows are 12/12 ints. +26/-1 script, +34 tests; collect 658->660, test_release_state 17->19."
+  },
+  {
+   "id": "release-003730",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "Head of the queue, and a real erasure blind spot: E0-E3 are all entered only `if os.path.exists(ptp)` (check_evidence.py:135-157) and pytest.json is absent from REQUIRED, so `rm gates/233439/pytest.json` leaves base b772bc6 at PASS/exit 0 -- and the same tree with test_suite.result='999 passed' (a lie E3 catches while pytest.json lives, exit 1) also passes silently. Nothing resolves changed_files, so the record's own citation of the deleted file is never checked: 74 gate/ledger artifact paths cited across 79 dirs, 0 missing today. Patch adds A6-changed-file-missing + artifact_root(); clean tip stays PASS (67 scanned, 0 err / 4 warn), erased tree FAILs naming the dangling path. 8 new tests: 8/8 patched (29/29 with existing), 4 fail on base; phases: wiring mutant 4 fail, ledger-only mutant 4 fail, no-exists mutant 6 fail. Honest limit: whole-dir removal still passes both (ledger-index lists 114 runs for 79 dirs, so an enumeration check would false-fire 36x). Also measured: is_modern('002252') is False though it is run 113/114 of 114 (string compare against GEN2='180002' after the midnight wrap), so the newest row is exempt from A3/A4/A5/B5."
+  },
+  {
+   "id": "correctness-003730",
+   "lane": "correctness",
+   "verdict": "deferred",
+   "gist": "Last cycle's claim is now stale -- it correctly retired itself: truncating PERF_TREND.md to 0 bytes gives 1 failed/657 passed at b772bc6 because test_chain_label.py:52 reads the TRACKED file, so only the 1-byte-append half still holds. Surviving gap is the table BODY: rewriting row 1 B1 '5.45 -> 5.50' to '5.45 -> 9.50' leaves the full suite at 658 passed (test_gate_tooling.py:79-114 renders into tmp_path). Pin = 3 exact-equality tests (per-row cells re-derived from the ledger independently of make_trend; summary 8/114 and 2.112x; tracked bytes == fresh render). 3 passed in 0.19s, suite 661; row mutant 2 failed while 90 existing artifact tests stay green. Secondary: make_trend.py writes the md identically but dirties both figs/*.svg because make_dashboard.py:1081 writes the same paths with a different renderer -- a two-writer artifact, unpinned."
+  },
+  {
+   "id": "gemm-linear-003730",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "benchmarks/make_report.py:42 float(value) accepts 'nan'/'NaN' (no ValueError) and bool(nan)=True, so the `if r.get('out_tok_s')` guards (:408,:426,:580,:707) keep the row and max() takes NaN when it is FIRST (max([nan,42.3])->nan; [42.3,nan]->42.3). Unpatched repro: exit 0, RESULTS.md prints 'nan tok/s' and 'nan%' utilization, 5 nan cells, leaks to figs/s2_batch.svg, and INVERTS the conclusion from '只用 5.7%，瓶颈不在 GEMM' to '用到 nan%，GEMM 接近打满'. Reachable from real benching: bench_cpu.py:462 `wall = result.wall_s or 0.0` (nan truthy) and :482 -> csv token 'nan'. 'inf' and 'n/a' already exit 1; only nan is silent. Patch +4 lines in _coerce + 2 tests: nan data -> exit 1, no artifact; real data -> RESULTS.md sha256 f4127be... byte-identical to HEAD. Tests 61->63, suite 658->660. Off the timed path: run_gate.py has zero refs to make_report/summary.csv."
+  },
+  {
+   "id": "attn-kv-003730",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "tests/test_attention_kv.py:23-30 _reference is still built from A._gather_cached + A._sdpa, the code under test. CORRECTION to 002252: M3/M4/M5 are NOT full-suite green at tip -- full-suite mutants are M1 15 failed, M2 9, M3 14, M4 5, M5 8; only module scope reproduces 'green' (M3/M4/M5 pass in that file alone). The backstop is accidental e2e/transformers comparison (test_engine_e2e 4, test_api_server 3, test_models 1, test_attention_ragged_decode 2) at ~22s, so the 0.9s module net is blind. Staged pin = 4 tests + 1 xfail: an oracle materializes the paged cache row-by-row and attends via einsum/softmax with manual GQA, sharing no code with A.*. Module 5->9 passed +1 xfailed; suite 658->662 +1 xfailed; pinned kills M3 2f, M4 2f, M5 1f (M1 4f, M2 3f). Bonus: _cache_view([3,4,5,6],130) returns 130 rows and reads block 7 row 1, a block never listed, while _gather_cached returns 128 -- the existing test pins that spill."
+  },
+  {
+   "id": "memory-capacity-003730",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "The CPU KV auto-size is still unpinned: 'worst_case' appears only at model_runner.py:208/212 and no tests/ file references it, so the pool the engine writes into config.num_kvcache_blocks (available_memory_bytes()=49,301,250,048 -> 0.5*avail//7,340,032 = 3,358 blocks vs worst_case 32,768) could regress silently. New tests/test_kv_capacity_autosize.py: 4 tests (115 lines) on a 2,048 B/block tiny model -- ample RAM -> 128 blocks + write-back; the RAM cap naming '8 blocks ... needs at least 32'; budget < 1 block -> sized 0 then rejected; cap 2 blocks -> RuntimeError before torch.empty. 4 passed in 0.31-0.56s; suite 658 -> 662. Mutants: M1 drop *max_num_seqs 1 failed, M2 min()->worst_case 3, M3 drop write-back 4, M4 drop post-size re-check 2. BlockManager(0).kv_cache_usage -> ZeroDivisionError (block_manager.py:74), so a 0-block pool must be refused at sizing."
+  },
+  {
+   "id": "prefill-sched-003730",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "Re-verified: pristine 658, base+pin 659. The pin kills exactly the target -- M9 (scheduler.py:144 appendleft->append) 658 without it, 1 failed/658 with it (waiting [c,d,b] vs [b,c,d]); M5 (scheduler.py:136 running.extend) and M6 (scheduler.py:149 clamp) stay 659, so the auditable kill set is {M9}. Both survivors are now PROVEN equivalent rather than merely unpinned: M5 because the decode loop drains running (scheduler.py:107) and admission caps it at max_num_seqs (:75-76), so the deque is empty at :136 -- assert-not-running passes 659/659 and a 400-scenario/8,574-step fuzz saw 3,590 requeues and 0 non-empty with 400/400 identical traces; M6 because sequence.py:64-65 makes its predicate identical to :150's num_tokens>=max_model_len. The k225 'nine mutants' claim stays unauditable (no record found). Deferred limit: dropping the clamp AND :150's wall leaves the suite green (658) while a 16-block run reaches total=40 > max_model_len=16; a wall test is banked that fails only that double mutant."
+  },
+  {
+   "id": "decode-sampling-003730",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "New tests/test_greedy_ceiling_agreement.py (4 tests, tests-only) compares the twice-written 1e-5 ceiling behaviourally with no source scan: a tied row ([1.0,1.0]) keeps its tie through logits/1e-5, so it returns argmax token 0 iff the kernel (sampler.py:134) calls the row greedy, else 50/50. Measured t=1e-5 -> {0:50}; t=1.0000001e-5 -> {0:22,1:28}. Also pins the per-row restore (sampler.py:155) and the all-greedy fast path (:135-136). Pristine 658 -> 662, +0.18s, pin alone 0.10s x5 stable. Six mutants each killed by the pin alone with the other 658 green: kernel <=0.0 2F/2P, kernel <=1e-6 2F/2P, `return samples` 1F/3P, validator <=1e-4 2F/2P, validator < 2F/2P, drop fast path 1F/3P. Two NON-landable defects found and recorded: (A) in a mixed batch, `scaled = logits/temperatures.clamp_min(1e-5)` runs on greedy rows too, so a greedy row with large logits makes the whole batch raise RuntimeError('invalid multinomial distribution') while the same request alone returns [0] via the fast path -- a real batching bug needing a mini_vllm/ edit; (B) sampler.py:91-92 re-seeds its generator every step, so seed=7 replays [12095,13,220,16,13,16,...] -- not tests-pinnable without encoding the bug."
+  }
+ ],
+ "deferred_findings": [
+  "release-003730 (head of queue, 3 cycles): deleting a gate artifact's pytest.json silently skips E0-E3, so a fabricated test_suite.result passes (base PASS/exit 0, patched FAIL naming the dangling path); 8 new tests, 4 fail on base, 0 false positives on 74 cited paths; whole-dir removal still passes (honest limit)",
+  "correctness-003730: last cycle's PERF_TREND claim retired itself (truncation now caught); the surviving gap is the table body -- row 1 B1 '5.45 -> 9.50' leaves 658 passed; 3-test pin, row mutant 2 failed while 90 artifact tests stay green",
+  "gemm-linear-003730: make_report NaN propagation prints 'nan tok/s' and inverts the report's engineering conclusion; patched exits 1 with no artifact, real RESULTS.md sha256 byte-identical; off the timed path",
+  "attn-kv-003730: test_attention_kv.py:23-30 self-referential; M3/M4/M5 are caught only by accident at suite level (~22s e2e), the 0.9s module net is blind; 4 tests + 1 xfail gives 662 passed and kills M3 2f / M4 2f / M5 1f",
+  "memory-capacity-003730: CPU KV auto-size unpinned (3,358 blocks vs worst_case 32,768); 4-test pin 658->662, mutants 1/3/4/2 failed",
+  "prefill-sched-003730: appendleft pin kills exactly M9; M5 and M6 now PROVEN equivalent (assert-not-running 659/659 plus a 400-scenario/8,574-step fuzz; algebraic identity via sequence.py:64-65); deferred: dropping the clamp AND :150's wall lets a run reach total=40 > max_model_len=16 with the suite green",
+  "decode-sampling-003730: greedy-ceiling pin kills six mutants alone (658 -> 662); TWO non-landable production defects recorded: a mixed batch where a greedy row's large logits make the whole batch raise RuntimeError while the same request alone is fine, and sampler.py:91-92 re-seeding its generator every step so a fixed seed replays a short cycle -- both need a mini_vllm/ edit, i.e. a human ruling under RELEASE_STANDARD.md:224"
+ ],
+ "main_touched": false
+}

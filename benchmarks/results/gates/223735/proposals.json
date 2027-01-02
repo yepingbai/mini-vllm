@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-223735-agent1",
+ "cycle": "223735",
+ "filed_at": "2027-01-02T22:38:15+08:00",
+ "proposals": [
+  {
+   "binds": 240,
+   "breaks": 0,
+   "detail": "探针：`benchmarks/ledger/<run>.json` 的 `notes` 若引用了 `_..._unbound` 形式的检查臂名，则该名字必须在 `scripts/check_release_state.py` 里有同名顶层函数；240 行引用了臂名、237 行全部命中、3 行引用的是落地前就改掉的名字（000137、211650、214859，登记为新祖父集 NOTES_ARM_GRANDFATHERED）。既有的臂只读 notes 的形状（非空、无首尾空白），臂索引每轮重生成，却没有把行里引用的名字对回文件真的声明。",
+   "filed_at": "2027-01-02T22:38:15+08:00",
+   "filed_clock": "22:38:15",
+   "id": "223735-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "an arm a row's notes quote is declared by the checker",
+   "title": "ledger 行的 notes 里点名的检查臂必须是 check_release_state.py 真的声明的那个名字",
+   "why": "引用一个从未写出来的臂名，读起来和兄弟臂一模一样却解析不到任何东西，读者被指向空处；只读形状的臂对此无感。"
+  }
+ ],
+ "run_id": "223735"
+}

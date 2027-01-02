@@ -1,0 +1,57 @@
+{
+ "approved": {
+  "cycle": "142003-r2",
+  "id": "test-suite-parametrize-skip-census",
+  "note": "4271 def test_ 到 4490 node id 的差额来自 57 个 parametrize 函数；3 个 skipif 在本机全不成立"
+ },
+ "cycle": "142003-r2",
+ "filed": [
+  "test-suite-parametrize-skip-census",
+  "test-suite-parametrize-skip-census-w2",
+  "test-suite-parametrize-skip-census-w3",
+  "test-suite-parametrize-skip-census-w4",
+  "test-suite-parametrize-skip-census-w5",
+  "test-suite-parametrize-skip-census-w6",
+  "test-suite-parametrize-skip-census-w7",
+  "test-suite-parametrize-skip-census-w8"
+ ],
+ "record": {
+  "agent": "agent1",
+  "approved": "test-suite-parametrize-skip-census",
+  "approved_variable": "tests/test_suite_shape",
+  "cycle": "142003-r2",
+  "filed": 8,
+  "note": "release-safety: 未构建性能变量，未开门禁",
+  "tl_signoff": "SIGNED:142003-r2"
+ },
+ "refuted": [
+  {
+   "id": "test-suite-parametrize-skip-census-w2",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "test-suite-parametrize-skip-census-w3",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "test-suite-parametrize-skip-census-w4",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "test-suite-parametrize-skip-census-w5",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "test-suite-parametrize-skip-census-w6",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "test-suite-parametrize-skip-census-w7",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "test-suite-parametrize-skip-census-w8",
+   "reason": "refuted: folded into the approved w1 lane"
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "220806",
+ "created_at": "2026-12-20T22:13:54+0800",
+ "branch": "bench-dev-improved-220806-agent1",
+ "proposal_id": "220806-reader-no-empty-round",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:220806-reader-no-empty-round",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (every round directory holds a record), timed path untouched",
+ "notes": "TL approved 1 of 2 proposals (lane2 perf idea rejected: one variable per round). Pre-publish slice 150 files: 2157 passed / 0 failed in 305.14s. Construction 2061c2b0 landed 22:13:51, inside the T+6 22:14:06 box.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/220806/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": false,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "a1f87f64174b1d47dbe96d3745d4a6d25b036c03",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_no_empty_round_directory.py",
+  "benchmarks/results/gates/220806/proposals.json",
+  "benchmarks/results/gates/220806/proposals_decision.json",
+  "benchmarks/results/gates/220806/no_gate.json",
+  "benchmarks/results/gates/220806/pytest.json",
+  "benchmarks/ledger/220806.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "a seventy-ninth reader arm: a directory the archive enumerates as a round must hold at least one record. No timed file is read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/220806/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope220806.txt)",
+  "passed": 2157,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 2141,
+   "failed": 0
+  }
+ }
+}

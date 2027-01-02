@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "021452-pass-windows-line",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "1ec28a13",
+ "branch": "bench-dev-improved-021452-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_ROUND_ORDER.md",
+  "benchmarks/ledger/021452.json",
+  "benchmarks/results/gates/021452/no_gate.json",
+  "benchmarks/results/gates/021452/proposals_decision.json",
+  "benchmarks/results/gates/021452/pytest.json",
+  ".orchestrator/proposals/021452/"
+ ],
+ "cycle": "021452",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a file:line pointer must land on the construct it names). ANALYSIS_ROUND_ORDER.md cited run_gate.pass_windows() at scripts/run_gate.py:527; the def is at :529 and :527 is `if not self.log.closed:` in the process wrapper's teardown. Corrected to :529, named the def and the call at :660. The doc's other pointer (:446 median(values) <= 1.0) is right, so this is not an off-by-N shift; no other doc repeats :527. Reproduction scripts gates/131004/round_order.py and pass_effect.py exist as named. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "pass-windows-line",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/021452/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. ANALYSIS_ROUND_ORDER.md opened its structure section with \"`run_gate.pass_windows()` (scripts/run_gate.py:527) 把 4 轮切成两个起始顺序相反的 pass\". Line 527 is not that function: it is `if not self.log.closed:` inside the server process wrapper's teardown (:520-527). `grep -n 'def pass_windows' scripts/run_gate.py` gives :529, with the signature `pass_windows(rounds: int) -> list[tuple[str, int, int, tuple[str, str]]]`, and the call site is `passes = pass_windows(args.rounds)` at :660. The doc's whole argument rests on that function producing the 2+2 opposite-start-order split (asserted by tests/test_gate_pass_split.py), so a reader following :527 lands on log cleanup instead of the split. The pointer is now :529 with the def named and the call site noted. The file's other pointer (:446, `median(values) <= 1.0` in decide()) was checked and is correct, so this is a single stale number, not a shift; no other doc cites :527 for this function. The reproduction recipe in the same section (gates/131004/round_order.py, pass_effect.py and their .json) exists unchanged. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/021452/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 1ec28a13..HEAD lists docs/ANALYSIS_ROUND_ORDER.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

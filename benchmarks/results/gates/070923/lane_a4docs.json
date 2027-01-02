@@ -1,0 +1,61 @@
+{
+  "lane": "a4docs",
+  "cycle": "070923",
+  "kind": "docs-audit",
+  "admissible": true,
+  "question": "Does runbook 7.524 (written last cycle) and the surrounding docs survive an adversarial read against the artifacts they cite?",
+  "counts": {
+    "findings": 14,
+    "false": 4,
+    "stale": 5,
+    "inconsistent": 5
+  },
+  "corrections_to_7_524": [
+    {
+      "id": "D1",
+      "severity": "highest",
+      "claim": "7.524 presents 104009 as a same-sha A/A draw",
+      "truth": "104009 is the v007 re-run, not a same-sha A/A: its b1 ratio is 1.0526 and its index 1.0188. Only 105009 is a same-sha A/A, at 1.0541. The upstream artifact benchmarks/results/gates/065557/lane_q5arch.json hits[5] carries the same wrong pairing, so the error entered the archive, not just the prose."
+    },
+    {
+      "id": "D2",
+      "severity": "high",
+      "claim": "'~1.04 GFLOP ~= 7.3 ms, essentially the head's 2.489 GFLOP'",
+      "truth": "internally inconsistent: 1.04 GFLOP is less than the 2.489 GFLOP it is called 'essentially' equal to. The comparison must be restated or dropped."
+    },
+    {
+      "id": "D3",
+      "severity": "medium",
+      "claim": "'112 calls cost 4.77 ms at 33 us each'",
+      "truth": "mixes two different quantities. 4.77 ms / 112 = 42.6 us wall; 3.73 ms / 112 = 33 us profiler self-time. Only one of the two may be quoted per sentence."
+    },
+    {
+      "id": "D4",
+      "severity": "medium",
+      "claim": "'Every archived artifact with a >=1.05 case ratio was adjudicated'",
+      "truth": "overstates. Five artifacts were adjudicated in full, not every one."
+    },
+    {
+      "id": "D5",
+      "severity": "medium",
+      "claim": "'early prefill_512 TTFT ratios of 1.13-1.28 are queueing artefacts'",
+      "truth": "no artifact behind the range and none behind the diagnosis. The sweep reports only min 1.05187 / max 1.52328 and explicitly leaves 13 hits un-re-adjudicated. Drop both the range and the causal claim."
+    }
+  ],
+  "confirmed_not_flagged": [
+    "the 18-segment b8 step clock and its per-segment times",
+    "9.535 GFLOP/step and 141.1 GFLOP/s",
+    "the A/A2 1.034 same-process drift null",
+    "4.77 = 2.72 + 2.06 ms decomposition",
+    "0.95 ms available vs the 5.02 ms b1 bar",
+    "481.3 GFLOP prefill budget and 0.73 of peak",
+    "1.09892 / 1.02917 for 050019",
+    "the 1250 s G1 ceiling",
+    "5367 tests in the suite",
+    "version bundle v011"
+  ],
+  "filed": false,
+  "filed_reason": "NOT FILED as a code change: the deliverable is a docs erratum, which this round makes as runbook 7.525 and as a new docs/CLOSED_DOORS.md row. No perf or test change is implied.",
+  "confidence": "high",
+  "notes": "Read-only audit of docs/CYCLE_RUNBOOK.md 7.524 against the artifacts it cites. No repo file was edited by the lane."
+}

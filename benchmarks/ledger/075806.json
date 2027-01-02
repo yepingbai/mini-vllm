@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-075806-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T07:58:06+0800",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/075806/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "timebox hit with no confirmed variable. No proposals were approved, no file edited, no commit made; the guard branch is left in place and the ledger records the round so the next cycle inherits the checked-off lanes. Checked and clean: every `*.py:NNN` citation in `docs/*.md` still resolves to its cited lines (no blank/comment/OOR pins); the `platform.py:104-109` env-override pin repaired last cycle; `prelease_publish.py --check` really does exit 1 and name each stale path (`:815-816`, `:827-828`, `:861-862` over `stale_derived_paths` `:324-331`), so CYCLE_RUNBOOK:167 is accurate; `--run-id` is a real flag (`:706`). Full suite was green at 4489 on the last commit and no file changed this round.",
+ "perf_index": 1.0,
+ "proposal_id": null,
+ "provenance": null,
+ "reason": "construction timeout: no variable was confirmed inside the box, so nothing was written. Four lanes were run down this cycle and each came back clean, which is why no proposal survived to a commit rather than the edit having failed. (1) A doc-wide pin sweep over every `*.py:NNN` citation in `docs/*.md` re-read the cited lines in place and found no range landing on a blank line or a comment, and no range reaching past the end of its file; the only misses are bare script names (`step_profile.py`, `linear.py`) that name a file rather than a line. (2) The present-tense `platform.py` and `model_runner.py` pins in CLOSED_DOORS and the FINDING doc resolve: `model_runner.py:577` is the `top_k` closure inside `prepare_sample`, `platform.py:81` is the widening-cap sentence, and the item 3 pin repaired last cycle at `:104-109` still reads env, converts with `int()` and raises. (3) The `prelease_publish.py` lane was checked claim by claim because CYCLE_RUNBOOK:167 promises that `--check` exits 1, prints `stale: <path>` and names the file: `:923` builds the aggregate list, `:927` prints the count line, and the individual paths are printed at `:815-816`, `:827-828` and `:861-862`, with `stale_derived_paths` (`:324-331`) covering the live, dashboard, registry and trend layers, so the promise holds for every layer. (4) The `--run-id` invocation documented in CYCLE_RUNBOOK:156 and the scheduled prompt is a real switch (`:706`), and `--check`/`--no-trend`/`--no-dashboard`/`--no-registry` all exist as documented. The branch is kept, the lock is released, and no engine file, script, threshold, golden case or 评测口径 was touched. perf_index stays 1.0 because nothing was measured",
+ "rounds": null,
+ "run_id": "075806",
+ "schema_version": 1,
+ "tl_approval": "NO_LANE_SURVIVED",
+ "tl_signoff": ""
+}

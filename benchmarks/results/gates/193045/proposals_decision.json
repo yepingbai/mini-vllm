@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "193045-p1",
+  "landed": {
+   "commit": "4044c4739",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_measurement.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "提案自报的度量必须真的绑到了记录"
+ },
+ "base_sha": "d4367e4a63346a4ea674f53dda8f96714913cb2b",
+ "branch": "bench-dev-improved-193045-agent1",
+ "cycle": "193045",
+ "decided_at": "2026-12-24T19:33:01+08:00",
+ "filed": [
+  "193045-p1",
+  "193045-p2",
+  "193045-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "193045-p2",
+   "reason": "840 条早期命令没写缓存开关，不是全程约定"
+  },
+  {
+   "id": "193045-p3",
+   "reason": "272 行把该字段写成散文，词汇从未统一"
+  }
+ ],
+ "run_id": "193045",
+ "tl_approval": "APPROVED:193045-p1",
+ "tl_signoff": "APPROVED"
+}

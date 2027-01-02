@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 7,
+ "role": "measurement-integrity",
+ "perf_index_upper_bound": 1.0,
+ "title": "No measurement-integrity lever: the baseline is a same-run worktree not a constant, within-run b8 CV is 1.83% with 0/134 breaches, and power at the 8.62 ms bar is 0.50 for any sigma",
+ "hypothesis": "The bar might be reachable by measurement rather than by code if the recorded b8 anchor were used as the divisor or if the gate's dispersion were the binding constraint.",
+ "evidence": {
+  "divisor": "no code divides by 78.7643590802359; the divisor is the same-run prerelease worktree and the constant is provenance only (A121 checks no_gate.b8_tok_s == versions/v011/manifest.json cases.decode_b8.candidate)",
+  "anchor_provenance": "78.7643590802359 is run 033005's candidate side, whose own baseline read 80.303 (b8 ratio 0.9808 - the candidate was 1.92% slower on b8 and was carried by b1 1.0558 + prefill 1.2837)",
+  "within_run_dispersion": {
+   "b8_cv_median_pct": 1.83,
+   "breaches_over_8pct": "0/134",
+   "aa_null_log_sd_pct": 1.528,
+   "per_round_log_sd_pct": 1.98
+  },
+  "mde": {
+   "mde90_index": 1.0504,
+   "mde90_ms_per_step": 13.92,
+   "power_at_8_62ms": "0.50, independent of sigma"
+  },
+  "today_vs_frozen_constant": {
+   "b8_ratio": 1.013,
+   "index_vs_frozen_triple": {
+    "191509": 0.97243,
+    "225740": 1.00891
+   }
+  },
+  "repo_side_defect_TL_RESERVED": "run_gate.py:381 applies --max-cv to ttft_cv on decode cases, a zero-weight field; it fired 34x and was the sole blocker of 011837 (pi 1.1006), 030001 (1.0795) and 111224 (A/A 1.0316); already adjudicated in the ledgers of 011837/030001 and docs/FINDING_THREAD_REACHABILITY.md:159-240, docs/ANALYSIS_AA_QUIET_HOST.md:21-43 - no autonomous fix is legal"
+ },
+ "why": "The anchor is not a divisor, so no arithmetic rewrite of the index is available; the dispersion is already small (CV 1.83%, 0/134 breaches) and the MDE90 is 1.0504 = 13.92 ms/step, i.e. the bar sits at 62% of the 90%-power detectable effect with power 0.50. The one real defect found (the zero-weight ttft_cv veto on decode cases) is human/TL-reserved and cannot be proposed autonomously. Ceiling 1.0.",
+ "files": [
+  "scripts/run_gate.py",
+  "benchmarks/bench_gate.py",
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "docs/ANALYSIS_AA_QUIET_HOST.md",
+  "benchmarks/versions/v011/manifest.json"
+ ],
+ "change_scope": "none - read-only audit",
+ "expected_effect": "0 ms/step",
+ "accuracy_risk": "none",
+ "risk": "the ttft_cv veto remains an open TL decision; reporting it does not authorise a fix",
+ "test_plan": "n/a",
+ "rollback": "n/a",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

@@ -1,0 +1,63 @@
+{
+ "schema_version": 1,
+ "cycle": "175853",
+ "timed_path_untouched": true,
+ "timed_tuple": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+ "changed_paths": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_a64_summary_row.py"
+ ],
+ "changed_paths_vs_timed_tuple": [],
+ "authored_plus_regenerated": [
+  "benchmarks/ledger/175853.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/175853/no_gate.json",
+  "benchmarks/results/gates/175853/proposals.json",
+  "benchmarks/results/gates/175853/proposals_decision.json",
+  "benchmarks/results/gates/175853/pytest.json",
+  "benchmarks/results/gates/175853/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_a64_summary_row.py"
+ ],
+ "authored_plus_regenerated_vs_timed_tuple": [],
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha_frozen": true,
+ "guard_check": {
+  "method": "对 authored ∪ regenerated 的每个路径做前缀匹配：路径 == tuple 项 或 以 `mini_vllm/layers/`、`mini_vllm/models/` 这类目录项开头即算命中",
+  "hits": [],
+  "numstat_files": [
+   "scripts/check_evidence.py",
+   "tests/test_check_evidence_a64_summary_row.py"
+  ],
+  "note": "本轮改的是 `scripts/check_evidence.py`（脚本，不在计时 tuple 里）与新增的 `tests/test_check_evidence_a64_summary_row.py`；publish 会重写 10 个 benchmarks/ 下的投影文件，同样一个都不在 tuple 内，所以 `timed_path_untouched` 如实写 true，本轮不起门禁。"
+ },
+ "numstat": [
+  "61\t4\tscripts/check_evidence.py",
+  "132\t0\ttests/test_check_evidence_a64_summary_row.py"
+ ],
+ "files_changed": 2,
+ "insertions": 193,
+ "deletions": 4,
+ "b1": "36af5dda540eb871fa90dde7707189a4ee1573a9",
+ "b1_clock": "18:28:28",
+ "gate_would_be_blind": {
+  "why": "本轮根本没有改计时路径上的任何字节，门禁重跑只会复述「未改动计时路径」，既不能证实也不能证伪「A64 读到汇总行之后脚本仍对真树放行」。判别力靠的是同一份真实文档上逐项注入漂移的探针（a64drift/drift_probe.json）与真树上 10 compared / 0 drift 的实测，不是门禁。",
+  "source": "scripts/run_gate.py:117（--min-perf-index 默认 1.03）与 RELEASE_STANDARD.md 的二分：没有构建性能变量就不起门禁"
+ }
+}

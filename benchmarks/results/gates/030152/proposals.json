@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-030152-agent1",
+ "cycle": "030152",
+ "filed_at": "2026-12-25T03:04:10+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T03:04:10+08:00",
+   "id": "030152-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 13,
+    "breaks": 0,
+    "detail": "s2_batch.svg 5+5 点、s3_prompt.svg 3 点全部解码回 summary.csv 的 S2/S3 行；此前 perf_abs/perf_trend 有臂，这两张扫描图 0 次被读"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "figs/s2_batch.svg + s3_prompt.svg 点列 -> summary.csv 对应 scenario 行的 out_tok_s/itl_p50_ms/ttft_p50_ms 与 batch/prompt_len 列位",
+   "title": "S2/S3 扫描图必须画的就是 summary.csv 里那几行"
+  },
+  {
+   "filed_at": "2026-12-25T03:04:10+08:00",
+   "id": "030152-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 1794,
+    "breaks": 0,
+    "detail": "1794 条全部成立，但只是 created_at 字段的格式约定，与已绑定的行序臂同族，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger rows[].created_at -> 可被 datetime 解析",
+   "title": "created_at 必须可解析"
+  },
+  {
+   "filed_at": "2026-12-25T03:04:10+08:00",
+   "id": "030152-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 8,
+    "breaks": 0,
+    "detail": "8 个由 publish 再生的产物全在 no_gate 清单里，但这是清单自我声明，无可判读新信息，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "no_gate.regenerated_artifacts_by_publish -> 实际存在的文件",
+   "title": "再生清单里的文件必须存在"
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+{
+  "run_id": "154942",
+  "cycle": "154942",
+  "branch": "bench-dev-improved-154942-agent1",
+  "base_sha": "768c0518adc711bf5692fd7b1b65d06bf48b223d",
+  "filed": [
+    "154942-p1",
+    "154942-p2",
+    "154942-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "154942-p1",
+    "title": "A gate receipt's scope list must live outside the tree",
+    "landed": {
+      "commit": "b3c7bf5c",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_scope_file_is_outside_the_tree.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "154942-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+    },
+    {
+      "id": "154942-p3",
+      "reason": "ordering is cosmetic; it changes a published artifact with no reader able to catch a wrong order"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:154942-p1",
+  "decided_at": "2026-12-22T15:50:28+08:00"
+}

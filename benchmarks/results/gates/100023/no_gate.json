@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "100023-report-line",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d66e94e0",
+ "branch": "bench-dev-improved-100023-agent1",
+ "changed_files": [
+  "docs/TEAM_PROTOCOL.md",
+  "benchmarks/ledger/100023.json",
+  "benchmarks/results/gates/100023/no_gate.json",
+  "benchmarks/results/gates/100023/pytest.json",
+  "benchmarks/results/gates/100023/proposals_decision.json",
+  ".orchestrator/proposals/100023/"
+ ],
+ "cycle": "100023",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: §7's report line). `CYCLE_RUNBOOK.md:170` tells the reader the one-line report format is in `TEAM_PROTOCOL.md §7`, but §7 printed `[cycle ...] accepted | perf_index=1.42 (B1 1.31x, B8 1.55x, prefill 1.02x)` plus six `key: value` rows, missing `B8 <a>→<b> tok/s`, `acc <n>/12`, `ver` and the evidence path that `SCHEDULED_CYCLE_PROMPT.md:46` mandates. §7 now shows the mandated line, states the seven segments are mandatory (`-` when unmeasured), says failures use the same line, records that the old shape was not the repo's format, and allows extra rows only after it. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "report-line",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/100023/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. CYCLE_RUNBOOK.md:170 ends the cycle with \"给用户一行汇报（格式见 TEAM_PROTOCOL.md §7）\", so §7 is the target a reader opens to learn what to print. What §7 printed was `[cycle 20261130-113000] accepted | perf_index=1.42 (B1 1.31x, B8 1.55x, prefill 1.02x)` followed by `branch:`/`commit:`/`accuracy:`/`tests:`/`ledger:`/`trend:`/`next:` rows, with a shorter `rejected | reason=... | branch=... | ledger=...` for failures. The cycle contract in SCHEDULED_CYCLE_PROMPT.md:46 mandates a single line with seven pipe-separated segments, including `B8 <a>→<b> tok/s`, `acc <n>/12`, `ver=<vNNN 或 ->` and the evidence path — four pieces §7's first line never carried, and its six follow-up rows carry fields the contract does not read. A reader following the pointer would therefore emit a report the operator's contract does not recognise, and the B8 before/after pair — the one field that shows whether anything moved — would be missing. §7 now shows the mandated line verbatim, says the seven segments are mandatory and use `-` when a value was not measured, says failures and timeouts use the same line with `rejected`, states plainly that the previous `[cycle ...] (B1/B8/prefill)` shape plus `key: value` rows was not this repo's format, and allows extra rows only after the contract line. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/100023/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat d66e94e0..HEAD lists docs/TEAM_PROTOCOL.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

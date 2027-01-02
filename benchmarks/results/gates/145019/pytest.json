@@ -1,0 +1,27 @@
+{
+ "run_id": "145019",
+ "scope_file": "/tmp/scope145019.txt",
+ "files": 207,
+ "command": "python -m pytest $(cat /tmp/scope145019.txt) -q",
+ "baseline": {
+  "passed": 3130
+ },
+ "predicted": {
+  "passed": 3148
+ },
+ "passed": 3148,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (206 files, 3130) plus the new module (+18).",
+ "published": {
+  "final_head": "d20e7c257962a7e7ec91a73ce9709b734d104570",
+  "final_tree": "8c030f7b6aaeba5dee0162da00b43ebf61066438",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-145019-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "134905",
+ "created_at": "2026-12-16T14:11:57+08:00",
+ "branch": "bench-dev-improved-134905-agent1",
+ "proposal_id": "134905-p5-samp-chat-tools-refused",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:134905-p5-samp-chat-tools-refused",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no_gate: zero-tok/s request-contract repair (a tool-calling request was answered 200 with a completion that never saw the tools, undetectably for a client that asked for tool_choice='required'); every filed perf lane ceiling <= 1.00719, inside the 0.97-1.03 A/A null band",
+ "notes": "Recorded in the 115807/121604/123423/124836/130743/132118/133217 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Red-first: the new tests/test_api_server_tools_refused.py was run against the two unpatched files (copied aside, git checkout, restored) and produced 9 failed / 11 passed -- the nine refusal assertions (empty tools list, each tool-calling field, the message-level tool state, the streamed case) failed while the eleven controls (no-op shapes, plain chat, byte-identical 200s) passed; after the patch the same file is 20 passed in 11.00s. Neighbourhood: test_api_server_tools_refused.py + test_api_server_suffix_refused.py + test_api_server_echo_refused.py + test_api_server.py = 71 passed in 2.97s. A first combined run of the same four files reported 2 failed in the suffix and echo modules; running those two modules alone gave 14 passed and the four-file run above gave 71 passed, so that reading was host noise (loadavg 19-70 while eight read-only lanes were profiling) and is recorded here rather than deleted. No full-suite run this round (1348.89 s measured on 135806, outside a 30-minute lock TTL). The refusal is a field check before any template work, and the timed path never imports mini_vllm.server.*, so the gate executes zero changed bytecode; the two decode ratios are cand/base primary_tok_s over bench_gate windows either way. Known documentation debt created by this unit, deliberately not touched because the runbook is append-only history: docs/CYCLE_RUNBOOK.md:6482-6483 lists tools/tool_choice/parallel_tool_calls/response_format as never-verified fields, and the new section 7.427 states today's behaviour. `response_format` is the same swallow class but sits next to the explicitly out-of-scope logprobs and is deliberately left for its own decision, not silently refused here.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/134905/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": null,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

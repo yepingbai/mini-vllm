@@ -1,0 +1,53 @@
+{
+ "cycle": "011646",
+ "run_id": "011646",
+ "branch": "bench-dev-improved-011646-agent1",
+ "base_sha": "e3e1ee1c",
+ "agent": "agent1",
+ "proposals": [
+  {
+   "id": "row-accuracy-claim",
+   "title": "a row that ticks the accuracy gate carries a full block",
+   "lane": "read-only",
+   "status": "approved",
+   "tl_approval": "APPROVED:row-accuracy-claim",
+   "measured": "124 rows tick G2_accuracy; all 124 state exact == total > 0",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_claim.py"
+   ]
+  },
+  {
+   "id": "g1-tests-claim",
+   "title": "a row that ticks G1_tests must have a pytest record",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "1137 rows tick G1_tests; 1134 have a pytest.json, 2 have no run directory at all and 142900's directory holds only no_gate.json and proposals.json",
+   "rejected_because": "3 findings on the day it is introduced would need a table keyed by run id, and the two no-directory rows are a different omission"
+  },
+  {
+   "id": "failure-reasons-emptiness",
+   "title": "a rejected row must state a failure reason",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "935 of 1374 rejected rows state an empty list; only timeout (4 empty) and inconclusive (3 empty) are near-uniform",
+   "rejected_because": "the empty list is the archive's own history, not a contradiction"
+  },
+  {
+   "id": "run-id-clock",
+   "title": "the run id must be the created_at clock",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "1224 rows; deltas -56 s to 8712 s, 240 past 900 s",
+   "rejected_because": "no cut is a rule"
+  },
+  {
+   "id": "perf-gate",
+   "title": "clear the 1.03 perf bar",
+   "lane": "perf",
+   "status": "rejected",
+   "measured": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "rejected_because": "no configured change clears the bar"
+  }
+ ]
+}

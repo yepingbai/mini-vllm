@@ -1,0 +1,37 @@
+{
+ "run_id": "121001",
+ "cycle": "121001",
+ "branch": "bench-dev-improved-121001-agent1",
+ "base_sha": "8570080",
+ "lane_count": 1,
+ "filed": [
+  "121001-new-test-name-defined"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "121001-new-test-name-defined",
+  "kind": "release-safety",
+  "single_variable": "whether every pytest.json new_tests node id still names a def its file defines -- six tests covering an absent name, a defined name, a parametrize suffix, a missing file left to A57, entries that spell no node and a tree without a gates directory, no measurement.",
+  "why": "A57 asks whether the file a new_tests entry names exists; the node id carries the other half of the claim and nothing read it. 408 entries point into a file that exists, 288 files are present, and 33 name a def the file no longer has, so the artifact can credit suite growth to a test that was renamed or retired while the path check stays green.",
+  "tl_approval": "approved as the cycle's single construction; the node id is a claim about a file's contents and no checker read it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_new_test_names.py"
+   ],
+   "commit": "243e67ba64e423b1396737c0acb76a66ea348eb6",
+   "tests_added": 6,
+   "predicate": "a new_tests entry's last '::' segment (parametrize suffix stripped) must appear as 'def <name>' in the named file; a miss is advisory",
+   "archive": "408 node ids naming a file and a test, 288 files present, 255 still define the test, 33 do not"
+  }
+ },
+ "carried": {
+  "legal-rename": "a later cycle may legitimately rename or retire a test, so every miss stays advisory.",
+  "passing-unread": "A58 proves the def is present, not that the test passes or still tests what the row said.",
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone.",
+  "commit-reachability": "A56 reads the spelling only; whether the SHA is reachable from prerelease is still unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

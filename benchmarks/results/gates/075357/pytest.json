@@ -1,0 +1,19 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "failed": 0,
+ "errors": 0,
+ "green_after": "991 passed, 8 warnings in 34.89s",
+ "new_tests": [
+  "tests/test_async_engine.py::test_metrics_return_to_idle_after_abort",
+  "tests/test_async_engine.py::test_metrics_return_to_idle_after_fatal_worker_exit"
+ ],
+ "red_first": "2 failed in 20.82s",
+ "red_first_detail": "With the patch stashed, both new tests fail on the branch's own base: abort leaves stats at running=1 / kv_cache_usage=0.0625 while all 64 KV blocks are free; the fatal case leaves the crashed sequence in scheduler.running so the facade serves the same busy snapshot forever. With the patch: 2 passed in 0.22s.",
+ "note": "989 tests on base a5e1d43 -> 991. The two new tests exercise the abort and fatal retirement paths end-to-end through a real tiny-model engine; no timed path gains work (the refresh is one lock-free O(1) scheduler read per retirement and the fatal publish is zeros).",
+ "passed": 991,
+ "delta": 2,
+ "skipped": 0,
+ "result": "green",
+ "summary": "991 passed, 8 warnings in 34.89s"
+}

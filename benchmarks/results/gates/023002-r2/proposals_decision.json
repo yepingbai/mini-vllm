@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "023002-r2",
+  "id": "tp-state-cpu-refusal",
+  "note": "写 §7.189：parallel.py 的 3 个函数、构造期快照、CPU 上 tp>1 的 83 行拒绝、两处 all_reduce 无测试，以及 tp=2 分片算术的离线验证"
+ },
+ "filed": [
+  "tp-state-cpu-refusal",
+  "tp-state-cpu-refusal-w2",
+  "tp-state-cpu-refusal-w3",
+  "tp-state-cpu-refusal-w4",
+  "tp-state-cpu-refusal-w5",
+  "tp-state-cpu-refusal-w6",
+  "tp-state-cpu-refusal-w7",
+  "tp-state-cpu-refusal-w8"
+ ],
+ "record": "benchmarks/results/gates/023002-r2/proposals.json",
+ "refuted": [
+  "tp-state-cpu-refusal-w2",
+  "tp-state-cpu-refusal-w3",
+  "tp-state-cpu-refusal-w4",
+  "tp-state-cpu-refusal-w5",
+  "tp-state-cpu-refusal-w6",
+  "tp-state-cpu-refusal-w7",
+  "tp-state-cpu-refusal-w8"
+ ]
+}

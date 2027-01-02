@@ -1,0 +1,23 @@
+{
+  "id": "035303-p8",
+  "lane": "release/docs truth",
+  "agent": "r8-035303",
+  "hypothesis": "README.md's suite-size claims are stale copies: at base e55f19ee the suite collects 5236 tests across 505 tests/test_*.py files, while README.md:252 says 5219 and README.md:284 says 502 test_*.py / 5,219 用例. A119 already emits exactly 1 WARN for the :252 leg because 5219 < 5236 (understatement), but :284's 5,219 escapes A119's regex (it matches only '\\d[\\d,]* 个测试', not '个用例'), so the page contradicts itself and both cells are false. Repairing both cells is one variable: frozen prose numbers vs. the tree.",
+  "single_variable": "The advertised suite size on README.md (two cells, :252 and :284) versus the measured collected count and test-file count; no source, test, or checker change.",
+  "files": ["README.md"],
+  "expected_effect": "A119-readme-test-count WARN disappears (stated 5236 == collected 5236, cardinality stays 1 because :284 keeps the '个用例' suffix and thus stays outside the regex). A reader of either cell sees the count the tree actually holds. Zero test/perf effect: no test file, no frozen artifact, and no timed path is touched.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "below_bar is not meaningful for a release/docs lane: perf_index_max is the neutral placeholder 1.0 and no benchmark was run, so there is no measured ratio to compare against a bar. The lane's success criterion is a truth condition (stated == measured), not a throughput threshold.",
+  "measurements": [
+    "git rev-parse --short HEAD -> e55f19ee (branch bench-dev-improved-035303-agent1)",
+    "python -m pytest -q --collect-only | tail -1 -> '5236 tests collected in 2.33s'",
+    "ls tests/test_*.py | wc -l -> 505",
+    "python scripts/check_evidence.py | grep -c A119-readme-test-count -> 1 (WARN, README.md: 'advertises 5219 个测试, but the suite collects 5236')",
+    "python scripts/check_evidence.py | head -1 -> 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 553'",
+    "grep -rnE '5219|5,219|502 个' tests/ scripts/ --include=*.py -> no pinning assertion (only unrelated tokens such as cycle ids 205219 and fixture stated=504)"
+  ],
+  "risk": "Low. :284 must keep the '个用例' suffix so A119's match set stays cardinality 1; if the number is moved to a '个测试' phrasing, A119 would see 2 claims and could flag a second site. Risk of re-staleness on the next committed test is accepted and is exactly what A119 exists to surface. No test or frozen artifact pins 5219 / 502, so nothing else moves.",
+  "test_plan": "python -m pytest -q --collect-only | tail -1 ; ls tests/test_*.py | wc -l ; python scripts/check_evidence.py (expect A119 WARN count 0 and ERRORS 0) ; git diff --stat README.md (expect 2 changed lines).",
+  "transcribed": false
+}

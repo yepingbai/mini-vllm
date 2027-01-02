@@ -1,0 +1,61 @@
+{
+  "base_sha": "9b6b3ff0118ea6434657d8cb5609c2b6da03242b",
+  "branch": "bench-dev-improved-034928-agent1",
+  "changed_files": [
+    "benchmarks/ledger/034928.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/034928/no_gate.json",
+    "benchmarks/results/gates/034928/proposals.json",
+    "benchmarks/results/gates/034928/proposals_decision.json",
+    "benchmarks/results/gates/034928/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_authored_files_rule.py"
+  ],
+  "cycle": "034928",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案 authored_files 只读臂：列了手写文件就必须写明裁名单的规矩",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "authored_files: every no-gate receipt that files a non-empty authored list states changed_files_rule in a form a reader can follow",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "034928-p5",
+    "filed": [
+      "034928-p1",
+      "034928-p2",
+      "034928-p3",
+      "034928-p4",
+      "034928-p5"
+    ],
+    "record": "benchmarks/results/gates/034928/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a no-gate receipt that lists authored files must state changed_files_rule -- 69 receipts file a non-empty list and all of them state a non-empty rule, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge.  The first candidate relation this cycle (suite_size == passed + failed) turned out to be already armed by _pytest_suite_size_is_the_counts_it_reports_unbound; the duplicate arm was withdrawn and the test module it had overwritten restored, and the round landed the authored_files relation instead",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案列了 authored_files，就得说明这份名单是照哪条规矩裁出来的：非空规矩（69 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/034928/pytest.json",
+    "failed": 0,
+    "files": 474,
+    "passed": 7343
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

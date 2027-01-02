@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "063207",
+    "id": "async-engine-parity-and-abort-accounting",
+    "note": "文档记录：异步门面逐 token 与同步引擎一致；abort 的终止帧 delta 为空、粒度是一个 step；abort/断连请求的 token 不进 stats() 总量（requests 却计入）"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

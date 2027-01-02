@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "cycle": "100024",
+ "passed": 4739,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4739 passed, 1 xfailed, 1 warning in 1142.96s (0:19:02)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/100024/pytest_full.log 2>&1  （不传 `--timeout`：该 pytest 不支持；也绝不接 `| tail`；日志尾部事后单独读）",
+ "head": "49a6abe7a8129d0b648f4c70894f9cbc85c8910c",
+ "run_head": "49a6abe7a8129d0b648f4c70894f9cbc85c8910c",
+ "note": "实测（本轮唯一一遍全量）：`4739 passed, 1 xfailed, 1 warning in 1142.96s (0:19:02)`，末行 `FULL_SUITE_EXIT=0`。跑在干净的 B1 树（49a6abe7，`git status --porcelain` 为空；`gates/100024/` 在跑之前不存在）。本轮全量只跑一遍；红先发生在单测层（`red_lane1.log`：`1 failed in 0.18s`，失败体是抢占后序列仍可被从 `running` 调度），修完 37 passed 再跑全量，所以这里没有「重跑一次就好了」的成分。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_two_runs": "只有一个 re-run：单测层 RED→GREEN 各一次，全量只跑一遍。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在历史上偶发慢/抖，本轮未出现。"
+ },
+ "doc_reading_tests": {
+  "files": [
+   "test_check_evidence_doc_cli_flags",
+   "test_check_evidence_docs_commands",
+   "test_check_evidence_document_references",
+   "test_check_evidence_runbook_commands",
+   "test_check_evidence_runbook_gate_values",
+   "test_check_evidence_specialist_roster"
+  ],
+  "result": "51 passed in 0.84s（DOC_EXIT=0，doc_tests.log）",
+  "when": "§7.343 追加进 docs/CYCLE_RUNBOOK.md 之后"
+ },
+ "published": {
+  "final_head": "d04be3512d5b6641939d9afdf1abbae40ad1c4b2",
+  "final_tree": "d1cf8a08cb59a2051e51e3d3b9fd4495a09fff97",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

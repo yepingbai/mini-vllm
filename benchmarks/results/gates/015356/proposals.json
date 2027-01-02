@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-015356-agent1",
+ "cycle": "015356",
+ "filed_at": "2026-12-25T01:54:30+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T01:54:30+08:00",
+   "id": "015356-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 129,
+    "breaks": 0,
+    "detail": "129 条带数值分母的 cycle 全部等于 golden 的 12 题；live 臂只把页面 accuracy 三元组与台账行比，行里记同一个错分母两次仍绿"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "live-cycles-data.js cycles[].accuracy.total -> benchmarks/golden/golden.json accuracy_cases 的长度",
+   "title": "看板每轮 accuracy 的分母必须是 golden 集自己的题数"
+  },
+  {
+   "filed_at": "2026-12-25T01:54:30+08:00",
+   "id": "015356-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 1792,
+    "breaks": 0,
+    "detail": "1792 条全部恒定，是常量映射、不具备判读价值，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cases[].kind -> 固定映射（decode_b1/decode_b8=tok_s, prefill_512=ttft）",
+   "title": "case 名到 kind 的映射必须恒定"
+  },
+  {
+   "filed_at": "2026-12-25T01:54:30+08:00",
+   "id": "015356-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1792,
+    "breaks": 0,
+    "detail": "同上，属固定文案，判读价值不足，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cases[].label -> 固定文案",
+   "title": "case 的 label 必须恒定"
+  }
+ ]
+}

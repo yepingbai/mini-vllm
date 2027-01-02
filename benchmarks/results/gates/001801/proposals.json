@@ -1,0 +1,165 @@
+{
+ "cycle": "001801",
+ "lanes": [
+  {
+   "id": "001801-p1",
+   "role": "scheduling/batching",
+   "hypothesis": "调度/批处理在本门禁几何下已无可用杠杆：decode_b8 的 8 行是 8 个请求各一条序列（golden.json 里 8 条 prompt 完全相同、各 128 token），一步之内每字节权重已被 8 行摊薄到固定 batch=8 的最大程度；步内主机侧调度/后处理实测仅 0.0259 ms（0.026%）。唯一还能改变『每 token 权重字节数』的结构变量是 k-token 验证批（前瞻/自投机），但仓内无 draft 模型，prompt-lookup 在夹具上的接受率上界由 128-token 内的 n-gram 自重复率封顶（3-gram 9.2%、4-gram 5.8%），且要拿到 k>=2 必须引入第二份权重流与采样语义改动，不构成合规单变量。",
+   "single_variable": "decode 微批从『8 行 x 1 token』改为『8 行 x k token 验证批』（k>=2），把一步的 2.384 GB 权重流摊到 8k 行",
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "benchmarks/golden/golden.json",
+    "docs/CLOSED_DOORS.md"
+   ],
+   "expected_effect": "~0：有效 k_eff≈1.02-1.09 token/步，只抵 0.03-0.9 ms；且 k>=2 需第二份 draft 权重（第二变量 + 第二条权重流）。",
+   "ceiling": {
+    "perf_index_max": 1.0003,
+    "below_bar": true,
+    "basis": "本 lane 可支配时间 = 步内调度/后处理 0.0259 ms（CLOSED_DOORS #11；gates/133419 index 1.004306，整条尾巴全删也只 1.0081）。101.569/(101.569-0.026)=1.00026，而过线需单 case 1.0927x（省 8.619 ms）。结构性上界：一步 2.384 GB 以实测 32.5-35 GB/s（105040 四条通道一致）需 68.1-73.4 ms = 101.569 ms 的 67-72%，余下 28-33 ms 已被 #1/#16/#15 等关闭门瓜分。唯一改分母的变量（k-token 验证）理论 k=2 上限 >=1.5x，但夹具 8 条 prompt 相同且各 128 token ⇒ 接受率 <=9.2%，折算 b8 <=0.03-0.9 ms ⇒ index <=1.008。"
+   },
+   "risk": "低（不落地）。若强行实现：非贪心拒绝采样需与全局 RNG 逐流对齐，否则 token_agreement 失败；第二份权重会在同一读墙上再加一条流，b1/prefill 可能反转。",
+   "test_plan": "零成本探针：在夹具上离线统计 n-gram 前瞻逐步接受率，<1.09 token/步即否决；只有 k_eff>=2 才值得一次成对 A/B（门槛 b8 ratio>=1.0927、token_agreement=1.0000）。"
+  },
+  {
+   "id": "001801-p2",
+   "role": "attention/kv",
+   "hypothesis": "b8 解码每步把同一份新 K/V 写两次：一次 scatter 进分页 cache（attention.py:141 -> _store_kvcache_torch 的 index_copy_，:76-77），一次 append 进稠密 mirror（:143 -> _store_kvcache_mirror，:100-101）。而 b8 的唯一读取路径是 mirror（:323-341 零拷贝视图），分页那份本步无人读，只为前缀缓存/换出服务。把 mirror 设为每步唯一写目标、分页块改为释放/交接时一次性批量物化（write-once KV layout），可整段删掉每步的分页 scatter。",
+   "single_variable": "decode 步内 KV 主写目标：双写（paged scatter + dense mirror append）-> 仅 mirror 写 + 惰性批量物化 paged 块",
+   "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py",
+    "docs/CLOSED_DOORS.md"
+   ],
+   "expected_effect": "删掉每步 paged scatter（b8 每步 8 token x 28 层 = 224 次 index_copy_，dispatch 主导）。按 133419/131730 三段分解该段实测 5.33 ms/step（paged gather 12.83 + KV store 5.33 + SDPA 5.11 = 23.07 ms，占 128.2 ms step 的 18.0%）；全删后 b8 101.569 -> 96.239 ms，单 case 1.0554，index <=1.0181。",
+   "ceiling": {
+    "perf_index_max": 1.0181,
+    "below_bar": true,
+    "basis": "需省 8.619 ms。本变量最多删 5.33 ms（= 所需 61.8%），且惰性物化在释放时仍要付一次批量拷贝，属上限非可实现值：b8 比值 101.569/96.239 = 1.0554，index = 1.0554^(1/3) = 1.0181 < 1.03。要到 1.0927 还得再删 SDPA 5.11 ms（必做算子，不可删）。与已量测的 #1 稠密镜像（残留 mirror append 2.643 ms -> ceiling 1.0162，045851）同源，印证本 lane 残余杠杆只有几 ms。"
+   },
+   "risk": "惰性物化时机：前缀缓存按块内容哈希/复用前必须已写入；抢占/换出、mirror 行回收都要物化。若把批量物化放到 teardown，5.33 ms 只是移出计时窗口而非消失（会变成口径问题），必须显式标注。",
+   "test_plan": "(1) b8（prefix-cache 开/关两种口径）统计每步 _store_kvcache_torch 次数与耗时，确认 5.33 ms/224 次；(2) 同进程逐步交错 A/B，n>=28 对、4 轮、空闲机，b8 >=1.0927 才算够格（预期 ~1.05）；(3) 逐位正确性 maxdiff=0，prefix-cache 命中后逐 token 相同；(4) free / prefix-cache handoff / mirror 行回收三处释放路径单测。"
+  },
+  {
+   "id": "001801-p3",
+   "role": "linear/quant-audit",
+   "hypothesis": "在位宽不变（fp32，4 B/param）、数值不变的前提下，权重读取项唯一剩余杠杆不是字节而是有效带宽：intra-tensor 遍历顺序（panel->bmm-batch 映射，即每个并发 panel 先流哪段 DRAM 行）是否能推高已实测的纯读墙。已关闭：panel 单常量 1.0308、packed residency ~1.025、streaming 1.0066、对齐 1.0141、bf16（RELEASE_STANDARD.md:108）、oneDNN/MKL（0 primitives）、torch.compile（无 Python.h）。",
+   "single_variable": "linear.py:69-78 中权重切片->bmm-batch 索引的映射（例如 rotate panel i 到 slice (i+k) mod C），n_panels/dtype/线程数/算子序列逐字节不变，输出列块在 :110-112 前复原",
+   "files": [
+    "mini_vllm/layers/linear.py",
+    "benchmarks/results/gates/063015/bw_ceiling.py",
+    "benchmarks/results/gates/063015/bw_ceiling.json"
+   ],
+   "expected_effect": "~0。最大张量（622 MB LM head，占 2.384 GB 的 26.1%）已跑到 69.4 GB/s（panel8 bmm 8.97 ms），而纯读墙是 69.7 GB/s，间隙只有 0.43%；下一批大张量的 gate_up 25 MB panel8 = 0.092 ms = 273.5 GB/s，早已是 DRAM 墙的 3.9 倍（L3 驻留），重排无益。",
+   "ceiling": {
+    "perf_index_max": 1.001,
+    "below_bar": true,
+    "basis": "字节下限固定：2.384 GB = N_params x 4 B，任何遍历都不减少字节，减字节只能丢权重（改 logits）或 bf16/int8（:108 禁止）。带宽上限固定：69.7 GB/s 是纯 sum kernel 量出的 kernel-independent 读墙。可达份额：head 占 26.1% 字节、已达墙的 99.57% ⇒ 步内最多 0.0043*0.261*0.70 = 0.08%；cbrt(1.0008*1.0008)=1.0005。lane 自报的 12%/17% 残余是小算子 mix/dispatch 效应，已被 1.0066 的 weight-streaming 关闭项记账，不独立。NUMA/CCX 绑定在本机退化：lscpu 单 socket 单 NUMA（node0=0-31）。"
+   },
+   "risk": "效应 <=0.43% x 26% 字节，远低于 101.569 ms 步与 8.97 ms 算子的 run-to-run 波动，A/B 必然噪声主导；旋转映射还可能扰动 _BMM_PANELS_LARGE=4 的最优性，null 结果无法与小回归区分。",
+   "test_plan": "按 bw_ceiling.py 做只读探针：同一 head [151936,1024] fp32、8 线程、固定 4 panel，baseline 顺序 vs rotate (i+1)%4，各 >=15 rep，报 median/IQR；预登记判据：旋转臂 median GB/s 需超过 69.4 的 pooled IQR 且落到 69.7 以上才算，否则按空结果并入 1.0066 关闭项，不新开行号。"
+  },
+  {
+   "id": "001801-p4",
+   "role": "memory",
+   "hypothesis": "权重流剩余的内存布局变量不在『拼大读取』（大权重已 fused/panel 化为零拷贝 view，linear.py:34-90；loader.py:230-254 逐 tensor 拷进 anon 参数），而在跨层边界的手递：每层 ~85 MB fp32 slab 进入下一层时才开始 page-walk/预取，层边界首个 panel GEMM 承担冷 TLB+冷行填充延迟，可尝试用 madvise(WILLNEED|SEQUENTIAL) 或显式 prefetch 把这部分藏进上一层 GEMM 的执行窗口。这是 THP/packed residency/对齐三者之外的访问时序维度。",
+   "single_variable": "per-layer 权重 slab 的跨层预取时序（slab i+1 的 WILLNEED/顺序预取在 layer i 的 GEMM 期间发起），不改页大小、不改对齐、不改常驻布局",
+   "files": [
+    "mini_vllm/layers/linear.py:34-90",
+    "mini_vllm/utils/loader.py:230-254",
+    "docs/CLOSED_DOORS.md:12-15",
+    "/sys/devices/system/node/online"
+   ],
+   "expected_effect": "乐观 0.1-0.5 ms/step，方向甚至可能为负（冗余预取抬高 2.3839 GB/step 读流量与 8 线程带宽竞争）。",
+   "ceiling": {
+    "perf_index_max": 1.0168,
+    "below_bar": true,
+    "basis": "需省 8.619 ms。字节不可减：引擎常驻 fp32 2.3839 GB/步全读，<=64 KiB 小张量共 0.131 MB = 0.0087%（全删也只 0.006 ms），qkv/gate_up 已 fused 且 decode 走 view-only 8/4 panel。带宽残余已被量尽：shipped 67.3 vs 同进程纯读墙 67.5 GB/s，残余 0.105 ms（0.17%）；悲观端点 63.045 GB/s 也只 2.4957 ms。页粒度机制被 THP 实测封顶（raw 1.0240 = <=2.44 ms），2.3839 GB/2 MB = 1192 页已落在 L2 TLB 覆盖内。硬件排除 interleave：/sys/devices/system/node/online = 0。把两个互不叠加的上界强行相加 2.4957+2.44 = 4.94 ms ⇒ cbrt(101.569/96.63) = 1.0168，仍远低于 1.0927。"
+   },
+   "risk": "预取线程扰动已按 panel/M 调优的 8 线程池（可能放慢）；MADV_WILLNEED 在 2.3839 GB 上可能同步回填并与 KV/workspace 抢页；ru_minflt 可能从 0.00 变非零。无正确性风险。",
+   "test_plan": "只读 in-situ 同进程逐步交错 A/B：B 臂在 layer i 的 bmm 前后用后台线程对 slab i+1 发 MADV_WILLNEED|SEQUENTIAL；5x30 rep 取 min，记录 step ms、读带宽、ru_minflt/iter。判据 Δ>=8.619 ms 且 CV<2% 才算候选；Δ<1 ms 即按 below_bar 关闭并并入 THP 行，不新开行号。"
+  },
+  {
+   "id": "001801-p5",
+   "role": "tokenizer/sampling",
+   "hypothesis": "本角色唯一未关闭的变量是 logits 之后那几件 CPU 工作跑在哪：现在步线程全串行（model_runner.py:784 .tolist() 硬同步 -> scheduler.postprocess :247 -> IncrementalDetokenizer.update llm_engine.py:242-245）。把采样相邻 glue（argmax/multinomial 发起 + 增量 detokenize + token 记账）搬到双缓冲 logits 的流水消费者线程，可在 step N 的 CPU 解码期间启动 step N+1 的 GPU 发起。",
+   "single_variable": "把 sampling+detokenize+token append 移出步线程：关键路径只留 .tolist() 交接，argmax/draw 与 detokenizer.update 放到专用消费者线程（双缓冲 logits/seed），其他不改",
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/llm_engine.py"
+   ],
+   "expected_effect": "最好情况藏住已量测 0.385 ms/step 里非必需的部分：其中 62% 是必需的贪心 argmax（sampler.py:165-167 直接返回 logits.argmax），可流水化的只有 ~0.147 ms，decode_b8 101.569 -> ~101.42 ms = 1.0015x；即便连 argmax 一起藏（不可能，其输出是下一步输入）也只有 1.0038x。",
+   "ceiling": {
+    "perf_index_max": 1.00127,
+    "below_bar": true,
+    "basis": "(1) 预算硬上限：采样+glue = 0.385 ms = 101.569 ms 的 0.379%；全部藏住 => b8 1.0038x，b1/prefill 不动 => cbrt(1.0038) = 1.00127，距 1.03 差 3.3 倍、距单 case 1.0927 差 23 倍。(2) 链条真串行：model_runner.py:764-790 的 prepare_* H2D 已在 run_model 之前，之后只剩 sampler 发起 + .tolist()，单图 decode 步内没有独立 GPU 工作可与 CPU 消费者重叠；双缓冲只买到下一步 replay 的提前发起，而那已归 dispatch/runtime（<=1.003 关闭）。(3) detokenize 已是增量的，无 O(n^2) 可回收。(4) 0.385 ms 比所需的 8.619 ms 小 24 倍。"
+   },
+   "risk": "需要逐位一致：mix_seed_with_step 把种子绑到 seq.num_completion_tokens（:36-58），消费者线程若在 append 前读到旧计数就是 stale-state bug；贪心 argmax 流水化会让设备错误晚一步暴露；AsyncLLM 路径已有自己的循环线程，加一次线程跳（唤醒 10-50 us）可能净负。",
+   "test_plan": "(a) 逐位一致：test_sampling/test_sampler_seed*/test_min_tokens_pre_draw_ban/test_detokenizer* 共 10 个文件不改而绿，另加贪心与 seeded 批次 32 步 token id 与单线程路径相同的探针；(b) 顺序：completion_token_ids 与文本相同，无 starve/reorder；(c) 量测：bench_gate 三 case x 5 次，预期 b8 <=1.004，若 b8 <1.001 立即放弃（线程跳在噪声内）。"
+  },
+  {
+   "id": "001801-p6",
+   "role": "bench-methodology",
+   "hypothesis": "是否存在在冻结门禁下可采纳、且只用 4 轮 x ABBA 既有数据就能实质降低判定方差的估计量。H_alt: per-round geomean 在 n=4 下即是。H_0（归档实际给出）：没有离线估计量能提升通过力，因为主误差项是 side-persistent bias（candidate 在树内测、baseline 从 /tmp 全新 worktree 测；decode_b1 rho = 1.0090/1.0291/1.0276/1.0227，四次 A/A 全部 +2.22%），它不会随轮次或槽位抵消，只有改率标定或改门禁定义才能去掉，而两者都禁止。",
+   "single_variable": "仅估计量：pooled-median（现行）vs per-round log-ratio geomean 及三个离线变体（median-of-rounds、per-case median、trimmed mean）；不改源码、不改阈值、不新增测量",
+   "files": [
+    "benchmarks/results/gates/aa_calibration/summary.json",
+    "benchmarks/results/gates/aa_calibration/gate_aa/raw.json",
+    "benchmarks/results/gates/aa_calibration/gate_aa3/raw.json",
+    "benchmarks/results/gates/aa_calibration/gate_aa4/raw.json",
+    "benchmarks/results/gates/105009/aa_analysis.json",
+    "benchmarks/results/gates/105009/comparison.json"
+   ],
+   "expected_effect": "已记录结果：estimator_comparison 在同一四次 A/A 上给出 pooled_median mean 1.00621/sd 2.6045pp，per_round_geomean mean 1.00500/sd 1.8970pp（sd 降 27%）。离线复算 13 个归档轮 x 3 case 的 log-ratio：per-round index sd 2.17pp；方差分解得 within-run round sd 1.677pp（df=9）、between-run sd 1.901pp ⇒ sigma_est(4)=2.077pp、sigma_est(8)=1.991pp，即加轮次不降判定方差（结构性 floor 1.0391 的算术来源）。20k bootstrap 四估计量 sd 分别 1.055/1.221/1.236/1.210pp，没有一个严格更好。真值 +3% 时：run-clustered sigma 下 P(pass)=0.595（per-round geomean）vs 0.594（现行 pooled median），是洗牌；收益只在特异性（空分布误受从 ~18% 降到 ~10%）。",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "纯只读方法学分析，零代码路径改动，perf_index 恒为 1.0；且唯一不更差的变体（per-round geomean）替换 pooled median 属改门禁定义（口径），任务明令禁止。即便解禁，payoff 只有 +0.1pp 通过率（0.594 -> 0.595），因为 per-round 聚合只去掉轮内漂移（1.677pp），而 candidate-vs-worktree 的 side bias（index ~+0.5%、decode_b1 +2.22%）在任何槽位/轮次平衡下都存活。"
+   },
+   "risk": "n=4 的 run-level sd 估计本身不稳（gate_aa 的 0.9695 是 decode_b8=0.9013 驱动的低侧离群）；13 轮池不平衡（3/4/2/4，三种主机状态）不可交换，可辩护数是 clustered 2.077pp，iid bootstrap 的 1.055pp 不能当作门禁决策 sd 引用。per-round geomean 作为『非判定性诊断字段』才安全。",
+   "test_plan": "纯离线：(1) 引用 summary.json 的 estimator_comparison 两行；(2) 从 runs_detail 复算 13 轮 index，核对 sd 2.17pp / within 1.677pp / between 1.901pp / sigma_est(4)=2.077pp；(3) 20k bootstrap 四估计量比较；(4) 用 clustered sigma 报 0.595 vs 0.594 与空分布误受 10% vs 18%；(5) 用 105009/aa_analysis.json 交叉核对偏差归因（position_balanced 1.0158 vs gate 1.0290，order contrast a 无结构）⇒ 残余是 side-persistent 而非槽位序。结论：不落地；真降方差须去掉 baseline worktree 不对称，那是另一条协议提案。"
+  },
+  {
+   "id": "001801-p7",
+   "role": "correctness/tests",
+   "hypothesis": "两处证据链都不成立。(a) 门 #3（CLOSED_DOORS.md:12）的 ceiling 1.019 没有任何 gate 锚：ledger/084008.json 是 decision=rejected / tl_signoff=REJECTED:no_approved_proposal 的零门行（perf_index:null、metrics:null、gates.G3_performance:false、gate_duration_s:0、failure_reasons[0]=no_gate_burned），gates/084008 在本分支不存在；1.019 只作为自由文本出现在该行 notes，唯一可复算来源是 lane 自述 microbench .orchestrator/proposals/084008/gemm-linear.json（B8 73.91->70.65 ms = 1.059，index 1.01929）。更强锚点其实是 ledger/110009.json:12 的散文（P8->P32 at rows==8 给 5.65 ms = 5.1% of step，b8 1.054，index 1.018）：110.88/(110.88-5.65) = 1.053692 -> cbrt = 1.017586 ≈ 1.018。故 1.019 与 1.018 是同一个未烧门 lane 数值的取整差，两版都不该被当成已实测 ceiling 引用。(b) 46d871d0 是否真是勘误在只读范围内无法证实：CD2-E1 / 46d871d0 在 docs/ benchmarks/ mini_vllm/ scripts/ tests/ 均 0 命中，prerelease 树里没有任何 CD2-E1 痕迹，门 #1（1.0162，045851）与 #10（1.006-1.009）保持旧值——与『勘误只在 bench-dev-improved-230832-agent1、未合入』一致，但只读角色不能用 git 判定其内容。",
+   "single_variable": "docs/CLOSED_DOORS.md 中门 #3 的 ceiling 及其两处引用（:12 的 1.019 -> 1.018，证据列改指 ledger/110009.json:12 并标注 084008 是零门行；:390/:391 的 K5-E1 同步）。不触碰 mini_vllm/、benchmarks/results/、run_gate.py 或任何 perf 口径。",
+   "files": [
+    "docs/CLOSED_DOORS.md:12",
+    "docs/CLOSED_DOORS.md:390",
+    "docs/CLOSED_DOORS.md:391",
+    "benchmarks/ledger/084008.json",
+    "benchmarks/ledger/110009.json:12",
+    ".orchestrator/proposals/084008/gemm-linear.json"
+   ],
+   "expected_effect": "perf 层面 0（纯引用/算术修复，不改被测代码与门禁逻辑）；文档层面把『不可复算的 1.019』换成『可复算的 1.018』并纠正证据指向。",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "只改 docs/CLOSED_DOORS.md 引用与算术，mini_vllm/ 一行不动 ⇒ 按门禁定义 perf_index 恒为 1.000 < 1.03，不能声称任何 perf 收益。且 1.018/1.019 同源于未烧门 lane microbench，两者都 <1.03，改写不改变『门仍关』；46d871d0 真伪也不影响 #1 的 1.0162 与 #10 的 1.006-1.009 过不了 1.03 这一事实。"
+   },
+   "risk": "纯 docs 修复可能被误读为『重开门 #3 / 压低 ceiling 凑数』——按 CLOSED_DOORS 第 3 条（:322）算术/措辞更正不算重开，但必须在行内写明『更正不删旧值』；三处必须同改，否则 K5-E1 段自相矛盾；docs 是热点文件，需串行合入。",
+   "test_plan": "只读验证：(1) 断言 084008 行 perf_index/metrics 为 null、decision rejected、G3 false、1.019 只在 notes；gates/084008 不存在；(2) 复算 110.88/(110.88-5.65) 的立方根 = 1.017586，断言三位取整 1.018；(3) grep 断言 CD2-E1/46d871d0 在非 .git 树 0 命中，记录『勘误未合入』为事实而非结论；(4) 交给 lead 复核 diff 仅三处文本替换。"
+  },
+  {
+   "id": "001801-p8",
+   "role": "release-engineering",
+   "hypothesis": "A221 的趋势图臂不可达，因为它的横轴标定硬编码成字面刻度 200/600（_A221_XLBL 只匹配裸数字 :18792；:26863-26866 要求 ticks 同时含 200 与 600）。实际发货图把轴标成 500 与 1k（figs/perf_trend.svg 的 <text ...>500</text> 与 <text ...>1k</text>），于是 findall 解析不了 1k、200 not in ticks 提前 return、figpt_counts[0] += 1（:26893）永不执行、24 条 claim 从不比对、summary（:32847）永远 0。套件之所以一直绿，只因 tests/test_check_evidence_trend_figure.py:43-45 恰好合成了死代码要求的 200/400/600 刻度集。根因是 check_trend_figure_points（:26803-26935）里的标签解析 + 锚点选择，不是 perf/golden 问题。",
+   "single_variable": "仅 check_trend_figure_points 内的横轴标定：(a) _A221_XLBL（:18792）捕获 ([^<]+) 而非 (\\d+)；(b) 新增 8 行 _a221_row(text) 解析 500/1k/1.5k/2M，垃圾返回 None；(c) :26863-26870 的固定 (200,600) 锚点改为：跳过不可解析刻度、要求 >=2 个不同 x 的可解析刻度、以 sorted(ticks.items()) 首末为锚；(d) _cycle(px)（:26872-26873）用该对锚做线性插值。claim 集、容差（0.002 值/0.3 cycle）、WARN 级别、A221 文案、perf_index 语义、200/400/600 fixture 路径全不动（min/max(200,400,600)=(200,600)，既有测试标定逐字节相同）。",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_trend_figure.py"
+   ],
+   "expected_effect": "在真实 prerelease 上 figpt_counts[0] 从 0 -> 1（今日实测 trend-figure: 0 figure(s) read, 0 claim(s) compared），24 条 claim 真正被比对。红 first：今日 500/1k fixture 得 counts==[0,0,0,0] 无 finding；修后同 fixture 得 [1,6,6,0]，把某个被接受点左移一个 cycle（row 500 -> 499，0.43 px，超出 0.3-cycle 容差）得 counts[3]==1 且 rep[0]['check']=='A221-trend-figure'、消息含 'row 000500 cycle is drawn as 499'。诚实副作用：解冻该臂后当前树大概率 WARN（图中 refused 折线 1172 点 vs ledger 现 1268 条 refused，刻度间距对应 ~1261 行快照），这是该臂本该暴露的陈旧/截断信号（仅 WARN、advisory）。",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "A221 是 scripts/check_evidence.py 里的 WARN-only 图/证据校验，不在基准或门禁量测路径上，不改任何计时、不记账、不动 golden 与 perf_index；本轮门禁不可能因此通过。本提案只恢复覆盖（0 -> 1 图、24 条 claim 被评估），故 below_bar=true 属构造性。"
+   },
+   "risk": "(1) 解冻后会多出一条 advisory WARN（refused 1172 vs ledger 1268），需按陈旧图/截断证据triage，不得当作回归或 perf 主张；(2) 标定变成数据驱动，若未来渲染器把刻度放在非线性位置会首次误报（有 len(ticks)>=2 且 x_lo!=x_hi 的守卫，畸形轴仍走『放过』路径）；(3) 锚点改 min/max 对 3 整数刻度集无变化，无需 rebase 任何 golden/fixture；(4) 未跑 pytest 与渲染器（只读 + 允许的一次 check_evidence.py），修后 WARN 数是从 SVG 解析（11 accepted / 1172 refused）与 ledger 普查（1279 行、11 accepted、1268 refused）推断，非实测。",
+   "test_plan": "红 first，加在 tests/test_check_evidence_trend_figure.py（13 个既有测试全部保持不变且绿）：新增 1000 行 ledger 构造器（997 rejected/perf_index null 占位；accepted 在 row 500 perf 1.1 与 row 1000 perf 1.05；refused 在 row 750 perf 0.95）与真实标签的 SVG（500 在 x=276.6、1k 在 x=491.7，折线坐标 X500+(cycle-500)*(X1000-X500)/500）。Test A（今日红）：干净夹具断言 rep==[] 且 counts==[1,6,6,0]。Test B（要求的红断言）：row 500 的点改成 cycle=499 -> counts==[1,6,5,1]、check=='A221-trend-figure'、消息含 'row 000500 cycle is drawn as 499'；今日无任何 finding，即因死臂而红。Test C：_a221_row('1k')==1000、('500')==500、('bogus') is None。diff 预算：check_evidence.py ~14 行、tests ~35 行，净 +6 行左右；改后跑一次 check_evidence.py，期望 trend-figure: 1 figure(s) read, 24 claim(s) compared。"
+  }
+ ],
+ "lanes_not_returned": [],
+ "note": "八条车道全部按时返回（001801 是本轮 run_id；车道在 T+2 分钟发起、T+9 分钟前全部收齐，无 late=True）。proposals[n].ceiling 是各车道自报的单轮上界，TL 按此裁决；本文件不含施工。"
+}

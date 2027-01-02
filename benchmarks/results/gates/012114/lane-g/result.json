@@ -1,0 +1,106 @@
+{
+  "id": "p-012114-lane-g",
+  "hypothesis": "The publish-ordering defect has exactly one owner: tests/test_gate_registry.py:81 MEASURED_UNSTABLE is the only hand-maintained expectation in the repo whose subject (the derived G4=false set) is rewritten by prelease_publish.py after the cycle's suite has already run. Measured on the current tree: gate_registry.build_registry() derives 31 G4=false ids in 0.25 s and the pinned tuple at tests/test_gate_registry.py:81 contains those same 31 in that same order (probe: ast.literal_eval of the literal == derived list), so publish is the one place where both sides of the assertion exist simultaneously. A 0.25 s in-memory preflight in main() can therefore run the suite's own assertion (tests/test_gate_registry.py:253) at the moment the ledger row exists and the registry would be rewritten, and refuse instead of letting the divergence reach the next cycle's base commit (191509 -> 203837, 225740 -> 000158).",
+  "single_variable": "the publish-time pin preflight, and nothing else",
+  "files": [
+    {
+      "path": "scripts/prelease_publish.py",
+      "anchor": "new helper inserted after registry_blocks_publish (:386-395), i.e. at :396 just before def sparkline (:398)",
+      "change": "PIN_SOURCE = ROOT/'tests'/'test_gate_registry.py'; PIN_NAME = 'MEASURED_UNSTABLE'; def pinned_unstable_ids(path=PIN_SOURCE) -> tuple[str,...]: ast.parse the file and ast.literal_eval the MEASURED_UNSTABLE assignment (no pytest import; the same ast.literal_eval idiom check_evidence.py already uses at :9542/:10332). def unstable_pin_problem(registry, path=PIN_SOURCE) -> str|None: derived = [r['run_id'] for r in registry['entries'] if r['structural_g4'] is False] -- the exact expression of tests/test_gate_registry.py:252 -- then compare with list(pinned); return None when equal, else a multi-line message that lists 'derived but not pinned' and 'pinned but no longer derived' and a ready-to-paste tuple printed in derived order (order IS the assertion at :253, so the paste must not sort). If the literal cannot be read (file moved, renamed, or rewritten as a concatenation/expression) return a refusal string, never None: the guard must fail closed or a refactor of the test silently disables it."
+    },
+    {
+      "path": "scripts/prelease_publish.py",
+      "anchor": "main(), step 2 'gate registry' block :1564-1572 (argparse is :1367-1377, def main is :1366, the in-memory 0d build is :1433-1436)",
+      "change": "Restructure the block so the registry is built before it is written, and the preflight sits between the two: 'registry = gate_registry.build_registry()' -> 'pin = unstable_pin_problem(registry); if pin is not None: say(pin); say(refusal); return 1' -> then the existing 'if args.check: say(... in memory, nothing written)' / 'else: registry = gate_registry.write_registry()'. 3 lines added inside the guard, 2 lines moved; the --check branch keeps its current single build (no extra cost), the write branch does one extra 0.25 s build."
+    },
+    {
+      "path": "tests/test_gate_registry.py",
+      "anchor": ":81 MEASURED_UNSTABLE (31 ids, last entry '225740' at :148); the assertion it feeds is :252-253",
+      "change": "No change to the tuple. Two new fast tests appended (module stays 'no model, no server, no git', under a second): (a) pp.pinned_unstable_ids() == MEASURED_UNSTABLE -- pins the ast reader against the literal drifting out of a form it can read; (b) pp.unstable_pin_problem(reg.build_registry()) is None -- the real tree must be pin-clean, which is what keeps the preflight from being trivially red."
+    },
+    {
+      "path": "tests/test_prelease_refusal_before_commit.py",
+      "anchor": "_Recorder :25, _drive :45, existing patterns :75/:85/:109",
+      "change": "Three new tests using the existing stubbed-main harness: (a) pin mismatch refuses with rc 1 and prints the missing id, before any git write (recorder.writes == []); (b) pin mismatch never reaches gate_registry.write_registry (monkeypatch it to raise AssertionError) -- the refusal is above the artifact write, not merely above the commit; (c) the negative control below."
+    }
+  ],
+  "expected_effect": "On the cycle that lands a G4=false row, `python scripts/prelease_publish.py --run-id <id>` now exits 1 inside main() at scripts/prelease_publish.py:1572 (the new `return 1`, three lines below the build at :1568) instead of falling through to `return 0` at :1706. Printed: 'pin: tests/test_gate_registry.py:MEASURED_UNSTABLE pins 31 G4=false run ids; the registry derives 32', 'derived but not pinned: 225740', 'pinned but no longer derived: (none)', then a ready-to-paste MEASURED_UNSTABLE tuple in derived order, then 'refusing to publish: ... the next cycle would red at this commit (191509 -> 203837, 225740 -> 000158)'. Under --check the same condition prints 'stale: tests/test_gate_registry.py:MEASURED_UNSTABLE' plus the same body and exits 1, matching the existing stale: convention at :1673-1674 rather than pretending the tree is verify-only clean. Because the check sits before gate_registry.write_registry() (:1571) and long before the --commit block (:1683, git add at :1697), the derived bytes are not rewritten and no git add/commit/push happens -- the tree that is published carries the pasted literal, so the next cycle's suite is green at base instead of 1 failed / 4945 passed. Exit code 1 (same family as the existing refusals at 0b :1415, 0c :1426, 0d :1443, 0f :1484, blocked/stale :1681); 2 stays push-branch, 3 stays the commit sweep.",
+  "risk": [
+    "Soft coupling: the script now reads a test file. A rename/reformat of MEASURED_UNSTABLE would make the guard silently skip, so unreadable-pin must be a refusal (exit 1) and test (a) above must pin the reader against the imported literal. This is the main way the fix could rot.",
+    "The anchor is step 2, which is after 0g's stamp_run_tree (:1523). A refused publish therefore leaves the gate record's `published` block stamped -- identical to the pre-existing step-2 `blocked` refusal at :1666-1669, not a new class. If zero-write refusal is required, call the same helper on 0d's in-memory `preflight` (:1434) at :1444 instead: zero extra builds and before every write, but 0d swallows ValueError into {} (:1435-1436) so the check would fail open on an unparsable ledger; that is why the fail-closed step-2 build is the default.",
+    "--no-registry skips the check by design: that flag does not rewrite the artifact, so the publish cannot invalidate the pin. Say so in the comment, or a later 'fix' will move the check out of the guard and couple it to a write it does not guard.",
+    "A new ledger row that is structural_g4=True, or one whose structural_g4 is None (unmeasured), does not change the set and must not refuse; only False rows are the contract. The other hand-maintained constants in the same test are already safe: HISTORICAL_VOID_GREENS is frozen at 23 (and registry_blocks_publish/0d refuse a 24th), `measured_entries >= 29` is a monotone bound, and test_no_measured_entry_moves asserts a derived-empty list.",
+    "Cost: +0.25 s on a writing publish (a second build_registry) and +0 s on --check. Acceptable; if a reviewer objects to the double build, pass the built dict through render_artifacts instead of re-entering write_registry -- but keep the refusal above the write.",
+    "The preflight cannot make the already-finished suite of the offending cycle re-run; it makes the published commit carry the literal update so the tree is self-consistent. That is the honest limit of any publish-time check, and the reason the paste block is human-reviewed rather than auto-applied."
+  ],
+  "test_plan": {
+    "files": [
+      "tests/test_gate_registry.py (2 new, fast, no git/subprocess)",
+      "tests/test_prelease_refusal_before_commit.py (3 new, drives real main() with the existing _Recorder/_drive stubs)"
+    ],
+    "assertions": [
+      "test_publish_preflight_reads_the_pin_the_suite_compares: pp.pinned_unstable_ids() == MEASURED_UNSTABLE (imported from the same module) -- catches the ast reader falling out of sync with a literal that is still a plain tuple.",
+      "test_publish_preflight_is_green_on_the_committed_pin: pp.unstable_pin_problem(reg.build_registry()) is None -- the invariant that keeps the check from becoming a permanent refusal.",
+      "test_pin_mismatch_refuses_before_any_git_write: drive main(--commit --push) with gate_registry.build_registry returning the real registry plus one extra structural_g4=False row '999999'; assert rc == 1, '999999' in stdout, and recorder.writes == [] -- same shape as test_registry_violation_refuses_before_any_git_write (:109).",
+      "test_pin_mismatch_does_not_rewrite_the_registry: same fake registry, monkeypatch pp.gate_registry.write_registry to raise AssertionError; asserting main() still returns 1 proves the refusal is above the write (the 0g analogue at :85).",
+      "test_pin_message_is_pasteable: ast.literal_eval of the emitted MEASURED_UNSTABLE block == the derived list, in derived order (probe already confirms this round-trips on the real 31 + one fake id); a sorted paste would still red :253, so order is part of the contract.",
+      "optional, in tests/test_prelease_check.py:152 (test_cli_exits_zero_on_a_clean_tree_and_one_when_stale): pp.main() with --check on a mismatched registry returns 1 and the output starts with 'stale: tests/test_gate_registry.py:MEASURED_UNSTABLE', and the registry files on disk are byte-unchanged."
+    ],
+    "negative_control": "test_pin_mismatch_refuses_before_any_git_write is the control and it must fail on the unfixed code. It monkeypatches ONLY pp.gate_registry.build_registry/write_registry (symbols that exist at ba87a826), never unstable_pin_problem, so it runs on both trees. Verified read-only against the unfixed HEAD ba87a826 with a stubbed main(): a registry carrying 31 pinned + 1 extra G4=false id returns rc = 0 (probe /data/home/lucasbai/dsh_output/012114/lane-g/probe_pin.py, line 'D)'), i.e. the mismatch is invisible to the cycle that causes it; the new assertion rc == 1 fails there and passes once the preflight lands. A plain 'no such attribute' error is explicitly not the control, because that would only prove the symbol is new, not that the refusal fires.",
+    "verification_budget": "tests/test_gate_registry.py runs in 3.4 s (22 tests, measured); the three main()-driven tests are millisecond-scale with the existing stubs; the unfixed-tree control can be reproduced in one short probe, so no full suite is needed to trust the change."
+  },
+  "options_costs": {
+    "option_1_publish_time_pin_preflight": {
+      "cost": "+0.25 s per writing publish (measured build_registry 0.25 s; +0 s under --check), ~45 lines of helper + 5 tests, ~1 h to land and review. No new artifact, no new file, no duplicated pin: the tuple in tests/test_gate_registry.py stays the single source of truth.",
+      "catches_the_cycle": "yes, in-cycle, before the commit, with the exact ids and the exact patch",
+      "verdict": "recommended"
+    },
+    "option_2_pin_moves_to_a_committed_data_file_that_publish_rewrites": {
+      "cost": "small in lines (~15 + moving 31 ids out of the test), but it deletes the audit contract.",
+      "catches_the_cycle": "no -- and it is tautological: if publish writes the data file from the same derived set and the test asserts derived == file, the two sides are produced by one function in one run, so the assertion cannot fail on any cycle that publishes. It degrades from 'a human justified this new G4=false row' to 'the artifact is current', i.e. it re-implements test_regeneration_matches_committed_bytes (:179) and goes green on exactly the cycle that should red. The only thing it still catches is a hand edit or a publish that skipped the rewrite (next cycle, again).",
+      "verdict": "rejected: tautological, and it is the one option that removes the property being defended"
+    },
+    "option_3_derive_the_expected_set_from_archives_predating_the_checked_run": {
+      "cost": "highest of the three code options (needs a per-row archive cut-off and a second derivation path), and it still has to decide what to do with the new row.",
+      "catches_the_cycle": "no. For the offending run, every archive that predates it is exactly the rows already pinned, so the check reduces to 'history did not change' (already covered by test_regeneration_matches_committed_bytes and test_no_measured_entry_moves). The new row is inherently not derivable from its own predecessors: either it is exempted (green in-cycle, no detection -- the tautology of option 2 with more code) or it is refused as unclassifiable, which just moves the red one cycle later and cannot tell 225740 from a legitimate new measurement.",
+      "verdict": "rejected: cannot express the question, because the pin exists precisely to record a judgement the archives cannot make"
+    },
+    "option_4_re_run_the_suite_after_publish": {
+      "cost": "+1255.70 s (~21 min) per cycle -- the observed second full-suite pass at 000158, 4946 passed in 0:20:55 (docs/CYCLE_RUNBOOK.md:39712), on top of the first pass at 1245.47 s (:39570) -- plus a doubled archived test_suite reading and roughly a third more cycle wall clock, every cycle, including the ~95% that land no G4=false row.",
+      "catches_the_cycle": "yes, but only as a raw pytest diff: the operator sees the 31-vs-32 tuple mismatch at tests/test_gate_registry.py:253 and still has to hand-write the paste. It also depends on the discipline of actually running pass 2 -- the same discipline that failed for both 191509 and 225740 -- and the runbook already records that a second pass is a bespoke, logged event, not a step the publisher enforces.",
+      "verdict": "rejected as the fix: 5000x the cost of option 1 for a worse message, and it is a habit rather than an invariant"
+    }
+  },
+  "recommendation": {
+    "option": 1,
+    "what": "Add a publish-time pin preflight: build the registry in memory, compare the derived structural_g4=false list with tests/test_gate_registry.py:MEASURED_UNSTABLE (read via ast, never imported), and refuse with exit 1, the exact run ids and a ready-to-paste tuple before gate_registry.write_registry() and before --commit.",
+    "why": "It is the only option that runs the suite's own assertion in the cycle that creates the divergence, costs 0.25 s, keeps the literal as the single human-audited source of truth, and prints the fix instead of only proving there is one.",
+    "code_anchor": "scripts/prelease_publish.py:1572 -- insert `pin = unstable_pin_problem(registry); if pin is not None: say(pin); say(<refusal>); return 1` between the in-memory gate_registry.build_registry() at :1568 and gate_registry.write_registry() at :1571, with the helper unstable_pin_problem/pinned_unstable_ids added at :396 (after registry_blocks_publish, before sparkline)."
+  },
+  "sibling_instances": [
+    {
+      "artifact": "benchmarks/results/gate_registry.json + GATE_REGISTRY.md -- rebuilt by step 2 at scripts/prelease_publish.py:1571, after the suite",
+      "load_bearing_for_a_green_suite": "YES -- and this is the defect. The bytes themselves are self-healing (publish rewrites them, and tests/test_gate_registry.py:179 test_regeneration_matches_committed_bytes then passes); the next-cycle red comes only from the literal at :81 compared at :253. One artifact, one expectation, one fix."
+    },
+    {
+      "artifact": "benchmarks/results/dashboard/{index.html,dashboard.json,live.html,live-cycles-data.js,ledger-index.json} -- rebuilt by step 4 at :1597-1602, after the suite",
+      "load_bearing_for_a_green_suite": "NO. Every test that reads the committed bytes re-renders first (tests/test_live_cycles.py:206 compares to build_page/build_data/build_index; tests/test_prelease_check.py:123 masks provenance and compares; tests/test_chain_label.py:59 deliberately compares the cumulative against dash.load_cycles()[-1]['cumulative'] instead of re-pinning a literal, and :74's '2.112' is static CHAIN_NOTE prose, not the live cumulative 2.837). Had :74 pinned the cumulative, the next accepted cycle would be the same bug; it does not. Note the dashboard therefore already detects its drift in-cycle (the runbook's check_evidence_1 FAIL, docs/CYCLE_RUNBOOK.md:39605), which is exactly the property the registry literal lacks."
+    },
+    {
+      "artifact": "benchmarks/PERF_TREND.md + benchmarks/results/figs/*.svg -- rebuilt by step 3 at :1583, after the suite",
+      "load_bearing_for_a_green_suite": "NO. tests/test_chain_note_count.py renders into tmp_path and compares rendered strings; tests/test_bench_trend_throughput_key.py runs make_trend on a synthetic one-row ledger; tests/test_chain_label.py:59 uses the dynamic cumulative. No committed literal is invalidated by a new row."
+    },
+    {
+      "artifact": "benchmarks/results/versions/vNNN + index.json -- written by step 1 at :1547",
+      "load_bearing_for_a_green_suite": "NO, for two structural reasons: an existing bundle is never rewritten (tests/test_version_snapshot_immutable.py), so a literal pinned to v011 (tests/test_chain_note_count.py:54 (`——11 版逐轮同轮 ABBA`)) cannot go stale; and a *missing* bundle is already refused in-cycle by unfrozen_bundles() at :1543/:1555 (verdict at :1680), before --commit. tests/test_release_state.py checks accepted == versions == dashboard_accepted only on synthetic tmp repos (:142), never against a hardcoded count."
+    },
+    {
+      "artifact": "benchmarks/results/gates/<id>/pytest.json `published` block -- stamped by 0g at :1523, after the suite",
+      "load_bearing_for_a_green_suite": "NO, but worth naming as the near miss: its next-cycle reader is run_tree_problem (:824, A314), and that reader is wired as an in-cycle refusal at :1480-1484 (0f) and at 0d-bis, not as a test literal. It is the counter-example that proves the pattern is fine when the derived fact is re-checked by the publisher instead of pinned in the suite."
+    },
+    {
+      "artifact": "docs/CLOSED_DOORS.md, docs/CYCLE_RUNBOOK.md, README prose counts",
+      "load_bearing_for_a_green_suite": "NO. Hand-written during the cycle, never rewritten by publish, and checked by scripts/check_evidence.py (A26/A29/A35/A37/A45/A91) against the artifacts -- so a stale doc reds the checker in-cycle (docs/CYCLE_RUNBOOK.md:39605), not the next cycle's suite. They are the model the preflight copies: derive, compare, refuse, in the cycle."
+    }
+  ]
+}

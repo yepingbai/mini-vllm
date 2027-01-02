@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the cycle table's measured cells are re-derived from the ledger",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "3e2d609",
+ "branch": "bench-dev-improved-212001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_ranges.py",
+  "benchmarks/results/gates/212001/proposals_decision.json",
+  "benchmarks/results/gates/212001/pytest.json",
+  "benchmarks/results/gates/212001/no_gate.json",
+  ".orchestrator/proposals/212001/",
+  "benchmarks/ledger/212001.json"
+ ],
+ "cycle": "212001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether index.html's cycle table shows the numbers the ledger holds. A29 bound the row's identity and verdict columns last cycle; the three cells beside them -- B1 tok/s, B8 tok/s and prefill TTFT -- are the row's measurement, written by _range as baseline → candidate at 2dp (0dp for TTFT) and — when either side is missing, and no arm read them, so a row could keep its correct cycle id and verdict while showing a number the ledger never held. A30 re-derives each of the three from metrics.<case>.{baseline,candidate} under make_dashboard's own _fmt_num rule. The max CV cell (writer's cross-case max) and the 原因 cell (HTML-escaped, 150-char truncated) stay unbound by design, stated in the docstring and print line. Measured after publish, on 423 rows: 1 table, 423 rows, 1269 measured cells re-derived, 1269 matched, 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the cycle table's three measured cells are re-derived from the ledger's metric triples, or trusted as numbers the reader can only read back -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "212001-index-measured-cells",
+  "approved_round": "release-safety",
+  "filed": [
+   "212001-index-measured-cells"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/212001/proposals_decision.json"
+ },
+ "reason": "The table shows a measurement per cycle and no arm had read one. A30 re-derives the three measured cells from the metric triples, including the 0dp TTFT rule and the — for an unmeasured row. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/212001/pytest.json",
+  "baseline": 1538,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-212001-agent1 with the index-ranges arm in place (1544 = 1538 baseline + 6 new tests).",
+  "passed": 1544,
+  "raw": "1544 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/212001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

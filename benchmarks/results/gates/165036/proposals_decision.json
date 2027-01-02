@@ -1,0 +1,34 @@
+{
+ "run_id": "165036",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:errata-reader",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_errata.py"
+ ],
+ "approved": {
+  "id": "errata-reader",
+  "landed": {
+   "commit": "f5d21c7e"
+  }
+ },
+ "rejected": [
+  {
+   "id": "errata-wording",
+   "reason": "would red 122003's real entry"
+  },
+  {
+   "id": "path-anchors",
+   "reason": "121236 anchors on a trend row and a bare commit; deferred"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+  }
+ ],
+ "one_variable": "the ledger's `errata` field is read structurally instead of not at all: 4 entries in 3 rows, the runbook-section citation resolved against both heading schemes, and the defect's wording left to its author",
+ "gate": null,
+ "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module; no engine file, no gate file, no golden case, nothing to time. Construction f5d21c7e at 16:51:51 inside the box (start 16:50:36, T+6 16:56:36). No perf claim, so no gate run."
+}

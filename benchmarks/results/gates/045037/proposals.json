@@ -1,0 +1,85 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "`BlockManager` 契约十七条（只读探针：直接构造 BlockManager/Sequence，实现观测 67 条 + 同进程计时节 21 条 + FIFO 轮转模拟 8 条）：（1）池子 256 块、`kv_cache_usage = 1 - free/total`，100 token 拆 4 块、末块 4 token；（2）`hash_blocks` 区间整除，只登记**填满**的块（4 块里登记 3 块），末块永不进索引，这是「末块永不共享」的实现点；（3）相同 prompt 在飞时 `can_allocate` 返回 `num_blocks-1`、共享块 `ref_count` 2、只多花 1 块；（4）长度恰为 `block_size` 整数倍时反向吃亏：96 token 只共享 2 块，97 token 共享 3 块（循环是 `range(num_blocks-1)`）；（5）单块 prompt 永远共享 0 块；（6）释放只交接不删索引（哈希留着、条目不动，下一个相同前缀直接命中）；（7）`_handoff_hash` 把索引从将死 owner 转给活孪生，没有活孪生时条目保留指向空闲块；（8）容量判定比的是**新**块数（活缓存块打折）：`free=1` 能装 3 块请求，`free=0` 连 1 块都拒；（9）前缀共享粒度为 `block_size`：第 40 个 token 分叉只共享 1 块；（10）解码开新块的边界是第 129 个 token（写下标 128），`block_size=1` 时逐 token 增长；（11）关前缀缓存时 `hash_blocks` 是 no-op、`hash == -1`、`_handoff_hash` 首个条件即短路 → 门禁上零成本；（12）序列层接受 `bool` 作 token id（`True` → 1），与 `sampling_params._require_int` 拒绝 bool 不一致；（13）哈希链确定性、前缀链式、无符号 64 位（可 `>= 2**63`）、`-1` 是哨兵，只作 dict 键不参与张量；（14）`_handoff_hash` 扫描 O(num_blocks)/块：512 token 释放 184.08 µs（cache on/hashed）、2048 token 709.97 µs，而门禁路径只有 5.24/5.48 µs（约 1.1% 的 b1 step、0.29% 的 prefill ttft）→ **上界不够 1.03，不构成 perf 变量**；（15）块发放是 FIFO 轮转（`popleft`/`append`）：门禁 4 轮每轮拿到 62 个**从没写过**的新块（累计 248/256），第 5 轮才补齐、第 6 轮 0；开前缀缓存时每轮只有 10 个新块（= 三条序列的不可共享尾块）；（16）这个轮转让「首触缺页」成为**轮次相关**的公共偏移，本轮只记录分配器事实（62 块 = 111,104 页），未测缺页代价；（17）门禁 `--no-prefix-cache` 把 (2)(3)(6)(7)(14)(15) 的分支全部关掉，上述计时分支在门禁上不可达，故本轮 perf_index 记 0.0000，是文档/审计记录而非性能主张。本轮未改代码。",
+    "measured": true,
+    "variable": "文档记录：0.6B 的 KV 块管理器契约——`hash_blocks` 只登记填满的块（末块永不共享）、相同前缀共享 `num_blocks-1` 块且引用计数 +1、长度恰为 block_size 整数倍时反而少共享一块、`_deallocate_block` 只交接不删索引、容量判定比的是「新」块数、共享粒度为 block_size、`_handoff_hash` 是 O(num_blocks)/块 的扫描，以及 FIFO 轮转让门禁每轮拿到 62 个全新块",
+    "verdict": "approved",
+    "id": "block-manager-20261211-205100"
+  },
+  {
+    "agent": "w1",
+    "claim": "`plan_kv_mirror` 的 `len(seqs) < 2` 提前返回让 b1 decode 省掉一次 dense-mirror 拷贝，是门禁可达的 1-3% 杠杆",
+    "measured": false,
+    "variable": "前提被证伪：门禁臂计数器 `cv_hit 196 / cv_miss 0 / gather 0`，而开缓存臂 `cv_hit 0 / cv_miss 196 / gather 252`；块表在门禁是连续 `[62..66]`、开缓存才被洞穿 `[0,1,2,55,56]`。但把守卫整段删掉后计数器**逐位相同**——`_naive_decode` 的 batch==1 分支根本不读 `k_mirror`，所以守卫在门禁上是死代码；同进程交错比例 6.39x/7.28x/6.55x（约 -1.7~-2.2 ms/步）只是默认部署配置下的拷贝代价，index 约 1.01 → 结案 CLOSED",
+    "verdict": "refuted",
+    "id": "attn-kv-mirror-causality-20261211-205100"
+  },
+  {
+    "agent": "w3",
+    "claim": "`MINI_VLLM_DEVICE` / `MINI_VLLM_ATTN` / `MINI_VLLM_PREFILL_THREADS` 三个环境变量存在静默退化或未校验取值域",
+    "measured": false,
+    "variable": "三条都被证伪或早已记录：`MINI_VLLM_DEVICE=gpu` 原样透传并**大声失败**（`RuntimeError: Expected one of cpu, cuda, ...`）而不是静默退化；`MINI_VLLM_ATTN=flash` 在 CPU 上被接受，但 `attention.py:414` 要求 `q.is_cuda`，计算仍走 naive；`MINI_VLLM_PREFILL_THREADS=1000` 无上界确认，但被 `configured<=0` 早退绕过、且窄路径不读它。三者均已在 §7.170/§7.291/§7.295 记录，本轮无新事实",
+    "verdict": "refuted",
+    "id": "config-platform-env-20261211-205100"
+  },
+  {
+    "agent": "w4",
+    "claim": "KV 池首触缺页的页数正比于 `num_kvcache_blocks*block_size` 的某个索引表达式，且是一次性常数，可从轮次中扣除",
+    "measured": false,
+    "variable": "算式本身错了（漏了 K/V 因子，真实是表达式的 2 倍）：计数 8,960/71,680/30,464 恰好是 5/40/17 个块的**全部**页（触碰足迹，不是 1.75 GiB 整池）；首触是每进程一次（池在 rep/轮之间从不重分配）；边际代价实测 2.33 µs/页（比自报更高），且是公共模式量、在比值里抵消 → 不可作为单变量",
+    "verdict": "refuted",
+    "id": "kv-pool-first-touch-20261211-205100"
+  },
+  {
+    "agent": "w7",
+    "claim": "`docs/CLOSED_DOORS.md` 的行 3/7/8/9/10/11 引用的产物路径按引用可解析，且文档里的数字都能逐字验证",
+    "measured": false,
+    "variable": "上一轮那条是**路径解析错误**（真实目录是 `benchmarks/ledger/` 而非 `results/ledger/`）：行 3/7/8/9/10/11 的解析率是 1/3、3/4、4/4、12/12、2/2、5/13，整体 153/230 = 66.5%，0 条伪造、0 条真实悬空路径 → 原指控撤回（其副产品是真缺陷，见 deferred）",
+    "verdict": "refuted",
+    "id": "docs-artifact-consistency-20261211-205100"
+  },
+  {
+    "agent": "w5",
+    "claim": "prefill_512 在门禁几何下有约 310-330 ms 落在 GEMM 之外且无法归因，值得为此立项；顺手复验 24 线程是否中性",
+    "measured": false,
+    "variable": "前提被证伪（同进程逐 module 自时间，3 rep 稳定在 878.9/874.8/882.0 ms）：GEMM 655.7 ms = **74.3%**、可归因非 GEMM 220.3 ms = **25.0%**（其中 SDPA/paged attention 单块 136.4 ms = 15.5%）、真正未归因残差只有 6.0 ms = **0.7%**；310-330 ms 会占 35-38%，实测非 GEMM 总量只有 218-220 ms 且已逐项列清。24 线程同进程交错 3 对（8,24,24,8,8,24）中位数 880.0 vs 878.8 ms、ratio 1.0014 → 中性。即使把 220 ms 非 GEMM **全部**删掉，上界也远低于 1.03（与 CLOSED_DOORS #12 的 1.0280* 一致）。其自报「探针关前缀缓存，与门禁默认（开缓存）不同」这句是**反的**——门禁同样强制 `--no-prefix-cache`（`run_gate.py:475`，本轮已逐行复核，与 w8 同一个误解）",
+    "verdict": "refuted",
+    "id": "prefill-attr-20261211-205100"
+  },
+  {
+    "agent": "w8",
+    "claim": "仍有一条未开的性能车道：门禁前缀缓存是打开的，所以前缀/调度侧还有残量可捡",
+    "measured": false,
+    "variable": "无车道可开：单案例需要 r >= 1.0927 才能把 index 推过 1.03（b8 有 70.6% 是 GEMM、b1 72.4%），而实测最佳单案例只有 1.0901 → index 1.0278 < 1.03；其「门禁前缀缓存是打开的」这句是**错的**（`run_gate.py:475` 强制 `--no-prefix-cache`，已逐行核对），此条记为 refuted",
+    "verdict": "refuted",
+    "id": "perf-lane-scan-20261211-205100"
+  },
+  {
+    "agent": "w2",
+    "claim": "HTTP 路由层有两类真实缺陷：(a) 307 尾斜杠重定向用**客户端可控的 `Host`** 拼绝对 `Location`（307 条路由全部回显，`http://evil.example:8080/health` 可注入），(b) 404/405/HEAD/OPTIONS 返回`{\"detail\": ...}` 而不是 `/v1/*` 的 `{\"error\": {...}}` 信封",
+    "measured": false,
+    "variable": "重定向 `Location` 的主机来源与错误响应信封的一致性；与门禁计时路径无交集",
+    "verdict": "deferred",
+    "id": "api-routing-20261211-205100",
+    "why": "根因已定位且有第一手证据：`api_server.py:715` 同时注册了 `starlette.exceptions.HTTPException` 与 `fastapi.exceptions.HTTPException`，Starlette 的默认处理器胜出，所以只有业务 `HTTPException` 走信封；307 回显 `Host` 是 `RedirectResponse` 的绝对 URL 合成。两者都是非性能缺陷（门禁不碰 HTTP），本轮不授权代码编辑，登记为下一周期候选；另注：auth 中间件对匿名调用者连 `/health/` 也返回 401，与「健康检查免鉴权」的直觉冲突，需先确认契约"
+  },
+  {
+    "agent": "w6",
+    "claim": "服务端 CLI 有未校验的操作面：`--port 70000` 会让 uvicorn 0.55.0 起一个**不监听任何 socket**、却打印 `Uvicorn running` 的僵尸进程（代价是完整 9 s 权重加载、永不退出）；所有 config 级非法值（坏 dtype / 负 max_model_len / 不存在模型 / 不可能块预算）都以 exit 1 + 约 40 行 traceback 收场，**最后一行**是通用的 `RuntimeError: failed to initialize the engine`，把可行动的 `ValueError` 埋掉；`--help` 不打印默认值（21 个 serve 参数只有 3 个有说明）、启动不打印生效配置",
+    "measured": false,
+    "variable": "`--port` 的 argparse 级取值域校验（0 <= p <= 65535）与引擎初始化错误的出口码/消息形状；与门禁计时路径无交集",
+    "verdict": "deferred",
+    "id": "cli-surface-20261211-045100",
+    "why": "真实缺陷、全部非性能、且**未被任何注册表覆盖**（CLOSED_DOORS #1-#16 与两份作废清单都没有 CLI/进程生命周期行，runbook 也无 CLI 章节）。但它是引导期/运维面的契约问题，`run_gate` 根本 import 不到 `mini_vllm.server.cli`，期望 perf_index 影响恒为 0.0，不能烧成性能候选。**必须拆成两个独立变量**分别立项：(1) `--port` 校验（保留 `--port 0` 合法，`0` 是 ephemeral bind）；(2) 把 init 的 `__cause__` 打印出来并 exit 2 （会改变错误契约，不可与 (1) 捆绑）。另有两条更小的事实：`--port 0` 时自己的日志打印 `:0` 而 uvicorn 报告真实端口（日志在 bind 之前），以及 `tests/` 完全没有 `test_cli.py`，上述行为一条都没被 CI 钉住"
+  },
+  {
+    "agent": "w7",
+    "claim": "在线 dashboard 的 KPI 与最新已发布版本不一致：B8 显示 `82.4`（= run 082254 / v009 的数）而最新快照是 `v011 (033005)` 的 B8 `78.7644`；B1 `16.4` 不匹配任何已接受候选（v011 B1 是 `15.9362`）；两者差 +3.64 tok/s，比任何已接受的提升都大",
+    "measured": false,
+    "variable": "dashboard KPI 指标的来源绑定（取行方式 vs 最新版本清单）；纯产物侧缺陷，与计时路径无关",
+    "verdict": "deferred",
+    "id": "dashboard-kpi-errata-20261211-205100",
+    "why": "这是本轮唯一的**新**可核对缺陷，且与 `RELEASE_STANDARD.md` 的「快照与 KPI 必须同源」直接冲突：1136 行 ledger 与 v011 的几何均值链是不变量（11/11 成立），说明账本没错、是展示层取错了行。登记为下一周期候选（修复面在生成 dashboard 的脚本里，不在引擎里），本轮不改代码、不改已发布产物"
+  }
+]

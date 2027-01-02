@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "mini_vllm 的注解与 docstring 覆盖率从没被清点过，而这套仓库没有任何类型检查器配置——注解到底是被校验的契约还是纯装饰。",
+  "id": "annotation-docstring-coverage",
+  "measured": "34 模块 274 函数（24 async）45 类；637 个参数含 170 个 self/cls，真实参数 467 个里 355 个带注解（76%），返回注解 193 个（70%），返回与全部参数都标了的 168 个（61%）；模块 docstring 29/34、类 11/45、函数 78/274；`| None` 104 处而 Optional/Union/Dict/List/Tuple 各 0 处；typing 只导入 Any 3、TYPE_CHECKING 2、Callable 1；pyproject.toml 0 处 mypy/pyright/ruff 配置；0 处 doctest、0 处 :param 字段。",
+  "variable": "文档：§7.125 注解与 docstring 覆盖普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "注解风格是不是混着三套写法。",
+  "id": "annotation-docstring-coverage-w2",
+  "measured": "不混：`| None` 104 处，Optional/Union/Dict/List/Tuple 各 0 处，from __future__ import annotations 0 处；requires-python>=3.10 让 PEP 604 全版本合法，所以零 Optional 是选择不是遗漏。",
+  "variable": "文档：§7.125（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "Any 是不是被滥用到'标了等于没标'。",
+  "id": "annotation-docstring-coverage-w3",
+  "measured": "Any 共 11 处，8 处是真实注解且全在 dict[str, Any] 形状里（protocol.py:28/35/72/74、api_server.py:141），另 2 处是 config.py:43 的 dtype 与 :50 的 hf_config，没有裸 Any 形参。",
+  "variable": "文档：§7.125（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "docstring 覆盖率是不是随文件大小线性下降。",
+  "id": "annotation-docstring-coverage-w4",
+  "measured": "不是：模块 29/34、类 11/45、函数 78/274 是倒挂；密度两端 utils/parallel 0/3 与 async_engine 14/28 差 14 倍，而最长的 create_app（509 行）所在 api_server 只有 6/35。",
+  "variable": "文档：§7.125（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "122 个没 docstring 的公开函数是不是都没写。",
+  "id": "annotation-docstring-coverage-w5",
+  "measured": "其中 18 个是 @property、28 个带装饰器（maybe_compile 7、classmethod 2、lru_cache 2、inference_mode 2、jit 1），多数是名字即契约的薄封装，真正该写而没写的是 config.py:155、async_engine.py:69/:83 这类。",
+  "variable": "文档：§7.125（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "注解有没有被 CI 校验。",
+  "id": "annotation-docstring-coverage-w6",
+  "measured": "没有：pyproject.toml 只有六节，0 处 mypy/pyright/ruff；0 处 doctest、0 处 :param，docstring 全是散文，所以注解正确性完全靠 review。",
+  "variable": "文档：§7.125（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "TYPE_CHECKING 分支上的边会不会让 §7.124 的图算多了。",
+  "id": "annotation-docstring-coverage-w7",
+  "measured": "会多 2 条：outputs.py:7 与 sequence.py:10 只在 if TYPE_CHECKING 内成立，运行期唯一边是 62 条；§7.124 的口径 4 已按此改正。",
+  "variable": "文档：§7.125（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "门面很重这件事能不能量化。",
+  "id": "annotation-docstring-coverage-w8",
+  "measured": "能：import mini_vllm 要 3.90 秒并把 torch 一起拉起来，因为 __init__.py:3-7 直接 re-export async_engine 与 llm_engine；cli 的延迟 import（:84/:85/:107）救不回来。",
+  "variable": "文档：§7.125（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

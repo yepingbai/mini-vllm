@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "version": "v009",
+ "run_id": "082254",
+ "created_at": "2026-12-02T08:57:29+0800",
+ "snapshot_at": "2026-12-02T08:57:32+0800",
+ "cycle": 216,
+ "decision": "accepted",
+ "perf_index": 1.047965204985951,
+ "cumulative": 2.21309818056774,
+ "candidate_sha": "710c06d1",
+ "baseline_sha": "62e1387c",
+ "baseline_ref": "prerelease",
+ "proposal_id": "sched-082254-callsite-rewrite",
+ "agent": "",
+ "accuracy": "12/12",
+ "cv_max": 4.43,
+ "reason": "perf_index 1.0480 >= 1.03 with all four rounds above 1.0 (median 1.0339), every case above its floor (b8 1.0400, b1 1.0976, prefill 1.0082), accuracy exact 12/12, suite 989 green",
+ "cases": {
+  "decode_b1": {
+   "baseline": 15.644208778580209,
+   "candidate": 17.17142932899277,
+   "ratio": 1.0976221023401072
+  },
+  "decode_b8": {
+   "baseline": 79.22990184297608,
+   "candidate": 82.4001935632188,
+   "ratio": 1.0400138286997485
+  },
+  "prefill_512": {
+   "baseline": 1341.458972543478,
+   "candidate": 1330.5425345897675,
+   "ratio": 1.008204501299221
+  }
+ },
+ "gate": 1.03,
+ "contract": {
+  "model": "Qwen3-0.6B",
+  "dtype": "float32",
+  "device": "cpu",
+  "threads": 8
+ },
+ "ledger_entry": "benchmarks/ledger/082254.json",
+ "files": [
+  "manifest.json",
+  "ledger.jsonl",
+  "metrics.csv",
+  "trend.json",
+  "dashboard.html",
+  "README.md"
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "id": "102835-y6",
+ "lane": "y6-a119-second-copy",
+ "verdict": "PROPOSED",
+ "hypothesis": "README.md states the suite's size three times but A119 binds only one of them. The arm's grammar is a single spelling, `A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试')` (scripts/check_evidence.py:29559), applied with `A119_CLAIM.findall(text)` (:29608) and compared by exact equality against `pytest -q --collect-only` (:29585-29607). On HEAD that reads exactly one claim -- `README.md:252` `5298 个测试` -- and reports `1 claim(s) ... 1 matching, 0 off`. The second sentence, `README.md:284` `` `tests/` 下共 509 个 `test_*.py`、5,253 个用例 ``, states two more numbers, and both have drifted unnoticed: `ls tests/test_*.py | wc -l` = 514 modules (claim is 5 short) and `pytest -q --collect-only` = `5298 tests collected` (claim is 45 short). 095437-y7 filed this debt but priced it as a new test file that runs its own collection, i.e. a second reader and a second source of truth, and left `red_first` unbuilt (`\"Not built this round\"`). The cheaper and strictly stronger shape is to make the arm that already runs the collection read all three numbers from that one run: the module count comes from the `tests/<module>::<node>` lines of the very same stdout that yields the case count, so the page cannot be right against one source and stale against the other.",
+ "single_variable": "Which numbers A119 reads, and the module count's provenance: one claim from one spelling becomes three claims (`个测试`, `个 test_*.py`, `个用例`) all answered by the arm's existing single `--collect-only` run. The subprocess call, the exact-equality rule, the caching and the WARN surface are untouched.",
+ "files": [
+  "scripts/check_evidence.py:29556-29638 (the A119 block: grammar, collector, arm; 82 lines -> 122)",
+  "README.md:284 (the unpoliced copy, corrected in the same commit: 509 -> 514, 5,253 -> 5,298)",
+  "tests/test_check_evidence_readme_test_count.py:1-97 (9 landed behaviour cases, replayed green; 4 new cases proposed for the same file)"
+ ],
+ "expected_effect": "The scan goes from `readme-test-count: 1 ... 1 matching, 0 off` to `3 ... 1 matching, 2 off` on an uncorrected page, with two WARNs naming the exact drift: `advertises 509 个 test_*.py, but the suite collects 514` (+5 modules) and `advertises 5253 个用例, but the suite collects 5298` (+45 tests). With the shipped README correction the same arm reads `3 ... 3 matching, 0 off`. No new subprocess: scan wall 97.37 s -> 96.71 s (same archive, same single cached collection), so the policing is free.",
+ "risk": "Advisory only, so this closes a silent copy but does not block a gate on its own (WARNINGS 515 -> 517 until the docs half lands in the same commit; A119 has no ERROR path today). It does not solve the A119 ratchet itself -- exact equality still forces a same-round README edit (095437-y5's debt), it just reduces the edit from two remembered literals in two sentences to one edited sentence whose three numbers one arm checks. Parser risk: if pytest's `-q` line shape changes, the module count would parse as 0 and blame the page for a tooling change, so the block treats `no module lines parsed` as unread (`modules = len(seen) if seen else None`) rather than 0. Any future README sentence that quotes a test count as history would also now be read (README has no such sentence today; only `:252` and `:284` match).",
+ "test_plan": "1) Red first, built: run a scratch copy of the patched scanner (`ce_patched.py`, A119 block spliced, `CE_ROOT` env override only so both runs resolve the same repo) on HEAD with `benchmarks/results/gates/235754` as the path argument: `readme-test-count: 3 ... 1 matching, 2 off`, two A119 WARNs, ERRORS 0, WARNINGS 517. The unpatched copy with the same override: `1 ... 1 matching, 0 off`, WARNINGS 515. 2) Green after the docs half, measured at arm level (real collection numbers seeded: cases 5298, modules 514; not a full scan, since the page itself is read-only this round): the corrected `:284` reads `3 ... 3 matching, 0 off` and no A119 WARN. 3) Regression: all 9 landed cases in tests/test_check_evidence_readme_test_count.py replayed against the patched module by a scratch harness (stubbing `_a119_collected`/`_a119_modules` exactly as the file stubs `_a119_collected`) -- 15/15 checks pass, including `every stated count` ([2,1,1]), `uncollectable` ([1,0,1]) and `one short is flagged` ([1,0,1]). 4) New cases to add to that file: stale second sentence -> rep 2, counts [3,1,2]; current second sentence -> [], [3,3,0]; one module over -> rep 1 with `claims modules the tree does not hold`, [3,2,1]; uncollectable -> rep 3 with `will not collect`, [3,0,3].",
+ "ceiling_estimate": "perf_index_max 1.000 (validator + one docs line; zero timed-path bytes). Measured ceiling on the evidential side: the arm can now report a stale suite size in at most one scan instead of never, and the only number it cannot verify is whether the page's three numbers describe the same commit as the collection -- it re-collects by construction, so a page that is correct at scan time is correct.",
+ "measurements": {
+  "readme_252_claim": 5298,
+  "readme_284_modules": 509,
+  "readme_284_cases": 5253,
+  "pytest_collect_only": "5298 tests collected in 2.39s",
+  "modules_ls_tests_test_py": 514,
+  "modules_from_collect_stdout": 514,
+  "drift_modules": 5,
+  "drift_cases": 45,
+  "drift_pct_modules": 0.97,
+  "drift_pct_cases": 0.85,
+  "claims_before": [
+   1,
+   1,
+   0
+  ],
+  "claims_after_patch_on_HEAD_readme": [
+   3,
+   1,
+   2
+  ],
+  "claims_after_patch_with_readme_284_fixed": [
+   3,
+   3,
+   0
+  ],
+  "warnings_before": 515,
+  "warnings_after_patch": 517,
+  "errors_before": 0,
+  "errors_after_patch": 0,
+  "scan_wall_before_s": 97.37,
+  "scan_wall_after_s": 96.71,
+  "a119_block_lines": "82 -> 122",
+  "a119_block_chars": "3424 -> 5497",
+  "landed_cases_replayed": 9,
+  "regression_checks_passed": "15/15",
+  "new_subprocess_per_scan": 0
+ },
+ "evidence": [
+  "README.md:252 `| 测试 | 无 | 5298 个测试，含与 transformers 的逐 token 对齐 ... |` (the one claim A119 reads; already corrected this round)",
+  "README.md:284 `` `tests/` 下共 509 个 `test_*.py`、5,253 个用例；`pytest -q` 整套视主机负载约 21 分钟 `` (the unpoliced copy)",
+  "scripts/check_evidence.py:29559 `A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试')` -- the arm's whole grammar",
+  "scripts/check_evidence.py:29581-29636 `check_readme_test_count`",
+  "scripts/check_evidence.py:29608 `claims = A119_CLAIM.findall(text)` -- one spelling, one pass",
+  "scripts/check_evidence.py:29585-29607 `_a119_collected_count`: `pytest -q --collect-only`, regex `(\\d+)\\s+tests? collected`, cached per repo",
+  "scripts/check_evidence.py:29617-29634 exact-equality branches (understatement vs 'claims tests the tree does not hold')",
+  "scripts/check_evidence.py:31699 `check_readme_test_count(rep, paths, tcount_counts)` -- the only caller",
+  "scripts/check_evidence.py:32844-32845 the counter line `readme-test-count: N test-count claim(s) in README.md, M matching, K off`",
+  "tests/test_check_evidence_readme_test_count.py:1-97 the 9 landed cases, incl. :22 the call and the `_a119_collected` stub",
+  "docs/CYCLE_RUNBOOK.md:46093 `收集数从 5294 走到 **5298**（+4），README.md 同轮跟进` (this round's bump)",
+  "docs/CYCLE_RUNBOOK.md:46101-46103 y7 filed: `README.md:284` has a copy nobody reads; A119 only reads `个测试`, so it drifted 5 modules / 45 cases silently",
+  "benchmarks/results/gates/095437/lane_p7.json (y7's shape: a new tests/test_readme_test_inventory.py that collects the suite itself; `red_first`: \"Not built this round\")",
+  "dsh_output/l6-102835/scan_before3.txt:95 `readme-test-count: 1 ... 1 matching, 0 off`, :308 `ERRORS: 0 ... WARNINGS: 515`",
+  "dsh_output/l6-102835/scan_after2.txt:95 `readme-test-count: 3 ... 1 matching, 2 off`, :308 `ERRORS: 0 ... WARNINGS: 517`, and the two A119 WARN lines quoting 509/514 and 5253/5298",
+  "dsh_output/l6-102835/unit_check.py (15/15: the 9 landed behaviours + the second-copy red, the corrected green, module overstatement, uncollectable)"
+ ],
+ "patch_sketch": "Replace scripts/check_evidence.py:29556-29638 with a claim table and one collector that returns both numbers:\n+A119_CLAIMS = (\n+    (re.compile(r'(\\d[\\d,]*)\\s*个测试'), 'cases', '个测试'),\n+    (re.compile(r'(\\d[\\d,]*)\\s*个\\s*`test_\\*\\.py`'), 'modules', '个 test_*.py'),\n+    (re.compile(r'(\\d[\\d,]*)\\s*个用例'), 'cases', '个用例'),\n+)\n A119_CLAIM = A119_CLAIMS[0][0]   # kept: the landed spelling still means the same thing\n+_a119_modules = {}\n+def _a119_suite_size(repo):        # one subprocess, cached, returns (cases, modules)\n+    ... cases = int(re.search(r'(\\d+)\\s+tests? collected', done.stdout).group(1))\n+    ... seen = {m.group(1) for line in done.stdout.splitlines()\n+                if (m := re.match(r'^(tests/[^:\\s]+)::', line.strip()))}\n+    ... modules = len(seen) if seen else None\n def _a119_collected_count(repo):   # unchanged signature, now a view of the pair\n+    return _a119_suite_size(repo)[0]\n def check_readme_test_count(rep, paths, tcount_counts=None):\n-    claims = A119_CLAIM.findall(text)\n+    claims = [(raw, kind, label) for pattern, kind, label in A119_CLAIMS\n+              for raw in pattern.findall(text)]\n+    cases, modules = _a119_suite_size(repo); derived = {'cases': cases, 'modules': modules}\n     for raw, kind, label in claims: ... compare against derived[kind] ...\nAnd README.md:284 in the same commit:\n-`tests/` 下共 509 个 `test_*.py`、5,253 个用例\n+`tests/` 下共 514 个 `test_*.py`、5,298 个用例",
+ "red_first": "Built and measured. Two scratch copies of scripts/check_evidence.py under dsh_output/l6-102835/ -- `ce_before.py` (only `ROOT = os.environ.get('CE_ROOT') or os.path.dirname(HERE)`, so both runs resolve the repo the same way) and `ce_patched.py` (same override plus the A119 block above) -- scanned with `CE_ROOT=/data/home/lucasbai/code/mini-vllm` on `benchmarks/results/gates/235754`. Before: `readme-test-count: 1 test-count claim(s) in README.md, 1 matching the collected count, 0 off`, `ERRORS: 0 ... WARNINGS: 515`, wall 97.37 s. After, same unmodified page: `3 ... 1 matching, 2 off`, `ERRORS: 0 ... WARNINGS: 517`, wall 96.71 s, with `README.md advertises 509 个 test_*.py, but the suite collects 514; ... understated the harness for 5 modules` and `README.md advertises 5253 个用例, but the suite collects 5298; ... understated the harness for 45 tests`. With README.md:284 corrected exactly as the patch ships it, the arm reads `3 ... 3 matching, 0 off` and no A119 WARN (arm-level, seeded with today's real cases=5298 / modules=514). The 9 landed behaviour cases, replayed against the patched module, stay green (15/15 scratch checks incl. the new second-copy cases).",
+ "transcribed": false
+}

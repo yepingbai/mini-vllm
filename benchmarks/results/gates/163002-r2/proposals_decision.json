@@ -1,0 +1,39 @@
+{
+ "run_id": "163002-r2",
+ "cycle": "163002-r2",
+ "branch": "bench-dev-improved-163002-r2-agent1",
+ "base_sha": "2a806c6",
+ "lane_count": 1,
+ "filed": [
+  "163002-r2-aa-calibration"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "B8 headline claim (no_gate.b8_tok_s) against the latest accepted bundle at the row's own created_at: refused in 160002 -- 212 of 330 artifacts disagree (self-measured branches, older quotes) and an arm would flood advisors."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "163002-r2-aa-calibration",
+  "kind": "release-safety",
+  "single_variable": "whether benchmarks/results/gates/aa_calibration/summary.json is the calibration its own numbers describe -- envelope.n/min/max against the perf_index of the four runs it lists, each run's perf_index against its own runs_detail pooled_perf_index, each pooled index against the cube root of its three pooled_case_ratio values, each case's rho against the geometric mean of its per_round_ratio list, and the 4dp case value displayed in runs against the pooled ratio it summarises; 1 calibration read, 35 identities replayed, 0 drift; 10 tests covering a matching calibration, a two-draw envelope, a wrong envelope max, a wrong envelope count, a run index that disagrees with its detail, a pooled index that does not follow from its cases, a rho that is not the mean of its rounds, a displayed case rounded away from its pool, a near miss inside the rounding window, and a missing or blockless file; no measurement",
+  "why": "summary.json is the file that sets the dispersion bar: A11 reads envelope.max (1.0290213670611388) as the noise ceiling every bootstrap CI must clear, and the runbook quotes the same number as the A/A envelope. Nothing re-read anything else in it -- A11 only validates that max is a finite number >= 1.0, so a summary whose envelope was hand-edited, or whose runs lost a draw, would leave the bar set by a number that is not the maximum of the file's own experiments while every downstream arm kept trusting it. The arm replays the block's own arithmetic and never re-runs a gate.",
+  "tl_approval": "approved as the cycle's single construction; the number that defines acceptable noise had no arm checking it was its own maximum.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_aa_calibration.py"
+   ],
+   "commit": "1ba1a2fc89ca7010e806017150c6cf1177001973",
+   "tests_added": 10,
+   "predicate": "envelope.n == len(runs), envelope.min/max == min/max of runs' perf_index, each runs[i].perf_index == runs_detail[i].pooled_perf_index, pooled index == cube root of three pooled_case_ratio, rho == geomean(per_round_ratio), and the 4dp displayed case value == pooled_case_ratio within 5e-05; an unreadable or block-less file is skipped",
+   "archive": "1 calibration read, 35 identities replayed, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "the arm never rewrites the calibration and never invokes run_gate; benchmarks/results/gates/aa_calibration/ is a frozen result artifact.",
+  "one-direction": "it proves the summary's numbers agree with each other; it cannot prove the four draws were measured on identical code (that is the caveat string's job and the post_freeze_same_sha block's).",
+  "immutable": "a disagreement is a WARN: the calibration is frozen and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

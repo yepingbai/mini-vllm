@@ -1,0 +1,24 @@
+{
+ "run_id": "194229",
+ "tl": "agent1",
+ "approved": {
+  "id": "194229-reader-gate-accuracy-case-count",
+  "landed": {
+   "commit": "f978cf70",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_accuracy_files_one_case_record_per_case_it_counts.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "194229-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "194229-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

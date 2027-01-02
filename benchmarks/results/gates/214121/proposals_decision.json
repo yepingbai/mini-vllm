@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "214121",
+  "id": "qk-norm-axis-and-swiglu-packing",
+  "note": "release-safety 记录：Qwen3 逐头 q/k 归一化作用轴与 SwiGLU 打包顺序实测"
+ },
+ "filed": [
+  "qk-norm-axis-and-swiglu-packing",
+  "qk-norm-axis-and-swiglu-packing-w2",
+  "qk-norm-axis-and-swiglu-packing-w3",
+  "qk-norm-axis-and-swiglu-packing-w4",
+  "qk-norm-axis-and-swiglu-packing-w5",
+  "qk-norm-axis-and-swiglu-packing-w6",
+  "qk-norm-axis-and-swiglu-packing-w7",
+  "qk-norm-axis-and-swiglu-packing-w8"
+ ],
+ "record": "benchmarks/results/gates/214121/proposals.json",
+ "refuted": [
+  "qk-norm-axis-and-swiglu-packing-w2",
+  "qk-norm-axis-and-swiglu-packing-w3",
+  "qk-norm-axis-and-swiglu-packing-w4",
+  "qk-norm-axis-and-swiglu-packing-w5",
+  "qk-norm-axis-and-swiglu-packing-w6",
+  "qk-norm-axis-and-swiglu-packing-w7",
+  "qk-norm-axis-and-swiglu-packing-w8"
+ ]
+}

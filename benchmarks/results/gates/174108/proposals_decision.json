@@ -1,0 +1,28 @@
+{
+ "run_id": "174108",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-accuracy-duration-174108",
+  "landed": {
+   "commit": "30186c1fc40bb8beae0fa04370c38ce66614db12",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_accuracy_duration.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "gate-duration-equals-row-174108",
+   "why": "74 of 74 agree, but the row copies the gate's number"
+  },
+  {
+   "id": "rounds-sum-to-gate-duration-174108",
+   "why": "0 of 296 round records store a duration, so the relation has no population"
+  },
+  {
+   "id": "gate-script-digest-174108",
+   "why": "62 of 65 digests name older script versions, so the relation would red on real history"
+  }
+ ]
+}

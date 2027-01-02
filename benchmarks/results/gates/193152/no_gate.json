@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "A gate decision's landed files are re-read against the cycle's changed_files",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "4e9bfea",
+ "branch": "bench-dev-improved-193152-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_landed_files.py",
+  "benchmarks/results/gates/193152/proposals_decision.json",
+  "benchmarks/results/gates/193152/pytest.json",
+  "benchmarks/results/gates/193152/no_gate.json",
+  ".orchestrator/proposals/193152/",
+  "benchmarks/ledger/193152.json"
+ ],
+ "cycle": "193152",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the TL's record of what landed matches the cycle record the release check reads. proposals_decision.json closes with approved.landed.files -- the construction's own list of touched files -- and the cycle record beside it keeps changed_files, which A6 reads to prove the timed path was not touched. Both describe the same commit, neither is written from the other, and nothing compared them, so a decision record could claim it landed a test file the cycle never lists. A19 requires every path in landed.files to appear in changed_files, one direction only (changed_files legitimately carries artifacts the decision does not list). A decision predating landed.files, or a record with no changed_files, is counted as legacy rather than accused. Measured: 27 decision dirs, 25 make the claim, 25 agree, 2 legacy skipped (150001, 151003), 0 findings -- the arm adds a verdict without reproving one. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the files a decision says the construction landed are re-read against the cycle record's changed_files, or only the record's identity is bound -- eight tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "193152-landed-files",
+  "approved_round": "release-safety",
+  "filed": [
+   "193152-landed-files"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/193152/proposals_decision.json"
+ },
+ "reason": "A cycle record's changed_files is what the release check reads to prove the timed path was untouched, and the TL's decision record makes the same claim one field over in approved.landed.files. The two are written by different steps and nothing compared them, so a round could touch a file it does not admit to while every arm stayed green. The claim is now re-read, with the two pre-field records counted as legacy instead of accused. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/193152/pytest.json",
+  "baseline": 1452,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-193152-agent1 with the landed-files arm in place (1460 = 1452 baseline + 8 new tests).",
+  "passed": 1460,
+  "raw": "1460 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and tests/test_check_evidence_landed_files.py, committed at 38f897c; git status --porcelain otherwise shows only benchmarks/results/gates/193152/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

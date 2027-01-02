@@ -1,0 +1,28 @@
+{
+  "run_id": "115511",
+  "tl": "lead",
+  "approved": {
+    "id": "runbook-start-clock-115511",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_start_clock.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "ledger-created-at-clock",
+      "why": "measured 30 real violations, 6 of them rows written after midnight whose created_at is the previous day's clock and 23 that publish past an hour"
+    },
+    {
+      "id": "gate-baseline-chain",
+      "why": "measured 16 mismatches of 1381 where the passed column changes meaning between eras"
+    },
+    {
+      "id": "changed-files-timed-contradiction",
+      "why": "measured 2 real contradictions (155631, 233002); enforcing would need a grandfather set for exactly those"
+    }
+  ]
+}

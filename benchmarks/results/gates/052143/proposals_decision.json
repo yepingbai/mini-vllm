@@ -1,0 +1,24 @@
+{
+ "run_id": "052143",
+ "approved": {
+  "id": "052143-reader-gate-round-measurement",
+  "landed": {
+   "commit": "8eef5755",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_files_the_measurement_it_judged.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "052143-perf-attention-tile",
+   "reason": "the perf route is measured exhausted: twenty-one rounds of this kind have landed under the 1.03 bar."
+  },
+  {
+   "id": "052143-bench-ttft-series",
+   "reason": "run_gate.py is the instrument the index is measured with; a round cannot change it and still claim comparability."
+  }
+ ],
+ "one_variable": "one reader variable: a hundred-and-eighty-seventh read-only reader arm. No timed file is read or written."
+}

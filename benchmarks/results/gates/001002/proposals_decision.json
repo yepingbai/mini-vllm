@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "001002",
+  "id": "comparison-perf-index-distribution",
+  "note": "只读清点 comparison.json 的 perf_index 分布与判据语料，写成一个 runbook 小节，不动任何评测口径"
+ },
+ "filed": [
+  "comparison-perf-index-distribution",
+  "comparison-perf-index-distribution-w2",
+  "comparison-perf-index-distribution-w3",
+  "comparison-perf-index-distribution-w4",
+  "comparison-perf-index-distribution-w5",
+  "comparison-perf-index-distribution-w6",
+  "comparison-perf-index-distribution-w7",
+  "comparison-perf-index-distribution-w8"
+ ],
+ "record": "benchmarks/results/gates/001002/proposals.json",
+ "refuted": [
+  "comparison-perf-index-distribution-w2",
+  "comparison-perf-index-distribution-w3",
+  "comparison-perf-index-distribution-w4",
+  "comparison-perf-index-distribution-w5",
+  "comparison-perf-index-distribution-w6",
+  "comparison-perf-index-distribution-w7",
+  "comparison-perf-index-distribution-w8"
+ ]
+}

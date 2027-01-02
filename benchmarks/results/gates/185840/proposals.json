@@ -1,0 +1,40 @@
+{
+ "run_id": "185840",
+ "cycle": "185840",
+ "branch": "bench-dev-improved-185840-agent1",
+ "filed_at": "2026-12-22T19:00:55+08:00",
+ "proposals": [
+  {
+   "id": "185840-p1",
+   "lane": "correctness",
+   "title": "A row records the branch its round was cut from",
+   "why": "the artifacts' branch is read against their directory but the row repeats the same handle and nothing read it; the fixture repo was itself carrying another round's branch",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_branch_denotes_its_round.py",
+    "tests/test_release_state.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "185840-p2",
+   "lane": "performance",
+   "title": "Hoist the attention mask build out of the layer loop",
+   "why": "one mask per step instead of one per layer",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "185840-p3",
+   "lane": "correctness",
+   "title": "Require the ledger row's notes to name the gate it cites",
+   "why": "a note that does not cite the gate cannot be followed",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini-vllm HTTP 请求 schema 与采样参数构建的八条记录（只读探针：直接构造 protocol.py 的 pydantic 模型、调 api_server._build_sampling_params、检查 outputs.py dataclass，不加载模型、不起 uvicorn）：（1）校验分两层：temperature=inf、top_k=-5、min_tokens=999(>max_tokens)、stop 5 条、stop_token_ids 129 条、seed=2**63-1 且 n=8，六种都是 schema 通过、构建期 ValueError（pydantic ValidationError 与裸 ValueError 两种形状）；（2）temperature 声明 ge=0 无上界、无 allow_inf_nan=False，inf 通过而 nan 只是被假值比较顺手挡下；SamplingParams._require_finite 才拒 inf；（3）top_k 是唯一零约束采样字段：-5/0/2**40 都过 schema，构建期 -5 被拒、0 归一化成 -1，正数不查上界；（4）ChatMessage.text() 把 {'type':'image_url','text':'seen'} 的 text 拼进提示词，{'type':'text','text':123} 在 ''.join 处抛 TypeError（不是 ValidationError）；（5）prompt=[]、messages=[]、stop=[] 都被 schema 收下：prompt=[] 到 Sequence.__init__ 才失败，messages=[] 拼出 'assistant: ' 正常走完；（6）Usage 是唯一没有 model_config=_LENIENT 的模型，未知字段被静默丢弃（model_dump 只有 3 字段、属性不存在），与四处 extra='allow' 的请求模型行为不同；（7）DetokenizeRequest.tokens 只查 int 不查词表范围：['5']→[5]、[True]→[1]、[-1] 通过、[1.5] 被拒；TokenizeRequest.prompt 只收 str/list[str]，[1,2] 被拒，两个 token 面方向相反；（8）outputs.py 四个 dataclass 无 slots/无枚举/无负值检查：CompletionOutput 可挂任意属性、StepOutput.finish_reason 接受任意字符串、UsageInfo 接受负数，只有 token_ids 用 default_factory。pydantic lax 模式还让 max_tokens=True→1、seed=True→1、n=True→1、stop_token_ids=['5']→[5]、stream='no'→False。tests/test_api_server.py:578-597 覆盖 min_tokens 冲突与 stop 超限的 shaped 400，其余六项无 schema 层覆盖。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "mini-vllm HTTP 请求 schema、_build_sampling_params 翻译与输出 dataclass（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "http-request-schema-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

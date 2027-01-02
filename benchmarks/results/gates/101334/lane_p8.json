@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 8,
+ "role": "ledger-digests",
+ "proposal_id": "101334-r8",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "changed_file_sha256 is stored on ledger rows and read by nothing, so a row whose digest does not match its file is invisible.",
+ "evidence": "Lane census: 'changed_file_sha256' has no reader in the tree; recomputing 20 rows / 42 digests over the files they name finds 42/42 true today, plus one cosmetic finding -- ledger/192448.json hashes two docs paths without a changed_files key.",
+ "perf_index_upper_bound": 0,
+ "why": "Rejected: 42/42 digests verify, so the archive holds no counter-example; the single finding is a schema-shape cosmetic one on a row whose fix is a prose note. A 42-check that is green by construction does not earn this round's one variable.",
+ "files": [
+  "scripts/check_evidence.py"
+ ]
+}

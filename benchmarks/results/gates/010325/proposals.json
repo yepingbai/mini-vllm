@@ -1,0 +1,53 @@
+{
+ "cycle": "010325",
+ "run_id": "010325",
+ "branch": "bench-dev-improved-010325-agent1",
+ "base_sha": "06800dd3",
+ "agent": "agent1",
+ "proposals": [
+  {
+   "id": "artifact-citation-scope",
+   "title": "an artifact cites the suite in its own run directory",
+   "lane": "read-only",
+   "status": "approved",
+   "tl_approval": "APPROVED:artifact-citation-scope",
+   "measured": "1104 artifacts cite a suite; 0 resolve outside their own run directory",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_citation_scope.py"
+   ]
+  },
+  {
+   "id": "run-id-clock",
+   "title": "the run id must be the created_at clock",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "1224 rows can be compared; the delta runs from -56 s to 8712 s and 240 rows sit past 900 s, so no cut is a rule",
+   "rejected_because": "a tolerance with 240 exceptions decides nothing"
+  },
+  {
+   "id": "proposal-scope-vs-changed",
+   "title": "a proposal's scope must be in the artifact's changed_files",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "only 42 proposals state a scope beside an artifact that lists changed_files, and all 42 are present",
+   "rejected_because": "42 pairs is a population too small to falsify a rule"
+  },
+  {
+   "id": "landed-files-vs-commit",
+   "title": "the decision's landed.files must be the files the commit changed",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "89 decisions name a readable commit; 81 agree, 8 differ",
+   "rejected_because": "8 findings on introduction would force a grandfather table"
+  },
+  {
+   "id": "perf-gate",
+   "title": "clear the 1.03 perf bar",
+   "lane": "perf",
+   "status": "rejected",
+   "measured": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "rejected_because": "no configured change clears the bar"
+  }
+ ]
+}

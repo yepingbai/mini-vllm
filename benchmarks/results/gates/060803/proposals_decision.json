@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "060803-dynamic-exec",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "69477da4",
+ "branch": "bench-dev-improved-060803-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dynamic_exec.py",
+  "benchmarks/ledger/060803.json",
+  "benchmarks/results/gates/060803/no_gate.json",
+  "benchmarks/results/gates/060803/proposals_decision.json",
+  "benchmarks/results/gates/060803/pytest.json"
+ ],
+ "cycle": "060803",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A292, which requires every script under scripts/ to launch only a fixed argv (never a shell string) and never to eval, exec or unpickle what the archive supplies, so the code that runs stays the code in the diff; the tree already satisfies it and no timed path is touched",
+ "one_variable": "dynamic-exec",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/060803/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/060803/pytest.json",
+  "baseline": 4181,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A292",
+  "passed": true,
+  "raw": "4195 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

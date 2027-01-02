@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "175055-p1",
+  "title": "提案封面的 cycle 必须就是它旁边评分记录的 cycle"
+ },
+ "approved_proposal": "175055-p1",
+ "base_sha": "7d31a87c53d03648fa3a000cdf171ea2e39c8f65",
+ "branch": "bench-dev-improved-175055-agent1",
+ "cycle": "175055",
+ "decided_at": "2027-01-02T17:55:30+08:00",
+ "filed": [
+  "175055-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}

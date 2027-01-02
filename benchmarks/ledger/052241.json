@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "052241",
+  "created_at": "2026-12-01T05:33:27+0800",
+  "branch": "prerelease",
+  "proposal_id": "release-engineering-052241",
+  "agent": "release-engineering",
+  "tl_approval": "APPROVED:release-engineering-052241",
+  "tl_signoff": "TL approved 1 of 8 (release-engineering: fail closed on an unreadable vNNN manifest), rejected decode-sampling (fix frozen in mini_vllm/), held prefill-sched/gemm-linear/attn-kv/memory-capacity, deferred verification (make_report provenance) and runtime-threads (figure ownership) to the next cycle; reproduced the overwrite end-to-end through scripts/prelease_publish.py --run-id 999001 (exit 0, v005 042006 -> 999001, 18 tracked paths) and confirmed the negative control 9 failed / 1 passed plus 717 -> 727.",
+  "decision": "rejected",
+  "reason": "scripts/version_snapshot.py treated an unreadable, absent or duplicated vNNN manifest as a free slot: _existing() skipped it, _next_version() handed its number to the next accepted cycle, build_bundle() overwrote the immutable directory's six files and update_index() dropped the original version, all with exit 0 so the cycle committed the loss. Reproduced through the real publisher (--run-id 999001 -> exit 0, v005 manifest 042006 -> 999001, v005/ledger.jsonl sha256 8d90d634 -> c9ca05aa, index count 8 but run 042006 gone, 18 tracked paths changed) and by the bare CLI on an orphan v002. Now a BundleError is raised before any write and main() exits 1 naming the manifest path; the healthy archive is byte-identical (next free version still v009, --check and check_evidence unchanged). no_gate cycle: scripts/ only, 0 lines under mini_vllm/, no timing burned, perf_index 1.0 by construction, B8 carried at v008.",
+  "notes": "1) Reachable by design, not by an exotic fault: build_bundle writes ledger.jsonl before manifest.json and its own comment documents the manifest-less directory as an expected intermediate, so crash/ENOSPC/KeyboardInterrupt/interrupted publish/truncated write/hand-edited manifest all land in the state that used to be silently reused. 2) Suite 717 -> 727 passed, 1 warning; negative control (new module vs unpatched script) 9 failed, 1 passed; no false refusal on the 8 committed bundles. 3) Eight lanes reported; two independently found the same frozen root cause from opposite ends (sampling_params accepts NaN/inf -> sampler raises after schedule() allocated KV -> engine permanently fatal), which is the proposed next G0 batch. 4) Residual: the refusal does not repair a damaged bundle, it blocks the publish until an operator clears the named directory; and ledger readers still skip unparseable rows (make_trend.py:33, make_dashboard.py:163, gate_registry.py:150).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/052241/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

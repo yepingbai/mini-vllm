@@ -1,0 +1,12 @@
+{
+ "cycle": "003246",
+ "run_id": "003246",
+ "passed": 1291,
+ "baseline": 1291,
+ "delta": 0,
+ "new_tests": [],
+ "raw": "1291 passed, 1 warning in 46.10s",
+ "command": "python3 -m pytest -q",
+ "base_sha": "06410264435dcf5af8d58c1e3154e2371ae3a84d",
+ "note": "candidate tree db95a62: mini_vllm/platform.py prefill_threads 'one thread per physical core, cap 16' -> 'physical + physical//4, cap 20' (20 on this 16c/32t host); tests/test_prefill_threads.py pins 20/5/20 plus a 1-logical-CPU case. No new test file; suite green."
+}

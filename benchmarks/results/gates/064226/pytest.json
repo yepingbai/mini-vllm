@@ -1,0 +1,35 @@
+{
+  "run_id": "064226",
+  "passed": 0,
+  "failed": 0,
+  "completed": false,
+  "g1_earned": false,
+  "note": "no candidate was built this round, so no G1 suite run was owed and none is claimed. A tree-health spot check of the six linear/lm_head test files that a rows-aware panel plan would touch ran green on the unpatched tree: 37 passed, 1 xfailed in 2.56 s (tests/test_linear_layout.py, test_linear_panel_dispatch_pin.py, test_linear_panel_plan_cache.py, test_linear_single_row_fallthrough.py, test_lm_head_last_token.py, test_linear_shard_extent.py). The full suite is 5367 tests in 530 files and does not finish inside 420 s on this host (runbook 7.522.8); it was not run and is not claimed.",
+  "spot_check": {
+    "files": [
+      "tests/test_linear_layout.py",
+      "tests/test_linear_panel_dispatch_pin.py",
+      "tests/test_linear_panel_plan_cache.py",
+      "tests/test_linear_single_row_fallthrough.py",
+      "tests/test_lm_head_last_token.py",
+      "tests/test_linear_shard_extent.py"
+    ],
+    "passed": 37,
+    "xfailed": 1,
+    "failed": 0,
+    "seconds": 2.56,
+    "claimed_as_g1": false
+  },
+  "base_sha": "4bb09e4ae638a2982d5f98c0937e2e958e334de0",
+  "branch": "bench-dev-improved-064226-agent1",
+  "published": {
+    "final_head": "4bb09e4ae638a2982d5f98c0937e2e958e334de0",
+    "final_tree": "5b0e363e2fb11f621a6b4b13bc76c5018d27c318",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-064226-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

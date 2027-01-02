@@ -1,0 +1,22 @@
+{
+ "schema_version": 1,
+ "run_id": "154326",
+ "created_at": "2026-11-30T16:10:30+08:00",
+ "command": "python -m pytest -q",
+ "passed": 410,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 10.21,
+ "new_tests_this_cycle": [
+  "tests/test_block_manager.py::test_block_size_one_allocates_one_block_per_decode_token[False]",
+  "tests/test_block_manager.py::test_block_size_one_allocates_one_block_per_decode_token[True]"
+ ],
+ "baseline_before_this_cycle": 408,
+ "bite": "Reverting only mini_vllm/engine/block_manager.py (the new _needs_new_block predicate back to `len(seq) % block_size == 1`) leaves 2 failed / 13 passed: both parametrizations fail at `assert len(seq.block_table) == len(seq)`, the frozen-table signature. Restored -> 15 passed in tests/test_block_manager.py, 410 passed for the suite.",
+ "per_file": {
+  "tests/test_block_manager.py": "15 passed (was 13). The new test is model-free: a 64-block pool at block_size 1, prompt of 4 tokens, six decode steps. Each step asserts the block owning the token it writes already exists, calls hash_blocks (the IndexError site) and appends the token. Pre-fix the table freezes at 4 while the sequence grows, so the assert fires on the first decode step for both prefix-caching settings.",
+  "rest of suite": "410 passed in 10.21 s, no other file touched."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

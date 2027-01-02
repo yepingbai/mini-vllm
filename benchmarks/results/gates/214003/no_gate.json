@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the heat table's coloured body cells are recomputed from the ledger row",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "ff390c8",
+ "branch": "bench-dev-improved-214003-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_heat_cells.py",
+  "benchmarks/results/gates/214003/proposals_decision.json",
+  "benchmarks/results/gates/214003/pytest.json",
+  "benchmarks/results/gates/214003/no_gate.json",
+  ".orchestrator/proposals/214003/",
+  "benchmarks/ledger/214003.json"
+ ],
+ "cycle": "214003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the heat table's coloured body cells are recomputed from the ledger row. A28 bound the axis above the table -- column ordinals, run_ids and stamps -- and left the body unparsed, though each cell carries the comparison twice: the ratio at 2dp and a data-tip restating the metric pair ('#n <run_id> . <case> . <base> -> <candidate>'). make_dashboard renders both from the ledger record, including None for a cycle that measured nothing, so a rewritten ratio or a tip left over from another row kept its colour and still read as the comparison. A32 re-derives both for every cell of the three case rows and compares after unescaping. Honest boundary, carried into the artifact: the trailing decision-dot row stays unbound -- its claim is a colour and a label, not a number -- so this closes the numeric half of the body A28 opened and names the palette half as remaining. Measured after publish, on 40 shown columns: 1 table, 120 cells, 240 values re-derived, 240 matched, 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the heat table's cell ratio and its metric-pair tooltip are recomputed from the ledger row, or trusted as text the reader can only read back -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "214003-index-heat-body-cells",
+  "approved_round": "release-safety",
+  "filed": [
+   "214003-index-heat-body-cells"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/214003/proposals_decision.json"
+ },
+ "reason": "the cell's number and its tooltip are both claims about one specific ledger row; neither had a witness, so a stale cell kept the palette that makes it legible. A32 re-derives both. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/214003/pytest.json",
+  "baseline": 1550,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-214003-agent1 with the index-heat-body arm in place (1556 = 1550 baseline + 6 new tests).",
+  "passed": 1556,
+  "raw": "1556 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/214003/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

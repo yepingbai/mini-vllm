@@ -1,0 +1,24 @@
+{
+ "passed": 9,
+ "summary": "9 passed in 0.23s",
+ "suite": [
+  "tests/test_check_evidence_version_readme_unreadable.py",
+  "tests/test_check_evidence_version_readme.py"
+ ],
+ "red_first": {
+  "base": "8ad23139",
+  "run": "2 failed in 1.14s (before the patch: the directory shape passes the os.path.exists guard, hits IsADirectoryError and returns findings=[] counts=[0,0,0,1]; the invalid-bytes shape raises UnicodeDecodeError out of check_version_readme)",
+  "after": "9 passed in 0.23s",
+  "note": "the two red cases are exactly the behaviour the patch adds, and they fail for two different reasons -- the silent PASS (no finding at all) and the uncaught UnicodeDecodeError -- so the green run proves both halves of the single variable. The sibling file's 7 cases are the regression control: they pin counts == [1,19,19,0] for a healthy bundle, the two rep==[] count-only shapes, and the four drift findings, all of which take the untouched path."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-032353/pytest.log",
+ "scope_note": "scripts/check_evidence.py is the release auditor; tests/test_check_evidence_version_readme.py is the arm's own suite, so a change to the README read is exercised against every branch that reads the same file (healthy, four drift shapes, row lost, manifest/orphan).",
+ "published": {
+  "final_head": "77482219fd26c0e97d5941fe0cd963ace5fd0735",
+  "final_tree": "faee1ac1e093ccbcc10dab3d7075fedd452a8fbd",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-032353-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

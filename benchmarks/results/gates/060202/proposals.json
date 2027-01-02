@@ -1,0 +1,50 @@
+{
+ "run_id": "060202",
+ "cycle": "060202",
+ "branch": "bench-dev-improved-060202-agent1",
+ "filed_at": "2026-12-24T06:02:59+08:00",
+ "proposals": [
+  {
+   "id": "060202-p1",
+   "lane": "release",
+   "title": "干活 Agent 名册必须与页面自己声明的数量一致",
+   "relation": "TEAM_PROTOCOL 标题 `<n> 个干活` / `### 1.3 <汉数字>个干活` / 表行 `| n |` -> 三处同一个 N 且 1..N",
+   "measured": {
+    "binds": 8,
+    "breaks": 0,
+    "detail": "标题 8、小标题 八、表里 8 行 1..8，0 断号、0 声明不一致"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:02:59+08:00"
+  },
+  {
+   "id": "060202-p2",
+   "lane": "release",
+   "title": "docs/*.md 引的 `gates/<run>/...` 必须在归档里存在",
+   "relation": "docs 里的 gate 路径引用 -> benchmarks/results 下的文件",
+   "measured": {
+    "binds": 455,
+    "breaks": 19,
+    "detail": "455 个不同 gate 引用里 19 个不落地：`gates/999001`/`gates/999999` 是示例号，`gates/084008`/`gates/101010` 无目录，另有 `lane-`、`null_recalibration.` 这类半截 token 是正则切出来的"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:02:59+08:00"
+  },
+  {
+   "id": "060202-p3",
+   "lane": "methodology",
+   "title": "发布标准页内 `§N.M` 自引用必须解析到本页标题",
+   "relation": "RELEASE_STANDARD 里的 `§N.M` -> 本页 `## N.` / `### N.M` 标题",
+   "measured": {
+    "binds": 3,
+    "breaks": 0,
+    "detail": "页内只有 3 处自引用（§3.2、§4.2、§6.1），全部解析得到；只有 3 处绑定，关系虽真但页面太小，被本轮 p1 的 8 行名册比下去"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:02:59+08:00"
+  }
+ ]
+}

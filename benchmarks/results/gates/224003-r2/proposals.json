@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "批入队是全进或全不进，坏 id 不留孤儿",
+  "id": "generate-admission-and-stop",
+  "measured": "批 [w10 w11, [0,9999]] 抛 ValueError 后队列 0/0、stats 逐键相同、下一次 generate 正常",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "prompt 与 sampling_params 数量不匹配在任何入队之前被拒",
+  "id": "generate-admission-and-stop-w2",
+  "measured": "2 个 prompt 配 1 个 params 抛 number of prompts (2) and sampling_params (1) must match，队列仍 0/0",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "结果顺序由入参决定而不是完成顺序",
+  "id": "generate-admission-and-stop-w3",
+  "measured": "批 [w12, w10] 的 [1] 与单独跑 w10 的 token id 逐位相同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "eos 归为 stop 且 eos 的 id 留在 token_ids 里不进文本",
+  "id": "generate-admission-and-stop-w4",
+  "measured": "跑到 eos 时 text 7 个词、ids 8 个末位 1、reason 为 stop",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "字符串 stop 截文本不截 token id，且保留前一 token 的尾空格",
+  "id": "generate-admission-and-stop-w5",
+  "measured": "stop=[w26] 得 text 'w6 w80 ' 与 ids [6,80,26]；stop=[w6] 得空串与 1 个 id",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "按 stop_token_ids 截与按字符串截在空白上不同",
+  "id": "generate-admission-and-stop-w6",
+  "measured": "stop_token_ids=[26] 得 text 'w6 w80'（无尾空格）与 ids [6,80,26]",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "min_tokens 保护期内跳过检查，错过即永久错过",
+  "id": "generate-admission-and-stop-w7",
+  "measured": "stop=[w26] 在 min_tokens=3/5 时不触发，跑到 eos 得 8 个 id",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "finish_reason 的 length 只在长度上限真截断时出现",
+  "id": "generate-admission-and-stop-w8",
+  "measured": "max_tokens=2 得 2 个 id 与 reason length",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.165（只读盘点 generate 批原子性与 stop 截断）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "161037",
+ "created_at": "2026-12-20T16:16:15+0800",
+ "branch": "bench-dev-improved-161037-agent1",
+ "proposal_id": "pytest-predicted-baseline-161037",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:pytest-predicted-baseline-161037",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "notes": "fifty-fourth reader arm compares the two suite sizes a pytest artifact records: the baseline a round started from and the count it predicts once its tests land, so a round cannot predict a smaller suite than it inherited. 30 archives record both counts and all 30 predict at least the baseline (28 grow, 2 predict exactly it because they added no test). Suite 1829 tests (+15; pre-publish 1828 green with the receiptless census case red until this row lands). Three sibling relations were measured and refused: a canonical 40-character base sha in proposals (32 of 128 record a prefix), a decision rejecting every proposal it did not approve (36 of 98 differ), and every gate artifact naming its run (3277 of 4367 record no run_id).",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/161037/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "0d9ddd6360e78a64ccffb993b427445db822b6dd",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_pytest_predicted_baseline.py",
+  "benchmarks/results/gates/161037/proposals.json",
+  "benchmarks/results/gates/161037/proposals_decision.json",
+  "benchmarks/results/gates/161037/no_gate.json",
+  "benchmarks/results/gates/161037/pytest.json",
+  "benchmarks/ledger/161037.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/161037/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope161037.txt)",
+  "passed": 1829,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 1814,
+   "failed": 0
+  }
+ },
+ "one_variable": "a fifty-fourth reader arm: a round's predicted suite must not be smaller than the baseline it quotes. No timed file is read or written."
+}

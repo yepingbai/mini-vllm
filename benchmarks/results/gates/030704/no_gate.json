@@ -1,0 +1,113 @@
+{
+  "cycle": "030704",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-030704-agent1",
+  "base_sha": "44cfeca",
+  "approved_proposal": "verification-030704",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 79.2357,
+  "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+  "one_variable": "Non-finite refusal: benchmarks/make_report.py refuses to build a report when any summary.csv cell is non-finite (nan/inf/-inf/overflow), failing closed at the single _coerce choke point before build_figures(), so the previously published RESULTS.md and figures are left byte-identical instead of being rewritten with a NaN-derived conclusion.",
+  "changed_files": [
+    "benchmarks/make_report.py",
+    "tests/test_make_report.py",
+    "benchmarks/results/gates/030704/no_gate.json",
+    "benchmarks/results/gates/030704/pytest.json",
+    "benchmarks/ledger/030704.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat 44cfeca -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the only production file touched is benchmarks/make_report.py, the report generator, which runs after the measurement is already on disk",
+    "the change is one refusal predicate plus one except-wrapper: `math.isfinite` after the try/except in _coerce (lines 42-51) and a ValueError -> SystemExit('refusing to build ...') around load_summary in main(); no threshold, no bar, no --reps/--rounds/--max-cv/accuracy rule, no golden",
+    "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+  ],
+  "reason": "Largest measured published-output defect still open, and the lane had been runner-up three cycles running. benchmarks/make_report.py accepted 'nan'/'inf'/'-inf'/'1e400' through _coerce because float() parses them all; every downstream consumer then lied. Measured at 44cfeca before the patch: poisoning one out_tok_s cell makes the report exit 0 and rewrite RESULTS.md with 8 'nan' tokens in the headline conclusion ('\u8fbe\u5230 nan%'), and because max() is order-dependent on NaN the published conclusion depends on CSV row order. The landed fix refuses at the single point every cell passes through and does so BEFORE build_figures(), so a refused run leaves the previous RESULTS.md and figures byte-identical rather than half-rewritten. Threshold-free, fail-closed, no runtime dependency added, no mini_vllm/ edit.",
+  "defect_provenance": [
+    "benchmarks/make_report.py:34-45 (base) -- _coerce ends in `float(value)`, which accepts 'nan', 'inf', '-inf' and overflowing literals such as '1e400' without raising",
+    "benchmarks/make_report.py:408,426,580,707 (base) -- truthiness guards like `if r.get('out_tok_s')` keep a NaN row, so the NaN propagates into the headline percentages",
+    "measured order dependence: max([nan, 42.3]) -> nan but max([42.3, nan]) -> 42.3, i.e. the published conclusion depends on row order and no reader can see it",
+    "measured at 44cfeca before the patch: one 'nan' in out_tok_s -> `python benchmarks/make_report.py --results <dir>` exits 0 and writes RESULTS.md with '\u8fbe\u5230 nan%' (8 nan tokens), silently replacing the correct '5.7% / 3.8%' conclusion",
+    "the same run in a second poisoned dir (nan in the peak-throughput row) published a wrong but plausible '3.8%' with exit 0 -- a wrong number that looks right, which is worse than a crash"
+  ],
+  "correctness_evidence": {
+    "bite": "Three source mutations applied to a /tmp copy: M1 drop the `math.isfinite` refusal (11 failed / 61 passed); M2 keep the refusal but drop the SystemExit wrapper (2 failed / 70 passed); M3 move the refusal AFTER build_figures() -- ordering (2 failed / 70 passed). M3 is the load-bearing one: it proves the tests pin not just 'refuse' but 'refuse before any artifact is written'.",
+    "before_after": "before (unpatched, TL-verified in /tmp/tl03): a 'nan' in out_tok_s -> exit 0, RESULTS.md REWRITTEN to sha256 dce65d27... with '\u8fbe\u5230 nan%' in the headline. after (patched): exit 1, stderr 'refusing to build <dir>: out_tok_s: non-finite value \\'nan\\'', RESULTS.md still f4127bed... and every figure byte-unchanged.",
+    "positive_control": "the real tree is unaffected: a real `python benchmarks/make_report.py` rebuild leaves RESULTS.md at f4127bed0e086292cea8f987e17025bbd89b11d97f2ff7b1ca1637d7ff0a920d with `git status benchmarks/results/` empty, and the full suite is 694 passed / 1 warning.",
+    "regression_matrix": [
+      "M1 drop isfinite refusal -> 11 failed / 61 passed",
+      "M2 drop the SystemExit wrap -> 2 failed / 70 passed",
+      "M3 refusal moved after build_figures (ordering) -> 2 failed / 70 passed",
+      "7/7 poisoned-cell variants (nan/inf/-inf/1e400 across out_tok_s, wall_s, ttft_p50_ms, total_tok_s, cpu_util, kv_usage_peak and one text column) -> exit 1 with RESULTS.md and figs byte-unchanged",
+      "clean input -> exit 0 and byte-identical RESULTS.md (no false refusal)"
+    ],
+    "negative_control": "the patched tests/test_make_report.py copied onto the UNPATCHED benchmarks/make_report.py (TL-verified in /tmp/tl03/negctl, `git checkout 44cfeca -- benchmarks/make_report.py`): 11 failed / 61 passed, and the 11 failures are exactly the new non-finite tests."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "694 passed, 1 warning in 20.28s",
+    "baseline": 683,
+    "delta": 11
+  },
+  "proposals": [
+    {
+      "id": "verification-030704",
+      "lane": "verification",
+      "verdict": "approved",
+      "gist": "Fail closed on non-finite summary.csv cells: math.isfinite in _coerce plus load_summary ValueError -> SystemExit('refusing to build ...') before build_figures(). 683 -> 694, real RESULTS.md byte-identical (f4127bed), 7/7 poisoned variants exit 1 with artifacts untouched, 3/3 source mutations killed including the ordering one, negative control 11 failed / 61 passed."
+    },
+    {
+      "id": "release-030704",
+      "lane": "release",
+      "verdict": "rejected",
+      "gist": "Widen the era predicate for A3/A4/A5/B1/B5 to `era = modern or schema_era` (one variable, 5 sites, A7/E1 refactored onto it): 6 live pass->fail evidence holes closed, zero retro-fail, full-tree output byte-identical (md5 ab87e861, re-measured; the banked bf021af4 is checkout-scoped and stale since gates/022241 exists), 683 -> 690, negative control 6 failed / 37 passed. First in the bank. Also reports, deliberately unfixed, a new hole: decision=null with a passed claim passes B1/B3/B4/B5."
+    },
+    {
+      "id": "gemm-linear-030704",
+      "lane": "gemm-linear",
+      "verdict": "rejected",
+      "gist": "Empty for the seventh cycle, with a load-independent aten op-count ledger: 7926 ops/step at M==1 (113 bmm = 72.7% of profiled step self-CPU, 113 RMSNorm invocations = 2712 ops / 34% of op count but ~1.1% of time, RoPE 1288 ops/step ~4.3%), 8214 at b8 (+40 = the panel-bmm operand materialisation), 7353 at prefill_512 (79% GEMM). The last untested b8 lever measured flat; even the whole closed-door #3 headroom is index 1.0154 < 1.03 by arithmetic."
+    },
+    {
+      "id": "correctness-030704",
+      "lane": "correctness",
+      "verdict": "rejected",
+      "gist": "tests/test_perf_figures_reproducible.py (+4): replays the real publish sequence make_trend.py -> make_dashboard.py and fails closed unless both committed SVGs are byte-reproducible, with the writer set and writer order asserted; 683 -> 691 with the banked markdown pin, M1-M7 all killed. Corrects the bank: the committed figures are NOT stale (42773 B / 22679 B reproduced exactly); the hazard is silent drift, because prelease_publish.py --check never renders or compares figs."
+    },
+    {
+      "id": "prefill-sched-030704",
+      "lane": "prefill-sched",
+      "verdict": "rejected",
+      "gist": "tests/test_prefix_hash_chain_positional.py (+2): a block may only be reused at the offset it was computed at. Hashing a block with prefix -1 keeps all 685 existing tests green while silently serving a block computed at offset k to a request that wants offset 0 -- silent KV corruption, not a crash. 683 -> 687 with the banked requeue pin; discloses that the `if start > 0` branch stays unpinned and that free-list LIFO / extendleft are incidental ordering, deliberately not frozen."
+    },
+    {
+      "id": "attn-kv-030704",
+      "lane": "attn-kv",
+      "verdict": "rejected",
+      "gist": "683 -> 690 (+7 passed, 1 strict xfail) and a SECOND door of the -1-slot class: deleting `ids[0] < 0` in _cache_view leaves the suite green and serves cache[-1], and the banked 022241 oracle was blind to it (5 passed, 1 xfailed). The strict xfail still pins a live bug (130 rows returned vs 128 materialisable). The _cache_view fix stays banked: edits mini_vllm/ (G0/G5) and requires updating test_cache_view_contiguous_returns_view, which asserts the buggy shape."
+    },
+    {
+      "id": "memory-capacity-030704",
+      "lane": "memory-capacity",
+      "verdict": "rejected",
+      "gist": "683 -> 692 (+9), 8/8 mutants killed in both scopes, M8 (`budget // 8192`) re-confirmed to survive the entire shipped suite by failure-set equality against a pristine baseline in the same load window, and a NEW unpinned constant C7: the fp32 dtype width is invisible because every shipped CPU autosize test runs fp32; the new fp16 leg kills it. Census of 11 constants: 4 already pinned, 1 was pinned by nothing."
+    },
+    {
+      "id": "decode-sampling-030704",
+      "lane": "decode-sampling",
+      "verdict": "rejected",
+      "gist": "tests/test_repetition_penalty_tolerance.py (+5) pins all three real epsilon copies (model_runner.py:538, sampler.py:41, sampler.py:47 -- and correctly notes there is NO epsilon on the client/protocol side) through observable behaviour: a 5% penalty must move the argmax, a 1e-6 one must be bit-identical. W1/W2/W3 each killed while the 37 pre-existing penalty/sampling tests stayed green under all three widenings -- that is the hole. 683 -> 695 with the banked greedy-ceiling module."
+    }
+  ],
+  "deferred_findings": [
+    "release-030704 (next governance variable, first in the bank): widening the era predicate to `era = modern or schema_era` for A3/A4/A5/B1/B5 closes 6 live pass->fail evidence holes (deleted reason, empty reason, string changed_files, string timed_path_untouched, decision='maybe', passed with perf_index=null) with zero retro-fail and byte-identical full-tree output, suite 683 -> 690, negative control 6 failed / 37 passed. Rejected alternatives stay on record. NEW hole reported and deliberately not half-fixed: a record with decision=null and passed=true passes B1/B3/B4/B5, because B1 only fires when decision is not None.",
+    "attn-kv-030704 (strongest new coverage finding): the -1-slot defect class has TWO doors, not one. Deleting `ids[0] < 0` in attention.py:176 (_cache_view) leaves the whole suite green and slices from a negative offset, i.e. serves cache[-1] -- the last physical block, never allocated to that request -- with the right shape and dtype and no error; _gather_cached raises on the same table, so the doors disagree. The banked 022241 oracle is blind to this door. 683 -> 690 with the two added tests. The fix (+2 lines) stays banked: it edits mini_vllm/ and needs a human G0/G5 ruling, and landing it requires updating tests/test_attention_kv.py::test_cache_view_contiguous_returns_view, which asserts the buggy 130-row shape.",
+    "memory-capacity-030704: 9 tests, 683 -> 692, 8/8 mutants killed in both scopes; M8's 'survives the whole suite' claim re-evidenced by failure-set equality (2 failed / 681 passed with and without the mutation in the same load window). NEW unpinned constant C7 (dtype itemsize -> 4) was invisible to both the suite and the 8-test module until an fp16 leg was added. BlockManager(0, 32).kv_cache_usage ZeroDivisionError at block_manager.py:75 re-confirmed and left as a G0/G5 item.",
+    "decode-sampling-030704: pins the three repetition_penalty unit-epsilons via observable behaviour (675 -> 695 with the banked module). Unlanded defects re-confirmed: mixed-batch greedy with repetition_penalty=1e-33 raises RuntimeError('invalid multinomial distribution') at sampler.py:152; _seeded_multinomial re-creates and re-seeds its generator per call at sampler.py:91-92, giving a fixed-point stream ([1]*10 for a 50/50 tie). Neither is fixed and neither is xfailed, so both stay invisible to CI until a human ruling.",
+    "correctness-030704: pins the two published figures to the real publish sequence (683 -> 687 new, 691 with the banked markdown pin) and closes the silent-figure-edit hole; also corrects a banked claim -- the committed figures were never stale, only the bare make_trend intermediate differs from them, because make_dashboard overwrites both files last. The natural follow-up is wiring the same predicate into prelease_publish.py --check's stale_derived_paths, which today covers dashboard/live/registry but not figs.",
+    "prefill-sched-030704: pins the prefix-index hash chain positionally (683 -> 687 with the requeue pin) so a block computed at offset k cannot be served to a request that wants offset 0 -- silent KV corruption, all existing tests green. Open probes recorded: the `if start > 0` pre-loop branch stays unpinned, and `_needs_new_block` `(len-1)//bs + 1` -> `len//bs + 1` was not completed and would over-allocate a block per sequence.",
+    "gemm-linear-030704: seventh consecutive empty, now with an op-count instrument instead of timing. Remaining per-step hotspots all map to already-closed doors (#3 b8 linear panel, #5 LM-head read wall ~11.6 ms of a ~63 ms step, #14 RoPE/qk-norm merge), and the arithmetic ceiling for the last b8 lever is 1.0154 < 1.03. Further cycles in this lane will not produce a gate-passing lever without a clean box or a new instrument."
+  ],
+  "main_touched": false
+}

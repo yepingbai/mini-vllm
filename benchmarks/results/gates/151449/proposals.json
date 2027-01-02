@@ -1,0 +1,60 @@
+{
+ "run_id": "151449",
+ "agent": "agent1",
+ "base_sha": "77ad90e40c604d6074729c0b029405c135ebae36",
+ "proposals": [
+  {
+   "id": "gate-argv-config-151449",
+   "lane": "read-only-checker",
+   "claim": "the command line a gate records produces the config it records",
+   "measured": {
+    "gates_with_an_argv": 65,
+    "rounds_mismatches": 0,
+    "accuracy_flag_mismatches": 0,
+    "no_consistency_mismatches": 0,
+    "sentinel_mismatches": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_argv_config.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json provenance.argv against config"
+  },
+  {
+   "id": "gate-provenance-dirty-clean-151449",
+   "lane": "read-only-checker",
+   "claim": "a gate was measured on a clean worktree",
+   "measured": {
+    "gates_with_provenance": 65,
+    "recording_git_dirty": 0,
+    "accuracy_blocks_recording_dirty": 35
+   },
+   "outcome": "rejected",
+   "note": "provenance never records git_dirty at all, while 35 accuracy blocks record a dirty tree as true, so the archive contradicts the rule rather than encoding it"
+  },
+  {
+   "id": "gate-load-under-threads-151449",
+   "lane": "read-only-checker",
+   "claim": "a gate ran with the machine's load below its thread count",
+   "measured": {
+    "gates_with_loadavg": 74,
+    "first_minute_below_8": 33,
+    "first_minute_at_or_above_8": 41
+   },
+   "outcome": "rejected",
+   "note": "41 of 74 archives show a first-minute load at or above 8 threads, so the box was shared during most gates and an arm would red on the archive"
+  },
+  {
+   "id": "gate-argv-names-its-run-id-151449",
+   "lane": "read-only-checker",
+   "claim": "the command line carries the run id the file is filed under",
+   "measured": {
+    "gates_with_an_argv": 65,
+    "without_run_id_flag": 32
+   },
+   "outcome": "rejected",
+   "note": "32 of 65 commands never pass --run-id (the id is dated 20261203-... instead), so the flag was added later; requiring it would red on half the archive"
+  }
+ ]
+}

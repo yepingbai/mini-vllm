@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "045120",
+ "run_id": "045120",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-045120-agent1",
+ "base_sha": "677ff8d97e7a506b8c39a2b7028911c1926154ae",
+ "lane_count": 8,
+ "filed": [
+  "045120-p1",
+  "045120-p2",
+  "045120-p3",
+  "045120-p4",
+  "045120-p5",
+  "045120-p6",
+  "045120-p7",
+  "045120-p8"
+ ],
+ "approval": "APPROVED:045120-p7",
+ "approved": {
+  "id": "045120-p7",
+  "approval": "APPROVED:045120-p7",
+  "what": "Cycle 041554 made plan_kv_mirror's bookkeeping atomic but not its tensor writes: _rebuild_mirror_row writes self.kv_mirror[0, layer, row, :start] and self.kv_mirror[1, layer, row, :start] (model_runner.py:418-419) from inside the reserve loop, so a sequence that fails after an earlier one was rebuilt leaves that row physically overwritten while the rollback restores a state that still binds it to the previous owner. The next step of that owner sees filled[row] == start, skips the rebuild it needs, and the mirror read path feeds SDPA another sequence's KV -- not stale data, but foreign data. The shipped test file did not catch it because _assert_pristine reads only the bookkeeping, never the tensor: the state is clean and the data is already wrong. The fix splits the loop in two: pass 1 assigns rows and decides rebuildability with the exact predicate _rebuild_mirror_row refuses on (filled[row] != start and start > 0 and not seq.block_table), collecting (seq, row, start, end) into pending; pass 2 rebuilds from pending and then commits, so every bail-out happens before any tensor write and the rebuild loop is infallible. The success path is unchanged: same plan, same row bindings, same filled values, same last_use stamps, same step counter, and torch.equal on the whole mirror tensor.",
+  "reachability": "Two real-tensor cases were appended to tests/test_kv_mirror_plan_atomic.py on a detached worktree of the pre-patch commit f50c8864^: 2 failed, 3 passed in 0.56s. X is bound to row 0 with paged KV 7.0, Y to row 1 with 9.0, last_use is [1, 2] so the next admission evicts X; B (paged 3.0, rebuildable) takes row 0 and is rebuilt, then `bad` asks for end=41 against a stride of 32 and bails. The bookkeeping rolls back to {X: 0, Y: 1} with _mirror_filled [16, 16] -- and row 0 now holds 3.0, which the failure message prints. The second case brings X back at start 16 == filled[0], so no rebuild runs, and asserts both the plan (0, 16, 17) and that the row still holds 7.0.",
+  "why": "TL checked all eight self-reported perf_index_max. p1 scheduling 1.0040 (the lane closed itself: at the frozen shapes every scheduling decision is degenerate, the waiting queue is empty for all 16 decode steps, and the host tail it could delete is 0.3687 ms of 101.57 ms), p2 attention 1.0014 (hoisting _cache_view's block-table geometry out of 28 per-layer calls: 12.8 us/layer, ~0.246 ms of a 60.37 ms b1 step; deleting ALL of b8 attention is 1.0155 and all of b1 attention+KV is 1.0401), p3 linear 1.0147 (LM head panel count as a function of row count, rows==1 -> 8 panels; the recorded band is 1.0085-1.0147 and the bar needs 5.38 ms of b1's 63.45 ms against a measured 3.42 ms), p4 memory 1.0 (it refuted its own previous head-major-mirror item by measurement: torch 2.15.0+cpu SDPA reads the strided mirror in place, 1.835 MB allocated instead of the claimed 264 MB, zero clone/copy_/contiguous, bit-identical output -- so last round's 1.043 is withdrawn as dead by premise), p5 sampling 1.0 (correctness), p6/p7/p8 perf-neutral. A single-case win needs 1.03^3 = 1.092727; the highest honest candidate is p3's 1.0147, so per the appendix no gate is burned. Of the three perf-neutral lanes p7 is chosen: it is the remaining hole in a fix this project shipped two rounds ago, it is a data-corruption invariant rather than a cosmetic one, its repro is deterministic and model-free, and the edit is one method. p6 (a shared _read_doc_page closing the A183/A184 fail-open, with the class's other 68 sites named as migration points) and p8 (README 5219/502/5,219 -> 5246/508/5,246, measured at f50c8864) stay queued with their evidence; p5 produced the next correctness item: a wholly non-finite row still lands on index 0 under greedy decoding even when 0 is a banned id, while the temperature>0 branch draws from the admissible set.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_kv_mirror_plan_atomic.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "045120-p1",
+   "perf_index_max": 1.004,
+   "filed_perf_index_max": 1.004,
+   "why": "Hard bound = 1 + (host block)/(case step time), applied to whichever case is most favourable: b8 0.3687/101.57 -> r_b8 <= 1.00363; b1 0.513/63.45 -> r_b1 <= 1.00809; prefill 0.2638/877 -> r_pre <= 1.00030. Gate index = cbrt(r_b1 * r_b8 * r_pre) with all three set to their individual maxima <= cbrt(1.00809 * 1.00363 * 1.00030) = 1.0040. Even the impossible assumption that the block goes to exactly zero cannot produce the 1.092727 single-case bar: zeroing b8's host block yields r_b8 = 1.00363, zeroing b1's yields 1.00809, zeroing prefill's yields 1.00030. This reproduces the prior round's in-process instrumentation on the same gate shapes (PERF_TREND.md: 'schedule 0.0112/0.0186 ms, postprocess 0.0137/0.0271, plan_kv_mirror, prepare_decode, prepare_sample, seeds, bans and the run() residual' = 0.2285 ms / 70.33 ms = 0.325% on b1, 0.3687 ms / 104.81 ms = 0.352% on b8, r_b1 = 1.00326 / r_b8 = 1.00353, index <= 1.00226); this round makes the ceiling looser, not tighter, by charging the whole tail against the updated frozen case times, so the conclusion does not depend on profile drift. The single writable lever previously identified in this block (persistent staging buffers, 21-25 us/step) caps at perf_index 1.00020-1.0040."
+  },
+  {
+   "id": "045120-p2",
+   "perf_index_max": 1.0014,
+   "filed_perf_index_max": 1.0014,
+   "why": "Arithmetic, all from gate-shape measurements already in the archive, no new microbenchmark run. (1) The filed variable: r_b1 = 60.37/(60.37-0.246) = 1.00409, r_b8 = r_pre = 1.0 => perf_index = cbrt(1.00409) = 1.00136, rounded up to 1.0014. If the b1 decode SDPA operand is additionally materialised ([1,HQ,L,D] plus expanded Q, measured 38.8 -> 32.8 us/layer in 130009) the pair reaches r_b1 = 1.00691 => 1.0023, still 8.9 pp under the bar. (2) The structural bound that ends the lane: on b1 the entire attention+KV block is 6.72 ms of a 60.37 ms step (SDPA 3.80 + index_copy_ 2.40 + _cache_view 0.52, 125347), so deleting 100% of it for free is r_b1 = 1.1253 => index 1.0401 < 1.0927. On b8 attention is ~4.19 ms SDPA + ~0.8 ms store of a 110.88 ms step, so its all-free ceiling is index ~1.0155. No single decode-attention variable can reach 1.092727 because the block it lives in is itself worth less than that: a single-case pass needs 9.3% on one case, and the whole block is 11.1% (b1) / 4.5% (b8) of the step. (3) The other decode-side operand candidates in this lane are already spent or measured negative, so the filed one is the best of them: b8 SDPA is exactly at the read wall (4.19 ms measured vs 4.21 ms for 264 MB at 62.7 GB/s; 020726 reports torch.sum over the same 264 MB at 4.147 ms), so its operands cannot be made cheaper; an in-step `.contiguous()` was measured as a net loss (4.787 ms, +0.82 ms/step, 073056) and a premade contiguous copy only moves 3.844 -> 3.204 ms; the mirror element-order change to [rows, H_kv, stride, D] was measured negative (605.6 vs 759.3 us/layer, +25.4%, 063438); the b8 mask path is unreachable (all eight sequences hold the same position, so `memo['uniform']` is true and `_sdpa` is called without a mask); the dtype-of-the-K/V-view idea (bf16 mirror to halve the 264 MB read) would need an fp32 upcast before SDPA, which buys back the copy it saves, and it forfeits token-exact greedy output."
+  },
+  {
+   "id": "045120-p3",
+   "perf_index_max": 1.0147,
+   "filed_perf_index_max": 1.0147,
+   "why": "Gate index = cbrt(r_b1 * r_b8 * r_pre); one case alone must reach 1.03^3 = 1.092727. This lane's measured ceiling is the CLOSED_DOORS #5 band for exactly this variable: 1.0085-1.0147, because the only cross-load-valid normalisation is the 79.74 ms step on which the 3.42 ms delta was measured (2.5-4.29% => r_b1 1.026-1.045 => index 1.0085-1.0147). Two higher numbers exist and neither is a candidate reading: (a) 3.42/63.4455 = 5.4% on the frozen b1 step would give index 1.019, which the record voids as cross-load splicing (#5: '把 3.42 ms 除以更快的 63.4455 ms step 得到的 1.019 属跨负载拼接，作废'); (b) cbrt(1.1163*1.0039) = 1.0387 requires recovering the entire 6.61 ms to the 9.86 ms wall floor - 1.9x the best measured delta - and was never measured. On b8, 4 panels is already the plateau (head 145 GFLOP/s vs 139.2 platform, linear 129.6 vs 139.2), so r_b8 = 1.000 is structural, not a choice; on prefill the same head read is 15.85 ms of 877 ms = 1.8%, so r_pre <= 1.0076 even if the head became free. The bar needs 5.38 ms of b1 (63.4455 -> 58.06 ms); the measured delta is 3.42 ms (1.57x short) and the lane's published best legitimate product is 1.0239 against a 1.0225 byte floor - both under 1.03 and both inside the A/A null band (sd 1.75pp, 4-round MDE 1.0423)."
+  },
+  {
+   "id": "045120-p4",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Gate index = cbrt(r_b1*r_b8*r_pre), single-case bar 1.03^3 = 1.092727 (scripts/run_gate.py:418); b8 candidate 78.7643590802359 decode_tok_s = 120 decode tokens / 1.5234 s = 15 ITLs x 101.56 ms/step, so the bar demands 8.62 ms/step off b8 alone. The previous 1.043 booking credited ~264 MB/step of K/V staging traffic (9.1% of a ~2.91 GB step). Measurement says that traffic is 0 bytes: the only allocations attributable to SDPA over all 56 K/V tensors of a step are 1.835 MB of outputs. Even a hypothetical perfect removal of 100% of this lane's remaining per-step memory work (1.835 MB outputs + 0.505 MB style empties + 1.8 MB mirror write = ~4.1 MB of ~2.9 GB) is 0.14% on b8 = index 1.0005. The lane's next candidate (THP over the 2.38 GB weight stream, which would be a real bandwidth lever at 4 KiB granularity on this host) is a CLOSED DOOR: merged ledger/074008, not re-proposed here. Hence no single variable left in memory/residency/allocator can reach the 8.62 ms/step the bar requires, and the previously filed 1.043 must be withdrawn rather than re-booked."
+  },
+  {
+   "id": "045120-p5",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Correctness fix, so the honest ceiling is 1.0 (no speedup claimed). The bar is 1.03 (gate rows are scored '<bar' below it, e.g. 045005 'perf_index=0.995<1.03'), and this lane cannot reach it by construction: the whole sampling surface is 0.271 ms/step against ~101.6 ms/step at decode_b8 (8 / 78.76 tok/s), i.e. 0.27% of the step, so even an infinitely fast sampler caps at 1.0027 -- which is precisely the measured 1.002675 that item (b) is stuck on. Item (b) was therefore rejected as not structurally different from 'delete the argmax'. For item (a) the swap `argmax` -> `max(dim=-1)` reuses the reduction argmax already performs (torch.max returns values and indices in one pass), the degenerate repair is behind a data-dependent branch taken only on an already-broken row, and the all-greedy path already syncs at `bool(greedy.all())` (:184); expected timed delta is inside noise, bounded above by one boolean reduction on the all-greedy path and zero extra reductions on the frozen bench path."
+  },
+  {
+   "id": "045120-p6",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Audit-only, perf-neutral by construction: the edit runs inside scripts/check_evidence.py's documentation arms, which are outside the measured decode/prefill paths (benchmarks/bench_gate.py never invokes check_evidence.py), and it changes no model, scheduler, sampler or KV code. perf_index_max is 1.0 because the honest ceiling is exactly neutral -- there is no gate to burn and no speed claim to make; any number above 1.0 here would be invented. The variable's value is correctness of the audit's own verdict channel (fail-open -> fail-closed-loudly), not throughput."
+  },
+  {
+   "id": "045120-p8",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Docs-only edit: zero lines under mini_vllm/ or benchmarks/ hot paths change, so the perf index is pinned at 1.0 by construction and no 1.03 gate can be won or lost here. The only measurable effect is editorial truth: A119 WARN docs/A119-readme-test-count at README.md:252 goes to 0, verified by the arm's own pytest --collect-only subprocess rather than by any timing harness."
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "every throughput lane prices under the single-case bar: the highest honest candidate is p3's 1.0147 (LM head 8 panels at rows==1, a recorded 1.0085-1.0147 band), next p2 1.0014 and p1 1.0040, and p4 closed its own previous 1.043 by showing the traffic it claimed to remove does not exist. A single-case win needs 1.03^3 = 1.092727, and the appendix forbids burning a gate whose own ceiling is under the bar. The approved proposal is a correctness fix whose success path is byte-identical: no engine timing path is claimed to move, and no gate is burned.",
+ "one_variable": "`mini_vllm/engine/model_runner.py` 的 `plan_kv_mirror` 从「边遍历边重建（写张量）」改成 「两趟：第一趟只分配行并判定可重建性，第二趟在提交前才真正重建」：`pending` 列表把 `(seq, row, start, end)` 带到写阶段之前，第一趟的守卫照抄 `_rebuild_mirror_row` 唯一的拒绝条件（`start > 0 and not seq.block_table`），成功路径的 plan/row_of/filled/last_use/step 与镜像内容逐字节不变。",
+ "timebox": {
+  "lock_acquired": "2026-12-16T20:51:20Z",
+  "deadline": "2026-12-16T20:57:20Z",
+  "construction_commit": "2026-12-16T20:54:06Z",
+  "overrun_s": -194,
+  "outcome": "inside the box: the two-pass plan_kv_mirror and its two real-tensor cases were committed 194 s before the T+6min deadline, so this round is rejected (no gate burned), not timeout. The red was re-measured afterwards on a detached worktree of the recorded parent f50c8864^ (2 failed, 3 passed in 0.56s), which is exact because the worktree is built from the committed parent sha."
+ },
+ "record": "benchmarks/results/gates/045120/proposals_decision.json"
+}

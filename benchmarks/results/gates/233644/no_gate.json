@@ -1,0 +1,51 @@
+{
+ "cycle": "233644",
+ "run_id": "233644",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-233644-agent1",
+ "base_sha": "f6fe80b0",
+ "approved_proposal": "cases-add-up-to-the-sweep",
+ "tl_approval": "APPROVED:cases-add-up-to-the-sweep",
+ "tl_signoff": "SIGNED:233644",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_accuracy_case_list.py",
+  "benchmarks/ledger/233644.json",
+  "benchmarks/results/gates/233644/proposals.json",
+  "benchmarks/results/gates/233644/proposals_decision.json",
+  "benchmarks/results/gates/233644/no_gate.json",
+  "benchmarks/results/gates/233644/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/233644/pytest.json",
+  "command": "python -m pytest -q <74 files>",
+  "passed": 1014,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 999
+ },
+ "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "the enumerated cases add up to the sweep: 86 blocks, 1032 case results, 0 contradictions",
+ "reason": "tooling, zero tok/s. The list of per-case results is the evidence for the verdict and the tally; nothing read the three together, so a block could report a sweep it does not show or pass beside its own listed mismatch.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "notes": "Suite 1014 = 999 + 15 new cases; timed roots untouched."
+}

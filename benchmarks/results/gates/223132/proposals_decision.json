@@ -1,0 +1,38 @@
+{
+ "run_id": "223132",
+ "cycle": "223132",
+ "branch": "bench-dev-improved-223132-agent1",
+ "base_sha": "f30d3e63cdd0fba2a672e788a8077adc0e5cc15f",
+ "filed": [
+  "223132-p1",
+  "223132-p2",
+  "223132-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "223132-p1",
+  "title": "trace 的墙钟，必须是它最慢那条请求的跨度",
+  "landed": {
+   "commit": "3a7246df",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trace_wall.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "223132-p2",
+   "reason": "34/34 满足，但这是已落地的「速率必须能从它的分子分母重算」读法（summary.csv 恒等式臂），只是换成 raw 的 summary 行；同族不重复占名额"
+  },
+  {
+   "id": "223132-p3",
+   "reason": "34/34 满足，同样是与 p2 同族的速率重算（分子换成 prompt+output），两者只能留一个且该读法已落地；本轮名额留给没被读过的「墙钟=最慢请求跨度」"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:223132-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T22:33:35+08:00"
+}

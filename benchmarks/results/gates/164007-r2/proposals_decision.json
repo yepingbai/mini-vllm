@@ -1,0 +1,37 @@
+{
+  "approved": {
+    "id": "164007-approve",
+    "kind": "release-safety",
+    "landed": {
+      "commit": "75e0427",
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_proposal_binding.py"
+      ],
+      "placement": "step 0e, after 0d and before step 1, under `if args.run_id`",
+      "predicate": "proposal_approval_mismatch: absent decision file / no approved id / unreadable artifact -> None; else approved.id vs row proposal_id",
+      "tests_added": 3
+    },
+    "single_variable": "does prelease_publish refuse a ledger row whose proposal_id is not the id its proposals_decision.json approved, before anything is written",
+    "tl_approval": "approved as the cycle's single construction; the lane showed --proposal-id is stored verbatim (record_ledger.py:321), that the row is the approval every derived artifact repeats, and that 91 prelease-driving tests stay green because fixtures either file no decision file or cite the approved id.",
+    "why": "161004/162026/163054 closed the ways a publish could vouch for a file that was not there. This is the remaining case where it vouches for an approval that did not happen: the row's proposal_id and the decision file's approved.id are two records of one fact and no tool compared them, so a mismatch would be copied into the registry, the trend and the dashboard by the very publish that should have caught it."
+  },
+  "base_sha": "cb69c36",
+  "branch": "bench-dev-improved-164007-r2-agent1",
+  "carried": {
+    "archive-wide-binding": "the new predicate runs only for the run being published; comparing all 394 archived rows against their decision files needs a check_evidence id and a legacy sweep, and is now unblocked by this cycle's predicate.",
+    "full-candidate-sha": "the full candidate sha is not in the ledger at all (150001 candidate/baseline are null), so storing it needs a decision between git rev-parse at freeze time and the comparison record.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish.py's step 0 and left to check_evidence A15/A0; reopening it needs a refusal whose remedy is not record_ledger, so it stays carried rather than closed by a wedge.",
+    "record-ledger-blank-proposal": "scripts/record_ledger.py:321 defaults --proposal-id to \"\", the source of 46 blank rows; the new preflight leaves those alone (empty cites nothing), so the sentinel decision is still owed but no longer a publishing hazard."
+  },
+  "cycle": "164007-r2",
+  "filed": [
+    "164007-approve"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. The variable is the one claim in a published row that nothing ever compared against its own record: the TL approval it cites. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "164007-r2",
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,61 @@
+{
+  "base_sha": "31a0328d73d83e9028f17d2c98d2458c3bcb83ec",
+  "branch": "bench-dev-improved-151513-agent1",
+  "changed_files": [
+    "benchmarks/ledger/151513.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/151513/no_gate.json",
+    "benchmarks/results/gates/151513/proposals.json",
+    "benchmarks/results/gates/151513/proposals_decision.json",
+    "benchmarks/results/gates/151513/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_after_decision.py"
+  ],
+  "cycle": "151513",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "收据不早于裁定的只读臂",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "a receipt is assembled after the decision it files: the receipt's created_at cannot precede the decided_at of the decision in the same gate directory, so a receipt written from a draft cannot summarize a ruling that did not exist yet",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "151513-p5",
+    "filed": [
+      "151513-p1",
+      "151513-p2",
+      "151513-p3",
+      "151513-p4",
+      "151513-p5"
+    ],
+    "record": "benchmarks/results/gates/151513/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a round's receipt is stamped at or after the ruling it files -- 19 rounds, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "收据不会早于它归档的那份裁定：19 轮 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/151513/pytest.json",
+    "failed": 0,
+    "files": 492,
+    "passed": 7589
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

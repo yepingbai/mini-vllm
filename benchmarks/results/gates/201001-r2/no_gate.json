@@ -1,0 +1,37 @@
+{
+ "cycle": "201001-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-201001-r2-agent1",
+ "base_sha": "89d5268",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the numbers the cycle prompt orders must equal what enforces them",
+ "one_variable": "whether the numbers docs/SCHEDULED_CYCLE_PROMPT.md orders a scheduled cycle to hit (perf_index>=1.03, the gate command's --rounds 4, accuracy 12/12) equal the values that enforce them: scripts/run_gate.py's --min-perf-index default, its --rounds default, and len(benchmarks/golden/golden.json.accuracy_cases). The arm reads the prompt's stated bar, its --rounds value and its accuracy fraction and compares each with the gate and the golden, flagging a requirement either side stopped stating; A100/A101 re-read the prompt's flags but never its numbers, A103/A105 compare docs/RELEASE_STANDARD.md rather than the prompt, and A72 only the sampling contract, so the text that orders a cycle could state a bar no tool applies; 3 requirements, 3 stated values, 0 drift; 8 tests; no measurement",
+ "reason": "whether the numbers docs/SCHEDULED_CYCLE_PROMPT.md orders a scheduled cycle to hit (perf_index>=1.03, the gate command's --rounds 4, accuracy 12/12) equal the values that enforce them: scripts/run_gate.py's --min-perf-index default, its --rounds default, and len(benchmarks/golden/golden.json.accuracy_cases). The arm reads the prompt's stated bar, its --rounds value and its accuracy fraction and compares each with the gate and the golden, flagging a requirement either side stopped stating; A100/A101 re-read the prompt's flags but never its numbers, A103/A105 compare docs/RELEASE_STANDARD.md rather than the prompt, and A72 only the sampling contract, so the text that orders a cycle could state a bar no tool applies; 3 requirements, 3 stated values, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_prompt_requirements.py",
+  "benchmarks/results/gates/201001-r2/proposals_decision.json",
+  "benchmarks/results/gates/201001-r2/pytest.json",
+  "benchmarks/results/gates/201001-r2/no_gate.json",
+  ".orchestrator/proposals/201001-r2/",
+  "benchmarks/ledger/201001-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/201001-r2/pytest.json",
+  "baseline": 2063,
+  "passed": 2071,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2071 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-201001-r2-agent1 with the prompt-requirements arm in place (2071 = 2063 baseline, which already carries A77-A105, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. docs/SCHEDULED_CYCLE_PROMPT.md, scripts/run_gate.py and benchmarks/golden/golden.json were read, never written by the arm; no threshold, gate default or golden case changed.",
+ "note": "release-safety lane: the cycle prompt's own bar still agrees with the tooling -- perf_index 1.03, rounds 4, accuracy 12/12 vs 12 frozen cases -- 3 requirements, 3 stated values, 0 drift."
+}

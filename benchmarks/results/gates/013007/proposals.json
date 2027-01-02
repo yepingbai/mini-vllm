@@ -1,0 +1,84 @@
+{
+  "run_id": "013007",
+  "base_sha": "e927b1e8",
+  "branch": "bench-dev-improved-013007-agent1",
+  "agent": "agent1",
+  "one_variable": "a seventh reader arm: every runbook section that names a round must be backed by benchmarks/ledger/<run>.json and benchmarks/results/gates/<run>/, and no round may be narrated twice. No timed file is read or written.",
+  "proposals": [
+    {
+      "id": "proposal-runbook-run",
+      "claim": "a runbook section names a round the archive records",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_runbook_run.py",
+          "benchmarks/results/gates/013007/proposals.json",
+          "benchmarks/results/gates/013007/proposals_decision.json",
+          "benchmarks/results/gates/013007/no_gate.json",
+          "benchmarks/results/gates/013007/pytest.json",
+          "benchmarks/ledger/013007.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "measurement": {
+        "sections_naming_a_run": 73,
+        "missing_from_ledger": 0,
+        "missing_from_gate_dir": 0,
+        "duplicates": 0
+      },
+      "decision": "approved",
+      "landed": {
+        "commit": "40c4284c",
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_runbook_run.py",
+          "benchmarks/results/gates/013007/proposals.json",
+          "benchmarks/results/gates/013007/proposals_decision.json",
+          "benchmarks/results/gates/013007/no_gate.json",
+          "benchmarks/results/gates/013007/pytest.json",
+          "benchmarks/ledger/013007.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "why": "a heading is the only place a round is claimed in prose, and nothing compared it to the archive"
+    },
+    {
+      "id": "v1",
+      "claim": "judge the runbook's own cycle number against the ledger row's cycle field",
+      "outcome": "rejected",
+      "measured": {
+        "rows_with_cycle_field": 1104,
+        "rows_whose_cycle_equals_runbook_section": 0,
+        "why": "the runbook numbers sections, the ledger numbers rounds; the two never meet"
+      }
+    },
+    {
+      "id": "v2",
+      "claim": "judge that every ledger run appears in the runbook",
+      "outcome": "rejected",
+      "measured": {
+        "ledger_rows": 1417,
+        "runbook_sections": 73,
+        "unnarrated_rows": 1344,
+        "why": "the runbook narrates reading rounds only; demanding a section per round would demand 1344 sections nobody wrote"
+      }
+    },
+    {
+      "id": "v3",
+      "claim": "judge the section's heading level and title spelling",
+      "outcome": "rejected",
+      "measured": {
+        "sections_with_illegal_level": 0,
+        "why": "that is a wording rule, and wording rules disallow every future author rather than catching a lie"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

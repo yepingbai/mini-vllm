@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "run_id": "153137",
+  "created_at": "2026-11-30T15:43:05+0800",
+  "branch": "bench-dev-improved-153137-agent1",
+  "proposal_id": "corr-153137-drop-generate-finally-pop",
+  "agent": "agent1",
+  "tl_approval": "corr-153137-drop-generate-finally-pop",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "gate-inert correctness landing: a client disconnect now actually aborts its sequence (one deleted pop in generate()'s finally); plus a pure-test supplement pinning BlockManager.can_allocate's free-pool refusal. No src path reachable from bench_gate.py moved, so no gate was burned.",
+  "notes": "Cycle 153137, gate-inert, no gate burned. Main: generate() finally no longer pops _ActiveRequest while its ('abort', request_id) is still queued, so a client disconnect now reaches engine.abort_request -> scheduler.abort (KV freed, finish_reason 'abort') instead of leaking a Sequence in scheduler.running that decodes to the cap and pins its blocks; proven at HEAD on the tiny random Qwen3 (one chunk + aclose(), _requests empty but _seq_to_request holding the id, orphan at 112/512 tokens) and pinned by 2 new tests, bite 2 failed / 5 passed with the pop restored.\nSupplement (pure test, TEAM_PROTOCOL.md:139): tests/test_block_manager.py::test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit pins the free-pool refusal at block_manager.py:111-112, the last non-pragma uncovered line in the file; without it allocate() ref-counts the shared blocks up first and dies in _allocate_block with IndexError: pop from an empty deque while the shared block sits at ref_count 2 owned by nobody, a permanent silent KV leak. Bite: deleting the guard fails exactly that test.\nSuite 408 passed in 9.66 s; the four test-count strings are bumped from that observed run (405 -> 407 from the main landing, -> 408 after the supplement).\nEight lanes reported: corr (landed), test (landed as supplement), sched (approve, DEFERRED, strongest next candidate: kvcache_block_size=1 is legal but `len(seq) % block_size == 1` is never true, so can_append/may_append never allocate a decode block -- IndexError via hash_blocks with prefix caching on, silent KV corruption with it off; patch _needs_new_block = len(block_table) < (len-1)//block_size + 1, algebraically identical for bs >= 2), samp (audit clean, 152002 ban path correct on ten axes; deleting 100% of the sampler is 1.000897), mem (abstain, KV auto-sizing and ref-counts correct; noted the CPU default -1 asks for 24.1 GiB because 0.5 * MemAvailable is host-wide and ignores cgroup limits), meth (defer: 0/64 ledger entries and 0/16 comparisons carry provenance although run_gate.py:468-475 computes it and record_ledger.py:131-134 claims to persist it; not taken because the one-line change lands in the same script this entry goes through), attn (clean model-free audit of the slot-mapping path, 0/0 mismatches over a full (block_size, length, start, chunk) enumeration; also found the naive attention backend ignores the `scale` argument and 128**-0.5 differs from SDPA's default by 1 ULP -- latent cross-backend inconsistency, not wrong for this model), lin (abstain: prefill_512 is sgemm-pinned so a decode lever needs 1.0927 alone, i.e. a 5.04-5.64% UNIFORM GEMM speedup; every candidate re-derives to a registered closed door, largest bit-exact b8 GEMM gain ever measured is 5.1% with a 0% b1 leg; also recorded that panel-branch bit-exactness is thread-count dependent -- rows 5,6,7 diverge at 8 threads but rows 1 and 8 stay exact, so future bit-exact claims must be measured at 8 threads).\nDeferred and queued: sched-153137 (first taker next cycle), the missing 'gate-inert landing path' definition (no document defines it while record_ledger.py:100,109 already enforces it and RELEASE_STANDARD.md:344-364 contradicts it; needs TL acknowledgement because it codifies process inside TL-protected documents), record_ledger.py G6_merge hardcoded False, G4-FLOOR-1 (decide() skips a None CV), loader.py substring routing (gate_up_proj matches up_proj), README.md:17 config-stage KV validation, and the CLOSED_DOORS/TEAM_PROTOCOL/RELEASE_STANDARD stale line refs.\nmain untouched at 882232a.",
+  "kind": "no_gate",
+  "config": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/153137/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

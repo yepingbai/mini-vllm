@@ -1,0 +1,37 @@
+{
+ "cycle": "231859",
+ "run_id": "231859",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (a gate's provenance block must hold readings a machine can have), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_provenance_is_a_reading_the_machine_can_have.py",
+  "benchmarks/results/gates/231859/proposals.json",
+  "benchmarks/results/gates/231859/proposals_decision.json",
+  "benchmarks/results/gates/231859/no_gate.json",
+  "benchmarks/results/gates/231859/pytest.json",
+  "benchmarks/ledger/231859.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 3749,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/231859/pytest.json"
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

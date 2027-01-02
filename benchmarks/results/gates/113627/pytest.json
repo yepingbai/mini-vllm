@@ -1,0 +1,14 @@
+{
+  "kind": "pytest",
+  "cycle": "113627",
+  "branch": "prerelease",
+  "command": "python -m pytest -q -p no:cacheprovider",
+  "passed": 1013,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 37.41,
+  "result": "1013 passed, 1 warning in 37.41s",
+  "baseline": 996,
+  "note": "Run on prerelease 390eae1 after the A/A measurement. The tree is byte-identical to the one that produced 1013 passed in 112453 (git diff empty), so this is a re-run, not a new baseline; no test file changed this cycle."
+}

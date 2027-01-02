@@ -1,0 +1,56 @@
+{
+  "agent": "agent1",
+  "base_sha": "1224aeffd311d278ae8633265e4a1a07b5e018c7",
+  "branch": "bench-dev-improved-190631-agent1",
+  "changed_files": [
+    "benchmarks/ledger/190631.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/190631/no_gate.json",
+    "benchmarks/results/gates/190631/proposals.json",
+    "benchmarks/results/gates/190631/proposals_decision.json",
+    "benchmarks/results/gates/190631/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_day_names_row_day.py"
+  ],
+  "cycle": "190631",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：score 记录的 recorded_at 与它所属行的 created_at 必须是同一天（190631）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "190631-p1",
+    "filed": [
+      "190631-p1"
+    ],
+    "record": "benchmarks/results/gates/190631/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- the suite record must state the calendar day its ledger row is created, 358 rows judged, 0 breaks -- because the day arms compared a decision to its filing and a row to its filing, never the score file to the row it belongs to",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "runbook_heading": "只读检查臂：score 记录的 recorded_at 必须与它所属行的 created_at 同一天（742）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/190631/pytest.json",
+    "failed": 0,
+    "files": 777,
+    "passed": 12447
+  },
+  "timed_path_proof": "`git diff --stat` against base 1224aeffd311d278ae8633265e4a1a07b5e018c7 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-185513-agent1",
+ "cycle": "185513",
+ "filed_at": "2026-12-26T18:58:40+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision 都写的决策单，20 份都对不上，立不住",
+   "filed_at": "2026-12-26T18:58:40+08:00",
+   "filed_clock": "18:58:40",
+   "id": "185513-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 813,
+   "breaks": 738,
+   "detail": "本轮实测 813 行台账 reason 与 failure_reasons[0]，738 行不同，立不住",
+   "filed_at": "2026-12-26T18:58:40+08:00",
+   "filed_clock": "18:58:40",
+   "id": "185513-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "813 行里 738 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 63,
+   "detail": "本轮实测 65 份带 --out 的命令，63 份把记录写到 /tmp/gate<id> 之类的临时路径，立不住",
+   "filed_at": "2026-12-26T18:58:40+08:00",
+   "filed_clock": "18:58:40",
+   "id": "185513-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 63 份写到 /tmp 临时路径，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 444,
+   "breaks": 444,
+   "detail": "本轮实测 444 个存档的用例侧，primary_tok_s 与同侧 primary_tok_s_values 的均值 444 侧 444 侧不等，立不住：存档发的是那串读数的中位数，不是均值",
+   "filed_at": "2026-12-26T18:58:40+08:00",
+   "filed_clock": "18:58:40",
+   "id": "185513-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 侧里 444 侧都不等于均值，存档发的是中位数",
+   "rel": "metrics.<case>.<side>.primary_tok_s -> mean(primary_tok_s_values)",
+   "title": "primary_tok_s 是它那串读数的平均",
+   "why": "一个汇总数就是下面那些读数的均值。"
+  },
+  {
+   "binds": 132,
+   "breaks": 0,
+   "detail": "本轮实测 132 份 accuracy.json 的 cases[].id：每份里的 id 都只出现一次，132 份 132 份 0 破；cases 不是列表、id 不是字符串的条目都不判",
+   "expected_effect": "这一臂立起来之后，一份精度件里同一个用例只能报一次，重复落盘的档案会在提交前被拦下来，exact/total 也就不会被同一个用例重复计数。",
+   "filed_at": "2026-12-26T18:58:40+08:00",
+   "filed_clock": "18:58:40",
+   "id": "185513-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "rel": "单个 accuracy.json 内 cases[].id 是否重复 <-> exact/total 的计数",
+   "title": "精度件里一个用例只报一次：132 份 0 破",
+   "why": "exact/total 只数条数，token 流的臂只逐条比对，于是没人读“同一份精度件里同一个用例是不是被报了两次”：一个用例重复落盘就能把 total 抬到 13、把一次失败淹在两条记录里，而所有现成的臂都照样放行。"
+  }
+ ]
+}

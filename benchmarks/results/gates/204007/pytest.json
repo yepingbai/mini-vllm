@@ -1,0 +1,8 @@
+{
+ "command": "python -m pytest tests/ -q -p no:randomly",
+ "elapsed_s": 56.0,
+ "failed": 0,
+ "note": "full suite on branch bench-dev-improved-204007-agent1 with the A26 ledger-index arm in place; 1514 baseline + 6 new tests. Run after this file and the ledger row existed.",
+ "passed": 1520,
+ "summary": "1520 passed, 1 warning"
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "run_id": "131730",
+  "collected": 326,
+  "passed": true,
+  "summary": "326 passed, 1 warning in 5.88s  (OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python -m pytest -q)",
+  "baseline_suite": "296 passed in 5.65 s at base_sha 75d1f64 before this round",
+  "new_files": [
+    "tests/test_ledger_g4_structural.py -> 26 passed in 0.10 s (structural G4: replay, tri-state, anchoring, sentinel, non-finite CV)",
+    "tests/test_top_p_mixed_row_noop.py -> 4 passed in 0.09 s (marker top-p-mixed-batch-noop-pin-131)"
+  ],
+  "retargeted": "tests/test_gate_finite_guard.py:242-249 now asserts the unusable_sample: prefix instead of the absence of the letters cv, because G4 keys on structure rather than wording",
+  "mutation_checks": {
+    "g4_is_load_bearing": "tests/test_ledger_g4_structural.py against HEAD's record_ledger.py (no reproducibility()): 26 failed; against the patch: 26 passed",
+    "top_p_guard_is_load_bearing": "sampler.py `(top_p >= 1.0).all()` -> `.any()`: the rest of the suite is blind (322 passed with the new file ignored) and exactly 4/4 new tests fail; sampler.py restored via git checkout, git status clean",
+    "cli_smoke": "record_ledger.py on a real comparison writes G4=true, on gates/130009/no_gate.json writes G4=null, and re-running an existing run_id still exits with 'ledger entries are immutable'"
+  },
+  "replay": "G4 recomputed read-only over all 52 ledger entries: 24 True->None (23 of them recorded True, plus 094009 already None), 0 measured entries move, 0 gated True->False, the 4 existing False entries stay False"
+}

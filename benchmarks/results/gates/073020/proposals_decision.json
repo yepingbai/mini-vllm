@@ -1,0 +1,63 @@
+{
+  "cycle": "073020",
+  "run_id": "073020",
+  "base_sha": "ba14dcbc44368160fdc5fee1545f3158b34aa734",
+  "branch": "bench-dev-improved-073020-agent1",
+  "created_at": "2026-12-19T07:43:30+08:00",
+  "lane_count": 0,
+  "approved": null,
+  "filed": [],
+  "rejected": [
+    {
+      "id": "m2bytes:single-pass-scrub-argmax",
+      "reason": "not expressible in torch (torch.max propagates NaN and no nan-aware indexed reduction exists) and worth 0.29 ms = 3.5% of the b8 bar"
+    },
+    {
+      "id": "m2bytes:head-blocking",
+      "reason": "buying 0 DRAM bytes -- the 622.33 MB is read once either way and the b8 head is FLOP-bound at 104% of its platform roof"
+    },
+    {
+      "id": "m2bytes:panel-row-reshape",
+      "reason": "new and bit-exact but 9.72 MB = 0.145 ms = index 1.0005"
+    },
+    {
+      "id": "a3adm:cv-scope-throughput",
+      "reason": "not free: null false-accept 0.0128 -> 0.0232 (+81%) and P(1.03)/FA stays 21.1 for every max_cv, so it is a sensitivity dial, not a better test; only paired with a rebar of 1.0342 is it strict"
+    },
+    {
+      "id": "a3adm:consistency-4of4",
+      "reason": "costs 0.0019 power (3 sigma) and buys compliance with RELEASE_STANDARD:260, not power -- filed as a compliance fix, not a power fix"
+    },
+    {
+      "id": "a3adm:carve-out",
+      "reason": "ENDORSED AS THE SINGLE RECOMMENDATION but a human-signature rule change, so not approvable by this agent"
+    },
+    {
+      "id": "a5guard:ttl-liveness",
+      "reason": "CRITICAL lifecycle defect, but the fix is in cycle_guard.py and this cycle has no landing channel for a scripts change"
+    },
+    {
+      "id": "a6stat:gate-quiet-operational",
+      "reason": "ADOPTED -- not a proposal but a scheduling decision the agent may make: verify loadavg(1m) < 9 read-only before starting run_gate and record it in the artifact. No threshold, floor, CV or consistency clause is touched."
+    },
+    {
+      "id": "m1redund:rope-cos-sin-hoist",
+      "reason": "bit-exact and 6 lines but <=0.3 ms/step = 0.3% of b8 = index 1.0027, 25x short of the 8.6 ms a single-case lever needs, and inside its own A/A null band"
+    },
+    {
+      "id": "m1redund:panel-out-relayout-copy",
+      "reason": "the last real ceiling (17.7 MB/step = 3.31 ms b8, index ~1.0169) but structural to bmm's batch-first layout and BOTH bit-exact reformulations measured 1.9-2.6x slower than the copy, so achievable payoff is zero"
+    }
+  ],
+  "tl_judgement": {
+    "m1redund": "The round's only measuring lane, and it returns the cleanest negative yet. Its b8 step census shows 70-71% of the step is weight-streaming GEMM and every non-GEMM item is under ~4 ms wall against an 8.6 ms single-case bar, with the 478 muls/step fully explained by 226 norm muls + 224 RoPE muls + 28 SiLU -- so the elementwise budget is necessary arithmetic, not duplication. It also prices the last real ceiling honestly: the per-linear output re-layout copy is 3.31 ms at b8 (index ~1.0169) but both bit-exact ways to delete it are SLOWER than the copy, which converts a 1.7% hope into a measured zero. Its RoPE hoist is the only new bit-exact lever found this round and it is 1.0027. No approval, and its three refuted hypotheses (GQA expansion, second head pass, python) should stop anyone re-opening them.",
+    "m2bytes": "Clean negative, and a useful one: it prices every residual on the lm_head + sampler path and shows the head is FLOP-bound at 104% of the platform figure it was being compared against. The one new find (panel->row reshape, 9.72 MB, index 1.0005) is bit-exact and 30x too small. No approval.",
+    "a3adm": "Corrects the debate rather than the code. The last surviving rule amendment (cv-scope) is not free -- it nearly doubles null false-accept and cannot improve discrimination at all, because the veto is independent of the ratio and power factorises. Its single recommendation, the one-case carve-out, is the right ask but is human-reserved. No approval.",
+    "a4evid": "Confirms last round's annex was verdict-safe and shape-illegal, and names the missing channel. It also shows check_evidence PASS on a cycle can mean zero arms fired. No approval; the proposed channel wording goes to a human.",
+    "a5guard": "Twelve defects, one critical: TTL expiry steals a live lock and re-points the shared worktree under the live agent, so a gate can measure another cycle's tree. That is the most dangerous thing in this repo today, and it is also not landable this round. No approval.",
+    "a6stat": "THE ROUND'S HEADLINE, and it overturns three rounds of inference. By calibrating CV from artifact instead of assuming it, it shows the 0.398 ceiling tracks loadavg with r=0.842 and that the veto clears every single draw at load<9. The instrument was never broken; the kitchen was. Adopted as an operational rule (gate only when quiet), which requires no approval and no rule change.",
+    "a7docs": "Twelve errata, all prose-level, all superseded in 7.526.4 because the artifacts are immutable. Notable that its E5 caught a wrong FIELD in last round's own lane file, which is the class of error the immutable-artifact doctrine cannot fix. No approval.",
+    "a8hist": "Supplies the precedent that makes the one-variable rule non-negotiable and demotes two premises this team has been quoting for weeks ('best in archive 1.0226', '1.02917 is the best ever'). Also shows 050019's miss was 1/20 of the null SD. No approval."
+  },
+  "note": "Nothing was approved and nothing was built: the round approved zero of eight lanes because the only payable candidates are either microscopic (1.0005), illegal (bf16), human-reserved (the carve-out), or unlandable this cycle (cycle_guard hardening). What the round produced is a reversal on the instrument question and an operational change that needs no permission."
+}

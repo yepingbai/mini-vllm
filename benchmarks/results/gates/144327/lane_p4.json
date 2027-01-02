@@ -1,0 +1,150 @@
+{
+  "id": "144327-c4",
+  "lane": 4,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "Under the gate config (scripts/run_gate.py:475 --no-prefix-cache), the prefill case writes 512 positions x 28 layers x (K,V) into the paged KV cache on the critical path of a ~900-1300 ms case; if that write were redundant (duplicated positions, a temporary copied instead of a write in place, or a non-contiguous layout) or running far below streaming bandwidth, converting it to one contiguous in-place copy would buy a measurable slice of the 227 ms (8.5% of 2613 ms) a single-case 1.0927 needs.",
+  "single_variable": "The K/V store in Attention.forward: two torch index_copy_ per layer (_store_kvcache_torch, mini_vllm/layers/attention.py:76-77) replaced by a contiguous slice assignment flat_k[s:s+n] = key when the step's slot_mapping is one strictly ascending duplicate-free run, with the shipped index_copy_ retained as fallback, and nothing else changed (no dtype, no layout, no allocator, no mirror).",
+  "files": [
+    "mini_vllm/layers/attention.py (_store_kvcache_torch, :61-84) - the only file a patch would touch; the fast path already exists for the masked case (:70-78), the candidate change adds a contiguous-run branch beside it",
+    "tests/ - a fast-path test would be needed (see red_first); no test file was written this round"
+  ],
+  "expected_effect": "Measured upper bound, not an estimate: the whole paged write is 24.6 ms of a 1012.7 ms prefill case = 2.43% (--no-prefix-cache, settled window, loadavg ~32). Of those 24.6 ms, 9.3 ms is the unavoidable first-touch page-fault bill for the 117.44 MB it lands on, and only ~15.3 ms is copy. Replacing index_copy_ with a contiguous slice assignment can therefore recover at most ~11 ms = 1.1% of the prefill case, i.e. r_pre 1.0116 and perf_index 1.0039. In-engine the two variants were indistinguishable inside a drifting window (see measurements.C), so the honest expected effect is 0.000-0.011 on r_pre.",
+  "risk": "Value risk: zero by construction - the fast path writes the same bytes to the same slots (same rows, same order), so tokens are identical; my probe confirmed token 2022 for all 3 arms and the fallback keeps every non-contiguous step on the shipped path. Perf risk: b1 decode (1 row) always takes the fast path with n=1, and b8 decode never takes it (slots are 32 apart, slot_contiguous=False measured), so decode cannot regress beyond a Python comparison on 448 calls/step; the measured write share on the decode side is a different, already-shut lane. Real risk is the one that decided this lane: the change is unmeasurable (<1.1% ceiling) so it would spend a gate round to certify noise, and its larger half (the 9.3 ms first-touch bill) is untouched by it.",
+  "test_plan": "1) Geometry/counter test: with the gate engine params and --no-prefix-cache, prefill a 512-token prompt and assert store_kvcache sees 28 calls, 512 distinct slots, slot_mapping strictly ascending and equal to range(1984, 2496); 2) equality test: run the fast path and the shipped path on the same key/value/slot_mapping and assert torch.equal(k_cache_before_after) for both K and V; 3) fallback test: a non-contiguous slot_mapping (decode b8 shape: 8 slots 32 apart) must take index_copy_ and still be byte-identical; 4) price test: the same probe as this lane (per-call timer around _store_kvcache_torch plus ru_minflt) run in a settled window - if paged_s/TTFT does not move by >3% (the discard band), do not spend a gate.",
+  "ceiling_estimate": "Write share s = 24.62/1012.67 = 2.43% (settled) and 24.80/975.74 = 2.54%; contended window 910/24817 = 3.67% and 795/21121 = 3.76%. Delete the write entirely (impossible): r_pre = 1/(1-0.0243) = 1.0249, perf_index = 1.0249^(1/3) = 1.00824. Realistic fix (copy 15.3 -> ~4 ms, faults stay): 11.3 ms saved, r_pre = 1/(1-0.0112) = 1.0113, perf_index = 1.00375. Against the bar: the entire write is 24.6 ms = 10.8% of the 227 ms a single case must find; the recoverable part is 11.3 ms = 5.0%. Needed 1.0927 vs 1.00824 (free-write absurdity) vs 1.00375 (realistic): short by a factor 11 on the ceiling and 25 on the realistic number.",
+  "measurements": {
+    "config_note": "Every prefill/KV number below is --no-prefix-cache with bench_gate.build_engine() params (benchmarks/bench_gate.py:218-231: cpu, fp32, max_model_len 2048, max_num_seqs 16, max_num_batched_tokens 2048, kvcache_block_size 32, num_kvcache_blocks 256, enforce_eager, prefix cache OFF) and bench_gate.warm() run first. Box loadavg 32-65 throughout (8 concurrent lanes); the +-3-5% discard rule applies to all deltas and is why the decisive numbers are counters and per-call timers.",
+    "A_geometry_gate_config_cold_cache": {
+      "prefill_case": "prefill_512: 1 seq, 512 prompt tokens, max_tokens=1, so TTFT == the prefill step",
+      "prepare_prefill_geometry": "start=0, end=512, seqlen_q=512, seqlen_k=512, first_pos=0, num_tokens=512, blocks=16, block_table_head=[62,63,64,65]",
+      "first_pos_correction": "the brief's 'first_pos=511-style coordinates' does NOT hold under the gate config: first_pos = seqlen_k - seqlen_q = 0 here. 511 = 512-1 is the prefix-cache-ON shape (one cached token short of the prompt), i.e. the misleading default config. Verified from code (model_runner.py:611-621) and from the live probe.",
+      "block_tables": "None (model_runner.py:619-621 fires only when cu_seqlens_k[-1] > cu_seqlens_q[-1]; here 512 == 512), so _naive_prefill attends the freshly computed k/v directly and _gather_cached is not on this path",
+      "store_kvcache_calls": 28,
+      "index_copy__calls_per_prefill": 56,
+      "bytes_written": 117440512,
+      "bytes_per_token": 229376,
+      "k_cache_shape": "[2, 28, 256, 32, 8, 128] fp32 (model_runner.py:292-303); per-layer view [256,32,8,128]",
+      "key_value_shape": "[512, 8, 128] fp32, source is a split view of the fused qkv output (row stride 4096 vs 1024 used) - no .contiguous() temporary anywhere",
+      "slots": "1984..2495, strictly ascending contiguous, 512 distinct values - every position written exactly once, no duplicate",
+      "mirror_writes_in_prefill": 0,
+      "mirror_why": "plan_kv_mirror bails at model_runner.py:518 (end=512 > mirror_stride=160), so the prefill step pays one write, not two; the mirror only appears on the decode side"
+    },
+    "B_cost_settled_window_loadavg32": {
+      "ttft_ms": [
+        1012.674,
+        975.742
+      ],
+      "paged_write_ms": [
+        24.623,
+        24.803
+      ],
+      "share_of_case_pct": [
+        2.43,
+        2.54
+      ],
+      "ru_minflt_per_case": [
+        28713,
+        28706
+      ],
+      "achieved_write_bandwidth_GBs": 4.8,
+      "achieved_excluding_faults_GBs": 7.7,
+      "contended_window_crosscheck": {
+        "ttft_ms": [
+          24817.5,
+          21120.6
+        ],
+        "paged_write_ms": [
+          910.2,
+          795.0
+        ],
+        "share_pct": [
+          3.67,
+          3.76
+        ],
+        "note": "same share, absolute inflated ~37x by contention (process CPU 281.6 s vs 24.0 s for the same work) - the share is the stable quantity, the absolute is not"
+      }
+    },
+    "C_first_touch_bill_isolated": {
+      "probe": "torch.empty(117440512 bytes) then fill_ (cold) vs fill_ again (warm), 6 reps, 8 threads",
+      "cold_fill_ms": [
+        15.15,
+        13.46,
+        13.08,
+        13.06,
+        12.9,
+        13.85
+      ],
+      "warm_fill_ms": [
+        4.13,
+        3.92,
+        4.22,
+        4.2,
+        4.05,
+        4.17
+      ],
+      "fault_ms": [
+        11.02,
+        9.54,
+        8.86,
+        8.86,
+        8.85,
+        9.68
+      ],
+      "minflt": [
+        28769,
+        28672,
+        28672,
+        28672,
+        28672,
+        28672
+      ],
+      "conclusion": "28672 = 117440512/4096 exactly: the paged KV write is where the KV pool's pages are first touched, and that bill alone is 8.85-11.02 ms (median 9.3) - 38% of the in-engine 24.6 ms and completely untouched by any faster copy. madvise(MADV_HUGEPAGE) made it worse (68.8-574.8 ms fault, 14.4-18.5k faults) on this 135-day host."
+    },
+    "D_copy_variants_isolated": {
+      "shape": "[512,8,128] fp32 into flat [8192,8,128], slots contiguous, 8 threads, 30 reps",
+      "index_copy_i64_ms_per_layer": 0.1094,
+      "index_copy_28_layers_ms": 3.064,
+      "index_copy_splitview_src_28_layers_ms": 3.031,
+      "slice_assign_28_layers_ms": 0.779,
+      "slice_assign_splitview_src_28_layers_ms": 0.774,
+      "copy__into_slice_28_layers_ms": 0.786,
+      "index_copy_GBs": 19.2,
+      "slice_assign_GBs": 75.4,
+      "streaming_copy_GBs_64MB": 19.29,
+      "streaming_copy_GBs_2MB": 83.0,
+      "decode8_rows_index_copy_us": 16.86,
+      "decode8_rows_slice_us": 6.69
+    },
+    "E_in_engine_fastpath_AB": {
+      "arm_order": "warm x3, then real/fast x4 alternating",
+      "result": "unusable as an A/B: loadavg drifted 32->42 and TTFT drifted 976 ms -> 11.4 s inside the window (paged_s 24.8 -> 440 ms for the identical arm). Medians real 368.6 vs fast 310.0 ms carry a 12x environmental drift, so no delta is claimed.",
+      "usable_single_point": "first pair, same window: real paged_s 24.80 ms (hits 0) vs fast 180.0 ms (hits 28, i.e. the fast path fired on all 28 layers) - the fast arm was slower, not faster, and it was measured one case later in a rising-load window",
+      "reading": "the shipped index_copy_ on a contiguous ascending int64 index is already an efficient memcpy inside the engine; the isolated 4x advantage of slice assignment does not survive into the engine, because 9.3 ms of the 24.6 ms is page faults that both variants pay and the remaining 15.3 ms is DRAM-bound under contention"
+    },
+    "F_decode_side_context_not_a_proposal": {
+      "decode_b8_gate_config": "448 paged store_kvcache calls + 448 mirror calls over 16 steps; 262.4 MB paged + 262.4 MB mirror per case; slots 4046,4078,4110,... (32 apart) so slot_contiguous=False and the fast path would never fire; mirror stride 160, also non-contiguous",
+      "why_recorded": "it fixes the no-regress answer for the candidate change and it is the only place the write is ever duplicated (paged + mirror), which is a decode lane already measured shut ('write-once KV'), not this lane"
+    },
+    "G_baseline_reference_correction": {
+      "gate_prefill_baseline_from_ledger": "90 recorded gate runs, benchmarks/ledger/*.json metrics.prefill_512.baseline.ttft_p50_ms: min 858.7, median 1315.1, max 1409.4; most recent (cycle 225740) 903.68 ms",
+      "brief_value": 2613.5,
+      "reading": "no recorded --no-prefix-cache gate run shows 2613.5 ms for prefill_512 TTFT; my own settled runs under 8-lane contention were 976-1013 ms. Priced against either denominator the write is <=2.9% of the case, so the verdict does not depend on which is right - but any future prefill lane should use the recorded 858-1409 ms band."
+    }
+  },
+  "evidence": [
+    "mini_vllm/layers/attention.py:61-84 - _store_kvcache_torch: two index_copy_ per layer, the only write on the prefill path; the all-slots-present branch (:70-78) is already the fast path",
+    "mini_vllm/layers/attention.py:107-143 - store_kvcache: mirror write gated on mirror_index.numel() == key.size(0) and k_mirror.numel() > 0",
+    "mini_vllm/layers/attention.py:409-434 - Attention.forward calls store_kvcache once per layer per step, before attention",
+    "mini_vllm/layers/attention.py:224-256 - _naive_prefill: with block_tables None it attends the freshly computed k/v slice, no gather",
+    "mini_vllm/engine/model_runner.py:611-621 - prepare_prefill builds slot_mapping per block and sets block_tables = None while cu_seqlens_k == cu_seqlens_q (the gate's cold 512-token prefill)",
+    "mini_vllm/engine/model_runner.py:463-518 - plan_kv_mirror, incl. :518 the 'if end > stride: return' bail that keeps the mirror out of this prefill (end 512 > stride 160)",
+    "mini_vllm/engine/model_runner.py:292-303 - kv_cache allocated as [2, layers, num_blocks, block_size, kv_heads, head_dim] fp32, so a token is 229376 B across 28 layers",
+    "benchmarks/bench_gate.py:47-48 - --no-prefix-cache flag; :218-231 build_engine params; :243-245 prefill_512 = one 512-token prompt, max_tokens 1; :252-260 warm()",
+    "scripts/run_gate.py:452-455 - case_ratio uses ttft_p50_ms for prefill_512; :475 the gate passes --no-prefix-cache",
+    "probes (read-only, outside the repo): /data/home/lucasbai/dsh_output/l4-144327/probe_write.py + probe_write.json (geometry, 28 calls, 117.44 MB, 0 mirror, 2.4-3.8% share), probe_micro.py + probe_micro.json (index_copy_ 19.2 GB/s vs slice 75.4 GB/s vs streaming 19.3 GB/s), probe_ab.py + probe_ab.json (drift-dominated first A/B, minflt 28.7k on every write arm vs ~0 on noop), probe_ab2.py + probe_ab2.json (settled-window A/B, run unusable past the first pair), probe_fault.py + probe_fault.json (8.85-11.02 ms first-touch bill for 28672 pages)",
+    "docs/CYCLE_RUNBOOK.md §7.492 F.3 (the --no-prefix-cache/config trap) and PERF_TREND.md:49 ('prefill_512 is 77% sgemm at 435 GFLOPS ... deleting 100% of the remaining non-GEMM work caps prefill at +22%') - an independent structural ceiling that already bounds this lane"
+  ],
+  "patch_sketch": "Not proposed. For the record, the one-file form: in _store_kvcache_torch (attention.py:61-84), after the existing slots_nonneg fast path, add a contiguous-run branch - if slots[0] >= 0 and (slots[-1] - slots[0]).item() == n-1, do s = int(slots[0]); flat_k[s:s+n] = key; flat_v[s:s+n] = value; return, else fall through to the two index_copy_. Two int extractions and one comparison per layer, 56 per prefill, and it fires on the gate's prefill case (slot_mapping 1984..2495 is one ascending run) and on b1 decode (n=1) but never on b8 decode. It is withheld because the thing it optimises is at most 15.3 ms of copy inside a 1012.7 ms case, it measured no faster in-engine, and the 9.3 ms page-fault half is orthogonal to it.",
+  "red_first": "This lane produced no patch, so its 'red' is the measurement that would have to go the other way. Falsifier 1 (in-engine, quiet box): in one settled window (loadavg < 2) on the gate config, TTFT(noop paged write) must be <= TTFT(real) - 150 ms for my 2.4% share to be wrong; every window I could get was loadavg 32-65, so this test is the standing gap in my evidence. Falsifier 2 (counter): if a cold prefill case ever touches more than 512 distinct slots, or if plan_kv_mirror stops bailing at 512 > 160 (i.e. mirror_stride >= 512), the prefill write becomes two writes and this lane must be re-opened - the counter to watch is mirror_calls == 0 during prefill. Falsifier 3 (bandwidth): if paged_s/bytes falls below the measured 7.7 GB/s excluding faults in a quiet window, the copy is the problem and not the faults. If the change were ever proposed, the red would have to be written first: a test that the contiguous branch and the shipped index_copy_ produce torch.equal K and V, plus a fallback test on the b8 decode slot pattern (4046, 4078, ... 32 apart).",
+  "transcribed": false
+}

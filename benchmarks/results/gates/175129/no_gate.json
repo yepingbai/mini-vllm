@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "175129",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-175129-agent1",
+  "base_sha": "0ef48d165efdf7d3d155c3fbc7ba5fa7bdd0a83c",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:sampler-topk-topp-ban-contract-ledger",
+  "tl_signoff": "SIGNED:175129",
+  "tl_approved": true,
+  "tl_proposal_id": "sampler-topk-topp-ban-contract-ledger",
+  "approved_proposal": "sampler-topk-topp-ban-contract-ledger",
+  "one_variable": "文档记录：sampler.py 的 top-k 值阈值与并列补足、top-p 边界保留、重复惩罚正除负乘与短路、ban 在贪心短路之前、逐行 generator 的批次无关性、退化行兜底",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/175129/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/175129/no_gate.json",
+    "benchmarks/results/gates/175129/proposals.json",
+    "benchmarks/results/gates/175129/proposals_decision.json",
+    "benchmarks/results/gates/175129/timed_path_proof.json",
+    "benchmarks/results/gates/175129/pytest.json",
+    "benchmarks/ledger/175129.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/175129/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1053.34s (0:17:33)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.281",
+  "runbook_heading": "layers/sampler.py：top-k 的「值阈值 + 并列按索引补足」、top-p 的边界保留、重复惩罚的三种短路、ban 落在贪心短路之前、逐行 generator 与退化行兜底",
+  "probe_dir": "/data/home/lucasbai/dsh_output/175129/sampler",
+  "note": "release-safety record: no perf lane is open; runbook §7.281 added（layers/sampler.py 采样语义）。（1）top-k：行 [1,3,3,2,0,-1,3,0.5] 上 k=1 → 保留 [1]、k=3 → [1,2,6]、k=4 → [1,2,3,6]（并列按升序索引补足）；k=-1/k=0/k=99 整行原样（k>vocab 截到 8）；全等行 k=2 → [0,1]、k=4 → [0,1,2,3]（纯值阈值会留 6 个）；混合批次 [2,-1] 第 1 行不动第 0 行被剪；同一并列行单跑 [0,1] 与放进 [9,8,7,6,5,4] 批次后 [0,1] 逐位相等；被剪位置恰为 -inf、保留位置仍是 3.0。（2）top-p：行 [4,3,2,1,0] 上 p=1.0 原样、p=0.5 只留 [0] 且重归一化 [1,0,0,0,0]、p=0.001 与 p=0.0 都只留 [0]；混合 [1.0,0.4] 第 0 行不动、第 1 行 [1,2,3] 只留 [2]；乱序 [0.5,4,1,3] 在 p=0.9 保留 [1,3]（scatter 回原位）；质量 [0.5,0.3,0.2] 在 p=0.55 保留 [0,1]、p=0.45 只留 [0]（跨边界的 token 按 cumsum-probs 保留）。（3）重复惩罚：p=2.0 把 [2,-2,1,0,4,-4]（ids [0,1,4,5]、cu=[0,4]）变成 [1.0,-4.0,1.0,0.0,2.0,-8.0]；p=0.5 加成 [4.0,-1.0,1.0,0.0,8.0,-2.0]；调用后原张量逐位未变（写前 clone）；全 p=1/token_ids=None/cu_seqlens=None 返回同一对象；空区间 cu=[0,0] 整行不变；两行 p=[2.0,1.0] 第 0 行 [1.0,3.0,4.0] 第 1 行原样；重复 id [0,0,1] 只罚一次（[2,3] → [1.0,1.5]）。（4）ban：logits [0,9,1,2] ban id 1 → 贪心 token 3（次高 2.0）；top_k=2 + seed 7 → token 3；两行都 ban → [2,2]；[0,9,5] ban 1 → token 2；ban_rows=[5] 越界 → IndexError: index 5 is out of bounds for dimension 0 with size 1。（5）贪心：全贪心 [[1,5,3],[0,-1,2]] → [1,2]；混合 temperature [0,1] → [1,2]；1e-6 → [1,2]；1e-4 → [1,2]；贪心 + top_k=1 + top_p=0.1 仍返回 argmax；整数 logits → 1；batch=5 → 形状 (5,)；top_ks/top_ps 可省略。（6）seed：同 seed 42 两次都 3；200 个 seed 在 20 个候选上得 15 个不同 token；行 0 单跑与两行批次都 3；seed=-1 走全局流返回合法 token；贪心行带 seed 返回 argmax；固定 seed 的 forward 三次都 [3,3,3]。（7）退化：p=1e-40 且 id 2 时 softmax 行是全 nan，forward 仍返回 token 0（有限支撑集 {0,1,3} 上均匀）；带 ban id 2 → token 1；ban 覆盖 {0,1} → token 1（整词表兜底）。探针落 /data/home/lucasbai/dsh_output/175129/sampler/{sampler_probe.py,sampler_probe.json}（50 个观测点，6 条越界/退化路径）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1053.34s (0:17:33), EXIT=0。"
+}

@@ -1,0 +1,75 @@
+{
+ "id": "065430-y4",
+ "lane": "y4-memory",
+ "verdict": "closed",
+ "hypothesis": "No allocation inside the 15-step timed window is O(step_index). Every per-step allocation in prepare_decode/prepare_sample is sized by batch (8) or by the constant mirror-row count; the only quantity that grows with the step counter is the block-table width ceil(num_tokens/32), which gains at most ONE 4-byte column per row across the whole window. There is no torch.cat accumulating history and no python list re-packed with O(context) content anywhere on the decode path.",
+ "single_variable": "None. This is a census/negation question, not a lever: no code change is proposed and no gate is burned. (The one O(context)-shaped allocation that exists, the block table, is at its floor in this geometry and is priced below.)",
+ "files": "mini_vllm/engine/model_runner.py (read-only, :400-447, :449-552, :555-566, :627-656, :658-668, :670-693); mini_vllm/layers/attention.py (read-only, :259-274, :277-362, :409-440); benchmarks/bench_gate.py (:152, geometry); mini_vllm/engine/block_manager.py (:201-213) and sequence.py (:100-104) for the growth law. No file was edited; git status --short stays empty.",
+ "expected_effect": "0 ms/step. The only step-index-sized allocation is block_tables [8, ceil(ctx/32)] int32 in prepare_block_tables: 128 B on step 1 (4 blocks, ctx 128) and 160 B on steps 2-15 (5 blocks, ctx 129-143) = +32 B and +0.5 us for the ENTIRE window. Its per-step cost is the flat ~8.3 us list->tensor op tax (already inside y1's 0.0797 ms/step host tail), not a slope in step_index.",
+ "risk": "The one way to misread this: the axis is real, the window is not. At ctx 16384 the same call is 16 KB and 383 us/step (measured), i.e. 0.38% of a step, so any future cycle that lengthens the decode window past a few thousand tokens inherits a genuine O(ctx) host cost. Inside this gate's 128->143 window it is 0.032 KB. Secondary risk: reading the b8 zero-copy mirror slice as proof that no O(ctx) buffer exists at all - the paged-gather fallback still allocates [8, L, H, D], and that is the CLOSED copy family, not a new finding.",
+ "test_plan": "No new gate: the measured effect is 0. If it ever needs pinning, do it in-process with no repo edit: wrap torch.tensor/torch.empty/torch.cat used by model_runner, drive one decode_b8 case, and assert max(numel*itemsize) over the 15 decode steps minus min(numel*itemsize) <= 8*block_size*4 = 1024 B for the block-table path and 0 for every other call site; a second assertion pins that the prepare_sample penalty flatten (:684-692) is never entered (temperature=0.0, repetition_penalty 1.0).",
+ "ceiling_estimate": "index 1.0000000 (0 ms of a 99.69 ms b8 step). Upper bound on the whole family of step-index growth in this window: +0.5 us = 5e-6 of a step, i.e. ~6 orders of magnitude below the 8.46 ms gap.",
+ "measurements": [
+  {
+   "what": "Block-table width across the 15 decode steps of the gate geometry",
+   "value": "4 columns at step 1 (ctx 128) -> 5 columns from step 2 on (ctx 129-143); +0 columns thereafter through the window",
+   "how": "ceil(num_tokens/block_size) with block_size=32; growth law from _needs_new_block (block_manager.py:201-213) and num_blocks/last_block_num_tokens (sequence.py:100-104); block_table appended only in may_append (:215) / allocate (:177-179)"
+  },
+  {
+   "what": "Cost of the only step-index-sized allocation, torch.tensor(int32) of an [8, w] python list-of-lists (same shape the code builds at :565)",
+   "value": "w=4: 8.326 us; w=5: 8.825 us; so +0.499 us for the one column gained over the whole window",
+   "how": "3000 reps x min-of-5, torch.set_num_threads(8), /tmp, 20 s budget; value is dominated by the flat ~8 us op tax (matches the ~5 us/op environment tax in CLOSED_DOORS #15), not by width"
+  },
+  {
+   "what": "Same call at long context (does the axis actually hurt if the window is longer)",
+   "value": "w=64 (ctx 2048): 55.127 us; w=512 (ctx 16384): 383.001 us",
+   "how": "same harness, 3000 reps min-of-5; documents the slope exists (0.75 us per extra block column) but is 0.0005% of the step at w=4-5"
+  },
+  {
+   "what": "The python re-pack itself (:565 list comprehension `block_table + [-1]*gap`)",
+   "value": "2.354 us at w=4, 2.355 us at w=5, 3.112 us at w=64",
+   "how": "20000 reps min-of-5, 8 tables; width-insensitive at gate width, so the re-packed list is a constant-size cost per step"
+  },
+  {
+   "what": "prepare_decode list/tensor allocations per step",
+   "value": "4 python lists with exactly 8 appends each + 4 tensors of 8 elements (+2 more 8-element tensors when a mirror plan is live); constant for all 15 steps",
+   "how": "line census model_runner.py:628-647; appends are one per sequence (:633-636), never one per token; _to_device (:555-561) is torch.tensor + .to on an 8-element list"
+  },
+  {
+   "what": "prepare_sample repetition-penalty history flatten (the only O(context) per-step list) - is it on the timed path?",
+   "value": "0 calls, 0 bytes under the gate",
+   "how": "guard `any(abs(v-1.0) > 1e-5)` at :684 is false because bench_gate.py:152 builds SamplingParams(temperature=0.0, ...) and repetition_penalty defaults to 1.0 (sampling_params.py:99); sampler _apply_repetition_penalty also early-returns on token_ids is None (sampler.py:78-80)"
+  },
+  {
+   "what": "plan_kv_mirror per-step state (the only other place holding token-indexed state)",
+   "value": "O(mirror_rows) shadow lists per step; the one O(context) copy fires once, on step 1 only",
+   "how": "filled/row_of/row_seq/last_use are list()/dict() copies of fixed-size arrays (:491-494, arrays sized at :356-358); _rebuild_mirror_row (:529 -> :441-446) runs only when filled[row] != start, satisfied once at step 1 (start=128) and then by filled[row]=end at :544, so steps 2-15 pay 0"
+  },
+  {
+   "what": "attention per-step allocations in b8",
+   "value": "zero-copy slices [8, max_len] from the mirror (no allocation, no copy); the O(context) paged-gather buffers at :348-351 are not reached",
+   "how": "mirrored predicate attention.py:323-330, slice at :340-341; the gather branch (:345-351, k_cache[ids].reshape(...)) is the CLOSED copy family, not re-measured here"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:627-656",
+  "mini_vllm/engine/model_runner.py:563-566",
+  "mini_vllm/engine/model_runner.py:555-561",
+  "mini_vllm/engine/model_runner.py:670-693",
+  "mini_vllm/engine/model_runner.py:684",
+  "mini_vllm/engine/model_runner.py:491-494",
+  "mini_vllm/engine/model_runner.py:527-544",
+  "mini_vllm/engine/model_runner.py:400-447",
+  "mini_vllm/layers/attention.py:259-274",
+  "mini_vllm/layers/attention.py:317-322",
+  "mini_vllm/layers/attention.py:323-344",
+  "mini_vllm/layers/attention.py:345-351",
+  "mini_vllm/layers/sampler.py:78-80",
+  "mini_vllm/sampling_params.py:96-99",
+  "mini_vllm/engine/block_manager.py:201-215",
+  "mini_vllm/engine/sequence.py:94-108",
+  "benchmarks/bench_gate.py:152",
+  "docs/CYCLE_RUNBOOK.md:7.467 D"
+ ],
+ "transcribed": false
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-043108-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T04:33:30+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/043108/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：04:31:08 取锁（T+6 盒 04:37:08），施工提交 `183677878` 落在 04:35:30，在盒内；无门禁、无性能主张。`no_gate.json` 把一轮的结论写了两遍——schema 要的 `decision` 与回执页读者看的 `verdict`——此前读这两个字段的臂各只读一个，于是一份回执可以在一个字段里写 rejected、在另一个里写 accepted，两边读者都以为自己对。这是第 724 条臂 `_a_no_gate_artifact_names_one_outcome_twice_unbound`：回执同时以字符串写下这两个字段时，它们必须是同一个词。实测 395 份回执两个字段都是字符串，395 份一致（全部 rejected），0 条破。按 AST 重生成 docs/CHECKER_ARM_INDEX.md（724 行，头部点本轮）。新增 tests/test_check_release_state_no_gate_names_one_outcome.py（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件 759 文件 12105 用例（上一轮 758/12086 加本轮 19）",
+ "perf_index": null,
+ "proposal_id": "043108-p1",
+ "proposals_record": "benchmarks/results/gates/043108/proposals.json",
+ "provenance": null,
+ "reason": "a read-only checker round that reads the outcome a no-gate receipt states twice: no_gate.json carries it as decision for the schema and as verdict for the readers of the artifact page, and every arm that reads either field reads only one of them, so a receipt could say decision=rejected beside verdict=accepted and each reader would be right about a different file. The round lands _a_no_gate_artifact_names_one_outcome_twice_unbound: where a receipt carries both fields as strings they must state the same word -- 395 receipts carry both and all 395 agree, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "043108",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base bc824961cf7012110ceefda812c010cef463e780 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:043108-p1",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "run_id": "121713",
+  "base_sha": "b1afad6d67d05b048579fe8af223ba49a43b0f05",
+  "head": "993e7f0fbe0d46f04fc58402dfddc3836b17a30c",
+  "numstat_base_to_head": {
+    "files": 2,
+    "added": 158,
+    "deleted": 0,
+    "rows": {
+      "scripts/prelease_publish.py": {
+        "added": 78,
+        "deleted": 0
+      },
+      "tests/test_prelease_publish_run_tree.py": {
+        "added": 80,
+        "deleted": 0
+      }
+    }
+  },
+  "timed_tuples": [
+    "mini_vllm/",
+    "benchmarks/bench_gate.py",
+    "scripts/run_gate.py"
+  ],
+  "intersection": [],
+  "timed_path_untouched": true,
+  "method": "`git diff --numstat b1afad6d 993e7f0f` 在施工树上跑一次，把每个路径与 TIMED 三个前缀逐个比对；本轮 authored 文件是 `scripts/prelease_publish.py` 与 `tests/test_prelease_publish_run_tree.py`（runbook 散文在随后的 docs 提交里），两者都不以 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 为前缀，交集为空。",
+  "note": "`scripts/prelease_publish.py` 只在发布时跑，不被 `mini_vllm/` 导入，也不被 `bench_gate.py` / `run_gate.py` 导入；本轮加的是一个发布期拒绝谓词，所以 `perf_index` 是恒等 1.0，不是拟合值。"
+}

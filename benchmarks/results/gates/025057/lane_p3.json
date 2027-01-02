@@ -1,0 +1,26 @@
+{
+ "id": "025057-p3",
+ "lane": "linear/prefill/fusion",
+ "agent": "q3-lina",
+ "hypothesis": "EMPTY LANE. Prefill is 66.5% aten::mm and those GEMMs already run within 3.0-3.5% of bare torch.mm (gate_up 502 vs 517 GFLOP/s, down 514 vs 532), so no repo-side shape/pack/fusion variable can move 74.4 ms; qkv and gate_up are already fused, prefill weights are contiguous with no per-call pack, tp=1 makes both all_reduce sites no-ops, and the LM head already slices to last-token rows.",
+ "single_variable": "none admissible; the only unburned quantity is the 3.0-3.5% sgemm-vs-raw-mm gap, which is BLAS-internal (platform.py lane), not a repo variable",
+ "files": [
+  "mini_vllm/layers/linear.py:42,:45-46,:53-71,:106,:109-115,:262-263",
+  "mini_vllm/layers/activation.py:19",
+  "mini_vllm/layers/embed_head.py:74-80",
+  "mini_vllm/models/qwen3.py:90-96",
+  "mini_vllm/platform.py:62-124"
+ ],
+ "expected_effect": "0 ms -> 1.0000; priced ceiling 0.035x0.665x876.6 = 20.4 ms -> r_pre 1.0238 -> index 1.0079 (3.6x short of the 74.4 ms the bar needs from prefill)",
+ "perf_index_max": 1.0079,
+ "below_bar": true,
+ "ceiling_basis": "measured: prefill 66.5% GEMM at 96.5-97% of raw matmul (.orchestrator/tl/000002.json:16-17); in-place bit-exact SwiGLU gated at median 1.0001 (.orchestrator/tl/210135.json:61)",
+ "measurements": [
+  "aten::mm 925.41 ms = 66.5% of prefill (.orchestrator/tl/000002.json:16)",
+  "delete-everything 876.6x0.335 -> index 1.4399 (requires 583 ms of GEMM at zero cost)",
+  "b1 linear 41.3 ms vs 38.02 ms physical = 1.086 BLAS-internal (114011 gemm-d9)"
+ ],
+ "risk": "re-entering the lane re-derives the cbrt trap: packed bmm 1.0536->1.0176, dual-storage b1 0.9534, M=512 epilogue 1.026, all already measured and all below bar",
+ "test_plan": "model-free shape sweep must show >=8.5% over raw mm before any build; expect it to fail",
+ "transcribed": false
+}

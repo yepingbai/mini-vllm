@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "abort 是第三个'不是 stop'的收尾原因，而 detokenizer 对它的处理按标记声明方式分叉：Scheduler.abort（scheduler.py:38-48）只摘队列/deallocate/置 finish_reason='abort'，不 finalize；终态文本由调用方写——AsyncLLMEngine._abort_request → _finish(state,'abort')（async_engine.py:377-384、:400-432）传 'abort'，_process 的 finished_by_stop 抢占（:456-460）和 LLM.generate 的停止串抢占（llm_engine.py:222-226）覆写成 'stop'。IncrementalDetokenizer.finalize 的 id 裁剪白名单是 reason in (None,'stop')（detokenizer.py:237-263），'abort' 不在里面；字符串裁剪无门（:265-274）。词表级（Qwen3 单 token ###=14374、\\n\\n=271、 Paris=12095，base 41 字符）：id+abort → 44/43/47 字符标记照发、fbs=False（与 id+length 逐字符相同）；id+stop → 41/41/41；字符串+abort → 41/41/0 被裁、fbs=True（与字符串+stop 相同）；无 stop+abort → 44/43/47（对照）。位置仍只认尾 token：id+abort 且标记在倒数第二 → 42/41/45 原样。eos=151645 可见文本 '<|im_end|>'：stop_token_ids=[eos]+abort → 51 字符露出哨兵；+stop → 41 字符。端到端（合成小模型，prompt 'w1 w2 w3'，贪心基线 [5,93,100,96,5,5,5,5]，abort_after k=3）：plain_abort → 终态 reason 'abort'、4 token、15 字符，而最后一条流式 delta 只有 11 字符（finalize(...,'abort') 冲刷 _holdback）；stop_id_race（stop id=100）→ reason 'stop'、3 token、6 字符（停止条件在 append 后先落地，控制面 abort 到达时 state.finished 已 True，:377-379 直接 return）；stop_string_race（stop=['w100']）→ reason 'stop'、3 token、7 字符；holdback_flush（stop=['__never_emitted_marker__']，holdback 19）→ 流式三次全空、终态 15 字符和 reason 'abort'。同步 LLM.generate 没有 abort 出口：子类 step() 里 abort_request 第一个存活 seq → is_finished() 为真、results 里没填该 seq_id，末尾 return [results[seq_id] for seq_id in order]（llm_engine.py:257）抛 KeyError: 8。无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "abort 收尾的 detokenizer finalize 语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "abort-finalize-marker-policy"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "160002-r2-dashboard-filters",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5226b4d6",
+ "branch": "bench-dev-improved-160002-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard_filters.py",
+  "README.md",
+  "benchmarks/results/gates/160002-r2/no_gate.json",
+  "benchmarks/results/gates/160002-r2/proposals_decision.json",
+  "benchmarks/results/gates/160002-r2/pytest.json",
+  ".orchestrator/proposals/160002-r2/",
+  "benchmarks/ledger/160002-r2.json"
+ ],
+ "cycle": "160002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the filter bar is the one claim on a snapshot board that no arm re-reads; a decision rowed without a button reads as a table with no such cycle in it. 11 bundles read, 44 buttons read, 110 claims checked, 0 button the board's own rows do not support.",
+ "one_variable": "one variable: every decision a snapshot board can show must be a filter it offers. The cycle table on each versions/vNNN/dashboard.html carries a filter bar -- <button data-filter=\"all\">全部</button> plus one button per decision -- and the page's own script hides or shows rows by that attribute. The rows' decision pills are checked, but the bar was never re-read: a board could row a decision it offers no button for, so a reader who filters to that decision sees an empty table while the row sits right there, and a label could drift to a word the rest of the archive does not use. A217 reads the decisions the board's own rows carry, requires the bar to offer 'all' (and to be the active one) plus a button for every decision present, and requires each button's word to be the canonical pill for its filter (accepted→合入, rejected→否决, inconclusive→不确定). Measured on 11 bundles / 44 buttons / 110 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, readme-inventory and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "160002-r2-dashboard-filters",
+  "filed": [
+   "160002-r2-dashboard-filters"
+  ],
+  "record": "benchmarks/results/gates/160002-r2/proposals_decision.json"
+ },
+ "reason": "one variable: every decision a snapshot board can show must be a filter it offers. The cycle table on each versions/vNNN/dashboard.html carries a filter bar -- <button data-filter=\"all\">全部</button> plus one button per decision -- and the page's own script hides or shows rows by that attribute. The rows' decision pills are checked, but the bar was never re-read: a board could row a decision it offers no button for, so a reader who filters to that decision sees an empty table while the row sits right there, and a label could drift to a word the rest of the archive does not use. A217 reads the decisions the board's own rows carry, requires the bar to offer 'all' (and to be the active one) plus a button for every decision present, and requires each button's word to be the canonical pill for its filter (accepted→合入, rejected→否决, inconclusive→不确定). Measured on 11 bundles / 44 buttons / 110 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, readme-inventory and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/160002-r2/pytest.json",
+  "baseline": 3153,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A217 (a snapshot board's decision filter bar must cover the decisions its own rows carry); the rest of the archive is unchanged.",
+  "passed": 3165,
+  "raw": "3165 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_dashboard_filters.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

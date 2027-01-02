@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "200533",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-200533-agent1",
+  "base_sha": "ef62165c12e2f3d34eff9f6abcb92bc53b42daf0",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:min-tokens-ban-before-truncation",
+  "tl_signoff": "SIGNED:200533",
+  "tl_approved": true,
+  "tl_proposal_id": "min-tokens-ban-before-truncation",
+  "approved_proposal": "min-tokens-ban-before-truncation",
+  "one_variable": "文档记录：min_tokens 的 ban 在贪心/top_k/top_p 之前写成 -inf——保留集大小恒为 k、排名整体下移，先截断后 ban 会剩 0 个有限项；退化兜底里 top_k/top_p 失效但不会复活被 ban 的 id",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/200533/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/200533/no_gate.json",
+    "benchmarks/results/gates/200533/proposals.json",
+    "benchmarks/results/gates/200533/proposals_decision.json",
+    "benchmarks/results/gates/200533/timed_path_proof.json",
+    "benchmarks/results/gates/200533/pytest.json",
+    "benchmarks/ledger/200533.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/200533/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1045.09s (0:17:25)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.230",
+  "runbook_heading": "min_tokens 的 ban 先于 top_k/top_p 写 -inf：保留集恒为 k、排名下移，先截断后 ban 会剩 0 个有限项，退化兜底里 top_k/top_p 失效但不复活被 ban 的 id",
+  "probe_dir": "/data/home/lucasbai/dsh_output/200533/bansampler",
+  "note": "release-safety record: no perf lane is open; runbook §7.230 added（min_tokens ban 与截断的先后顺序）。合成词表 16、eos=1、stop=7、logits 依次 1>7>3>5>9>其余并列 -6.0，每臂 2000 次抽样。贪心：无 ban→eos(rank0)、ban eos→id7(rank1)、只 ban stop→eos 不变（逐 id 赋值，sampler.py:126-140 的 index_put 在贪心短路之前）。top_k=2：无 ban 保留 {eos,stop}（1623/377，解析 0.8176/0.1824）；ban raw top-2 后保留 raw 排名 2/3 的 {3,5}（1626/374，同解析概率）；top_k=3 + ban raw top-2 保留 {3,5,9}（1529/388/83 vs 0.7856/0.1753/0.0391）→ 保留集大小恒为 k 且非均匀。反事实：未 ban 行上 _apply_top_k(raw,2) 保留 {eos,stop}，再盖 ban 剩 0 个有限项（整行 NaN）；实际保留 {3,5}。top_k=1 + ban eos → 50/50 全 id7（raw rank1）。top_p=0.45：无 ban→eos(0.776)、ban eos→stop(0.780)、ban eos+stop→id3(0.786)，各 2000/2000（_apply_top_p 头 token cumsum-probs=0 恒保留）。整行 -inf 退化兜底：无 ban+top_k=1 抽满 16 个；ban eos+top_k=1 均匀抽 15 个未 ban id（43-61/800）、topk1_respected=False、eos_seen=0；ban 全词表→16 个。prepare_bans 8 行混合批（nct/mt/ignore_eos/stop）：出对 [[0,1],[0,7],[1,1],[1,7],[5,1],[5,7],[7,1],[7,7]]，行 2（nct=2,mt=3 窗口已关）、行 3（mt=0）、行 4（ignore_eos+空 stop）、行 6（stop=0..15 覆盖全词表，被 len(banned)>=vocab_size 跳过）不出现；越界 99/-1 被过滤而非 clamp；重复 [7,7] 合成一对。无窗口批返回 (None,None)。探针落 /data/home/lucasbai/dsh_output/200533/bansampler/{bansampler_probe.py,bansampler_probe.json}，prepare_bans 用 Stub 伪 self 直调、未起引擎，本节不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning, 1045.09 s (0:17:25), EXIT=0。"
+}

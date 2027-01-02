@@ -1,0 +1,36 @@
+{
+  "run_id": "065557",
+  "passed": 35,
+  "failed": 0,
+  "completed": true,
+  "g1_earned": false,
+  "note": "no candidate was built this round, so no G1 suite run was owed and none is claimed. A tree-health spot check of the six test files that pin the paths the lanes reasoned about ran green on the unpatched tree: 35 passed, 0 failed in 2.56 s (tests/test_cache_view_scope.py, test_linear_layout.py, test_linear_panel_dispatch_pin.py, test_lm_head_last_token.py, test_layernorm_fp64_precision.py, test_sampler_greedy_nonfinite_logits.py). The full suite is 5367 tests in 530 files and does not finish inside 420 s on this host (runbook 7.522.8); it was not run and is not claimed.",
+  "raw": "35 passed in 2.56s",
+  "spot_check": {
+    "files": [
+      "tests/test_cache_view_scope.py",
+      "tests/test_linear_layout.py",
+      "tests/test_linear_panel_dispatch_pin.py",
+      "tests/test_lm_head_last_token.py",
+      "tests/test_layernorm_fp64_precision.py",
+      "tests/test_sampler_greedy_nonfinite_logits.py"
+    ],
+    "passed": 35,
+    "xfailed": 0,
+    "failed": 0,
+    "seconds": 2.56,
+    "claimed_as_g1": false
+  },
+  "base_sha": "2b6f5c7ddfacb7d7f8e18b2b8b9b1510f08607d3",
+  "branch": "bench-dev-improved-065557-agent1",
+  "published": {
+    "final_head": "2b6f5c7ddfacb7d7f8e18b2b8b9b1510f08607d3",
+    "final_tree": "d0efe3e36dc06c28819b3c196e8c5684e13b4f80",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-065557-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

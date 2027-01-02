@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "cycle": "200748",
+  "filed_lanes": [
+    {
+      "lane": "lane1",
+      "id": "200748-lane1-recorded-lease-authority",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane1/proposal.json",
+      "filed_clock": "20:12:36",
+      "single_variable": "Which TTL decides that a held lock is stale: today it is the *incoming* caller's `--ttl-min` (`scripts/cycle_guard.py:193`), after this round it is the TTL recorded on the lock itself (`owner.json[\"lock_ttl_min\"]`, persisted from the holder's own `--ttl-min` at `:394-402`), with the caller's value used only when the lock predates the field.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Real and well-evidenced (the incoming caller's --ttl-min decides staleness at :193, so a 90-min lease is stolen at minute 31 and lock_ttl_min is emitted at :410 but never persisted). Deferred because it changes acquire()'s concurrency semantics, the highest-blast-radius surface in the repo, and this round already picks a detector gap; it stays queue #1 next round."
+    },
+    {
+      "lane": "lane2",
+      "id": "200748-lane2-step-scoped-kv-store-index-hoist",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane2/proposal.json",
+      "filed_clock": "20:18:01",
+      "single_variable": "Whether the decode hot path derives its KV-store indices once per step in the existing step memo (int64 slot vector + the regular-layout mirror destination column) instead of rebuilding them, and writing them with index_copy_, once per layer in all 28 layers.",
+      "effort_minutes": 40,
+      "gate_required": true,
+      "verdict": "defer",
+      "verdict_reason": "Honest self-assessment: +0.4-0.7% is below the 1.03 gate, so it should not spend a gate slot. Its deferred finding (the non-contiguous kv_mirror read at attention.py:335-336/348-349 costing ~4.1 ms/step, fix = head-major mirror allocation in model_runner.py:319-320) is the better next perf round."
+    },
+    {
+      "lane": "lane3",
+      "id": "200748-lane3-linear-anchor-content-pin",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane3/proposal.json",
+      "filed_clock": "20:17:07",
+      "single_variable": "The anchor FORM used by the 9 `linear.py` citation sites: numeric-only (`linear.py:58`) -> content-pinned (the number PLUS the backticked code text it names, e.g. `linear.py:99` + `if x.dim() == 2 and 0 < x.size(0) <= _BMM_PANELS:`), enforced by one new repo-scanning test that derives each cited line from its quoted text and asserts the written number equals it. Repointing the 11 tokens to 99/116/125-126/109/111/112/113 is the mechanical half of the same variable, not a second one: the test's whole fixture IS that map, and the change touches no runtime path, no numerics, no constant, no threshold, no config, no dispatch decision.",
+      "effort_minutes": 50,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Correct diagnosis and a large win (11 anchor tokens all naming the wrong text), but 8 files including benchmarks/results/gates/151003/step_attribution.py plus a README A119 bump: too much archive/doc churn for one round, and needs its own suite run. Promote next round as the sole variable."
+    },
+    {
+      "lane": "lane4",
+      "id": "200748-lane4-kv-blocks-zero-sentinel",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane4/proposal.json",
+      "filed_clock": "20:16:35",
+      "single_variable": "The documented meaning of the `num_kvcache_blocks=0` sentinel: 0 is the same available-memory sentinel as -1 (per `model_runner.py:233` `<= 0`), not an exact `ceil(max_model_len/block_size)` pool.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Real doc/code contradiction (config.py:86 vs :94-95 and RUNBOOK:7888, with measured 8/1024 blocks proving auto-sizing). Deferred: it is a documentation-meaning change whose enforcement needs a brand-new arm, and it was already registered as unfixed at RUNBOOK:17729."
+    },
+    {
+      "lane": "lane5",
+      "id": "200748-lane5-top-ks-plural-entrypoint-test",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane5/proposal.json",
+      "filed_clock": "20:12:50",
+      "single_variable": "Add ONE new test file tests/test_top_k_plural_entry_point.py containing two behavioural assertions on the `top_ks` list -- (1) entry-point: `Sampler.forward(top_ks=torch.tensor([1,3]))` on a 2-row batch must give row 0 the support {0} (k=1) and row 1 the support {0,1,2} (k=3), so neither 'max'/'min' nor scalar-k collapse can satisfy both rows; (2) caller: `ModelRunner.prepare_sample` must emit `top_ks.tolist() == [-1, 3, -1]` int32 for (greedy top_k=1, top_k=3, top_k=-1). Nothing under mini_vllm/ is touched -- this is a pure coverage variable, because the path is not broken on HEAD.",
+      "effort_minutes": 25,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Cheap, discriminating and genuinely uncovered (grep 'top_ks=' tests/ is 0 hits) but it adds coverage only: with no bug on HEAD it changes nothing a release decision can turn on."
+    },
+    {
+      "lane": "lane6",
+      "id": "200748-lane6-a315-config-without-provenance",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane6/proposal.json",
+      "filed_clock": "20:21:43",
+      "single_variable": "Add exactly one arm: A315 `check_provenance_orphan(rep, paths, provorphan_counts=None)` in scripts/check_evidence.py, emitting WARN `A315-provenance-orphan` for a ledger row whose `config` is a non-empty dict while `provenance` is not a dict, with its own 4-cell counter; wire it into run()/main()/the summary print, and add tests/test_check_evidence_config_without_provenance.py. No other rule is added, removed, or retuned; A20 keeps its current classification and its `[bundle(s), bindable, matched, legacy skipped]` counter.",
+      "effort_minutes": 70,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Zero-noise proof is clean ([60,60,0,1124]) and the gap is real, but introducing arm A315 changes the documented arm census (301 declared arms, highest A314, runbook explicitly says A315 does not exist) and needs the four self-check arms changed together: a bigger, multi-file invariant move than this round's slot."
+    },
+    {
+      "lane": "lane7",
+      "id": "200748-lane7-kv-mirror-budget-plateau-edge",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane7/proposal.json",
+      "filed_clock": "20:12:26",
+      "single_variable": "Replace exactly one assertion, tests/test_kv_mirror_budget.py:301, with the derived form of the same claim plus the plateau's far edge that nothing in the file currently pins: assert ROW_BYTES is an exact 35 MiB (derive it, do not hardcode), assert headroom is exactly 20*MIB and 0 < headroom < ROW_BYTES, assert 8*ROW_BYTES == 280*MIB and 9*ROW_BYTES == 315*MIB, then drive the shipped allocator at both plateau edges: _allocate(monkeypatch, 314)[0].mirror_seqs == 8 and _allocate(monkeypatch, 315)[0].mirror_seqs == 9. No mini_vllm/ change; the floor arithmetic at model_runner.py:313 was verified correct (280 MiB == exactly 8 rows, 315 MiB == exactly 9 rows, 300 MiB -> 8 rows, headroom 20 MiB = 0.571 row), so there is no off-by-one to fix.",
+      "effort_minutes": 25,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Correct: :301 reduces to a constant comparison of same-file literals and cannot fail. But it is a one-line test strengthening; the queue's higher-value items should not wait behind it."
+    },
+    {
+      "lane": "lane8",
+      "id": "200748-lane8-a64-summary-row-existence",
+      "filed_at": "/data/home/lucasbai/dsh_output/200748/lane8/proposal.json",
+      "filed_clock": "20:16:22",
+      "single_variable": "add label-anchored G3/G4 row-existence dimension to A64 (ERROR), nothing else",
+      "effort_minutes": 55,
+      "gate_required": false,
+      "verdict": "approved",
+      "verdict_reason": "Queue #1. Smallest change with a confirmed silent blind spot (row deletion -> 0 findings), zero-noise on the real tree, ERROR severity justified by 0 findings today, and no timed path involved."
+    }
+  ],
+  "filed": 8,
+  "lane_count": 8,
+  "not_filed": [],
+  "late_filed": [],
+  "filed_after_decision": [],
+  "approved": "200748-lane8-a64-summary-row-existence",
+  "approved_lane": "lane8",
+  "record": "benchmarks/results/gates/200748/proposals_decision.json",
+  "note": "8 个只读 worker 各写 1 份提案（20:12:26–20:21:43），TL 裁决 20:22:21 落盘、全部早于施工；裁决只批准 1 份（lane8 的 A64 G3/G4 行存在性），其余 7 份逐条记了 defer 理由。提案原文留在 dsh_output/200748/laneN/proposal.json（仓库外），这里的 id/verdict 是索引。",
+  "proposals": [
+    "200748-lane1-recorded-lease-authority",
+    "200748-lane2-step-scoped-kv-store-index-hoist",
+    "200748-lane3-linear-anchor-content-pin",
+    "200748-lane4-kv-blocks-zero-sentinel",
+    "200748-lane5-top-ks-plural-entrypoint-test",
+    "200748-lane6-a315-config-without-provenance",
+    "200748-lane7-kv-mirror-budget-plateau-edge",
+    "200748-lane8-a64-summary-row-existence"
+  ],
+  "verdicts": {
+    "lane1": "defer",
+    "lane2": "defer",
+    "lane3": "defer",
+    "lane4": "defer",
+    "lane5": "defer",
+    "lane6": "defer",
+    "lane7": "defer",
+    "lane8": "approved"
+  }
+}

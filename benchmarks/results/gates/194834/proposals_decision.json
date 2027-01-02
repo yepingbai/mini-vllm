@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "194834-p4",
+  "landed": {
+   "commit": "290a6aecd63b400f60ef56dd37ab364db496d51b",
+   "files": [
+    "benchmarks/ledger/194834.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/194834/no_gate.json",
+    "benchmarks/results/gates/194834/proposals.json",
+    "benchmarks/results/gates/194834/proposals_decision.json",
+    "benchmarks/results/gates/194834/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_filed_note_lane_count.py"
+   ]
+  },
+  "title": "120 份 proposals_decision 的 filed_note 开头人数得等于 lane_count（194834，只读）"
+ },
+ "approved_proposal": "194834-p4",
+ "base_sha": "0583a98afaab290f6e21b50a40487d6890c554c3",
+ "branch": "bench-dev-improved-194834-agent1",
+ "cycle": "194834",
+ "decided_at": "2026-12-28T20:10:59+08:00",
+ "filed": [
+  "194834-p1",
+  "194834-p2",
+  "194834-p3",
+  "194834-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "194834-p1",
+   "reason": "322 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份"
+  },
+  {
+   "id": "194834-p2",
+   "reason": "501 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份"
+  },
+  {
+   "id": "194834-p3",
+   "reason": "182 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

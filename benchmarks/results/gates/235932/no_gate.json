@@ -1,0 +1,117 @@
+{
+ "cycle": "235932",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-235932-agent1",
+ "base_sha": "c17e0d7",
+ "approved_proposal": "api-235932",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is a read-only progress timestamp plus two HTTP/METRICS fields, entirely outside benchmarks/bench_gate.py, which imports and constructs only LLMEngine.",
+ "one_variable": "whether the liveness endpoint probes engine progress or only the liveness of the thread. `mini-vllm serve` answers /health from `engine.is_fatal()`; a worker thread blocked inside LLMEngine.step (hung kernel, stalled mmap, swapped-out weight page) is still alive, so /health returns 200 forever while every request waits -- and /metrics reports running_requests 0, because the running set is a per-step snapshot. The engine now records _last_progress (refreshed after each step and whenever the loop is idle with nothing owed) and exposes progress_age()/is_stalled(threshold); /health answers 503 {status: stalled, no_progress_seconds, threshold_seconds} once work has been owed longer than MINI_VLLM_STALL_SECONDS (default 10), and /metrics publishes mini_vllm_engine_no_progress_seconds and mini_vllm_engine_stalled.",
+ "changed_files": [
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_health_stall.py",
+  "benchmarks/results/gates/235932/no_gate.json",
+  "benchmarks/results/gates/235932/accuracy.json",
+  "benchmarks/results/gates/235932/pytest.json",
+  "benchmarks/ledger/235932.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "grep -c AsyncLLMEngine benchmarks/bench_gate.py prints 0: the gate harness imports only `from mini_vllm import LLMEngine, SamplingParams` (bench_gate.py:66), constructs LLMEngine at :219, and never mentions the async engine, so the class this cycle touches is not in the timed path at all",
+  "git diff --stat c17e0d7 -- mini_vllm/engine/model_runner.py mini_vllm/engine/scheduler.py mini_vllm/engine/attention.py benchmarks/bench_gate.py scripts/run_gate.py prints nothing (0 lines): no timed file changed",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B produced benchmarks/results/gates/235932/accuracy.json with exact=12/12, token_agreement=1.0000, invalid=0 on this tree",
+  "the only additions to the request path are one float assignment per completed step and two dict lookups in /health and /metrics, neither of which is reached by bench_gate.py"
+ ],
+ "reason": "A liveness probe that only asks whether the process is alive cannot distinguish a working server from a wedged one. Proven on a real uvicorn server at c17e0d7 with the model runner held on an Event (a stand-in for a hung kernel or a swapped-out page): during the wedge the base server answered /health 200 in 10/10 samples over 5 s, with body {\"status\":\"ok\",\"uptime\":N} and no field that could ever turn red, while the request that caused the wedge and the one queued behind it both sat unanswered. Nothing in that response would make an orchestrator restart the pod, and nothing would make a load balancer stop routing to it -- an operator's only signal was a request that never returned. The same wedge on the patched tree turned /health red after the threshold (200 x4 then 503 x6/6, body naming the seconds since the last step) and published mini_vllm_engine_stalled 1 / mini_vllm_engine_no_progress_seconds on /metrics, so an alert can fire before a user notices. The /metrics snapshot during the wedge also shows the compounding problem: running_requests 0 and waiting_requests 0 while two requests are in flight, because those gauges are snapshotted inside the step that is blocked.",
+ "defect_provenance": [
+  "mini_vllm/server/api_server.py /health (base) -- returns {\"status\":\"ok\",\"uptime\":...} whenever not engine.is_fatal(); is_fatal() is set by exceptions on the loop, never by absence of progress, so a blocked step is indistinguishable from an idle server",
+  "mini_vllm/engine/async_engine.py (base) -- the step thread loops `while not self._fatal and not self._shutdown: ... self._engine.step()`, and has no timestamp of the last completed step, so no other component can ask how old the loop is",
+  "mini_vllm/server/api_server.py /metrics (base) -- running_requests/waiting_requests come from _refresh_stats(), which is only called at the bottom of a completed step; when no step completes the gauges freeze at their last value, which for the wedge was 0",
+  "nothing in the repo bounds the age of a step: grep for a progress/stall/watchdog concept in mini_vllm/ returns nothing before this patch"
+ ],
+ "correctness_evidence": {
+  "bite": "A real uvicorn server on a real socket, base c17e0d7 and patched tree, one model, wedge injected by holding ModelRunner.run on a threading.Event so the step loop is alive but completes no step. Baseline: health_while_wedged = 10 samples at 0.5 s spacing, all 200, body {\"status\":\"ok\",\"uptime\":0.3..4.8} -- no field capable of reporting the wedge. Patched: 4 samples 200 (upside of the threshold) then 6/6 503 {\"status\":\"stalled\", ..., \"no_progress_seconds\":2.0..4.5, \"threshold_seconds\":2.0}. Same harness file, same wedge, same model: /data/home/lucasbai/dsh_output/cycle-235932/api/runs/harness_health_stall.py.",
+  "before_after": "before: /health = {status, uptime}, 200 in 10/10 wedged samples; /metrics has no stall series and reports running_requests 0 while two requests are in flight. after: /health returns 503 {status: stalled, no_progress_seconds, threshold_seconds} once the threshold is crossed and adds no_progress_seconds to the healthy body; /metrics adds mini_vllm_engine_no_progress_seconds and mini_vllm_engine_stalled (1 during the wedge, verified in patched.json).",
+  "positive_control": "the wedged request itself is unaffected: the request that triggered the wedge returned 200 after 7.49 s (base) vs 8.62 s (patched) once the Event was released, and the request queued behind it returned 200 in 2.47 s -- so the patch reports the stall without cancelling, retrying, or otherwise changing the request the server was working on. An idle engine that has owed nothing for an hour still answers 200 (test_an_idle_engine_is_never_stalled), so a quiet server is not restarted by a false 503.",
+  "red_first": "tests/test_api_health_stall.py on base c17e0d7: 4 failed (no _last_progress, no progress_age/is_stalled, no stalled 503, no stall gauges). Patched: 4 passed in 0.87s.",
+  "regression_matrix": [
+   "idle engine whose _last_progress is an hour old but with _requests empty -> is_stalled False and /health 200 (no false positive on a quiet server)",
+   "wedge clears and the work completes -> is_stalled False again and /health recovers to 200 without a restart",
+   "fatal or shutting-down engine -> is_stalled False, so /health keeps answering the fatal message it was answering before instead of masking it as a stall",
+   "threshold is env-tunable (MINI_VLLM_STALL_SECONDS), and the healthy body keeps its old status/uptime keys so existing probes that read only status still work"
+  ]
+ },
+ "test_suite": {
+  "passed": 993,
+  "failed": 0,
+  "baseline": 989,
+  "raw": "993 passed, 1 warning in 34.06s",
+  "artifact": "benchmarks/results/gates/235932/pytest.json",
+  "note": "full suite on branch bench-dev-improved-235932-agent1: 989 tests on the base tree (c17e0d7) plus 4 new in tests/test_api_health_stall.py = 993. No existing assertion changed. The 4 new tests are red on the base tree and green here."
+ },
+ "proposals": [
+  {
+   "id": "api-235932",
+   "lane": "server-contract",
+   "verdict": "approved",
+   "gist": "/health probes process liveness, not progress: with the step loop wedged on an Event and two requests in flight, base answers 200 in 10/10 samples over 5 s and /metrics reports running_requests 0, so no orchestrator can ever restart the pod. Engine now records _last_progress and exposes progress_age()/is_stalled(); /health 503 {status: stalled, no_progress_seconds} past MINI_VLLM_STALL_SECONDS (default 10) and /metrics gains two gauges. 4 red -> 4 green, 61 API tests green."
+  },
+  {
+   "id": "sched-235932",
+   "lane": "scheduler",
+   "verdict": "deferred",
+   "gist": "prefill starves decode: 14 consecutive steps with zero decode tokens and a 172.7 ms max inter-token gap vs 1.7 ms unstarved (101x), because the scheduler drains the whole waiting prefill queue before resuming decode. Candidate max_consecutive_prefill_steps=1 (+19/-1). Real defect, but it moves the timed path, so it needs a real gate, not a sentinel."
+  },
+  {
+   "id": "ver-235932",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "A15: accuracy.json is never read by any arm A0-A14/E0-E4 -- corrupting it, or deleting it, still yields RESULT: PASS exit 0, so the gate's accuracy certificate is decorative. Patch touches 4 files (+276/-6) with baselines at 184940; 995 passed. Archive-integrity, no runtime harm: lower severity than the wedged-server case."
+  },
+  {
+   "id": "rel-235932",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "make_trend.py renders every no_gate sentinel row as a measured 1.000 sample: | 1.000 | in 102 of 190 rows and 99 of 140 SVG circles are fabricated parity points. Patch takes 102 -> 1 rows and 140 -> 39 circles. Published statistics only, no operator is misled about a running server."
+  },
+  {
+   "id": "mem-235932",
+   "lane": "memory",
+   "verdict": "deferred",
+   "gist": "on cgroup v2 hosts where memory.current is unreadable, platform.py:157 falls back through `or 0`, so headroom becomes the whole memory.max (the current usage is silently dropped) and the auto-sizer over-reserves. Reproduced in a 1 MiB scope: base sizes 32 blocks and overruns, patched raises a named RuntimeError. Narrow masked-/proc configuration, and the third memory round in a row."
+  },
+  {
+   "id": "smp-235932",
+   "lane": "sampling",
+   "verdict": "deferred",
+   "gist": "explicit \"temperature\": null / \"top_p\": null -- legal in the OpenAI schema as 'use the default' -- are shaped into a 400 on both /v1/completions and /v1/chat/completions; the fix maps None to 1.0. 5 red -> 6 green, 140 pass. Exotic request body, narrow blast radius."
+  },
+  {
+   "id": "gem-235932",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "the LM head moves 0.6223 GB per step, 22.7% of decode_b1 and 16.7% of decode_b8; a perfect head (zero cost) ceilings perf_index at 1.0434, and the best bit-exact lever measured 1.0285 -- below the 1.03 bar. No head-side change can land through a gate this cycle."
+  },
+  {
+   "id": "akv-235932",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "engine/KV-mirror construction and warm() are outside the timed window (1 engine per server, 8 samples per side), torch.empty is not zeroed, per-request KV work is O(prompt) at 224.02 KiB/token, and the worst remaining transient is 2.0% -- nothing above the 8% four-round MDE."
+  }
+ ],
+ "deferred_findings": [
+  "sched-235932: prefill starves decode for 14 consecutive steps, 172.7 ms max inter-token gap vs 1.7 ms (101x). Candidate max_consecutive_prefill_steps=1 (+19/-1) needs a real gate because it changes the timed path.",
+  "ver-235932: A15 -- accuracy.json is not read by check_evidence at all; a corrupt or deleted accuracy certificate still prints RESULT: PASS exit 0.",
+  "rel-235932: make_trend.py counts 102 no_gate sentinel rows as measured 1.000 samples (99 of 140 SVG circles fabricated).",
+  "mem-235932: cgroup v2 memory.current unreadable -> `or 0` at platform.py:157 -> headroom = whole memory.max; reproduction raises the auto-sizer past the real budget.",
+  "smp-235932: temperature/top_p null returns 400 on both completion endpoints; fix maps None to the sampler default.",
+  "api-235932 follow-ups still unlanded: the /metrics staleness fix (a released request takes 0.26 s vs frozen 60/60) would make the wedge visible in running_requests too, and /metrics still omits active_requests.",
+  "gem-235932: no head-side lever clears the bar; best bit-exact 1.0285 vs a 1.0434 perfect-head ceiling.",
+  "akv-235932: the remaining transients (engine build, warm, KV mirror) are all outside the timed window or O(prompt); reopen only with a measurement showing > 8% of one four-round MDE."
+ ],
+ "main_touched": false
+}

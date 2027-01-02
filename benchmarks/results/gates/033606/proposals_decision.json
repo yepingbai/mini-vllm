@@ -1,0 +1,93 @@
+{
+ "run_id": "033606",
+ "cycle": "033606",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-033606-agent1",
+ "base_sha": "89fea290e4d20fd41af59c823c85af3e3b352888",
+ "decided_at": "03:40:30",
+ "approved": {
+  "id": "033606-lane8-signoff-prefix-guard",
+  "lane": "lane8",
+  "one_variable": "G5 的收据格式：accepted 行的 `--tl-signoff` 必须匹配 `SIGNED:\\S+`（`.strip()` 后、ASCII），裸 `SIGNED`/`SIGNED:`/`SIGNED :x`/`signed:x`/`SIGNEDx`/`APPROVED:x` 在写盘前拒绝；入库值是收敛后的收据；rejected/timeout 行行为不变。没有构建任何性能变量。",
+  "reason": "G5 is the only gate that is not mechanically checked: record_ledger.py:419 tests truthiness and :428 publishes bool() of it, so `SIGNED`, `x`, or `yes` all record G5_review=True. The documented receipt is `SIGNED:<proposal_id>` (RELEASE_STANDARD.md:351, sample :498), so today's writer accepts a receipt that binds nothing and stores it verbatim (:460). This is the cheapest provable gate-integrity hole: scripts/ and tests/ are off the timed-path list, so no gate is needed; the existing fixture at tests/test_record_ledger_atomic.py:78 is itself the red.",
+  "approval_conditions": [
+   "Semantics: for --decision accepted, --tl-signoff must match ^SIGNED:\\S+$ after .strip(); reject bare `SIGNED`, `SIGNED:`, `SIGNED :x`, and case variants such as `signed:x`. The refusal must name the expected form and echo the offending value. --decision rejected/timeout keep today's behaviour exactly (no format requirement, G5 stays False).",
+   "Do not delete coverage: tests/test_record_ledger_atomic.py:78 currently passes bare `SIGNED` through the accepted path. Change that fixture to a valid value AND move the bare-`SIGNED` case into the new negative test, so the red that justified this round stays recorded as a test.",
+   "Reconcile the docs in the same commit: docs/RELEASE_STANDARD.md:29 (G5 row) and docs/SCHEDULED_CYCLE_PROMPT.md:30 must state the `SIGNED:<proposal_id>` form. :351 and :498 are already correct; leave them alone.",
+   "Scope is those five files only. Do not touch scripts/run_gate.py, scripts/prelease_publish.py, any timed-path file (benchmarks/bench_gate.py, mini_vllm/engine/*, mini_vllm/layers/**, mini_vllm/models/**), any existing benchmarks/ledger/*.json row, or benchmarks/golden/**.",
+   "Writer-side only: no grandfather table, no reader-side rule, no rewriting of historical rows. Past bare-`SIGNED` rows keep their value.",
+   "New test must prove all five: valid value writes the row with G5_review True and the string preserved verbatim; bare `SIGNED` exits non-zero; `SIGNED:` with an empty payload exits non-zero; a refused write leaves NO ledger file behind; a `rejected` row with bare `SIGNED` is still written (the guard is scoped to accepted).",
+   "Run and report exact counts for: the new test file, tests/test_record_ledger*.py, tests/test_ledger_*.py, and the six doc-reading tests (docs changed). Red-then-green must be shown, not asserted."
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "03:39:14",
+  "lane2": "03:39:14",
+  "lane3": "03:39:14",
+  "lane4": "03:39:14",
+  "lane5": "03:39:54",
+  "lane6": "03:39:29",
+  "lane7": "03:39:36",
+  "lane8": "03:38:15"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "03:45:06",
+ "verdicts": [
+  {
+   "id": "033606-lane1-gather-length-contract",
+   "verdict": "deferred",
+   "reason": "DEFER. The hazard is real (b >= 0 filter then [:length] with no length assertion), but the only fix is a one-line assert inside mini_vllm/layers/attention.py, which is on the timed path and has no gate slot. A test-only xfail round would pin an internal state whose reachability is unproven: no caller is shown to pass length > valid tokens."
+  },
+  {
+   "id": "033606-lane2-panel-cache-key-tail",
+   "verdict": "deferred",
+   "reason": "DEFER. Correctly identifies that the shape-complete key does not close same-pointer alias holes (as_strided, dtype view), but adding two more xfail(strict) cases to the file cycle 023757 just created builds a queue of known-broken assertions rather than fixing one. The key change itself belongs to a timed-path round."
+  },
+  {
+   "id": "033606-lane3-affinity-observability-guard",
+   "verdict": "rejected",
+   "reason": "REJECT. The measurements are good and correct the queue (prefill_threads() returns 24 under taskset -c 0-7 because platform.py:100 reads only os.cpu_count(); the env early return is platform.py:104-109, not model_runner.py:716-717). But the deliverable edits scripts/run_gate.py, which by this repo's own rule must be its own round and never ride with other work, and the rest is a startup warning with a measured 0.0000 effect. File the taskset-ignored finding into the next queue instead."
+  },
+  {
+   "id": "033606-lane4-scheduler-info-insufficient",
+   "verdict": "no_proposal",
+   "reason": "NO PROPOSAL (honest empty). Traced all 214 scheduler lines and 221 block_manager lines, could not construct a reachable stuck state or a block-accounting off-by-one, and showed the four candidate invariants are already pinned by existing tests. The two open questions it names (sub-set postprocess via abort, deallocate zeroing num_cached_tokens across a preempt) are the right next material."
+  },
+  {
+   "id": "033606-lane5-sampler-exit-vocab-bound",
+   "verdict": "deferred",
+   "reason": "DEFER. The asymmetry is confirmed (input bound at config.py:163-181 used by llm_engine.py:99-104; output side is a bare argmax at sampler.py:143-145 over a 151936-wide table, so a hole id would reach sequence/detokenizer unrejected) and the consequence is silent text loss with token_ids still returned. But the true fix masks the dead tail before argmax, which is on the timed path and needs a gate slot, and the leak's reachability is unproven (no evidence Qwen3-0.6B argmax lands in [151669,151936))."
+  },
+  {
+   "id": "033606-lane6-kvcache-blocks-zero-contract",
+   "verdict": "rejected",
+   "reason": "REJECT. It would pin `num_kvcache_blocks=0 means auto-size` as the contract, but the finding is that config.py:86 and :94-95 give 0 two different meanings; a test that locks today's accident in place makes the ambiguity harder to remove, and the round's only deliverable is that test."
+  },
+  {
+   "id": "033606-lane7-gather-abandoned-generators",
+   "verdict": "deferred",
+   "reason": "DEFER (strong runner-up). The defect is real: two non-streaming handlers use bare asyncio.gather over _collect, which has no try/finally aclose(), so on the first exception the sibling generators keep decoding to max_tokens and the only abort path (async_engine.py:242-252) never runs. Deferred only because the fix lands in mini_vllm/server/api_server.py and needs an async cleanup test whose red-green is more delicate than the one approved here; it is queue item #1 for the next round."
+  }
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 6,
+  "rejected": 1,
+  "source_lines_changed": {
+   "added": 34,
+   "removed": 2
+  },
+  "files_changed": 7,
+  "tests_added": 11,
+  "tests_passing": 11,
+  "malformed_signoff_forms_refused": 6,
+  "accepted_rows_in_archive": 11,
+  "accepted_rows_with_prefixed_signoff": 7,
+  "accepted_rows_without_prefix_kept_as_is": 4,
+  "fixtures_updated_outside_scope": 1
+ }
+}

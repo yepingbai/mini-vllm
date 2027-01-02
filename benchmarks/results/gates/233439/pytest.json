@@ -1,0 +1,13 @@
+{
+ "passed": 648,
+ "failed": 0,
+ "raw": "648 passed, 1 warning in 18.50s",
+ "baseline": 645,
+ "note": "full suite on branch bench-dev-improved-233439-agent1 after pinning the three untested clauses of the B4 1.03-bar guard; 3 new tests in tests/test_check_evidence.py (16 in file, up from 13), no existing assertion changed. Independently reproduced as 648 passed / 0 failed in a pristine detached worktree at 2736790 carrying only this cycle's test file, which also establishes that the 8 tests that went red in the live worktree mid-cycle came from an uncommitted third-party edit to benchmarks/make_live_cycles.py and not from this change.",
+ "attribution": {
+  "mid_cycle_wip": "benchmarks/make_live_cycles.py was modified on disk at 23:38:30, after the lock was taken at 23:34 and after this cycle's test file was written at 23:37:55; the file's diff against 2736790 was non-empty and its content was an in-progress CSS/hero redesign.",
+  "symptom": "8 failed, 640 passed -- all 8 in tests/test_prelease_check.py (pp.main() == 0 returning 1, and stale_live_paths() returning the extra path). prelease_publish.py --check reported '1 derived artifact(s) are STALE' naming that file.",
+  "isolated_control": "detached worktree at 2736790 + only tests/test_check_evidence.py copied in -> 648 passed, 0 failed.",
+  "resolution": "the WIP was restored to its committed content at 23:39:59 by its author; tests/test_prelease_check.py returned 30 passed and the full suite returned 648 passed in the live worktree with no further change. Nothing in this cycle modified, stashed, committed or reverted that file."
+ }
+}

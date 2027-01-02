@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "133005",
+ "passed": 4884,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4884 passed, 1 xfailed, 1 warning in 1197.49s (0:19:57)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/133005/prod/pytest_full.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "9baa3d0ee922d7c75abbbe8826418e95a41230bc",
+ "run_head": "9baa3d0ee922d7c75abbbe8826418e95a41230bc",
+ "note": "这一遍在施工工作树上跑：跑前 `git status --porcelain -uall` 只有四个文件的 `M`，四文件的 sha256 与 `git write-tree` 快照记在 `dsh_output/133005/prod/pretest_snapshot.txt`。三个测试文件与最终提交（`9baa3d0e`）逐字节相同；**`scripts/record_ledger.py` 不是**：提交前发现新 docstring 里有一句「dashboards publish G5_review as the TL reviewed this proposal」是过度断言（`make_dashboard.py` 里根本没有 `G5_review`，只有 `check_release_state.py:45` 要求这个键存在），改掉那一句后才 amend 成 M1，所以跑过的是 `f9d1d04b…`、提交的是 `d282e844…`，差异仅限那一句 docstring 散文，函数体与判据一字未动；改完把三个文件重跑了一次 `43 passed`（`green_after.log` 之后）。基线是 124959 的 4882 passed，本轮把 `tests/test_ledger_signoff_prefix.py` 从 9 条改成 13 条（+4），所以期望 4884。",
+ "exit_code": 0,
+ "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one full run this cycle, on the construction worktree whose bytes became commit 9baa3d0ee922d7c75abbbe8826418e95a41230bc. Before it, the touched tests were run as a small set: red on the old code (2 failed, 11 passed, both DID NOT RAISE, one of them actually writing ledger/999001.json), green after the fix (13 passed), and 43 passed across the three files that carry the tightening. No test node failed and then passed with the bytes unchanged."
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是一条回执绑定与它的测试，套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T14:26:00+08:00",
+ "published": {
+  "final_head": "9baa3d0ee922d7c75abbbe8826418e95a41230bc",
+  "final_tree": "dde0759a1297098fe1c8625be4bee4503c532f20",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-133005-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

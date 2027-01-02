@@ -1,0 +1,28 @@
+{
+ "run_id": "232932",
+ "agent": "agent1",
+ "base_sha": "2ae01313178fd02fbe68ad749258128d1d08a53d",
+ "proposals": [
+  {
+   "id": "232932-reader-version-latest-newest",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the version index's latest is its newest version",
+   "why": "dashboard headline and release notes print latest as the current release",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_latest_is_the_newest.py"
+   ]
+  },
+  {
+   "id": "232932-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "prefill kv-write batching",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

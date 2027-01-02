@@ -1,0 +1,60 @@
+{
+ "base_sha": "7f7edc2fc7f83c3ba3495e724c0a8a2e1ae5f55f",
+ "branch": "bench-dev-improved-042409-agent1",
+ "changed_files": [
+  "benchmarks/ledger/042409.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/042409/no_gate.json",
+  "benchmarks/results/gates/042409/proposals.json",
+  "benchmarks/results/gates/042409/proposals_decision.json",
+  "benchmarks/results/gates/042409/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_lane_proposal_round.py"
+ ],
+ "cycle": "042409",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "lane 带的 proposal 必须指回它所在的那一轮",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every lane record carries a proposal id that names the round holding it, so a filing pasted out of an earlier round cannot send a reader into a round that never wrote it",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "042409-p4",
+  "filed": [
+   "042409-p1",
+   "042409-p2",
+   "042409-p3",
+   "042409-p4"
+  ],
+  "record": "benchmarks/results/gates/042409/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every lane record carries a proposal id that names the round holding it -- 15 filings, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "15 份 lane 带的提案号全指回自己这一轮：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/042409/pytest.json",
+  "failed": 0,
+  "files": 553,
+  "passed": 8504
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

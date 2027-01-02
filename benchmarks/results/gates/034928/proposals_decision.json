@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "034928-p5",
+    "landed": {
+      "commit": "ab8066804ac07e33e4b992abb6fea5d2fc32c5b0",
+      "files": [
+        "benchmarks/ledger/034928.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/034928/no_gate.json",
+        "benchmarks/results/gates/034928/proposals.json",
+        "benchmarks/results/gates/034928/proposals_decision.json",
+        "benchmarks/results/gates/034928/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_authored_files_rule.py"
+      ]
+    },
+    "title": "提案列了 authored_files，就得说明这份名单是照哪条规矩裁出来的"
+  },
+  "approved_proposal": "034928-p5",
+  "base_sha": "9b6b3ff0118ea6434657d8cb5609c2b6da03242b",
+  "branch": "bench-dev-improved-034928-agent1",
+  "cycle": "034928",
+  "decided_at": "2026-12-26T04:09:42+08:00",
+  "filed": [
+    "034928-p1",
+    "034928-p2",
+    "034928-p3",
+    "034928-p4",
+    "034928-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "034928-p1",
+      "reason": "4 份老记录两份名单连顺序都不同（152040/154001/153003 等）"
+    },
+    {
+      "id": "034928-p2",
+      "reason": "33 份老记录一边写 1 或 lane8、另一边写完整 id"
+    },
+    {
+      "id": "034928-p3",
+      "reason": "199 份老记录指向 .orchestrator/proposals/..."
+    },
+    {
+      "id": "034928-p4",
+      "reason": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected"
+    }
+  ],
+  "run_id": "034928",
+  "tl_approval": "APPROVED:034928-p5",
+  "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-161833-agent1",
+  "cycle": "161833",
+  "filed_at": "2026-12-24T16:21:10+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-24T16:21:10+08:00",
+      "id": "161833-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 568,
+        "breaks": 0,
+        "detail": "71 个 gate 目录共 568 个 lane_pN.json，每个目录都是 1..8 连号，0 处跳号、0 处不从 1 起"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/lane_p<N>.json 文件名后缀 -> 去重排序后 1..N",
+      "title": "车道文件必须一号一号连到 N，不许跳号"
+    },
+    {
+      "filed_at": "2026-12-24T16:21:10+08:00",
+      "id": "161833-p2",
+      "lane": "evidence",
+      "measured": {
+        "binds": 1450,
+        "breaks": 106,
+        "detail": "passed 一侧 1450 份里 106 份不一致（布尔与数字的历史写法），既有 A59 建议项已在看，不重提"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/{no_gate,gate}.json test_suite -> gates/*/pytest.json",
+      "title": "收据旁 pytest.json 的统计必须逐项一致"
+    },
+    {
+      "filed_at": "2026-12-24T16:21:10+08:00",
+      "id": "161833-p3",
+      "lane": "release",
+      "measured": {
+        "binds": 66,
+        "breaks": 0,
+        "detail": "第 145645 轮已立此臂，重提无新意"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "versions/v*/manifest.json files -> 目录内普通文件",
+      "title": "版本母版必须列全自己持有的文件"
+    }
+  ]
+}

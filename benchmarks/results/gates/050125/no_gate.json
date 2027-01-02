@@ -1,0 +1,58 @@
+{
+  "base_sha": "7b610cd27583c9b9d9bbedec95c5f67f76ead042",
+  "branch": "bench-dev-improved-050125-agent1",
+  "changed_files": [
+    "benchmarks/ledger/050125.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/050125/no_gate.json",
+    "benchmarks/results/gates/050125/proposals.json",
+    "benchmarks/results/gates/050125/proposals_decision.json",
+    "benchmarks/results/gates/050125/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_new_tests_growth.py"
+  ],
+  "cycle": "050125",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 597 条臂：说自己加了多少用例，就得等于两份计数之间的增长（050125，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the number of cases a suite says it added against the growth between the baseline and the passes the same record reports -- the arithmetic must balance -- so a round can no longer state a growth its own counts deny",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "050125-p1",
+    "filed": [
+      "050125-p1"
+    ],
+    "record": "benchmarks/results/gates/050125/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the unread columns of pytest.json -- baseline_note, flake.why_one_run, doc_reading_tests_note and green_after -- and found them the round's own prose, green_after being a free-text patch account whose 21 records would break 15 comparisons and so is not worth 15 exemptions. The round therefore took three numbers the same record must keep in agreement: baseline.passed, passed and new_tests. One arm reads the first two against each other and another reads new_tests_count, but nothing reads the integer new_tests, so a record can write any growth it likes beside its two counts and every reader stays green -- the round's account of how many cases it added is not the growth its own counts show. The round lands arm 597, _a_new_tests_count_is_the_growth_the_suite_shows_unbound, which requires passed minus baseline.passed to equal new_tests; measured on the archive, 323 records state all three numbers and all 323 balance -- 0 breaks and no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 597 条臂：说自己加了多少用例，就得等于两份计数之间的增长（050125，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/050125/pytest.json",
+    "failed": 0,
+    "files": 632,
+    "passed": 9851
+  },
+  "timed_path_proof": "`git diff --stat` against base 7b610cd27 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

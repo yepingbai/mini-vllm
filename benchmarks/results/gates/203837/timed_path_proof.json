@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "203837",
+ "base_sha": "cbd86ca41c220af410d54c17a1031970f38e7af2",
+ "head": "1b0223eabbdc2a7e18f12e0184278025172e9331",
+ "numstat_base_to_head": {
+  "files": 6,
+  "added": 231,
+  "deleted": 3,
+  "rows": {
+   "scripts/record_ledger.py": {
+    "added": 43,
+    "deleted": 0
+   },
+   "tests/test_gate_registry.py": {
+    "added": 10,
+    "deleted": 0
+   },
+   "tests/test_ledger_branch_binding.py": {
+    "added": 1,
+    "deleted": 1
+   },
+   "tests/test_ledger_signoff_prefix.py": {
+    "added": 1,
+    "deleted": 1
+   },
+   "tests/test_record_ledger_approval_receipt.py": {
+    "added": 175,
+    "deleted": 0
+   },
+   "tests/test_record_ledger_atomic.py": {
+    "added": 1,
+    "deleted": 1
+   }
+  }
+ },
+ "timed_tuples": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "intersection": [],
+ "timed_path_intersection": [],
+ "timed_path_untouched": true,
+ "measured": false,
+ "perf_index": 1.0,
+ "method": "`git diff --numstat cbd86ca4 1b0223ea` = 6 files (+231 -3), compared path by path against the three TIMED members: `mini_vllm/` (directory prefix), `benchmarks/bench_gate.py` (exact) and `scripts/run_gate.py` (exact). `scripts/` is a directory and is NOT a member -- only `scripts/run_gate.py` is -- and `tests/` is not in the tuple at all, so the changed paths cannot intersect it. `scripts/` also carries no TIMED constant: `grep -c -i timed scripts/run_gate.py` = 0, the canonical tuple lives only at benchmarks/results/gates/075006/nonperf_landing_inventory.py:17.",
+ "note": "An empty intersection does not mean nothing was measured: the full pytest suite (`pytest.json`), the 12 golden accuracy cases (`accuracy.json`, really run, git_dirty false) and the red-first 13-failed/2-passed then 15-passed ledger nodes are all real. What is empty is the *timing* intersection, so `perf_index` 1.0 here is the machine sentinel of a no_gate row, not a reading."
+}

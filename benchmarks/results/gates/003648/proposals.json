@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-003648-agent1",
+ "cycle": "003648",
+ "filed_at": "2027-01-02T00:37:10+08:00",
+ "proposals": [
+  {
+   "binds": 2147,
+   "breaks": 0,
+   "detail": "趋势页按顺序列出的 run id 序列必须等于台账各行按 `created_at` 排序（同一时刻按 run id）的序列；重复、漏列、错位都要报。行内的三格已由 8.620–8.622 补读，这页作为列表从没读过。实测 2147 行对 2147 行台账，0 条破。",
+   "filed_at": "2027-01-02T00:37:10+08:00",
+   "filed_clock": "00:37:10",
+   "id": "003648-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（趋势页序列 vs 台账创建顺序）",
+   "rel": "`PERF_TREND.md` 的 run id 序列 == 台账按 `created_at` 排序（tie 按 run id）",
+   "title": "趋势页走的就是台账创建的那些轮次",
+   "why": "漏一轮、印两遍或插错位置时其余每行仍自洽，而这一页已经不是台账那份历史。"
+  }
+ ],
+ "run_id": "003648"
+}

@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "100024",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "100024-lane1-preempt-detach",
+ "record": "benchmarks/results/gates/100024/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/100024/lane*/proposal.json，时点取自各 proposal.json 的 mtime：它们在 10:10:53–10:10:53，而 B1 在 10:10:17、裁决文件 2026-12-12T10:11:06+0800——**提案落盘比 B1 晚 36 秒**，本轮如实记录这处流程瑕疵（结论来自更早的 worker 报告），不声称签核在前。approved 恰好 1 条（lane1：preempt 先摘除再入队）。worker 自报数字一律标注为自报；TL 亲验的结论写在 §7.343.C/D5/D6。",
+ "proposals": [
+  {
+   "id": "100024-lane1-preempt-detach",
+   "lane": "lane1",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "preempt() 先摘除再入队：被抢占的 sequence 不能同时留在 running 与 waiting",
+   "claim": "`Scheduler.preempt()`（`mini_vllm/engine/scheduler.py:166-171`）把 sequence 放回 `waiting` 并释放 KV，但从不把它从 `running` 里摘掉，于是本轮调用时仍驻留的 sequence 会被调度两次：下一次 prefill 从 `waiting` 收它并**再次** append 到 `running`（`running.count(seq)==2`），下一次 decode 把两份都弹出调度，一次 forward 为一个 sequence 写两个 token，而 `postprocess` 只在第一个 zip 项上清 `num_scheduled_tokens`，于是 `num_cached_tokens` 永久落后 `num_tokens`。紧邻的 `_requeue_unaccounted`（`:158-164`）与 `abort` 都先摘除，`preempt` 是唯一漏掉这一步的入队路径。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane1/proposal.json",
+   "filed_clock": "10:10:53"
+  },
+  {
+   "id": "100024-lane2-step-kv-coverage-guard",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "步入口的 block-table 覆盖守卫（读者侧不变）",
+   "claim": "`attention.py` 的三条分页读路径都假定、但从不校验 `seq.block_table` 覆盖本步要读的 KV 长度：`_gather_cached` 静默截断、`_cache_view` 读到表里没命名的块、批 decode gather 把 -1 夹到 block 0 并按表宽截断、prefill 平 causal 分支左上对齐。`BlockManager` 自己的算术确实维持这个不变量（实测 360 次 append 0 短表），所以今天是潜伏缺陷——但它是「记账漏一次」与「静默错 token」之间唯一的屏障，故障注入（少调一次 `may_append`）会让引擎正常返回分叉 token。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane2/proposal.json",
+   "filed_clock": "10:10:53"
+  },
+  {
+   "id": "100024-lane3-linear-shard-extent-truncation",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "分片权重加载器：narrow 静默截断更宽的 checkpoint 分片",
+   "claim": "`linear.py` 两个基于 narrow 的分片加载器先用参数形状推出窗口、再 `Tensor.narrow`，而 narrow 只在窗口越过末尾时报错、对更长的张量静默截断。于是 checkpoint 里分片维度更宽时，加载以 0 退出、只保留前 1/k。实测（tp=1，即 CPU 全路径）：`ColumnParallelLinear(8,4).weight_loader` 收 `[8,8]` 不报错并只留头部；`RowParallelLinear(16,4).weight_loader` 收 `[4,32]` 同理（`torch.equal(param, ckpt[:, :16])` 为真）；端到端 `load_model` 把 `mlp.down_proj.weight [4,32]` 装进 `[4,16]` 参数也照样返回。`RowParallelLinear` 在默认路径上是活的：28 层的 `o_proj` 与 `down_proj`。仓库对 embedding 表已经拒绝过同一类失败（`embed_head.py:26-46`）。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane3/proposal.json",
+   "filed_clock": "10:10:53"
+  },
+  {
+   "id": "100024-lane4-kvcache-zero-sentinel-false-contract",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "num_kvcache_blocks=0 的契约是假的：0 与 -1 走同一条自动定容路径",
+   "claim": "`config.py:86` 与 `:93-97` 对 `num_kvcache_blocks=0` 给了互斥的两种说法，而唯一可执行分支是 `model_runner.py:233` 的 `<= 0`。用裸 runner 实测：可用 2000 blocks → 0 与 -1 都得 1000；可用 1e6 blocks → 都得 1024 = `ceil(2048/32)*16`，而不是 comment 承诺的 64。所以 `config.py:86` 那句「0 从可用内存开池、因此豁免」挂错了检查（它说的是 `max_model_len` 的 `:87-88`），`:94-95` 与 runbook `:7888`、`:7937-7938` 的「0 按 max_model_len 精确开池」都是假契约。两个哨兵都必须保持不拒绝（`tests/test_engine_e2e.py:233-236` 钉住的），且 0 不能欠配，所以能修的是契约本身。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane4/proposal.json",
+   "filed_clock": "10:10:53"
+  },
+  {
+   "id": "100024-lane5-stop-id-draw-range-claim",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "stop-id 拒绝的理由是假的：抽样器并不只抽 [0, vocab_size)",
+   "claim": "上一轮给 stop id 加的拒绝（`api_server.py:98-135`）建立在假前提上：它说抽样器「只会在 `[0, vocab_size)` 里抽」、越界的 stop id 「永远不会命中」。但该函数用的界是 tokenizer 的 151669（`config.token_id_upper_bound` 取 151936 与命名 token 的较小值），而抽样器在整条 logits 行（151936 列）上做 softmax+multinomial、没有词表掩码。所以 151669–151935 是可抽到的：23040 次 T=5 抽样里抽到 25 个不同空洞 id。400 本身仍是对的（空洞 id 解出来是空串，不该当停点），错的只是**给出的理由**。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane5/proposal.json",
+   "filed_clock": "10:10:53"
+  },
+  {
+   "id": "100024-lane6-a315-consistency-predicate-binding",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "A315：声明的 CONSISTENCY_THRESHOLD 必须就是 decide() 花掉的那个值",
+   "claim": "`run_gate.py` 把一致性契约写了两遍：常量 `CONSISTENCY_RULE/CONSISTENCY_THRESHOLD`（写进每份产物的 `config.consistency`，由 A71/A135 认证）与 `decide()` 里的字面量谓词 `elif median(values) <= 1.0:`（`:446`，真正判定的那个）。A71/A135 只认证声明，所以「声明 1.5、实际按 1.0 判」的树会把一个从未被用来判定的接受函数记进历史，而所有其它臂都同意——产物内部自洽。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane6/proposal.json",
+   "filed_clock": "10:10:53"
+  },
+  {
+   "id": "100024-lane7-live-dir-vacuous-assert",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "一条空转断言：看板的 prefill 方向声明没人真的检查",
+   "claim": "`tests/test_live_dashboard.py::test_prefill_direction_is_documented` 对它自己 docstring 声明的契约是空转的（「ratio 已按方向归一，>1 一律更快，页面必须这么说」）：第二条断言是恒真式 `assert \"lower_is_better\" not in html or True`，第一条只查 `prefill_512` 这个键，从不读承载该不变量的那句话（`benchmarks/make_live_dashboard.py:533`）。用变异证明而不是靠看：把页面那句话改成撒谎的版本，今日测试照样绿。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane7/proposal.json",
+   "filed_clock": "10:10:53"
+  },
+  {
+   "id": "100024-lane8-atomic-frozen-board-refresh",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "让最后一块未保护的冻结写盘变成原子写（新版 atomic_io 的一个调用点）",
+   "claim": "`scripts/version_snapshot.py:729` 是最后一个直接写进不可变 bundle 的写点：`--refresh-dashboards` 用 `write_text` 原地重写已冻结的 `vNNN/dashboard.html`（先截断），SIGKILL/ENOSPC 落在截断与最后一个字节之间就留下半块看板。今日实测这种状态**静默且工具修不回来**：`_existing` 接受它（六个 BUNDLE_FILES 都在）、`update_index` 照样编目、重跑打印「N 个快照已是最新」退出 0，而 `check_evidence.py:1532` 明确列出 `dashboard.html` 是 A13 不比较的三个负载文件之一——于是半块看板会被 `git add -A` 提进 prerelease，没有任何门禁会点名它。",
+   "filed_at": "/data/home/lucasbai/dsh_output/100024/lane8/proposal.json",
+   "filed_clock": "10:10:53"
+  }
+ ]
+}

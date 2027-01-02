@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "013005",
+  "id": "provenance-hashes-six-gate-script-revisions",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/013005/no_gate.json",
+ "base_sha": "81330190",
+ "branch": "bench-dev-improved-013005-agent1",
+ "cycle": "013005",
+ "decision": "rejected",
+ "filed": [
+  "provenance-hashes-six-gate-script-revisions",
+  "provenance-hashes-six-gate-script-revisions-w2",
+  "provenance-hashes-six-gate-script-revisions-w3",
+  "provenance-hashes-six-gate-script-revisions-w4",
+  "provenance-hashes-six-gate-script-revisions-w5",
+  "provenance-hashes-six-gate-script-revisions-w6",
+  "provenance-hashes-six-gate-script-revisions-w7",
+  "provenance-hashes-six-gate-script-revisions-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/013005/proposals.json",
+ "run_id": "013005"
+}

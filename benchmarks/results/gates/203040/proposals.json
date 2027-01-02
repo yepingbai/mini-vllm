@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "停止 token id 的裁剪被 finish reason 门控、停止字符串的裁剪没有：Scheduler._finish_reason 长度优先（scheduler.py:176-182，且在 postprocess:200-201 的 append 之后调用），所以'最后一个允许的 token 恰好是配置的停止 id'这条路径 reason 是 length；detokenizer.finalize 对 id 的裁剪要求 reason in (None,'stop')（detokenizer.py:237-263），对字符串的裁剪无门（:265-274）。词表级（Qwen3 单 token 标记 ###=14374、\\n\\n=271、 Paris=12095，base 41 字符）：id 收尾 + stop → 41 字符被裁、fbs=False；id 收尾 + length → 44/43/47 字符、标记文本照发、fbs=False；字符串收尾 + length → 同样被裁但 fbs=True（generate 把 reason 翻成 stop）；无 stop 配置 + length → 44/43/47 字符（对照）。id 裁剪只看 token_ids[-1]：### 移到倒数第二 → 42 字符原样（Rome.### .），\\n\\n 41、 Paris 45。eos=151645 在 skip_special_tokens=False 下可见文本 '<|im_end|>'：stop_token_ids=[eos]+length → 51 字符、结尾 <|im_end|>；+stop → 41 字符。对 n=1..20 全前缀扫描，reason=stop 时 finalize 结果与 decode(ids[:n]) 逐字符相等 20/20。端到端（贪心 Qwen3-0.6B，prompt 'The history of the printing press begins'，基线 24 token，取 k=7/token 3493/' press'/前缀 35 字符且全文唯一）：stop_token_ids=[3493]+max_tokens=7 → reason length、41 字符以 ' press' 结尾（标记被发出）；max_tokens=11 → reason stop、35 字符被裁；stop=[' press']+max_tokens=7 → reason 翻成 stop、35 字符被裁。三臂前 7 个 token 逐位一致。无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "停止 token id 的裁剪是否受 finish reason 门控（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "stop-id-trim-gated-on-reason"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

@@ -1,0 +1,78 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 3,
+ "role": "linear-compute",
+ "perf_index_upper_bound": 1.0239,
+ "title": "b8 decode GEMMs already run at 83-99% of the measured M=8 sgemm platform: the 56.71 ms linear block has no admissible compute lever and the lm_head is required work",
+ "hypothesis": "One b8 step is 9.5358 GFLOP over 2.3839 GB of fp32 weights (AI = 4.00 FLOP/byte); at 56.71 ms that is 168.2 GFLOP/s, at or above the measured 146.1 GFLOP/s M=8 platform, so the matmuls are kernel-efficiency-bound and no structural waste remains.",
+ "evidence": {
+  "flops_per_step": {
+   "body": 7.0464,
+   "lm_head": 2.4893,
+   "total": 9.5358
+  },
+  "gbytes_per_step": 2.3839,
+  "arithmetic_intensity": 4.0,
+  "achieved_gflops": {
+   "body_plus_head_at_56.71ms": 168.2,
+   "body_only": 124.3,
+   "at_071007_inplace_71.55ms": 133.3,
+   "in_process_replication_min_78.77ms": 121.1
+  },
+  "measured_M8_sgemm_platform_gflops": {
+   "K1024xN4096": 146.1,
+   "K2048xN1024": 142.0,
+   "K1024xN6144": 120.6,
+   "K3072xN1024": 121.8,
+   "archive_P64": 139.2
+  },
+  "achieved_over_platform": {
+   "in_process_pass": 0.829,
+   "body": 0.887,
+   "body_plus_head": 0.912,
+   "head": 0.991
+  },
+  "per_shape_kernel_ms_gflops": {
+   "qkv": "0.625 / 107.4",
+   "o": "0.260 / 129.0",
+   "gate_up": "0.973 / 103.5",
+   "down": "0.403 / 124.8",
+   "head": "20.038 / 124.2"
+  },
+  "lm_head_is_not_waste": {
+   "share_of_step": "26.1% of GEMM FLOPs and bytes, 25.4% of the linear block",
+   "argmax_over_8x151936_ms": 1.311,
+   "matmul_ms": 20.04,
+   "panel_ab": {
+    "shipped_4": 19.87,
+    "2": 20.45,
+    "8": 34.68,
+    "1": 58.84,
+    "mkl_whole": 59.23,
+    "mkl_chunked4": 57.59
+   }
+  },
+  "no_batch_by_batch": "113 bmm calls of (C,8,K)x(C,K,N/C) with x.expand stride-0; zero aten::mm in the decode profile",
+  "line119_reorder_copy_ms": {
+   "contended": 4.4,
+   "quiet": 1.5,
+   "why_not_removable": "it is what restores column order after panel-major bmm; removing it needs the attention/Silu/norm consumers to change, i.e. multi-file"
+  },
+  "residual_17pct_cause": "each b8 GEMM is a narrow-N panel GEMM (N/C = 512, 768, 128) at 103-129 GFLOP/s; the panel dimension is what buys intra-op parallelism at M=8, and the wide-N alternative is worse (MKL whole-matrix head 42.0 GFLOP/s)"
+ },
+ "why": "Every view clears the 70% test (82.9% in-process, 88.7% body, 91.2% body+head, 99.1% head) against a platform that reproduces the archive's 139.2 within 5%. The panel bmm is the winning mapping (2.85x faster than MKL on the head, bitwise identical), the head's 4-panel split is the measured optimum, the full-vocabulary head is required arithmetic for greedy, there is no per-call transpose/copy and no batch-by-batch GEMM. The only remaining copy (linear.py:119) is ~1.5-1.7 ms and not a single-variable change. The one lever that would break the 4 FLOP/byte relation is fewer weight bytes, closed by the fp32 token-identical requirement. Best admissible single-variable delta is 0.6 ms WORSE.",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py"
+ ],
+ "change_scope": "none (read-only probe)",
+ "expected_effect": "0.0 ms/step",
+ "accuracy_risk": "none, no change; all measured alternatives were bitwise identical, so numerics do not block them - the platform does",
+ "risk": "none; measurement risk documented: loadavg 7-42, verdict rests on same-window ratios and config-derived arithmetic",
+ "test_plan": "Reopen only after confirming the platform (M=8 K=1024 N=4096 L3-resident ~139-146 GFLOP/s; <120 means contaminated) and achieved/platform >= 0.93; no candidate in {panels 1/2/4/8/16, MKL whole, MKL chunked, transpose removal, dispatch removal 1.695 ms, line-119 copy} meets 8.62 ms",
+ "rollback": "not applicable",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

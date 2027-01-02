@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "135806",
+ "base_sha": "86e4f8dc1654fe91bd4ce99db5b874c5b32c47e1",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/engine/llm_engine.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/engine/llm_engine.py": {
+   "why": "hoists 'params = sampling_params or SamplingParams()' above the prompt block (one line moved, not added to the work) and adds a commented block that raises ValueError when a stop id falls outside token_id_upper_bound(vocab, tokenizer); the prompt guard, the Sequence construction and the scheduler call are byte-identical",
+   "added": 19,
+   "removed": 1
+  },
+  "tests/test_llm_engine_stop_token_id_bounds.py": {
+   "why": "new test module; reached by no timed process",
+   "added": 203,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "The added block is entered only when 'params.stop_token_ids' is non-empty. No timed process passes stop ids: benchmarks/bench_cpu.py issues generate calls with no SamplingParams stop field, and the field is not referenced anywhere under benchmarks/. On the gate workload the delta is therefore one truthiness test on a Python object whose attributes were already being read one line later.",
+  "The hoisted assignment does not add work: 'sampling_params or SamplingParams()' was evaluated in the old code as the argument to Sequence(...) on the same call, so the object count and the allocation order are unchanged; only the line's position moved, which is why the edit shows one deletion.",
+  "For a request that does carry stop ids the loop compares Python ints against a bound computed once per request from config and tokenizer (token_id_upper_bound is already called on the prompt path at the same cost). It introduces no tensor op, no copy, no synchronisation and no new branch inside any kernel.",
+  "The refusal happens before 'seq = Sequence(prompt, params)' and before self.scheduler.add(seq), so the only behavioural difference on a rejected request is that no sequence ever exists: no KV block is charged, nothing to roll back, and the scheduler state is identical to a process that never saw the request."
+ ],
+ "compensating_proof": "tests/test_llm_engine_stop_token_id_bounds.py"
+}

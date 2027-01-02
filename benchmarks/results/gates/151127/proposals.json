@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-151127-agent1",
+ "cycle": "151127",
+ "filed_at": "2026-12-28T15:32:25+08:00",
+ "proposals": [
+  {
+   "binds": 1496,
+   "breaks": 5,
+   "detail": "本轮实测 1496 份 no_gate / gate 的 test_suite 与它自己的 pytest.json 都写了整数 passed，其中 5 份对不上：024007 报 1291 而记录 1278（它的 failed 也一样，0 对 13），010139 / 065557 / 214206 报 0 而记录分别是 991 / 35 / 1295——那几份把 passed 留成了 0",
+   "filed_at": "2026-12-28T15:32:25+08:00",
+   "filed_clock": "15:32:25",
+   "id": "151127-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1496 份里 5 份裁决的 test_suite.passed 与它引的 pytest.json 对不上，按\"裁决报的通过数得是它自己那套跑出来的\"判会判破 5 份",
+   "rel": "no_gate/gate 的 test_suite.passed -> 同一目录 pytest.json 的 passed",
+   "title": "裁决报的通过数得是它自己那套跑出来的",
+   "why": "那几份是早期行，passed 留成 0 没回填；现有那条比失败数的臂在注释里明说 passed 不判。"
+  },
+  {
+   "binds": 695,
+   "breaks": 22,
+   "detail": "本轮实测 695 份 no_gate 带 regenerated_artifacts_by_publish，其中 22 份的第一个条目是 benchmarks/ledger/<id>.json，按\"这一栏该逐条列 publish 重建的看板产物\"判会判破 22 份",
+   "filed_at": "2026-12-28T15:32:25+08:00",
+   "filed_clock": "15:32:25",
+   "id": "151127-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "695 份带这一栏的行里 22 份把台账自己列成了重建产物，按\"该逐条列看板产物\"判会判破 22 份",
+   "rel": "no_gate 的 regenerated_artifacts_by_publish -> 只列 benchmarks/results/ 下的产物",
+   "title": "重建产物该逐条列看板产物",
+   "why": "那 22 份把这一栏当成\"本轮写了哪些文件\"在用，台账也被算了进去。"
+  },
+  {
+   "binds": 342,
+   "breaks": 3,
+   "detail": "本轮实测 342 份 proposals_decision 同时有 approved 与 rejected，其中 3 份 rejected 的条数等于 filed 的条数（8 对 8，004012 / 013036 / 023039）：批准了一条，其余七条的驳回理由却没写全",
+   "filed_at": "2026-12-28T15:32:25+08:00",
+   "filed_clock": "15:32:25",
+   "id": "151127-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "342 份里 3 份驳回条数不等于 filed 减一，按\"批准一条就得驳回其余每一条\"判会判破 3 份",
+   "rel": "proposals_decision.json rejected 条数 -> len(filed) - 1",
+   "title": "批准一条就得驳回其余每一条",
+   "why": "那三轮把整张车道表都写进了 rejected，连批准的那条也在里面。"
+  },
+  {
+   "binds": 333,
+   "breaks": 0,
+   "detail": "本轮实测 333 份 no_gate / gate 同时写了 test_suite.files 与同一目录 pytest.json 的 files（都是整数），333 份两个数相等，0 破；其余裁决缺一边或写的不是整数，不判",
+   "filed_at": "2026-12-28T15:32:25+08:00",
+   "filed_clock": "15:32:25",
+   "id": "151127-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "333 份裁决都能和自己的 pytest 记录对上文件数：解析 artifact 的臂只看指针指到哪，比失败数的臂明说跳过 no_gate / gate、只比 failed / errors / skipped，于是裁决可以把切片写成 8 个文件而它引的那份记录跑的是 565 个，而\"这套数是在多大的切片上跑的\"这件事没有人看",
+   "rel": "no_gate/gate 的 test_suite.files -> 同一目录 pytest.json 的 files",
+   "title": "333 份裁决里的测试块报的文件数必须是它自己那份 pytest 记录跑过的（151127，只读）",
+   "why": "`test_suite` 的 `files` 在本文件里从没跟同目录的 `pytest.json` 比过：一条臂解析 `artifact` 指到哪，另一条比 `failed` / `errors` / `skipped` 且明确跳过 `no_gate` / `gate`、并通过注释把 `passed` 也放过，`files` 两处都没读；于是裁决可以报 8 个文件、而记录跑的是 565 个，它里面每个数都会被当成那 8 个文件的结果来读。"
+  }
+ ],
+ "run_id": "151127"
+}

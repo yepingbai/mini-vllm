@@ -1,0 +1,62 @@
+{
+  "cycle": "094311",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "reason": "NO GATE SPENT AND NO PERF VARIABLE ATTEMPTED - the round is the tool supplement TEAM_PROTOCOL.md:143 allows: benchmarks/results/PERF_TREND.md:11 published `最新 B1 15.94 / B8 78.76 / prefill 902` with no indication that those are the candidate side of row 033005 measured 2026-12-03, now 16 days old, while the same site's baselines read B1 17.1186 / B8 83.0376 (031204) - about 5% higher on decode. The line now ends with `（最后一条 accepted：033005 · 2026-12-03）`, derived from the same accepted[-1] row so it cannot drift independently of the numbers it labels, and the regenerated page is byte-compared by prelease_publish (a hand edit is refused). NO NUMBER MOVED, and that is deliberate on two grounds: 033005's own decode_b8 ratio was 0.9808 against a baseline of 80.30 (the row passed on prefill, 1.2837), so the anchor is one half of one ABBA comparison rather than 'the level'; and every controlled number in this archive is a within-cycle ratio, so a cross-cycle absolute - with 033005's own note recording loadavg opening 3.85-4.6 and closing 14.0 - cannot be attributed. Publishing a fresher absolute beside the old one would have added a claim no arm witnesses, which is the drift class A23 exists to catch. WATCH THE POSITION OF THE LABEL: A23 triggers on the literal `最新 B1` (check_evidence.py:31119) and parses B1/B8/TTFT from the rest of the line; move the label in front of `B1` and the arm stops matching that line, reporting [1, 12279, 12279] instead of [1, 12282, 12282] WITH NO ERROR, because the block is guarded by `if summary.get('latest') and bundles:`. The new test asserts the rendered line and re-asserts the contiguous trigger literal. 25 passed in 1.47s across the five affected files. No file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden changed, so perf_index is pinned to exactly 1.0 with timed_path_untouched true per A243 (benchmarks/make_trend.py is outside GATE_TIMED_ROOTS, check_evidence.py:24962).",
+  "cycle_note": "DECLINED ON PURPOSE, though it was the most concrete defect on the table: ~6 of the 7 A198-doc-cli-flag findings are false positives (a doc line cites scripts/run_gate.py:475 for a flag run_gate.py forwards to benchmarks/bench_gate.py, so the flag is absent from the cited slice), and the ~14-line rule that follows the citation - whole-token matching, so --out is not satisfied by --out_dir - was specified this round and clears 6 of 7 while correctly leaving 2 flagged. It edits scripts/check_evidence.py, the checker whose PASS judges this very cycle, and a change that removes findings from one's own gate is not reviewed by anyone but its author. Filed for a cycle that is not being judged by it, or for a human. Two more defects stand filed: record_ledger.py --out-dir still prints the MEASURED_UNSTABLE hint for a row written outside benchmarks/ledger (third filing; safe as a stderr note, unsafe as a refusal, and 13 test files pass --out-dir tmp_path), and the A273 arm still reports under A17 while declaring A16, which no clean rename can fix because archived rows and .orchestrator/tl receipts cite the old id. The perf lane re-priced the three known b8 mechanisms and the 093152 census stands: GEMM is 70.26 of 99.46 ms at 101% of a filed M=8 ceiling, the pad's 1.031942 point estimate sits below the 1.0321 drift floor and is not even an ancestor of HEAD, and nothing clears the 1.03 bar with a build that fits six minutes.",
+  "perf_index": 1.0,
+  "timed_path_untouched": true,
+  "changed_files": [
+    "benchmarks/make_trend.py",
+    "benchmarks/results/PERF_TREND.md",
+    "tests/test_trend_canonical_accepted.py",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/094311.json",
+    "benchmarks/results/gates/094311/no_gate.json",
+    "benchmarks/results/gates/094311/proposals.json",
+    "benchmarks/results/gates/094311/proposals_decision.json",
+    "benchmarks/results/gates/094311/pytest.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_trend_canonical_accepted.py tests/test_check_evidence_trend_report.py tests/test_chain_note_count.py tests/test_bench_trend_throughput_key.py tests/test_runbook_axis_prose.py -> 25 passed in 1.47s",
+  "accuracy": {
+    "gate_invoked": false,
+    "why": "no engine code changed; accuracy is a property of the model path, which this round did not touch"
+  },
+  "proposals": {
+    "dispatched": 8,
+    "submitted": 8,
+    "filed": [
+      "u2trend",
+      "u1a198",
+      "u5outdir"
+    ],
+    "approved": "u2trend"
+  },
+  "approved_proposal": "u2trend",
+  "no_gate_why": "the only approved change is a pure tool supplement (a report label + its test + docs); no timed-path file changed, no number on the page changed, and no perf claim is made",
+  "spent": {
+    "gate_seconds": 0,
+    "microbench_seconds": 0,
+    "note": "lanes read archived artifacts and rendered the page into /tmp copies; nothing was re-timed on the box"
+  },
+  "changed_files_note": "report label + its test + runbook append + this round's own record (gate dir + ledger row) + the eight remaining publisher-regenerated projections (PERF_TREND.md is a ninth but is listed above as a source edit, since the generator changed too)",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

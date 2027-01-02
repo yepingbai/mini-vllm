@@ -1,0 +1,51 @@
+{
+ "schema_version": 1,
+ "cycle": "095437",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:095437-y3",
+ "approved": {
+  "id": "095437-y3",
+  "approval": "APPROVED:095437-y3",
+  "why": "One variable, no timed path, and it is the only filed proposal whose subject is a release rule the library default was breaking rather than a missing check: the shipped checkpoint declares bfloat16, so `--dtype auto` built sub-fp32 weights while RELEASE_STANDARD 3.2/3.3 make fp32 the default and a lower-precision path an explicit switch -- and the gate builders had to pin float32 by hand to survive it. Verification is mechanical (4 new cases, 70 related cases green) and the behavioural cases fail on the base by returning the checkpoint's dtype. The other seven are filed with measurements: y1 shows one batch row admitted twice (two rows, one KV slot, two tokens per step) and a finished request scheduled again, y2 shows a short block table returning 64 rows for a declared 130 with no exception, y4 is filed as y2's second witness, y5 shows a declared eos outside the hardcoded set running to max_tokens, y6 shows G3 answered by the artifact's own boolean, y7 prices the unpoliced second README count (509/5,253 against 514/5298), y8 shows a lane record witnessing the decimals it quotes (0 -> 13 unbacked when excluded).",
+  "landed": {
+   "files": [
+    "mini_vllm/config.py",
+    "tests/test_config_auto_dtype_is_fp32.py",
+    "README.md"
+   ],
+   "commit": "a94fbfb6102f49d28994238f1c740ef5f233adf3"
+  }
+ },
+ "rejected": [
+  {
+   "id": "095437-y1",
+   "why": "filed, not this round: one variable (095437-y3); see the lane file for the measured basis."
+  },
+  {
+   "id": "095437-y2",
+   "why": "filed, not this round: one variable (095437-y3); see the lane file for the measured basis."
+  },
+  {
+   "id": "095437-y4",
+   "why": "filed, not this round: one variable (095437-y3); see the lane file for the measured basis."
+  },
+  {
+   "id": "095437-y5",
+   "why": "filed, not this round: one variable (095437-y3); see the lane file for the measured basis."
+  },
+  {
+   "id": "095437-y6",
+   "why": "filed, not this round: one variable (095437-y3); see the lane file for the measured basis."
+  },
+  {
+   "id": "095437-y7",
+   "why": "filed, not this round: one variable (095437-y3); see the lane file for the measured basis."
+  },
+  {
+   "id": "095437-y8",
+   "why": "filed, not this round: one variable (095437-y3); see the lane file for the measured basis."
+  }
+ ],
+ "one_variable": "what `Config(dtype=\"auto\")` may resolve to when the checkpoint itself declares a sub-fp32 float: the checkpoint's declared dtype (today, so the shipped bf16 checkpoint builds bf16 weights under the default `--dtype auto`) or fp32, with the clamp scoped to bfloat16/float16 so int8/uint8/float8 still raise and an explicit `dtype=` remains the only lower-precision switch.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. The approved construction is a default-precision enforcement, not a lever."
+}

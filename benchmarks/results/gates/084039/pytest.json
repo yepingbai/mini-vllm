@@ -1,0 +1,23 @@
+{
+ "passed": 16,
+ "failed": 0,
+ "raw": "16 passed in 0.49s",
+ "summary": "16 passed in 0.49s",
+ "suite": [
+  "tests/test_check_evidence_basis_citations.py"
+ ],
+ "red_first": {
+  "base": "1b106229f52b49c02426a3247d2a9d4dd8d9b85d",
+  "run": "Copied `git show <base>:scripts/check_evidence.py` into a temp tree beside the new test file and ran it: `2 failed, 14 passed`. `test_a_timestamp_is_not_a_row_citation` fails because the old patterns read `202611` out of `cycle 20261130-113000` and then report a row that cannot exist; `test_a_longer_number_is_not_a_truncated_row_id` fails because `ledger/0330052.json` is read as `033005`. The shipped tree runs `16 passed in 0.49s`.",
+  "why_it_mattered": "The arm's whole purpose is that a stated provenance must be openable. A timestamp is the one number in prose that always starts with six plausible digits, so the arm was one quote away from reporting a provenance defect that is really a clock reading -- and y8's measurement found two such citations in the archive already."
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1, `-p no:cacheprovider`. The archive scan was run separately as the integration proof.",
+ "published": {
+  "final_head": "24594ce149f7ad7ab3404b784490b193bf993614",
+  "final_tree": "8c0f848744a9c47e9f40ecb6b69629421cf03240",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-084039-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

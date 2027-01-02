@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "benchmarks/ 10 个模块共 6823 行，产物生成器 4946 行占 72.5%，门禁与精度 566 行占 8.3%",
+  "id": "benchmarks-module-split",
+  "measured": "作为 §7.134 主表与结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "生成器代码是门禁本体的 8.7 倍",
+  "id": "benchmarks-module-split-w2",
+  "measured": "作为 §7.134 比值结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "make_golden.py 180 行零引用，金标只作为冻结产物被读",
+  "id": "benchmarks-module-split-w3",
+  "measured": "作为 §7.134 零引用发现",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "run_gate.py:38 把 bench_gate.py 记成路径常量，:761 起 check_accuracy.py 子进程",
+  "id": "benchmarks-module-split-w4",
+  "measured": "作为 §7.134 调用关系",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "prelease_publish.py:58-59 直接 import make_live_dashboard 与 make_dashboard 的函数",
+  "id": "benchmarks-module-split-w5",
+  "measured": "作为 §7.134 发布路径",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "bench_cpu.py 1310 行占 19.2%，是压测 harness",
+  "id": "benchmarks-module-split-w6",
+  "measured": "作为 §7.134 分组行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "make_dashboard.py 1471 行为最大单文件",
+  "id": "benchmarks-module-split-w7",
+  "measured": "作为 §7.134 体量行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "引用次数按文件名计数，排除 runbook 避免自引用",
+  "id": "benchmarks-module-split-w8",
+  "measured": "作为 §7.134 口径与第 2 条 caveat",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.134 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

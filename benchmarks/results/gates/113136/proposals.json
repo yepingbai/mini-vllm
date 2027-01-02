@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-113136-agent1",
+ "cycle": "113136",
+ "filed_at": "2026-12-24T11:32:05+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T11:32:05+08:00",
+   "id": "113136-p1",
+   "lane": "methodology",
+   "measured": {
+    "binds": 251,
+    "breaks": 0,
+    "detail": "1750 行里 251 行写了 cycle，全部指向自身文件名；脚本里 `row.get(\"cycle\")` 零命中，这个字段从未被读过"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/ledger/<run>.json cycle -> 文件名 stem",
+   "title": "台账行写下的 cycle 必须是它文件名指的那一轮"
+  },
+  {
+   "filed_at": "2026-12-24T11:32:05+08:00",
+   "id": "113136-p2",
+   "lane": "release",
+   "measured": {
+    "binds": 11,
+    "breaks": 0,
+    "detail": "11 个 manifest 指向的行都是 accepted，但这条关系已由 manifest decision 臂（7147 行起）覆盖，重复"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "versions/v*/manifest.json run_id -> benchmarks/ledger/<run>.json decision",
+   "title": "版本 manifest 指向的轮次必须是 accepted 行"
+  },
+  {
+   "filed_at": "2026-12-24T11:32:05+08:00",
+   "id": "113136-p3",
+   "lane": "verification",
+   "measured": {
+    "binds": 78,
+    "breaks": 21,
+    "detail": "21 对里批准戳比行戳早 1-3 秒（先批后写是正常时序），方向的判据不成立"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/<run>/no_gate.json approval.at -> benchmarks/ledger/<run>.json created_at",
+   "title": "批准戳不得早于台账行的 created_at"
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "151127-p4",
+  "landed": {
+   "commit": "6c85e1cc96a0bdf3708d29355d74ce1db68c26a7",
+   "files": [
+    "benchmarks/ledger/151127.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/151127/no_gate.json",
+    "benchmarks/results/gates/151127/proposals.json",
+    "benchmarks/results/gates/151127/proposals_decision.json",
+    "benchmarks/results/gates/151127/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_suite_files.py"
+   ]
+  },
+  "title": "333 份裁决里的测试块报的文件数必须是它自己那份 pytest 记录跑过的（151127，只读）"
+ },
+ "approved_proposal": "151127-p4",
+ "base_sha": "6af15166e400a3fd4dc6d43fa7f1c11e16f84c5f",
+ "branch": "bench-dev-improved-151127-agent1",
+ "cycle": "151127",
+ "decided_at": "2026-12-28T15:32:25+08:00",
+ "filed": [
+  "151127-p1",
+  "151127-p2",
+  "151127-p3",
+  "151127-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "151127-p1",
+   "reason": "1496 份里 5 份裁决的 test_suite.passed 与它引的 pytest.json 对不上，按\"裁决报的通过数得是它自己那套跑出来的\"判会判破 5 份"
+  },
+  {
+   "id": "151127-p2",
+   "reason": "695 份带这一栏的行里 22 份把台账自己列成了重建产物，按\"该逐条列看板产物\"判会判破 22 份"
+  },
+  {
+   "id": "151127-p3",
+   "reason": "342 份里 3 份驳回条数不等于 filed 减一，按\"批准一条就得驳回其余每一条\"判会判破 3 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

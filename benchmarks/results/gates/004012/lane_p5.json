@@ -1,0 +1,32 @@
+{
+ "id": "004012-p5",
+ "lane": "Tokenizer / sampling / host path",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The only host work left on the pressure-tested gate shape is the greedy sampler plus its per-step parameter staging. Everything else in the lane is provably dead there: prompts arrive as list[int] so nothing tokenizes; generate() runs only in warm(), so detokenizer and stop-string handling execute zero times inside the timed window; min_tokens=0, repetition_penalty=1.0 and temperature=0.0 short-circuit bans, the penalty gather and the whole top_k/top_p/softmax branch.",
+ "single_variable": "The one defensible variable: skip the out-of-place [B,151936] nan_to_num copy on all-finite rows, falling back to the existing scrub when the raw max is non-finite (archived at b1 0.0145 ms / b8 0.0682 ms).",
+ "files": [
+  "mini_vllm/layers/sampler.py:153-228",
+  "mini_vllm/engine/model_runner.py:684-707",
+  "mini_vllm/engine/model_runner.py:853-879",
+  "mini_vllm/engine/block_manager.py:217-231",
+  "mini_vllm/engine/llm_engine.py:157-180",
+  "benchmarks/bench_gate.py:143-201"
+ ],
+ "expected_effect": "Best legal bundling of the whole lane: -0.070 ms/step -> index 1.00060. The single candidate above is -0.0145 ms (b1) / -0.0682 ms (b8) -> index ~1.0005.",
+ "risk": "Technically near zero (bit-identical on finite rows, existing oracle) but it edits the frozen timed path for an effect that cannot be distinguished from noise, so it can flip a gate verdict without moving a real number.",
+ "test_plan": "No gate. If reopened: tests/test_sampler_degenerate_row_fallback.py, tests/test_sampler_greedy_nonfinite.py, tests/test_greedy_e2e.py stay green on unchanged expected ids; token identity byte-equal on the three gate cases.",
+ "ceiling_estimate": "index 1.00060: r_b1 = 63.4455/63.3755 = 1.001104; r_b8 = 101.569/101.499 = 1.000690; r_pre = 1.000000; product 1.001795 -> 1.000598. The physically impossible full-tail delete is r_b1 1.008007 x r_b8 1.004986 x r_pre 1.000574 -> index 1.004331, still 21x short of 1.0927. To pass, b1+b8 would need 3.62 ms/step off both against 0.070 ms available.",
+ "measurements": "Sampler.forward on the gate path 0.2241 ms while a bare argmax of the same tensor is 0.2244 ms, so the sampler IS its argmax; only ~0.029 ms of it is bit-exact removable. The whole Sampler.forward deleting outright prices at index 1.0021. The closest this lane ever got (lazy nan_to_num) was 369x/120x short.",
+ "evidence": [
+  "benchmarks/bench_gate.py:159",
+  "benchmarks/bench_gate.py:254",
+  "mini_vllm/layers/sampler.py:204-228",
+  "mini_vllm/engine/model_runner.py:684-707",
+  "docs/CLOSED_DOORS.md:20",
+  "docs/CYCLE_RUNBOOK.md:46354",
+  "docs/CYCLE_RUNBOOK.md:46424"
+ ],
+ "patch_sketch": "Lazy scrub: best, tokens = logits.max(dim=-1); if every row is finite and unban-touched return tokens; otherwise apply the existing nan_to_num and re-reduce, preserving the isneginf bookkeeping. ~6 lines, not filed.",
+ "red_first": "A red-first test here would have to assert a per-step host budget below what the lane can physically reach ('Sampler.forward <= 0.05 ms' is red by 4.5x). The deficit is structural, not a missing test.",
+ "transcribed": false
+}

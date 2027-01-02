@@ -1,0 +1,46 @@
+{
+ "cycle": "064018",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-064018-agent1",
+ "base_sha": "93f8a64",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured。本轮无候选代码，未跑门禁。",
+ "one_variable": "none built。TL 撤下上一轮批准的 RMSNorm dispatch 合并：F.rms_norm 在位只值 0.5 ms（063015 实测），而「减 dispatch」是唯一剩余想法且被 CLOSED_DOORS #14 实测为负收益（b1 +1.77 ms）。本轮把 16.9 ms 小算子类的成因钉成「环境税」并在作废登记里更正了 #15 的因果句。",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/064018/no_gate.json",
+  "benchmarks/results/gates/064018/b1_env_tax.json",
+  "benchmarks/results/gates/064018/alloc_vs_kernel.json",
+  "benchmarks/results/gates/064018/alloc_vs_kernel.py",
+  "benchmarks/results/gates/064018/tensor_vs_env.json",
+  "benchmarks/results/gates/064018/tensor_vs_env.py",
+  "benchmarks/results/gates/064018/pytest.json",
+  "benchmarks/ledger/064018.json",
+  ".orchestrator/proposals/064018/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 47.33s",
+  "artifact": "benchmarks/results/gates/064018/pytest.json",
+  "note": "分支树 = 93f8a64，无源码改动，与基线同数。"
+ },
+ "timed_path_proof": [
+  "git diff --stat 93f8a64 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/064018/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "所有数字来自引擎内部 trace 与进程内回放探针，mini_vllm 只被 import，未被编辑"
+ ],
+ "reason": "本轮要回答的是 063015 留下的最后一个开放问题：16.9 ms 小算子类到底是代码（dispatch 数/分配/布局）还是环境。答案是在位测量即环境，且这次排除了 co-tenant 抢核（loadavg 0.65）。(1) 把解码步里真正用到的张量原样抓出来、在步外回放同一个 mul_：在位 10.24 us、张量回放 4.21 us、新张量 4.31 us（inference_mode）/4.94 us（普通），张量本身 contiguous fp32、strides 正常（[1024,128,1]/[1024,1]/[2048,128,1]）⇒ 张量与模式都不是原因，循环才是。(2) empty_like 孤立 1.76 us vs 在位 3.95 us，只占一次 norm 调用（35.86 us）的 6.1% ⇒ 分配不是主因。(3) 减 op 数是反方向：CLOSED_DOORS #14 实测解码每层 dispatch 49→36（-13，×28 = -364/step，bit-exact）反而 b1 +1.77 ms、b8 +2.36 ms。结论：16.9 ms ≈ 2800 个 op × 约 5-6 us 的环境税，代码侧唯一能改的是 op 数，而改 op 数是负收益 ⇒ 该变量不可施工。已在 docs/CLOSED_DOORS.md 作废登记新增 BC1-E1 更正 #15 的因果句（ceiling 不变、门仍关）。本轮无候选代码：不跑门禁、不合并、不分配版本（最新仍是 v011）。main 未触碰。",
+ "correctness_evidence": {
+  "bite": "上一轮我自己写下的机制句「成本 = dispatch 数 × 6 µs，所以砍 dispatch 能按比例拿回」是错的，而且与 #14 的实测（减 dispatch 更慢）矛盾。本轮用安静机器上的原张量回放把它测穿，并按台账规则以 BC1-E1 更正而不是偷偷改写。",
+  "before_after": "before: '16.9 ms = 2800 次 dispatch × 6 µs，把 norm 的 6 次压到 2 次能省 2.9 ms。' after: '每个 op 约 5-6 µs 是引擎循环里的环境税（回放同一张量只要 4.21 us），与分配/布局/dispatch 数都无关；减少 op 数已被实测为负收益，因此 b1 小算子类不可施工。'"
+ },
+ "next_variable": "不是 b1 微优化。若人类不对阈值（1.03 / 0.98 / CV veto）作决定，下一轮应做 b8/prefill 的可行性复核（b8 是唯一没有被证明到顶的 case：166 GFLOPS vs 约 330 峰值）或台账质量工作。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；CLOSED_DOORS 新增作废登记 BC1-E1。"
+}

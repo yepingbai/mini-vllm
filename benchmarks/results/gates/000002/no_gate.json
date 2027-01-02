@@ -1,0 +1,92 @@
+{
+ "cycle": "000002",
+ "run_id": 2,
+ "agent": "agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "t0": "2026-12-03T00:00:02+08:00",
+ "branch": "bench-dev-improved-000002-agent1",
+ "base_sha": "9506a3b46319aa70887d11bec4141f96215749cc",
+ "candidate_sha": "9506a3b46319aa70887d11bec4141f96215749cc",
+ "approved_proposal": null,
+ "reason": "No construction: this round was sent at the carry-queue head -- 're-profile the prefill non-GEMM block at the current 16-thread geometry' -- and came back with both a measured answer and a better question, neither of which could be built inside rule 7's T+6min budget. The answer: lane a drove ModelRunner.run(seqs, is_prefill=True) at the real gate geometry and profiled it (min-of-5, 512-token prompt, Qwen3-0.6B fp32), giving GEMM aten::mm 925.41 ms (66.5% of prefill wall), attention _scaled_dot_product_flash_attention_for_cpu 137.34 ms (9.9%), bmm 14.62 ms (1.0%), and ALL other ops -- rope mul 30.11, rmsnorm pow/sum/mean/rsqrt/div_ 30.4, residual add 10.78, silu 9.50, cat 5.68, copy_ 5.61, KV index_copy_ 5.38, sub 3.04, exponential_ 4.09, argmax 0.46 -- only 104.81 ms (7.5%). The stale 107.7 ms figure the queue head was chasing survives as a magnitude but not as a share: deleting 100% of the non-GEMM work caps prefill_512 at 1.0813x, which is BELOW the 1.0927x the cube-root gate needs from prefill alone. So the queue head is closed by measurement: no bit-exact change in that lane can produce perf_index 1.03. Three lanes then closed the other prefill axes: lane b showed the mask is already plain-causal with no 512x512 tensor built (attention.py:219-220, worth 46 ms if it existed), the last-token slice already exists (embed_head.py:66-69, lm_head @512 vs @1 differ by 0.14 ms because it is a 311 MB weight read), and the KV store is once per layer with the int64 cast memoised (0.13 ms total); lane c refuted 'occupancy-bound' by measuring the linear layer against a raw matmul of the same shape -- gate_up 502 vs 517 GFLOP/s (1.03) and down 514 vs 532 (1.04), i.e. within 4% and inside the closure band, with no per-call transpose/pack/dtype fixup on the prefill path (linear.py:81 gates the decode-panel branch on 0 < M <= 8, so M=512 takes plain F.linear at :109); lane e showed there is no chunk to re-measure (scheduler.py:80-102 schedules all 512 tokens in one forward, max_num_batched_tokens=2048 is not binding) and no max-shaped waste (prepare_prefill builds 1x512, the 16x2048 buffers are CUDA-only, KV is torch.empty not zeroed), while lane f computed the bar: r_pre = 1.03^3 = 1.092727, i.e. 74.3 ms off 876 ms, and with prefill's own per-round log sd 0.0866 that is a 1.02-sigma effect -- a 50% coin flip even if it were achieved, needing >=120.9 ms (1.1601x) for 90% power. The better question came from lane h: the queue head should not have been 're-profile' at all, because cycle 104154 already re-profiled it AFTER 091641 at the 876 ms anchor (non-GEMM 107.2 ms, matching 107.7 to 0.6%), and because the archive holds a READY, MEASURED, UNMERGED patch that beats the bar: bench-dev-improved-215701-agent1 @ a40026f (32 lines in mini_vllm/platform.py, prefill_threads 16 -> 1.5x physical = 24, SMT siblings), whose own gate row recorded perf_index 1.060938 with prefill 1.2005 and was rejected ONLY on 'decode_b8.baseline.ttft_cv=0.083>0.08' -- the BASELINE failing the gate's own 0.08 validity bound, i.e. an invalid run, not a refuted candidate -- plus 'decode_b8_regressed:0.976', a reading 0.44 sigma deep in decode_b8's 0.0538 per-round log noise. That patch was not revived this round and that is the round's real result: it needs a clean re-run, which is a construction-plus-gate job (rule 6 requires the gate run alone, ~231 s) that cannot start at T+7min. Rather than start it and blow rule 7, the round stopped, recorded the measurement, and moved the queue head from a closed question to an open one with a named commit. No code was changed, no gate was run, and no threshold, golden file or 评测口径 was touched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": "No file was modified in this round: git diff --stat against base 9506a3b is empty on the cycle branch, and the only files written are the artifacts under benchmarks/results/gates/000002/ plus the ledger/registry outputs of the publish step. The eight lane microbenchmarks live under /data/home/lucasbai/dsh_output/cycle-000002/ and import mini_vllm read-only.",
+ "main_touched": false,
+ "changed_files": [],
+ "candidate_changed_files": [],
+ "proposals": {
+  "t000a": {
+   "lane": "prefill breakdown (the carry-queue head)",
+   "verdict": "ABSTAIN",
+   "finding": "Measured, not projected: at the gate geometry, prefill_512 (min-of-5, batch 1, driving ModelRunner.run(is_prefill=True)) is GEMM 925.41 ms (66.5%), attention 137.34 ms (9.9%), bmm 14.62 ms (1.0%), all other ops 104.81 ms (7.5%), with ~210 ms outside op self-time (dispatch/alloc/pool sync). Non-GEMM detail: rope mul 30.11, rmsnorm 30.4, residual add 10.78, silu 9.50, cat 5.68, copy_ 5.61, KV index_copy_ 5.38, sub 3.04, exponential_ 4.09, argmax 0.46. Ceiling: deleting EVERY non-GEMM op gives prefill_512 1.0813x -- below the 1.0927x bar. Only attention (1.1098x, unreachable bit-exactly) or GEMM (66.5%) can move the gate from prefill."
+  },
+  "t000b": {
+   "lane": "prefill attention",
+   "verdict": "ABSTAIN",
+   "finding": "All three suspected wastes are already gone: the mask is plain-causal with mask=None/is_causal=True so no 512x512 tensor is ever built (attention.py:219-220; an explicit bool mask would cost 5.66 vs 4.02 ms/layer, float 6.52 -- the 46 ms is already banked); the last-token slice exists before _linear (embed_head.py:66-69) and lm_head @512 vs @1 differs by 0.14 ms because the cost is the 311 MB weight read; KV store is once per layer with the slot cast memoised (0.13 ms total). Attention core 112.6 ms = 12.85% of TTFT, with only ~4.6 ms of bit-exact slack -> ratio 0.9947."
+  },
+  "t000c": {
+   "lane": "linear / GEMM",
+   "verdict": "ABSTAIN",
+   "finding": "Refutes 'occupancy-bound' as an excuse and closes the axis at the same time. M=512 bypasses the decode-panel branch (linear.py:81 gates on 0 < M <= _BMM_PANELS=8) and takes plain F.linear (:109); weights are [out,in] loaded once by copy_, with no per-call .t().contiguous(), no pack, no dtype/contiguity fixup. Measured GFLOP/s _linear vs raw matmul: gate_up 502 vs 517 (1.03), down 514 vs 532 (1.04) -- within 4%, inside the 15% closure band; qkv 474 vs 343 and o_proj 145 vs 513 are noise-dominated small-shape readings (an earlier pass read them as 1.38x/1.98x and that reading does not survive a second look). mkldnn is enabled (oneDNN 3.13.3) but disabling it changes 13.17 -> 13.00 ms, so the path is MKL sgemm; set_flush_denormal is noise; 12 vs 16 threads on gate_up is 11.39 vs 11.92 ms, so 16 is past the knee. Ceiling <=3% of linear time = <=2.5% of TTFT, 0-1% realistic."
+  },
+  "t000d": {
+   "lane": "non-GEMM elementwise (independent)",
+   "verdict": "ABSTAIN",
+   "finding": "Independently corroborates lane a from the kernel-count side: ~48 launches per layer and 1344 for 28 layers -- add_rms_forward 7 each (layernorm.py:36-47), q_norm/k_norm 6 each (qwen3.py:66-67), RoPE 17-19 (gather + 2x chunk/mul/mul/sub/mul/mul/add/cat, rotary_embedding.py:38-42), SiLU 3 (activation.py:17-19). A contended-box sum reports 299.6 ms for the layer set + tail, which is ~3x inflated (loadavg 16.6/32; one 512x1024 kernel measures 0.019 ms at scale but 2 ms inside the loop), so the honest bound is the marginal one: 0.001-0.023 ms/kernel x 1344 = 27-54 ms = 2.7-5.5% of 876 ms, and even a fused inline equivalent only reaches rope -19% / norm -3.5% with torch.compile unavailable (CppCompileError). Axis is dead bit-exactly, consistent with decode's 0.7%."
+  },
+  "t000e": {
+   "lane": "scheduler / prefill batching",
+   "verdict": "ABSTAIN",
+   "finding": "There is nothing to re-measure: scheduler.py:80-102 admits the head sequence with remaining=2048 (config.py:36) and sets num_scheduled_tokens=min(512,2048)=512, so the whole prompt is one forward and 'chunked prefill slower' cannot apply -- a chunk only forms when a prompt exceeds the budget, and a LARGER chunk is impossible because the chunk is already 512/512. No max-shaped waste either: prepare_prefill (model_runner.py:467-524) builds 1x512 ids/positions/slots and skips block_tables for an uncached prompt (:504-506), the 16x2048 buffers exist only in capture_cudagraph (:742-752, CUDA-only), KV alloc is torch.empty not zeros (:261). Measured: torch.zeros(16,2048,int32) = 4.8 us vs a 274.4 ms prefill step (0.002%); add_request inside the timed region (bench_gate.py:145) = 0.50 ms (0.06% of the 876 ms TTFT), no tokenizer involved. Ceiling <1%."
+  },
+  "t000f": {
+   "lane": "gate power for a prefill-only win",
+   "verdict": "PROPOSE (a measurement, rejected by TL for the window)",
+   "finding": "r_pre = 1.03^3 = 1.092727, i.e. 74.3 ms off an 876 ms ttft (92.5 ms off 1090 ms). Simulation (100k lognormal draws, prefill per-round log sd 0.0866, median of 4): P(pass | true r_pre = exactly 1.092727) = 0.506 -- a coin flip, because the required effect is only 1.02 sigma. 50% power needs 1.0923, 90% power needs 1.1601, i.e. >=120.9 ms removed. A 3% prefill win yields perf_index 1.0099 and never passes. Archive check: 091641 (accepted) really did carry the gate from prefill at 1.397-1.551 (perf_index 1.122-1.170), so prefill CAN carry it -- but at 40-55%, not 9%; no accepted row sits in the 1.03-1.10 prefill band. TL declined to spend the window on a 4-round prefill-only A/B that would itself have to resolve >=13.8%."
+  },
+  "t000g": {
+   "lane": "correctness / tests",
+   "verdict": "ABSTAIN",
+   "finding": "Safety net only, nothing blocks prefill work. 18 selectors (incl. test_attention_kv.py, test_attention_ragged_decode.py, test_prefill_threads.py, test_linear_layout.py, test_scheduler*.py, test_engine_e2e.py, test_models.py, test_kv_mirror*.py, test_prefix_cache*.py, test_block_manager.py) ran green: 124 passed, 0 failed, 11.06 s pytest / 17.94 s wall. Only tests/test_linear_layout.py:101,127,130,141,158 are bit-exact (torch.equal; row 1 is the prefill LM head per :44-46), so a linear.py rounding change trips them and an attention-prefill change does not. Everything else is token-level (test_engine_e2e.py:108 chunked-vs-unchunked, test_models.py:74,79,110 vs HF, check_accuracy.py:169 12/12 exact). Refuted: there is no bit-exact prefill-logit golden, no bit-exact chunked-equivalence assertion, and no numeric prefix-cache prefill pin -- those tests assert allocation/refcount only."
+  },
+  "t000h": {
+   "lane": "archive / what the prefill path already knows",
+   "verdict": "PROPOSE (revive an unmerged patch), rejected by TL for the window",
+   "finding": "The queue head was already answered before this round started: cycle 104154 re-profiled the non-GEMM block AFTER 091641 at the 876 ms anchor (non-GEMM 107.2 ms, matching 107.7 to 0.6%), ~15 mandatory ops, chunking exactly 0 ms. Prior prefill attempts in the archive: 091641 accepted (this geometry); 215701 rejected at perf_index 1.06094 with prefill 1.2005, killed only by decode_b8 0.9764 < 0.98; 124848 (1.0138, prefill +3.8-5.8%, decode noise); 210135/113627 unmeasurable (prefill CV 8.4% > 0.08); 212458/204426/231304 slower; 053005/192001 slower (RoPE merge, T=512 -51.7 ms); 085813/111014/112001/033007/034009 too small or decode-floored. The ready patch is bench-dev-improved-215701-agent1 @ a40026f: 32 lines in mini_vllm/platform.py widening prefill_threads from one-per-physical-core (16) to 1.5x on hosts >=8 physical cores (24 on this 16c/32t part), which applies clean to today's HEAD 9506a3b."
+  }
+ },
+ "search_findings": {
+  "queue_head_closed": "The prefill non-GEMM block is 7.5% of prefill wall (104.81 ms of 1393 ms measured, GEMM 66.5%, attention 9.9%) and deleting 100% of it caps prefill_512 at 1.0813x, below the 1.0927x bar. This lane can no longer produce perf_index 1.03 and must leave the queue.",
+  "other_prefill_axes_closed": "Attention: mask already causal, last-token slice already present, KV store once per layer (12.85% of TTFT, ~4.6 ms bit-exact slack). GEMM: within 3-4% of raw matmul on the dominant shapes, no per-call transpose or pack, 16 threads already past the knee. Scheduler: nothing to chunk, no max-shaped waste, <1%.",
+  "bar_arithmetic": "r_pre must be 1.092727 to carry the gate alone (74.3 ms of 876 ms) and that is only a 1.02-sigma effect against prefill's own 0.0866 per-round log sd -- 50% acceptance at the bar, 90% needs 1.1601x (>=120.9 ms).",
+  "ready_patch_found": "bench-dev-improved-215701-agent1 @ a40026f gives prefill_threads 24 for prefill only; own gate row perf_index 1.060938 (prefill 1.2005) rejected solely on a BASELINE validity violation (decode_b8.baseline.ttft_cv 0.083 > 0.08) plus a 0.44-sigma decode reading. Consistent with lane a: prefill is 66.5% GEMM, and thread count is the one measured lever on GEMM.",
+  "wrong_queue_head": "The '107.7 ms is stale, re-profile it' framing was wrong twice: 104154 had already re-profiled it post-091641, and the figure was never the blocker -- the blocker is that the whole non-GEMM share cannot reach 9.27%."
+ },
+ "rule7": {
+  "t0": "2026-12-03T00:00:02+08:00",
+  "deadline": "2026-12-03T00:06:02+08:00",
+  "construction_commit": null,
+  "outcome": "no construction was started, so no rule-7 overrun was possible; the round closed on evidence at T+9min rather than starting a 32-line patch plus a solo 231 s gate with 0 minutes left"
+ },
+ "test_suite": {
+  "passed": 1291,
+  "baseline": 1291,
+  "new_tests": [],
+  "raw": "1291 passed, 1 warning in 45.88s",
+  "note": "Suite run on the unmodified cycle branch base 9506a3b; the 18-selector prefill subset was also run green by lane g (124 passed, 11.06 s)."
+ },
+ "accuracy": {
+  "passed": false,
+  "exact": null,
+  "total": 12,
+  "note": "not run: there is no candidate to certify"
+ },
+ "gate": {
+  "ran": false,
+  "perf_index": 1.0,
+  "note": "not run: nothing to measure, and a solo gate run costs ~231 s median"
+ },
+ "perf_index": 1.0
+}

@@ -1,0 +1,68 @@
+{
+ "cycle": "013815",
+ "lane_count": 8,
+ "filed": [
+  "013815-p1",
+  "013815-p2",
+  "013815-p3",
+  "013815-p4",
+  "013815-p5",
+  "013815-p6",
+  "013815-p7",
+  "013815-p8"
+ ],
+ "approved": {
+  "id": "013815-p7",
+  "approval": "APPROVED:013815-p7",
+  "what": "scripts/check_evidence.py: the accuracy-admission check stops emitting under A17 (check_ledger_approval's arm, A273) and emits A16-accuracy-unadmitted; the three private constants become A16_ADMIT_*, the docstring/comment say A16, and A16-accuracy-not-exact / A17-approval-unbound / every threshold stay untouched. Two tests added/updated, one of them red on base 4c2a597b.",
+  "why": "TL 逐条核对八条车道自报的 perf_index_max：p1 1.0048、p2 1.00603（绝对上界；as-specified 1.003353）、p3 1.0176、p4 1.0087、p5 1.003589、p6 1.0、p7 1.0、p8 1.0。七条 perf/方法学车道全部自报 <1.03，且没有一条能到 8.619 ms（单 case 1.092727）——批准任何一条都等于明知低于门限仍烧 6 分钟门禁，违反 prompt 附录「有量测上限就放弃烧门禁」。p3 的 1.0536 是 case ratio 不是 index（cbrt 1.0176），正是本轮 cbrt 陷阱的实例。唯一合格候选是 p7：它不是 perf 提案（perf_index 恒 1.0），而是把一条「同一 arm id 由两条互不相关的检查发射」的审计完整性缺陷修掉——本轮唯一「今天是绿的、但任何按 arm id 归并报告的工具迟早读错」的缺陷，且 red-first 已实测（base 4c2a597b 上 1 failed in 1.88s，改后 1 passed in 1.82s，check_arm_id_ownership [307,307,1] -> [307,307,0]）。选 p7 不选 p6/p8：p6 改的是 append-only 台账的写入器，且必须连带补 G4 拒绝分支否则 1167 行历史翻转；p8 是重编号 + 行号表，爆炸半径 >=1524 条 in-file 引用 + 87 条不可变台账引用。两者都必须单独一轮。p2 的 1.0182 被本轮实测降级为 profiler artifact（索引 1.00603 是物理上界），因此也一并出局。"
+ },
+ "approval": "APPROVED:013815-p7",
+ "gate_burned": false,
+ "gate_burned_reason": "approved lane is perf-neutral by construction (perf_index 1.0) and every other lane self-priced below 1.03; the appendix rule forbids burning a gate whose own ceiling is under the bar",
+ "tl_signoff": "REJECTED",
+ "screened_out": [
+  {
+   "id": "013815-p1",
+   "role": "scheduling/batching/queueing/step-assembly",
+   "ceiling": 1.0048,
+   "why": "self-priced 1.0048: the whole host surface is 0.619 ms/step and three archived accountings land at 1.0043-1.0050; 8.619 ms is needed"
+  },
+  {
+   "id": "013815-p2",
+   "role": "attention/kv-cache",
+   "ceiling": 1.00603,
+   "why": "the absolute ceiling of the idea family is 1.00603 (scatter 1.012 ms + mirror append 0.799 ms both free, which no correct program can do); as specified it is 1.003353; the carried 1.0182 is a profiler artifact colliding with the r_b8 of the real 1.811 ms line item"
+  },
+  {
+   "id": "013815-p3",
+   "role": "linear/prefill",
+   "ceiling": 1.0176,
+   "why": "1.0176, not 1.03: the best measured prefill arm (gates/111014 r_prefill 1.0536 = index 1.0176 on this geometry) pays b1 0.9281; the cbrt trap is exactly this lane's error"
+  },
+  {
+   "id": "013815-p4",
+   "role": "memory/residency",
+   "ceiling": 1.0087,
+   "why": "copy-class 1.0087, placement exactly 1.000 (affinity is monotone, compact 0.73x, filled 0.44x; the real 8-thread wall is 69.7 GB/s)"
+  },
+  {
+   "id": "013815-p5",
+   "role": "tokenizer/sampling",
+   "ceiling": 1.003589,
+   "why": "1.003589: the carried 1.0038 is refuted three ways and the removable glue is 26.8 us"
+  },
+  {
+   "id": "013815-p6",
+   "role": "bench-methodology",
+   "ceiling": 1.0,
+   "why": "1.0 - bookkeeping arm (record_ledger.py:577 perf_ok binds G3 to the run-wide flag). Real defect, but it edits the writer of append-only history and needs the companion G4 refusal; separately queued"
+  },
+  {
+   "id": "013815-p8",
+   "role": "docs/runbook",
+   "ceiling": 1.0,
+   "why": "1.0 - docs arm (runbook is one sequence with two duplicated numbers and an out-of-order tail); global renumber would break >=1524 in-file and 87 immutable-ledger citations, so it needs its own scoped round"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "passed": 1053,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1049,
+ "summary": "1053 passed, 1 warning in 39.30s",
+ "raw": "1053 passed, 1 warning in 39.30s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_check_evidence_scan_scope.py::test_a_certificate_the_writer_would_refuse_fails_a17[cert0-compares nothing]",
+  "tests/test_check_evidence_scan_scope.py::test_a_certificate_the_writer_would_refuse_fails_a17[cert1-not 1.0]",
+  "tests/test_check_evidence_scan_scope.py::test_a_certificate_the_writer_would_refuse_fails_a17[cert2-is not an int]",
+  "tests/test_check_evidence_scan_scope.py::test_an_admissible_certificate_passes_a17"
+ ],
+ "note": "baseline 1049 is 3a8df55's green suite; +4 new A17 cases gives 1053. Red first in-repo: the tests diff alone on the unpatched script -> `python3 -m pytest tests/test_check_evidence_scan_scope.py -q` = 4 failed, 12 passed (0/0 with no exact count, token_agreement 0.5, \"12\"/12 string counts, and the writer-admissible positive control all in the same arm); after the code diff -> 16 passed. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

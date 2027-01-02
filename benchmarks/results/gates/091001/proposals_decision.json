@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "091001-accuracy-case-ledger",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "c4826a9f",
+ "branch": "bench-dev-improved-091001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/091001/proposals_decision.json",
+  "benchmarks/results/gates/091001/pytest.json",
+  "benchmarks/results/gates/091001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_case_ledger.py",
+  "README.md",
+  ".orchestrator/proposals/091001/",
+  "benchmarks/ledger/091001.json"
+ ],
+ "cycle": "091001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A178 binds the numbers an accuracy certificate asserts about its own coverage. The headline total/exact/passed were never re-counted against the per-case list in the same file, so a run could report coverage it did not evaluate. 125 certificates state totals beside a case list; 500 claims re-counted, all 125 consistent.",
+ "one_variable": "one variable: an accuracy certificate's total, exact and passed must agree with the cases it lists. A178 re-counts each certificate's own case list and reports a certificate whose totals or verdict drift from its detail. Certificates without an integer total or a case list are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "091001-accuracy-case-ledger",
+  "filed": [
+   "091001-accuracy-case-ledger"
+  ],
+  "record": "benchmarks/results/gates/091001/proposals_decision.json"
+ },
+ "reason": "one variable: an accuracy certificate's total, exact and passed must agree with the cases it lists. A178 re-counts each certificate's own case list and reports a certificate whose totals or verdict drift from its detail. Certificates without an integer total or a case list are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/091001/pytest.json",
+  "baseline": 2696,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A178 (a certificate's totals must match its case list); the rest of the archive is unchanged.",
+  "passed": 2709,
+  "raw": "2709 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_accuracy_case_ledger.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

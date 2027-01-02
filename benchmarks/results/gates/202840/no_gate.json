@@ -1,0 +1,58 @@
+{
+  "base_sha": "798256ef273759c7f8a5b2f2c275b4885d61c33a",
+  "branch": "bench-dev-improved-202840-agent1",
+  "changed_files": [
+    "benchmarks/ledger/202840.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/202840/no_gate.json",
+    "benchmarks/results/gates/202840/proposals.json",
+    "benchmarks/results/gates/202840/proposals_decision.json",
+    "benchmarks/results/gates/202840/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_pin_run.py"
+  ],
+  "cycle": "202840",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 635 条臂：线程放置探针的 pin 标记就是它所属 run 声明的那个（202840，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement run's per-probe pin flag against the pin state the run states at its top -- any row whose boolean flag differs is a break -- so a run can no longer file a probe taken under another pin state",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "202840-p1",
+    "filed": [
+      "202840-p1"
+    ],
+    "record": "benchmarks/results/gates/202840/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a run states pinned once at its top, the state its threads were held in for the whole run, and repeats a flag on every probe row; a row whose flag differs from the run's states a probe taken in another pin state than the run it is filed under, so a reader who compares the run to another run's curve attributes a drift to a run that never let its threads move, while the run's own line and the row's flag each read fine alone. The round lands arm 635, _a_placement_probe_keeps_the_pin_state_its_run_states_unbound, measured on the archive: 2 runs file both, over 20 and 12 probe rows, and all 32 rows keep the flag their run states, 0 breaks, no grandfather set. Arms 610-634 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows, the step's stated slip against the series and the step's probe number against the fall's start; this one reads each row's pin flag against the run's own, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 635 条臂：线程放置探针的 pin 标记就是它所属 run 声明的那个（202840，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/202840/pytest.json",
+    "failed": 0,
+    "files": 670,
+    "passed": 10523
+  },
+  "timed_path_proof": "`git diff --stat` against base 798256ef2 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

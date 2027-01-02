@@ -1,0 +1,135 @@
+{
+ "kind": "gate",
+ "schema_version": 2,
+ "cycle": "080448",
+ "run_id": "080448",
+ "base_sha": "188e3435b32449e8eb988af4b110434d9a1e5a04",
+ "branch": "bench-dev-improved-080448-agent1",
+ "commit": "2c30f2f",
+ "approved_proposal": "samp-vocab-bound-stop-token-ids",
+ "decision": "rejected",
+ "perf_index": 1.0079545745420084,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=1.008<1.03"
+ ],
+ "reason": "Gate-inert by construction and it landed at the null: perf_index 1.0080 with per-round 1.0302/1.0166/0.9855/0.9945 (median 1.0056) and every CV inside 4.7%. The nominal b1 ratio of 1.0248 is the null's own spread, not the patch: the gate passes no stop_token_ids, so the changed loop never executes under measurement. 11th consecutive bar block; nothing merges.",
+ "one_variable": "stop_token_ids are validated element-wise instead of rewritten by int(): _require_int per element plus a non-negative refusal at construction, and one shared check_stop_token_ids(ids, vocab_size) called by the two doors that own the bound (engine admission and the HTTP edge -> 400).",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "The changed code sits entirely on request construction/admission. Under the gate, bench_gate.py:152/256 builds SamplingParams without stop_token_ids, so __post_init__ iterates an empty list and check_stop_token_ids loops zero times; no new call is added to step(), _process or the sampler. Interleaved same-process A/B over 7x200k constructions: median +25.5 ns per request, min -12.9 ns, 0 per token.",
+ "perf": {
+  "perf_index": 1.0079545745420084,
+  "decode_b8": {
+   "baseline_tok_s": 82.05082523984225,
+   "candidate_tok_s": 81.39589031773775,
+   "ratio": 0.9920179361975938,
+   "cv_baseline": 0.015750186729189413,
+   "cv_candidate": 0.015008022635839922,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.14351134525655,
+   "candidate_tok_s": 16.54309589990816,
+   "ratio": 1.0247520224135762,
+   "cv_baseline": 0.046673696536423906,
+   "cv_candidate": 0.042436663414423086,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1315.405829809606,
+   "candidate_ttft_p50_ms": 1305.7955680415034,
+   "ratio_base_over_candidate": 1.00735969856485,
+   "cv_baseline": 0.015065354113153679,
+   "cv_candidate": 0.004516633852581649,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   1.030226644381012,
+   1.016571774726431,
+   0.9854878464523947,
+   0.9945446352027012
+  ],
+  "rounds_median": 1.005558204964566,
+  "rounds_median_rule": "median(per-round perf_index) > 1.0",
+  "loadavg_at_gate_end": [
+   7.2568359375,
+   6.7880859375,
+   6.90185546875
+  ],
+  "duration_s": 230.25189855508506,
+  "accuracy": {
+   "mode": "exact",
+   "exact": 12,
+   "total": 12,
+   "token_agreement": 1.0,
+   "invalid_token_ids": [],
+   "passed": true,
+   "arms": [
+    "sequential"
+   ],
+   "note": "Single sequential arm: 073351's batched arm was never merged (that cycle was rejected), so 12/12 here is not the both-arms verdict the runbook describes from 073351 on."
+  }
+ },
+ "accuracy": {
+  "mode": "exact",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": [],
+  "passed": true,
+  "arms": [
+   "sequential"
+  ],
+  "note": "Single sequential arm: 073351's batched arm was never merged (that cycle was rejected), so 12/12 here is not the both-arms verdict the runbook describes from 073351 on."
+ },
+ "pytest": {
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "passed": 1012,
+  "delta": 23,
+  "result": "green",
+  "summary": "1012 passed, 1 warning in 34.92s",
+  "green_after": "1012 passed, 1 warning in 34.92s",
+  "new_tests": [
+   "tests/test_stop_ids_vocab_bound.py (23 tests: 8 construction refusals, bare-string, index naming, engine admission, both HTTP doors, unknown-vocabulary 400, back-compat pins)"
+  ],
+  "red_first": "18 failed, 5 passed, 1 warning in 1.08s",
+  "red_first_detail": "With the three runtime files reverted to 188e343 and the new test file kept, 18 of 23 tests fail on the shipped engine: stop_token_ids=[128] on the 128-token tiny model answers 200 with 4 completion tokens and finish_reason='length' (the id is dropped by prepare_bans and never matches), and 151645.9/True/'42'/[-1] all construct silently. With the patch: 23 passed, 1 warning in 0.97s.",
+  "note": "989 -> 1012 (23 additive tests, no test touched). Zero decode-path cost: the gate passes no stop_token_ids (bench_gate.py:152/256), so the new per-element loop runs zero iterations under measurement."
+ },
+ "test_suite": {
+  "baseline_passed": 989,
+  "new_tests": 23,
+  "red_first": "18 failed, 5 passed in 1.08s",
+  "red_first_detail": "18 of 23 fail on the shipped engine (silently dropped stop id -> 200 + finish_reason='length'; fractional/bool/bare-string/negative ids construct silently), 23/23 pass with the patch.",
+  "green_after": "1012 passed, 1 warning in 34.92s"
+ },
+ "changed_files": [
+  "mini_vllm/sampling_params.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/server/api_server.py",
+  "tests/test_stop_ids_vocab_bound.py"
+ ],
+ "cycle_notes": "11th consecutive bar block. All 8 lanes returned: 4 proposals + 4 no_lever, and three independent lanes (lin, attn, mem) plus meth measured the throughput side shut in the same cycle -- lin showed panel bmm already beats every single-call M=8 alternative by 24-68%, attn priced a perfect SDPA at 1.040, mem closed prefill's fault cost at net -3 ms, meth showed the instrument is unbiased within 0.10 pp, and sched put the whole non-FLOP step tail at ~2.1 ms (index ceiling 1.007-1.01). Accuracy 12/12 on the sequential arm only.",
+ "errata": [
+  "accuracy.json git_dirty is the known false positive again this cycle (untracked gate output); rel's census is now 43/79 dirty with 15/34 self-contradicting rows, 0 readers, 0 ledger rows.",
+  "From 073351 on the runbook expects an accuracy PASS to mean both arms; prerelease still carries only the sequential arm, so 12/12 here is weaker than the runbook language implies.",
+  "sched measured that disable-mirror costs b8 11% (100.22 -> 112.60 ms) -- the b8 KV mirror is a banked win, not a cost; do not re-propose deleting it.",
+  "sched also found torch.compile is unavailable in this environment (inductor: 'fatal error: Python.h: No such file or directory'), so the 17-21.6 ms non-GEMM tail is unreachable without native fused ops or a compiler toolchain.",
+  "mem flagged an unpriced anomaly: the b8 case's own 64-token prefill faults 657k-742k pages every rep with flat RSS and does not respond to MALLOC_MMAP_THRESHOLD_.",
+  "lin's linear.py:52-61 docstring still claims '~10.5 ms of a 94.3 ms batch-1 step'; the stale 3.19 ms epilogue handoff also stands unclaimed."
+ ],
+ "deferred_next": [
+  "corr-080448: 072201 reissue race -- publish the terminal output then drop the id (one file, 3/3 red)",
+  "rel-080448: check_accuracy.py:171 --untracked-files=no (fourth cycle unclaimed)",
+  "meth-735: equal-length batched arm so the mirror path is actually exercised",
+  "mem follow-up: price the b8 64-token prefill's 657k-742k faults/rep",
+  "the 1.03 bar needs a human: P(pass|null) 5.9-12.9%, per-lane ceilings ~1.01-1.04, one clean A/A measured 1.0290",
+  "Stranded correctness work: 19 approved-but-unmerged branches including this one"
+ ],
+ "harness_finding": "Three independent lanes converged on the same ceiling in one cycle (lin: M=8 GEMM already optimal; attn: perfect SDPA caps at 1.040; sched: all non-FLOP step work 2.1 ms and unreachable by one edit). The 1.03 bar is therefore not a lever problem but an instrument-vs-hardware problem: the gate needs a true +2.61% while the honest null is 1.3-1.7 pp and this cycle's own null read +0.80%."
+}

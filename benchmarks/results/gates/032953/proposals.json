@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-032953-agent1",
+ "cycle": "032953",
+ "filed_at": "2026-12-30T03:34:26+08:00",
+ "proposals": [
+  {
+   "binds": 39,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出的 proposals_decision.json 的 rejected_scope 加第 590 条臂 `_a_refused_scope_is_named_once_with_a_reason_unbound`：每条都得是带非空 id 的记录、同一条线不得拒两次、每条都得带非空 reason；实测 39 份记录、全部各拒一次且都写了理由、0 破；同时按 AST 重生成臂索引 589→590 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T03:34:26+08:00",
+   "filed_clock": "03:34:26",
+   "id": "032953-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "proposals_decision.json 的 rejected_scope 每条的 id 与 reason -> 是否各一次且非空",
+   "title": "第 590 条臂：被拒的那条线，得点名一次并说清为什么（032953，只读）",
+   "why": "关掉的门没说是哪扇、为什么，读者就只能信记录自己的一面之词。"
+  }
+ ],
+ "run_id": "032953"
+}

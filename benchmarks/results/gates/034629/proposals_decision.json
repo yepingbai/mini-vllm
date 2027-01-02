@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "034629",
+    "id": "abort-semantics-stop-retraction",
+    "note": "文档记录：调度器 abort 幂等安全但只清一半；detokenizer 的 finalize 不按 reason 门控停串搜索，abort 能把已流出的字符从最终文本收回；同批取消一个请求让 generate() 抛 KeyError 并丢掉兄弟输出"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

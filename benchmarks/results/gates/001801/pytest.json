@@ -1,0 +1,42 @@
+{
+ "passed": 89,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 89,
+ "raw": "89 passed in 195.48s",
+ "command": "python -m pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+ "new_tests": [],
+ "note": "文档四件套（四个 check_evidence 测试文件），在 publish 之后跑：89 passed / 0 failed / 195.48s。整轮 5,219 个用例不在 30 分钟锁 TTL 内（整套实测 1,441 s），见 docs/CYCLE_RUNBOOK.md §7.398.E。本轮没有源码改动，四件套是唯一的测试证据。",
+ "published": {
+  "final_head": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+  "final_tree": "e51969f23097b4721d2ad37b8f46e6ce512d9574",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-001801-agent1",
+   "refs/heads/bench-dev-improved-193744-agent1",
+   "refs/heads/bench-dev-improved-201507-agent1",
+   "refs/heads/bench-dev-improved-203613-agent1",
+   "refs/heads/bench-dev-improved-205937-agent1",
+   "refs/heads/bench-dev-improved-212455-agent1",
+   "refs/heads/bench-dev-improved-215028-agent1",
+   "refs/heads/bench-dev-improved-222626-agent1",
+   "refs/heads/bench-dev-improved-224155-agent1",
+   "refs/heads/bench-dev-improved-230832-agent1",
+   "refs/heads/bench-dev-improved-234231-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-193744-agent1",
+   "refs/remotes/origin/bench-dev-improved-201507-agent1",
+   "refs/remotes/origin/bench-dev-improved-203613-agent1",
+   "refs/remotes/origin/bench-dev-improved-205937-agent1",
+   "refs/remotes/origin/bench-dev-improved-212455-agent1",
+   "refs/remotes/origin/bench-dev-improved-215028-agent1",
+   "refs/remotes/origin/bench-dev-improved-222626-agent1",
+   "refs/remotes/origin/bench-dev-improved-224155-agent1",
+   "refs/remotes/origin/bench-dev-improved-230832-agent1",
+   "refs/remotes/origin/bench-dev-improved-234231-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ },
+ "elapsed_s": 195.48
+}

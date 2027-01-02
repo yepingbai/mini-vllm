@@ -1,0 +1,19 @@
+{
+ "artifact": "benchmarks/results/gates/192448/pytest.json",
+ "command": "python -m pytest -q tests/test_gate_registry.py tests/test_check_evidence_doc_quoted_decimals.py",
+ "errors": 0,
+ "failed": 0,
+ "passed": 34,
+ "result": "34 passed in 3.59s",
+ "skipped": 0,
+ "suite_size": 34,
+ "summary": "34 passed in 3.59s",
+ "published": {
+  "final_head": "b6c44d4be54d5b9ae328ddfdb1dc3d2c5a5e17f7",
+  "final_tree": "06f1242e71e12ae82b900a6d1c83eb96548fed27",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-192448-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

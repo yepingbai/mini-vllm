@@ -1,0 +1,110 @@
+{
+  "cycle": "050312",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-050312-agent1",
+  "base_sha": "1c33721",
+  "approved_proposal": "runtime-threads-050312",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 79.2357,
+  "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+  "one_variable": "Which throughput key the absolute-trend figure reads: benchmarks/make_trend.py now sends both sides of a case through one helper that prefers decode_tok_s (TTFT-excluded) and falls back to out_tok_s only when a record has no decode window, instead of reading baseline from out_tok_s and candidate from decode_tok_s. One variable, one file, no threshold, no gate semantics, no timed path, no mini_vllm/ edit.",
+  "changed_files": [
+    "benchmarks/make_trend.py",
+    "tests/test_bench_trend_throughput_key.py",
+    "benchmarks/results/gates/050312/no_gate.json",
+    "benchmarks/results/gates/050312/pytest.json",
+    "benchmarks/ledger/050312.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat 1c33721 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the only production file touched is benchmarks/make_trend.py, a report generator that reads committed ledger JSON and never runs inside a timed loop",
+    "the change is one helper plus four symmetric call sites (make_trend.py:63-78, :116-119); the perf_index chart, the round table (:174-177), the markdown summary (:151-152), PERF_TREND.md output and every figure path are unchanged",
+    "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+  ],
+  "reason": "This closes a wrong number emitted by the repo's own trend tooling. benchmarks/make_trend.py:98-99 read the absolute-throughput figure's baseline point from out_tok_s (TTFT-inclusive, first-token window inside the denominator) while :100-103 read the candidate point from decode_tok_s (TTFT-excluded), so one y-axis carried two definitions and the vertical gap between the two lines silently contained the baseline's TTFT rather than a measured difference. Measured over the entire ledger: all 58 case/side pairs are affected. For 120804 the figure drew B8 baseline 27.751 -> candidate 70.729, an apparent 2.55x win, while that same artifact's honest decode ratio is 0.994 (parity) and the markdown table printed directly underneath already showed 71.14 -> 70.73. For 010008 it drew 21.629 vs 37.465 (+73% win) where the artifact's own reason records a 0.968 regression. Scope correction found while verifying: make_trend and make_dashboard write the SAME two figure paths and the publish chain runs the dashboard second, so the mixed chart was never committed -- it is exactly what a make_trend-only run (documented entry point, --no-dashboard, or a failed dashboard run) leaves on disk, and it made the meaning of the committed files depend on generator order. Both sides now go through one helper (decode_tok_s, falling back to out_tok_s for records with no decode window), which is the definition the figure's title, the round table and run_gate.decide already use, so the figure agrees with the table it accompanies and the order no longer changes its meaning. Suite 713 -> 717 with 4 pins; negative control on the unpatched generator 1 failed / 3 passed; PERF_TREND.md byte-identical before and after. no_gate cycle, perf_index 1.0 by construction.",
+  "defect_provenance": [
+    "benchmarks/make_trend.py b1_base/b8_base read `out_tok_s` while b1_cand/b8_cand preferred `decode_tok_s`, so the two lines of one case used different definitions and the gap between them was the baseline's TTFT",
+    "the markdown table under the same figure (make_trend.py:174-177) already read decode_tok_s on BOTH sides, and run_gate.decide uses decode_tok_s as the decode primary, so the figure contradicted both its own table and the acceptance function",
+    "nothing failed: the figure is a pure side effect of the publish step, so a wrong series could never trip a test or a gate",
+    "the two figures are written by two generators (make_trend.py and make_dashboard.py:1081-1082) to the same paths, which is why the defect was invisible in the committed artifacts and why the order-dependence itself is recorded as a separate deferred finding"
+  ],
+  "correctness_evidence": {
+    "bite": "Reproduced independently from benchmarks/ledger/*.json: all 58 case/side pairs have decode_tok_s > out_tok_s on the baseline side, so every baseline point was drawn below the candidate's definition. Worst: 031005 decode_b8 chart 0.375 (21.46/57.26) vs honest 0.691 (39.57/57.26); 172002 chart 0.351 vs honest 0.899; 120804 chart 0.392 vs honest 1.006.",
+    "before_after": "before (unpatched generator): the figure's B8 baseline point for 010008 is 21.629 while the same artifact's decode_tok_s is 38.700; after: both sides use decode_tok_s, so the baseline point is 38.700 and the candidate stays 37.465 (the ratio the artifact actually recorded).",
+    "no_false_refusal": "PERF_TREND.md (the round table and summary) is byte-identical before and after the change; the perf_index figure is unchanged; historical records that carry only out_tok_s still plot through the fallback (test_historic_record_without_decode_window_still_plots).",
+    "negative_control": "the new module against the UNPATCHED make_trend.py: 1 failed, 3 passed -- the failing one is the pin (baseline must equal decode_tok_s), the three that must stay green are the fixture guard, the table convention and the out_tok_s fallback.",
+    "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 717 passed, 1 warning in 20.23s (baseline 713 at 1c33721, delta +4)"
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "717 passed, 1 warning in 20.23s",
+    "baseline": 713,
+    "delta": 4,
+    "failed": 0,
+    "errors": 0
+  },
+  "proposals": [
+    {
+      "id": "runtime-threads-050312",
+      "lane": "runtime-threads",
+      "verdict": "approved",
+      "gist": "make_trend.py read the absolute-throughput figure's baseline point from out_tok_s (TTFT-inclusive) and its candidate point from decode_tok_s (TTFT-excluded), so one y-axis carried two definitions and the gap between the lines silently contained the baseline's first-token window. All 58 ledger case/side pairs affected: 120804 drew 27.751 -> 70.729 (an apparent 2.55x win) where the honest decode ratio is 0.994; 010008 drew 21.629 -> 37.465 (+73%) where its own reason records a 0.968 regression. Fix: both sides go through one helper preferring decode_tok_s with an out_tok_s fallback, the definition the title, the round table and run_gate.decide already use. 713 -> 717, pin 4 tests, negative control 1 failed / 3 passed on the unpatched generator."
+    },
+    {
+      "id": "release-engineering-050312",
+      "lane": "release-engineering",
+      "verdict": "rejected",
+      "gist": "Strongest deferred item. scripts/version_snapshot.py `_existing` continues past an unparseable manifest (:116) and the allocator (:159) only knows manifests that parsed, so a corrupt/absent manifest reads as a free slot, build_bundle (:331-332) overwrites the immutable vNNN directory and update_index drops the original. Proven through the real publisher: prelease_publish.py --run-id 235754 exit 0 with 4 tracked artifacts rewritten and v005 042006 -> 999001. Fix staged (+76/-13, 8 tests, 713 -> 721, negative control 7 failed / 1 passed). Deferred for a bigger verification window, not on merit."
+    },
+    {
+      "id": "verification-050312",
+      "lane": "verification",
+      "verdict": "rejected",
+      "gist": "make_report.main's load_hw/load_env return {} for a missing file (:65-70), so a results dir without hw.json/env.json still publishes RESULTS.md carrying fabricated '0.0% of peak compute' / '0 KB per-token KV' / 'S0 \u672a\u8fd0\u884c'. Reachable: bench_cpu.main(['--scenario','S0']) exits 0 and leaves no hw.json when the S0 probe raises. Fail-closed fix + 8 tests staged, 713 -> 721, negative control 7 failed / 1 passed. Held: needs an induced crash to be reachable."
+    },
+    {
+      "id": "gemm-linear-050312",
+      "lane": "gemm-linear",
+      "verdict": "rejected",
+      "gist": "Live defect, fix frozen in mini_vllm/: a plain projection missing from the checkpoint is only a WARNING (loader.py:143-148) while a packed shard is a hard ValueError (:102-123), so a deleted down_proj weight loads, warmups and generates different tokens with finite but garbage MLP output (cosine 0.00). Test-only pin staged (713 -> 717, negative control: packed case correctly refused today). Needs a G0/G5 ruling to fix."
+    },
+    {
+      "id": "decode-sampling-050312",
+      "lane": "decode-sampling",
+      "verdict": "rejected",
+      "gist": "Live defect, fix frozen in mini_vllm/: detokenizer.py:184-189 emits _text[:index] bypassing _safe_prefix (:115-121) and freezes (:192-194), so the holdback is defeated exactly when a stop string is in flight -- stop=['w5','w4 w5 w6'] on 'w3 w4 w5 w6' emits 'w3 w4 ' instead of 'w3 ', and the same text sharded differently answers differently. 4 strict xfails staged, negative control 4 XPASS under a 6-line deferral."
+    },
+    {
+      "id": "attn-kv-050312",
+      "lane": "attn-kv",
+      "verdict": "rejected",
+      "gist": "Negative evidence. chunked-prefill -> batched-decode is bit-exact today (12 chunk continuations with start>0, 108 row writes, 28 mirror reads vs mirror-off and unchunked references). _cache_view over-coverage is real (128 rows) but unreachable: 112 engine calls, worst slack 0 blocks. 3 cells the shipped suite cannot see are killed only by the staged e2e module (713 -> 720)."
+    },
+    {
+      "id": "prefill-sched-050312",
+      "lane": "prefill-sched",
+      "verdict": "rejected",
+      "gist": "Negative evidence. Scheduler KV-slot invariants: 8 named scenarios (mid-chunk abort, preempted-queued abort, preempt -> re-prefill, budget rounding) + 80 fuzz configs + 4000 budget replays -> 0 violations, 0 spurious 'KV cache is too small'. Mutants are caught (M1/M2/M3/M6 fail loudly), so the oracle has teeth; the code is simply correct."
+    },
+    {
+      "id": "memory-capacity-050312",
+      "lane": "memory-capacity",
+      "verdict": "rejected",
+      "gist": "Negative evidence. Pool is byte-exact: 256 x 7,340,032 = 1,879,048,192 B and the mirror rows=8 stride=160 -> 293,601,280 B <= the 300 MiB budget. No leak under prefix-cache or mid-decode abort. The only gap is coverage: deleting block_manager.py:110 `num_new_blocks -= 1` leaves the suite green, a fence over correct code, staged only."
+    }
+  ],
+  "deferred_findings": [
+    "release-engineering-050312 (STRONGEST NEXT CYCLE, more severe than what landed here): scripts/version_snapshot.py silently overwrites an immutable vNNN bundle when its manifest is unparseable, and drops the original from index.json. Proven end-to-end through the real publisher (prelease_publish.py --run-id 235754 exit 0, v005 042006 -> 999001, 4 tracked artifacts rewritten). Fix + 8 tests are staged at /tmp/xr-050312/staged/test_version_snapshot_immutable.py (sha256 f26b60cf...); it needs a full verification window, not another two-line cycle.",
+    "verification-050312: make_report.py publishes fabricated numbers ('0.0% of peak compute', '0 KB per-token KV', 'S0 \u672a\u8fd0\u884c') when hw.json/env.json are missing, reachable through a bench_cpu S0 crash (exit 0, no hw.json written). Fail-closed fix + 8 tests staged (/tmp/xv-050312, sha256 048ce352...), 713 -> 721, negative control 7 failed / 1 passed. This is the same fail-open family as 030704 (non-finite cells) and 041205 (E4): the third hole in make_report's input handling.",
+    "gemm-linear-050312 (live defect, fix frozen pending G0/G5): a plain projection absent from the checkpoint only warns (loader.py:143-148) while a packed shard raises (:102-123), so a deleted down_proj loads and generates different tokens with garbage MLP output (cosine 0.00). Pin staged at /tmp/xg-050312/staged/test_loader_plain_param_fail_open.py (sha256 52a4aa23...), 713 -> 717.",
+    "decode-sampling-050312 (live defect, fix frozen pending G0/G5): detokenizer.py:184-189 bypasses _safe_prefix when a stop string is in flight and then freezes, leaking stop-string characters ('w3 w4 ' instead of 'w3 ') with output that depends on token sharding. 4 strict xfails staged at /tmp/xs-050312/staged/tests/test_stop_prefix_leak_on_freeze.py (sha256 d3bac1a3...).",
+    "attn-kv-050312: do not re-open chunked-prefill -> batched-decode correctness -- it is bit-exact today. The 3 unobserved cells (mirror offset drops `start`; continuation chunk writes nothing; offset uses start%block_size) are killed only by the staged e2e module /tmp/xa-050312/staged/test_attn_kv_chunk_mirror_e2e.py (sha256 7cd2b5e5..., 713 -> 720); stage it if a future cycle needs that coverage.",
+    "prefill-sched-050312: scheduler KV-slot invariants are clean under 8 scenarios + 80 fuzz configs + 4000 budget replays. The staged fence /tmp/xp-050312/staged/tests/test_scheduler_kv_slot_invariants.py (sha256 05e3a611..., 713 -> 756 with 4 skipped) is coverage, not a fix; do not spend another cycle re-deriving the same negative result.",
+    "memory-capacity-050312: pool arithmetic is byte-exact (256 x 7,340,032 B; mirror 293,601,280 B <= 300 MiB). The only gap is that block_manager.py:110 can be deleted with the whole suite green; fence staged at /tmp/xm-050312/staged/tests/test_prefix_can_allocate_exact_fit.py (sha256 e88c4bd2...).",
+    "make_trend.py / make_dashboard.py BOTH write benchmarks/results/figs/perf_trend.svg and perf_abs.svg, and the publish chain runs the dashboard second, so the meaning of those committed files depends on which generator ran last. This cycle made the throughput definition identical on both generators, but the duplicate ownership itself is still open and is the natural next cleanup for the release-engineering lane.",
+    "Residual noted by release-engineering and NOT fixed: ledger readers skip unparseable rows (make_trend.py:33, make_dashboard.py:163, gate_registry.py:150), so truncating ledger row 172002 still yields '122 entries, exit 0'; the append-only diff guard fires after the artifacts are rewritten and misses untracked truncated rows (record_ledger.py:287 non-atomic write)."
+  ],
+  "main_touched": false
+}

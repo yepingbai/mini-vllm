@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py", line 383, in <module>
+    main()
+  File "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py", line 248, in main
+    candidate = BenchServer(candidate_repo, "candidate", args, out_dir / "candidate_server.log")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py", line 144, in __init__
+    raise RuntimeError(f"{tag} server failed to become ready; see {log}")
+RuntimeError: candidate server failed to become ready; see /tmp/gate_aa2/candidate_server.log

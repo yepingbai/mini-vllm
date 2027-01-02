@@ -1,0 +1,23 @@
+{
+  "passed": 4988,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 4983,
+  "raw": "4988 passed, 1 xfailed, 1 warning in 1245.15s",
+  "command": "python3 -m pytest -q",
+  "duration_s": 1245.15,
+  "new_tests": [
+    "tests/test_accuracy_engine_config_parity.py"
+  ],
+  "note": "full suite on branch bench-dev-improved-100015-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the six regenerated projections, then the doc quartet). 4988 = 4983 baseline + 5 new tests in tests/test_accuracy_engine_config_parity.py; 1 xfailed is the pre-existing xfail.",
+  "published": {
+    "final_head": "25d752d95e9022b087d8b18392daa0136aca5e3b",
+    "final_tree": "587ff7e8884082869c45e32f30815f6af5b46f34",
+    "refs_containing": [
+      "refs/heads/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

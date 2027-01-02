@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-151036-agent1",
+ "cycle": "151036",
+ "filed_at": "2026-12-29T15:24:12+08:00",
+ "proposals": [
+  {
+   "binds": 350,
+   "breaks": 0,
+   "detail": "本轮实测 350 份同时写了 filed_at 与 decided_at 的轮次，决定的日历日与提案记录的日历日全部相同、0 份跨日，不需要在案表",
+   "filed_at": "2026-12-29T15:24:12+08:00",
+   "filed_clock": "15:24:12",
+   "id": "151036-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "350 份全部同日、0 份跨日，不需要在案表，而“同一个日历日”这层没有臂读着（旁边的臂只读先后顺序）",
+   "rel": "proposals_decision.json 的 decided_at -> proposals.json 的 filed_at（日历日）",
+   "title": "决定与它读的提案记录落在同一个日历日",
+   "why": "决定是把这一轮的提案读完才写的，两个记录该落在同一天；跨一天，读者就得自己去猜中间发生了什么。"
+  },
+  {
+   "binds": 1778,
+   "breaks": 855,
+   "detail": "本轮实测 1778 份判定记录的 changed_files 里有 923 份点名了本轮的 proposals.json、855 份没点（早期轮次只列 ledger 与看板），成不了不变式",
+   "filed_at": "2026-12-29T15:24:12+08:00",
+   "filed_clock": "15:24:12",
+   "id": "151036-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1778 份里 855 份没点名 proposals.json，要一张 855 行的在案表，而“这一轮改的文件齐不齐”已有臂读着",
+   "rel": "no_gate.json 的 changed_files -> 同轮的 proposals.json",
+   "title": "判定列出的改动文件里有本轮的提案记录",
+   "why": "提案记录是这一轮的来由，清单里点着它才能顺着读下去。"
+  },
+  {
+   "binds": 1941,
+   "breaks": 76,
+   "detail": "本轮实测 1941 个 gates/<run>/ 目录里有 76 个没有 no_gate.json（001005、002004、003246、004224 等早期轮次只留了套件与提案记录），成不了不变式",
+   "filed_at": "2026-12-29T15:24:12+08:00",
+   "filed_clock": "15:24:12",
+   "id": "151036-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1941 个目录里 76 个没有判定记录，要一张 76 行的在案表，而“判定记录在不在”已有臂读着",
+   "rel": "gates/<run>/ 目录 -> 目录里的 no_gate.json",
+   "title": "每个轮次目录里都有判定记录",
+   "why": "判定记录是这一轮留下的结论，缺了就读不出它为什么被驳。"
+  },
+  {
+   "binds": 494,
+   "breaks": 0,
+   "detail": "本轮实测 494 条带 binds/breaks 的提案里 breaks 全部不大于 binds、0 份反向，但这条关系已经有两条臂读着（`_a_proposal_cannot_break_more_records_than_it_binds`、`_a_proposal_breaks_no_more_than_it_binds`），重复",
+   "filed_at": "2026-12-29T15:24:12+08:00",
+   "filed_clock": "15:24:12",
+   "id": "151036-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "494 条全部 0 反向，但已经有两条臂读着同一条关系，重复",
+   "rel": "提案的 breaks -> 同一条提案的 binds",
+   "title": "提案报的破数不超过它盯的条数",
+   "why": "盯的比破的少，这个数就没有意义。"
+  },
+  {
+   "binds": 349,
+   "breaks": 6,
+   "detail": "本轮实测 349 份同时写了 filed_at 与 decided_at 的轮次里 343 份决定不早于提案、6 份决定更早（102419、104629、110048、111432、112830、114225），但这条先后顺序已经有臂读着",
+   "filed_at": "2026-12-29T15:24:12+08:00",
+   "filed_clock": "15:24:12",
+   "id": "151036-p5",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "349 份里 6 份决定更早，但先后顺序已经是检查器里现成的一条臂，重复",
+   "rel": "决定的 decided_at -> 提案记录的 filed_at（先后）",
+   "title": "决定不早于它读到的那份提案",
+   "why": "决定读的东西还没写下来，这个顺序说不通。"
+  }
+ ],
+ "run_id": "151036"
+}

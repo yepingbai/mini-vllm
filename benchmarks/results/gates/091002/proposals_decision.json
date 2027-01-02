@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "091002",
+  "id": "dependency-manifest-mirror",
+  "note": "requirements.txt duplicates pyproject.toml's 9 dependencies verbatim; neither has upper bounds, ==, or hashes, no lockfile exists, requirements.txt is read by 0 files, and the version manifests' contract has 4 keys with 0 dependency versions"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "afd066ffa4594eb903b0cc2cf5453f8527c8dfaa",
+ "branch": "bench-dev-improved-091002-agent1",
+ "cycle": "091002",
+ "decision": "rejected",
+ "filed": [
+  "dependency-manifest-mirror",
+  "dependency-manifest-mirror-w2",
+  "dependency-manifest-mirror-w3",
+  "dependency-manifest-mirror-w4",
+  "dependency-manifest-mirror-w5",
+  "dependency-manifest-mirror-w6",
+  "dependency-manifest-mirror-w7",
+  "dependency-manifest-mirror-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/091002/proposals.json",
+ "run_id": "091002"
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/engine/sequence.py（162 行）契约二十三条（只读探针：真 Sequence 对象 + 合成 token 序列，27 个观测点，不载权重、不进引擎）：（1）空 prompt 在 __init__ 里就报 ValueError('prompt must contain at least one token')，早于任何计数器分配；（2）非整数 token（3.7 / '1' / None）逐个报 ValueError，消息带 repr 与类型名（prompt token id 3.7 (float) is not an integer）；（3）校验用 numbers.Integral，bool 因此被放行：Sequence([True, False]) 得到 token_ids=[True, False]；（4）numpy.int64 也被 numbers.Integral 收下，不报错；（5）入参列表被 copy：构造后改原列表，Sequence.token_ids 不变；（6）seq_id 取自类级 itertools.count()，两个实例连续递增；（7）sampling_params=None 时每个实例各自新建 SamplingParams()（max_tokens=64），不是同一对象；（8）block_size 在构造期从类属性拷到实例属性并就此冻住：构造后 set_block_size(4) 只影响新实例，老实例仍是 256；（9）set_block_size 返回 None（不是旧值）；（10）num_tokens 由 len(token_ids) 推出并随 append_token 自增；（11）10 个 token、block_size=4：num_blocks=3、last_block_num_tokens=2、block(0)=[0,1,2,3]、block(2)=[8,9]；（12）5 个 token、block_size=4：num_blocks=2、last_block_num_tokens=1、block(1)=[4]；（13）整数倍情形（8 个 token、block_size=256）num_blocks=1、last_block_num_tokens=8、block(0)=[0..7]；（14）block(i) 只做 assert 0 <= i < num_blocks：越界得裸 AssertionError，不带消息；（15）prompt_token_ids / completion_token_ids 每次返回新列表，外部改写不回流；（16）append_token(42) 只改三个字段（token_ids、last_token、num_tokens），num_completion_tokens 随之加一，is_prefill 不变；（17）append_token 完全不校验：append_token(3.7) 与 append_token(None) 都被静默接受，token_ids 里就留下浮点/None；（18）__getstate__ 固定 8 元组 (num_tokens, num_prompt_tokens, num_cached_tokens, num_scheduled_tokens, block_table, last_state, block_size, is_prefill)，last_state 在 prefill 期是整个 token_ids 列表、decode 期是 last_token 标量；（19）prefill 期 6 个 token 的 state 为 (6,6,0,0,[],[0..5],256,True)，decode 期 append 一个后为 (7,6,0,0,[],9,256,False)；（20）反序列化后 token_ids 为空列表（token 内容只活在 last_state 里），num_completion_tokens 由 num_tokens-num_prompt_tokens 推出仍正确；（21）seq_id / status / sampling_params / finish_reason 都不在 8 元组里，unpickle 后四个属性都不存在；（22）block_table 在 state 里是同一个列表对象，pickle 后被复制成新列表（detached）；（23）__setstate__ 兼容旧 6 元组：用 isinstance(last_state, list) 反推 is_prefill，并重新读类级 block_size（类被设成 4 时就拿到 4）。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "Sequence 的构造期校验面（空 prompt / 非整型 / bool / numpy 整型）、block_size 在构造期冻结的语义、block(i) 的裸断言、append_token 的无校验路径，以及 pickle 的 8 元组契约与旧 6 元组兼容路径（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "sequence-geometry-and-pickle-contract"
+  },
+  {
+    "agent": "w2",
+    "claim": "bool 不是合法 token id，应像 float 一样被拒",
+    "measured": false,
+    "variable": "构造期校验面",
+    "verdict": "refuted",
+    "id": "sequence-reject-bool-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "prompt_token_ids 应返回内部列表以免每次拷贝",
+    "measured": false,
+    "variable": "返回值语义",
+    "verdict": "refuted",
+    "id": "sequence-copy-ids-on-read-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "block(i) 越界应报带下标的 IndexError",
+    "measured": false,
+    "variable": "越界行为",
+    "verdict": "refuted",
+    "id": "sequence-block-assert-message-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "append_token 应校验 token 是整数",
+    "measured": false,
+    "variable": "无校验路径",
+    "verdict": "refuted",
+    "id": "sequence-append-token-validate-b4"
+  },
+  {
+    "agent": "k6",
+    "claim": "block_size 应是活引用，set_block_size 应立刻影响已有实例",
+    "measured": false,
+    "variable": "几何冻结",
+    "verdict": "refuted",
+    "id": "sequence-block-size-live-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "pickle 应存全部字段（含 seq_id/status）以便恢复身份",
+    "measured": false,
+    "variable": "8 元组契约",
+    "verdict": "refuted",
+    "id": "sequence-pickle-full-state-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "旧的 6 元组 __setstate__ 兼容分支已无调用方，可直接删掉",
+    "measured": false,
+    "variable": "兼容路径",
+    "verdict": "refuted",
+    "id": "sequence-drop-legacy-6tuple-k7"
+  }
+]

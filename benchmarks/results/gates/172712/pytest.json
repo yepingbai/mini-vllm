@@ -1,0 +1,48 @@
+{
+  "passed": 5366,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "raw": "5366 passed, 1 xfailed, 1 warning in 1579.12s (0:26:19)",
+  "summary": "5366 passed, 1 xfailed, 1 warning in 1579.12s (0:26:19)",
+  "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests",
+  "suite": [
+    "tests/"
+  ],
+  "whole_suite": true,
+  "green": true,
+  "baseline_run": {
+    "when": "the previous recorded whole-suite run, gate 160143, after its fixture fix -- not re-run on this base",
+    "raw": "1 failed, 5360 passed, 1 xfailed in 1593.04s (0:26:33)",
+    "passed": 5360,
+    "failed": 1,
+    "cause": "the single failure was tests/test_api_server_logit_bias_refused.py::test_unknown_extras_are_still_accepted, a wall-clock second-boundary race on the response's int(time.time()) `created` field; it did not reproduce this round"
+  },
+  "delta_vs_baseline": {
+    "passed": 6,
+    "failed": -1,
+    "explanation": "5 are the new tests/test_check_evidence_a325_power_table.py cases, 1 is the previously-failing logit-bias case, which passed this run; collected goes 5362 -> 5367 (5366 passed + 1 xfailed) and tests/ holds 525 test_*.py files (was 524)"
+  },
+  "targeted": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_check_evidence_a325_power_table.py tests/test_check_evidence_arm_docstring_id.py tests/test_check_evidence_arm_id_ownership.py tests/test_check_evidence_arm_id_emission.py tests/test_check_evidence_arm_slug_reach.py tests/test_check_evidence_release_parameters.py",
+    "raw": "59 passed in 4.69s",
+    "passed": 59,
+    "failed": 0,
+    "note": "the new file plus the four arm meta-contracts (A272 docstring id, A273 id ownership, A318 slug reach, A106 release parameters) run against the new arm"
+  },
+  "red_first": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_check_evidence_a325_power_table.py::test_the_shipped_page_matches_the_shipped_archive with docs/RELEASE_STANDARD.md:211 restored to the buggy row and then reverted by `git checkout HEAD --`",
+    "raw": "1 failed in 0.74s",
+    "assertion": "AssertionError: assert [{'cycle': 'd...reason', ...}] == [] -- the unpatched page yields exactly 2 findings: `prints 0.003 for true effect 1 at P(pass)，4 轮` and `prints 0.0 for true effect 1 at P(pass)，8 轮`, then 5 passed after the page was restored"
+  },
+  "note": "Whole suite, not a subset: `python3 -m pytest -q -p no:cacheprovider tests` under PYTHONDONTWRITEBYTECODE=1 on the tree at the code commit is 5366 passed, 1 xfailed, 0 failed (1579.12 s, exit 0) -- the first fully green whole-suite run the archive records. It was run once, on the fixed tree, not twice: the pre-fix state is the previous round's recorded whole-suite run (160143: 1 failed, 5360 passed), and this round's own red-first evidence is the shipped-page test failing against the unpatched document rather than against a stashed tree. Collected repo-wide after the change: 5367 tests (was 5362); tests/ holds 525 test_*.py files (was 524). README's two counts moved with them (A119 is an exact equality). The residual `created`-field flake from 160143 did not fire this run, which is consistent with its measured per-run probability rather than evidence that it is gone -- it is debt item 10 and the next round's first choice. This note predates the publish step, so it describes the tree at the code commit, not the artifact commit that carries it.",
+  "published": {
+    "final_head": "ee707d0c6fae4ca407d4177e935e5f582ccd5910",
+    "final_tree": "80eb4ba991ea725f8b8ccb88a7dae14c23e3e73d",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-172712-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

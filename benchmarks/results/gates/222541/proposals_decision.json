@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "222541-p4",
+  "landed": {
+   "commit": "976310ec0c7b7884c3808552e0ee85e6597c72a8",
+   "files": [
+    "benchmarks/ledger/222541.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/222541/no_gate.json",
+    "benchmarks/results/gates/222541/proposals.json",
+    "benchmarks/results/gates/222541/proposals_decision.json",
+    "benchmarks/results/gates/222541/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_transcription_note.py"
+   ]
+  },
+  "title": "7 份 transcription_note 全都先点了名：0 破"
+ },
+ "approved_proposal": "222541-p4",
+ "base_sha": "990dc9e0bb84f761bec58d4f96dee65e0fd009fc",
+ "branch": "bench-dev-improved-222541-agent1",
+ "cycle": "222541",
+ "decided_at": "2026-12-27T22:40:58+08:00",
+ "filed": [
+  "222541-p1",
+  "222541-p2",
+  "222541-p3",
+  "222541-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "222541-p1",
+   "reason": "30 份里 5 份没有按梯度起头，写的是整段risks叙述：字段本来允许自由文字"
+  },
+  {
+   "id": "222541-p2",
+   "reason": "37 份里 1 份把 admissible 写成了对象（另附 why）：判词可以是复合的"
+  },
+  {
+   "id": "222541-p3",
+   "reason": "7 份里 1 份写的是 Read-only lane ...，说的是同件事但没用那个起头"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

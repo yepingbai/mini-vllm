@@ -1,0 +1,27 @@
+{
+  "run_id": "120541",
+  "scope_file": "/tmp/scope120541.txt",
+  "files": 192,
+  "command": "python -m pytest $(cat /tmp/scope120541.txt) -q",
+  "baseline": {
+    "passed": 2837
+  },
+  "predicted": {
+    "passed": 2855
+  },
+  "passed": 2855,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: previous slice (191 files, 2837) plus the new module (+18).",
+  "published": {
+    "final_head": "9fadb997d5ef8c0f1a74b08da75717c293194f84",
+    "final_tree": "6c5edfb5a772bd828a3f81eb71928a1bc565f1f0",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-120541-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

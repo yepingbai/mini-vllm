@@ -1,0 +1,26 @@
+{
+ "run_id": "213804",
+ "scope_file": "/tmp/scope213804.txt",
+ "files": 307,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope213804.txt)",
+ "baseline": {
+  "files": 306,
+  "passed": 4814
+ },
+ "predicted": {
+  "passed": 4831
+ },
+ "passed": 4831,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "4814 + 17 = 4831; the duplicate reader's module is replaced in place by the gate-directory module, so the file count is unchanged",
+ "published": {
+  "final_head": "1c085946b6f5b101564592a720f35b47de417b3c",
+  "final_tree": "30d0d32a0fcd7c48d3e26db9784994b7ac63392a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-213804-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

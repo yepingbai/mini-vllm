@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "160808-p1",
+  "title": "第 626 条臂：线程放置 run 报的窗口数与它落盘的探针行数一样（160808，只读）"
+ },
+ "approved_proposal": "160808-p1",
+ "base_sha": "f21d7600b55e6ab71022bf7076497cbc24f25ef2",
+ "branch": "bench-dev-improved-160808-agent1",
+ "cycle": "160808",
+ "decided_at": "2026-12-30T16:27:10+08:00",
+ "filed": [
+  "160808-p1"
+ ],
+ "landed": {
+  "commit": "782a805f5",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_window_count.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

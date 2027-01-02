@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 617,
+  "passed": 9581
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope230722.txt)",
+ "cycle": "230722",
+ "failed": 0,
+ "files": 618,
+ "new_tests": 18,
+ "passed": 9599,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "e46d93863b36dc7e9efd79b85ced068ffab6abf4",
+  "final_tree": "aeefdecd001fb7d52891d6483724889df3f8d11a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-230722-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T23:23:10+08:00",
+ "scope": "the 617 files round 224227 ran plus tests/test_check_release_state_proposal_breaks_whole_number.py, which round 230722 added; this round changed the checker and its page, no source file moved",
+ "suite_size": 9599
+}

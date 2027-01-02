@@ -1,0 +1,37 @@
+{
+ "run_id": "123001",
+ "cycle": "123001",
+ "branch": "bench-dev-improved-123001-agent1",
+ "base_sha": "6b44251",
+ "lane_count": 1,
+ "filed": [
+  "123001-accuracy-claim-backed"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "123001-accuracy-claim-backed",
+  "kind": "release-safety",
+  "single_variable": "whether every ledger row that states an accuracy result has the gates/<run_id>/accuracy.json that recorded it -- six tests covering an unbacked claim, a backed claim, a claim made by a positive exact alone, a failed accuracy, a row without an accuracy block and a tree without a ledger directory, no measurement.",
+  "why": "A51 and A52 bind the row's perf_index and verdict to its gate artifact, but the accuracy claim itself was never traced to the file that recorded it. 116 rows state an accuracy result and 19 have no accuracy.json anywhere in their gate directory, so the archive can report 12/12 for a run whose accuracy record no longer exists.",
+  "tl_approval": "approved as the cycle's single construction; a row reporting an accuracy result is a claim about a file and nothing traced it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_accuracy_backing.py"
+   ],
+   "commit": "8ec83c027d50e646c62b4cd3b1719fc2fea2ea5f",
+   "tests_added": 6,
+   "predicate": "a ledger row with accuracy.passed true or a positive accuracy.exact must have gates/<run_id>/accuracy.json; a miss is advisory",
+   "archive": "116 rows claim an accuracy result, 97 backed, 19 unbacked"
+  }
+ },
+ "carried": {
+  "legal-legacy": "the unbacked rows are immutable and their directories are long gone, so every miss stays advisory.",
+  "truth-unread": "A60 binds the claim to the artifact's presence, not to the counts inside it; A51/A52 own the artifact's numbers.",
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone.",
+  "commit-reachability": "A56 reads the spelling only; whether the SHA is reachable from prerelease is still unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

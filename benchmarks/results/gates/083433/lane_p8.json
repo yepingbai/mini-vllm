@@ -1,0 +1,30 @@
+{
+ "id": "083433-y8",
+ "lane": "y8-a113-field-coverage",
+ "verdict": "PROPOSABLE (deferred, measured)",
+ "hypothesis": "A113 reads exactly one field: `b8_basis`. The same artifacts carry 162 six-digit citations in 15 other prose fields -- `reason` 64, `runbook_heading` 39, `notes` 16, `note` 11, `defect_provenance` 9, `timed_path_proof` 6, and eight smaller fields -- and no arm resolves any of them. A reason that points a reader at a row which was never archived is the same defect A113 exists to catch, one field over.",
+ "single_variable": "Would be: the set of fields A113 reads, not the citation spellings that were y1.",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "162 more citations are resolved for existence; the arm stops being a claim about one key.",
+ "risk": "Medium: the fields mix provenance with timeline references (`runbook_heading` mostly names the cycle that wrote the section), so only the existence check can be widened safely -- the unit check must stay on `b8_basis`, whose numbers were read from a row. Measured first: how many of the 162 name a row that is not in the archive.",
+ "test_plan": "Fixture: a `reason` citing a missing row warns; a `runbook_heading` naming the cycle itself stays silent (own-skip); then the archive scan.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "citations_total": 162,
+  "fields": 15,
+  "reason": 64,
+  "runbook_heading": 39,
+  "notes": 16,
+  "note": 11,
+  "others": 32
+ },
+ "evidence": [
+  "scripts/check_evidence.py:28912-28992 (the arm reads only b8_basis)",
+  "probe: six-digit citations per no_gate.json field -> reason 64, runbook_heading 39, notes 16, note 11, ..."
+ ],
+ "patch_sketch": "iterate the artifact's string fields, run the existence form on each, keep the unit check where it is.",
+ "red_first": "Measured: 162 citations outside `b8_basis`, none of them resolved by any arm today.",
+ "transcribed": false
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "采样器的八条确定性与支撑集记录（只读探针，CPU float32，词表 32，逐行与整批对照）：（1）批次无关性成立：12 行 seeds 0–11 下整批/逐行/打乱行序/重复调用逐 token 相同；（2）异构 batch 也不串味：每行独立 temperature/top_k/top_p（含一行 greedy）时 batch 与逐行完全一致；（3）不传 seed 的路径依赖全局流：同入参连续两次结果不同、batch 与逐行也不同；（4）top_k 并列按值切 + 索引升序填满恰好 k 个（k=1/2/3 → [0]/[0,1]/[0,1,2]），放进 max_k=8 的批次结果不变；（5）top_k=-1 的行原样保留、不被同批 k 夹紧；（6）top_p 的 drop 条件是严格大于，边界 token 数学上保留，但 p=0.8 时起点恰等于 0.8 的 token 被 fp32 舍入丢掉（保留 2 个而非 3 个）；（7）重复惩罚公式正确且 penalty<1 是 boost（2→4、-2→-1），no-op 判据 |p-1|≤1e-5；（8）greedy 短路仍先应用 ban（argmax 被禁后取次优），全 -inf 退化行返回有限 token，整词表 ban 时只在未禁 id 里取。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "采样器的批次无关性、top_k 并列、top_p 边界、重复惩罚与退化行（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "sampler-batch-order-independence"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

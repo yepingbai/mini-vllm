@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "235057-instrument-citation",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "96a70003",
+ "branch": "bench-dev-improved-235057-agent1",
+ "changed_files": [
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/ledger/235057.json",
+  "benchmarks/results/gates/235057/no_gate.json",
+  "benchmarks/results/gates/235057/proposals_decision.json",
+  "benchmarks/results/gates/235057/pytest.json",
+  ".orchestrator/proposals/235057/"
+ ],
+ "cycle": "235057",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a doc's code pointers must resolve to the mechanism the doc accuses). docs/FINDING_THREAD_REACHABILITY.md claimed two locations: (a) '在测量之后（scripts/run_gate.py:700-703）' for the loadavg stamp -- 700-703 is 'row[\"perf_index\"] = (triad[0]*triad[1]*triad[2]) ** (1/3)' plus rounds.append, i.e. the round assignment; the stamp is :721 and the metrics write it follows is :715. (b) '每侧 8 个样本的 pooled 中位数（run_gate.py:687-693）' -- 685-696 is the round dict, the ABBA/BAAB order label and the per-case loop; the statistic is collect() at :298 (docstring: 'Aggregate the raw per-case samples for one variant'), invoked separately per side at :695-696 on that side's -2*reps tail, with medians at :312-317 (out_tok_s, decode_tok_s, primary_tok_s, ttft_p50_ms). Both citations corrected, and the sentence now says the 8 samples are per side so the 'pooled' wording cannot be read as sides-merged. Verified in the same pass: the document's other pointers (:512-536 pass_windows) resolve, its numbers (1.0069 vs 0.9924, 1.2396 vs 1.1818) are unchanged readings of 015313, and no source file was modified.",
+ "one_variable": "instrument-citation",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/235057/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. FINDING_THREAD_REACHABILITY.md diagnoses a measurement instrument defect and points at two code sites for it, and both pointers miss. It cites run_gate.py:700-703 for the loadavg sample point, which is the per-round perf_index assignment; the stamp is :721 (comparison['loadavg'] = _loadavg()), after the per-case metrics are written at :715. It cites :687-693 for the per-side pooled median, which is the round/order dict and the case loop; the aggregation is collect() at :298, called once per side at :695-696, with the field medians at :312-317. Both spans are now corrected and the sentence states that the 8 samples are per side rather than pooled across sides. The finding's substance and its numbers are unchanged. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/235057/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 96a70003..HEAD lists docs/FINDING_THREAD_REACHABILITY.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

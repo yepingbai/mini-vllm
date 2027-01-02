@@ -1,0 +1,27 @@
+{
+ "passed": 5376,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5366,
+ "raw": "5376 passed, 1 xfailed, 1 warning in 1577.29s (0:26:17)",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_accuracy_certificate_batch_shape.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-023039-agent1 at cc990639 with the gate directory staged outside the tree (no_gate.json cites benchmarks/ledger/023039.json and pytest.json, so A6/A7 cannot see the tree green until both are written; writing them needs these numbers -- the suite was taken first, records after). 5376 passed + 1 xfailed = 5377 collected, against a 5367-collected baseline (5366 passed + the same 1 xfailed), i.e. 10 new tests for the batch-shape certificate. Exit 0. The two archive modules were re-run on the final tree after the recording commit.",
+ "delta": 10,
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "published": {
+  "final_head": "cc990639b6da0bff8954d5de6653d7cff481268c",
+  "final_tree": "6c21c79fad3b3bdf691d1d5be61275248daa49cd",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-023039-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

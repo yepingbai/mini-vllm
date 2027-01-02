@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "mini_vllm 34 个模块 5983 行：测试直接 import 25 个、传递可达 30 个，4 个从未出现在任何 import 语句里（两个 0 行包 init、8 行 __main__、139 行 server/cli）",
+  "id": "mini-vllm-module-import-reachability",
+  "measured": "34 模块 5983 行；直接 25、传递 5（llm_engine/layernorm/rotary_embedding/activation/llama）、无 import 4；最大 model_runner 812 行、api_server 735 行",
+  "variable": "无（文件记录轮，未构建性能变量）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "server/cli.py 的 139 行在测试里只是字符串而非被导入的模块",
+  "id": "mini-vllm-module-import-reachability-w2",
+  "measured": "pyproject.toml:29 console script 串；tests/test_check_evidence_ci_harness_claims.py:26 与 :101 的字符串断言",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "治理脚本对引擎是零 import，只出现路径字符串",
+  "id": "mini-vllm-module-import-reachability-w3",
+  "measured": "scripts/ 闭包命中 mini_vllm.* 为 0；check_evidence.py:184 说明、:10734 A116_ROOTS、:10738-10740 A117 常量均为字符串",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "benchmarks 可达的 27 个模块全在测试可达集内，没有只被 benchmarks 摸到的模块",
+  "id": "mini-vllm-module-import-reachability-w4",
+  "measured": "benchmarks 起点闭包 27 个；仅 bench 可达为 0 个",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "layernorm/rotary_embedding/activation 只经 models/qwen3.py 被引入，无测试点名",
+  "id": "mini-vllm-module-import-reachability-w5",
+  "measured": "grep 仅 qwen3.py 内 import（benchmarks 归档脚本另有引用）",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "两个包 __init__ 为 0 行，其“无 import”是字面结论而非死代码",
+  "id": "mini-vllm-module-import-reachability-w6",
+  "measured": "engine/__init__.py 与 server/__init__.py 均 0 行",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "可达不等于被断言：本节只算 import 图，未统计每个模块被多少测试函数执行",
+  "id": "mini-vllm-module-import-reachability-w7",
+  "measured": "仅 AST import 闭包，未做覆盖率",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "5983 行是含空行与注释的文件行数",
+  "id": "mini-vllm-module-import-reachability-w8",
+  "measured": "wc 行数合计 5983，非逻辑行",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

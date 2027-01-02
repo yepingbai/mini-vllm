@@ -1,0 +1,11 @@
+{
+  "approved": {
+    "cycle": "045037",
+    "id": "block-manager-20261211-205100",
+    "note": "文档记录：`BlockManager` 契约（块分配、前缀共享、哈希交接、FIFO 轮转、`_handoff_hash` 的 O(num_blocks) 扫描），67+21+8 条只读观测"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 6,
+  "deferred": 3
+}

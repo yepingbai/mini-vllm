@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 4,
+ "role": "host-os-effects",
+ "perf_index_upper_bound": 1.004,
+ "title": "No removable host or gate-method cost: the gate already pins OMP/MKL/intra-op to 8 before import, warms every shape and reuses one engine; the 8-thread environment is at its measured ceiling and the only finding is doc drift",
+ "hypothesis": "If a share of the b8 step is host or harness overhead (thread policy, affinity, first-touch, allocator, gate setup), it would be removable inside the gate method without touching the engine.",
+ "evidence": {
+  "host": "EPYC 7K62 KVM, 32 logical / 16 physical, 1 socket / 1 NUMA, affinity 32/32, no pinning",
+  "gate_method": "bench_gate.py:55-58 and :63 set OMP/MKL=8 before import torch; :298-299 set_num_threads(8)/set_interop_threads(1) before the engine at :317; engine reused and all shapes warmed at :325 - no removable cost inside the method",
+  "in_situ_b8_8_samples_ms": {
+   "min": 100.94,
+   "median": 127.69,
+   "cv_pct": 17.4,
+   "note": "matches the gate at min; co-tenant loadavg 1.20 -> 8.41 -> 26-61 drove the spread"
+  },
+  "thread_sweep_ms_on_71.55ms_gemm_pair": {
+   "7": 62.58,
+   "9": 49.8,
+   "10": 66.84,
+   "16": 60.23
+  },
+  "scoped_16_prior": "071007/b8_scoped_threads.json ratio_b8 0.9206 (8% SLOWER, CLOSED_DOORS row 16)",
+  "doc_drift": "docs/FINDING_THREAD_REACHABILITY.md assumes torch intra-op default = 32 but the measured default is 16, so prefill_threads(wide=True)=24 > 16 would not early-return as documented"
+ },
+ "why": "The gate's thread and warmup policy is already the best measured configuration, and the 8-thread window is the platform ceiling: 9 threads is worth <=1.1 ms/step on the GEMM pair and the in-situ scoped-16 arm is 8% slower with a re-measured ratio of 0.84-0.92. The single real finding is a documentation drift (torch intra-op default 16, not 32), which is a claim-vs-runtime defect, not a performance lever. Ceiling for the whole lane 1.004.",
+ "files": [
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/results/gates/071007/b8_scoped_threads.json",
+  "docs/CLOSED_DOORS.md"
+ ],
+ "change_scope": "none - read-only; no engine or gate file modified",
+ "expected_effect": "0 ms/step",
+ "accuracy_risk": "none",
+ "risk": "none; the doc drift is recorded for a future docs lane, not proposed as a perf variable",
+ "test_plan": "n/a",
+ "rollback": "n/a",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

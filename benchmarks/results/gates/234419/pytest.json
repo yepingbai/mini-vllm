@@ -1,0 +1,9 @@
+{
+ "passed": 992,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "992 passed, 1 warning in 33.80s",
+ "baseline": 989,
+ "note": "full suite on branch bench-dev-improved-234419-agent1, green, after this gate directory, its ledger row and the published derived artifacts were complete. 989 tests on the base tree 9b16c54 plus 3 new in tests/test_api_build_info.py. Two-phase by construction: while the gate dir had no pytest.json and benchmarks/ledger/234419.json did not exist, the same invocation gave 9 evidence-order reds (A0/A6/A7: 2 test_check_evidence.py, 6 test_check_evidence_ledger.py, 1 test_check_evidence_scan_scope.py) and, before prelease_publish ran, further stale-derived reds in test_prelease_trend_check.py; every one of them asserts that the archive is complete, not that the change is wrong. The 3 new tests are red on the base tree and green here."
+}

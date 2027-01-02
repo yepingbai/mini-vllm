@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-065232-agent1",
+ "cycle": "065232",
+ "filed_at": "2026-12-30T06:53:09+08:00",
+ "proposals": [
+  {
+   "binds": 38,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 lane_verdicts（38 份产物写了它，检查器读了 tl_decision / approved_proposal / proposal_id 这些单点，没读整张表），并量掉同表另外两个关系（表长度对 lane_count/lanes，38 份全对但那是另一个事实；approved_proposal 的 id 是否在表里，3 份对不上，215217/203837/225740 的批准 id 用 p-... 形式、表键是 laneH-... 形式），加第 608 条臂 `_a_lane_verdict_table_approves_at_most_one_lane_unbound`：lane_verdicts 是对象、值为词时，以 APPROVED 开头的值至多一个；实测 38 张表共 36 个批准（36 张各批一路、2 张一个没批），0 条破，无需 grandfather 集；同时按 AST 重生成臂索引 607→608 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T06:53:09+08:00",
+   "filed_clock": "06:53:09",
+   "id": "065232-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "lane_verdicts 里以 APPROVED 开头的判决 -> 至多一个",
+   "title": "第 608 条臂：一张 lane 判决表最多批准一路（065232，只读）",
+   "why": "一轮只改一个变量，一张一次批了两路的判决表却还写着单变量轮，读的人会以为两路改动是一件事。"
+  }
+ ],
+ "run_id": "065232"
+}

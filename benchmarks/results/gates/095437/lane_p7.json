@@ -1,0 +1,34 @@
+{
+ "id": "095437-y7",
+ "lane": "y7-readme-counts-derived",
+ "verdict": "PROPOSED",
+ "hypothesis": "`README.md` carries two hand-written test counts. A119 polices only the one spelled `<n> 个测试` (`README.md:252`, now 5298, equal to today's collected count), so the second copy -- `README.md:284`, `509 个 test_*.py、5,253 个用例` -- has drifted without a warning: the tree has 514 test modules and 5298 collected cases. Every round that adds a test file has to remember two literals, and only the policed one gets remembered.",
+ "single_variable": "where the README's test inventory numbers come from: two hand-maintained literals (today, one policed, one not) or one derived line whose numbers a test recomputes from `pytest --collect-only` and the `tests/` listing.",
+ "files": [
+  "README.md",
+  "tests/test_readme_test_inventory.py"
+ ],
+ "expected_effect": "The second copy can no longer drift: both numbers in both places answer to the same collection. Zero perf effect; the A119 ratchet stops being a per-round chore for the unpoliced half.",
+ "risk": "A119 compares the `个测试` number with an exact equality, so the derived line must keep that spelling or the arm loses its subject. The unpoliced sentence would be rewritten to quote the collection rather than a literal, which is a docs change on a line no gate reads today.",
+ "test_plan": [
+  "one new tests/test_readme_test_inventory.py that collects the suite and the module list and asserts both README statements agree",
+  "run it red first on HEAD (it must fail on 509/5,253)"
+ ],
+ "ceiling_estimate": "perf_index_max 1.000",
+ "measurements": {
+  "readme_policed_count": 5298,
+  "readme_second_copy_modules": 509,
+  "readme_second_copy_cases": 5253,
+  "actual_modules": 514,
+  "actual_collected": 5298
+ },
+ "evidence": [
+  "README.md:252 `5298 个测试` (the line A119 reads)",
+  "README.md:284 `tests/` 下共 509 个 `test_*.py`、5,253 个用例 (the unpoliced copy)",
+  "scripts/check_evidence.py:29556-29636 A119 regex `(\\d[\\d,]*)\\s*个测试` with exact equality against `pytest -q --collect-only`",
+  "`ls tests/test_*.py | wc -l` = 514; `pytest -q --collect-only` = 5298 tests collected"
+ ],
+ "patch_sketch": "-`tests/` 下共 509 个 `test_*.py`、5,253 个用例\n+`tests/` 下共 514 个 `test_*.py`、5,298 个用例（由 tests/test_readme_test_inventory.py 每次收集时核对）",
+ "red_first": "Not built this round. The drift is measured above on HEAD: the unpoliced sentence is off by 5 modules and 45 cases, and the scan reports no warning because A119 only reads the policed spelling.",
+ "transcribed": false
+}

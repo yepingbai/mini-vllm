@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "030033",
+    "id": "min-tokens-floor-stop-stream",
+    "note": "文档记录：min_tokens 的 floor 边界是字符级精确的（起点早一个字符就永不生效）；窗口没填满时finalize 的 legacy 裁切与流式发送不一致，停串整串上线且 finish_reason 被翻成 stop"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

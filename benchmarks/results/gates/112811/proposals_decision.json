@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "112811-p1",
+  "title": "第 617 条臂：线程放置 run 的每条探针都读同一个线程数（112811，只读）"
+ },
+ "approved_proposal": "112811-p1",
+ "base_sha": "71a94dfa84d094d16a1489c6bbc38b2c63edfe8f",
+ "branch": "bench-dev-improved-112811-agent1",
+ "cycle": "112811",
+ "decided_at": "2026-12-30T11:49:15+08:00",
+ "filed": [
+  "112811-p1"
+ ],
+ "landed": {
+  "commit": "0aea4c8c1",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_thread_count.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-194445-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T19:50:23+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: nothing was committed by the T+6 box (19:50:44)"
+ ],
+ "gate_artifact": "benchmarks/results/gates/194445/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "超时轮。原打算落的关系：`pytest.json` 的 `recorded_at` 不早于同轮 `proposals.json` 的 `filed_at`（同日才比，355 轮判、0 破）。臂写出、接线、索引重生成到 743 条后才发现既有模块 tests/test_check_release_state_suite_after_filing.py（9b372cab1 的回合）测的正是 `_the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound`——同一对字段、同一条关系。臂、接线、报告元组与该模块覆盖全部回退，索引按 742 条重生成，T+6 盒（19:50:44）内没有可落的新关系，按 rule 7 记 timeout：不落臂、不跑门禁、无性能主张，perf_index 记 null。套件维持 190631 的 777 文件 12447 例。",
+ "perf_index": null,
+ "proposal_id": "194445-p1",
+ "proposals_record": "benchmarks/results/gates/194445/proposals.json",
+ "provenance": null,
+ "reason": "a timeout round: the probed relation was already read by an existing arm, so nothing landed and there is no perf_index to file",
+ "rounds": null,
+ "run_id": "194445",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 5c5dc14e730a2b35f01e72814928b54a754d7d3d lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+ "tl_approval": "REJECTED:194445-p1",
+ "tl_signoff": "REJECTED"
+}

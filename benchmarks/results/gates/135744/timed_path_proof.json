@@ -1,0 +1,78 @@
+{
+ "schema_version": 1,
+ "cycle": "135744",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/135744.json",
+  "benchmarks/results/gates/135744/no_gate.json",
+  "benchmarks/results/gates/135744/proposals.json",
+  "benchmarks/results/gates/135744/proposals_decision.json",
+  "benchmarks/results/gates/135744/pytest.json",
+  "benchmarks/results/gates/135744/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_live_dashboard.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> ... -> 130626 -> 135744",
+  "what_changed_on_the_timed_path": "nothing. 本轮唯一的代码改动是 `tests/test_live_dashboard.py`——`tests/` 从来不在 tuple 里；`mini_vllm/`、`scripts/`、`benchmarks/` 一个字节都没动（`git show --numstat` 只有那一个文件，且断言过没有任何路径以 `mini_vllm/`、`scripts/`、`benchmarks/` 开头）。`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，`benchmarks/golden/`、`scripts/run_gate.py`、`docs/RELEASE_STANDARD.md` 本轮零改动。",
+  "what_a243_does_with_this_row": "`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，本行因此被它覆盖：它要求的 `perf_index == 1.0` 与空交集都成立，且 `timed_path_intersection` 非空时它会报 ERROR。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量 + 改的是一条测试断言、引擎一个字节没变」，而不是「这段代码不可能变快」。本轮没有测任何时间，所以台账与本行都不含加速/变慢主张。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 `no_gate.json` 的 `changed_files` 同源；交集用同一份 tuple 逐条前缀匹配算出来，不是抄上一轮的 `[]`。",
+  "why_no_runtime_probe": "改的是 `tests/` 里的一条断言：它不 import 进引擎、不被任何 `mini_vllm/` 模块加载（`git grep -l test_live_dashboard mini_vllm/` 输出为空），一次推理根本走不到它。跑一遍引擎只会得到「当然没变」，那是装饰而不是证据，所以没跑，并把「为什么没跑」写在这里。"
+ },
+ "guard_check": {
+  "why": "被改的这条守卫守的是「ratio 已按方向归一（>1 一律更快，prefill 亦然）」这句承诺——`prefill_512` 的单位是 ms（`better:'low'`）、decode 两条是 tok/s（`better:'high'`），对比面板据此决定 `av / bv` 还是 `bv / av`。修前的表达式 `A or True` 让它恒真。",
+  "measured_mutants": [
+   {
+    "name": "M1",
+    "shipped_assertion": "PASS",
+    "replacement": "FAIL(note missing from body)"
+   },
+   {
+    "name": "M2",
+    "shipped_assertion": "PASS",
+    "replacement": "FAIL(note missing from body)"
+   },
+   {
+    "name": "M3",
+    "shipped_assertion": "PASS",
+    "replacement": "FAIL(raw direction word leaked)"
+   },
+   {
+    "name": "M4",
+    "shipped_assertion": "PASS",
+    "replacement": "FAIL(note missing from body)"
+   },
+   {
+    "name": "M5",
+    "shipped_assertion": "PASS",
+    "replacement": "FAIL(prefill not better:low)"
+   }
+  ],
+  "measured_how": "`lane7_mutation_probe.py`（落在 `dsh_output/135744/`，仓库外运行）导入真实生成器，用真实 `collect_seed()` 建出真页面，再对 `live._JS` 做五处内存内改动（不改仓库文件）：删掉那句话、把它说反、把 `lower_is_better` 塞进表头、让那句话只出现在 `#seed` JSON 里、把 `prefill_512` 翻成 `better:'high'`。每个变异体同时喂给「修前的表达式」和「修后的三条谓词」。",
+  "measured_result": "`mutants=5 escaped_shipped=5 caught_replacement=5`：修前的表达式 5/5 全部放过（它本来就恒真），修后的谓词 5/5 全部抓住。这是本轮 RED 证据的形态——**修前的树不可能有红的 pytest**，那条断言的毛病就是它永远不会红，所以「先写一个失败的测试」在这里只能表现为「变异体逃逸」。",
+  "green_on_the_real_tree": "B1 树上 `python -m pytest tests/test_live_dashboard.py -q` → `22 passed in 1.50s`，与修前同一条命令的 22 passed 相同：这次改的是「能不能失败」，不是「跑不跑得过」。",
+  "adjacent_regression": {
+   "report": "46 passed",
+   "raw": "46 passed in 5.26s",
+   "log": "/data/home/lucasbai/dsh_output/135744/regress_lane7.log",
+   "note": "同一次调用跑 `tests/test_dashboard.py` 与 `tests/test_live_dashboard.py`：两个都读同一份已提交产物（`dashboard/index.html`、`dashboard/live.html`），所以只改测试断言不会动它们的输入。"
+  },
+  "what_it_does_not_prove": "源码级契约测试，不跑 JavaScript：它证明页面**源码**里带着这句承诺和正确的方向分类，不证明浏览器真的按它渲染。同文件里其它源码级用例（例如 `test_row_click_routes_through_render`）已把这条限制写在 docstring 里，本条也照写。",
+  "severity": "本轮补的是一条**已经存在**的承诺的守卫，不新增承诺、不移动任何过/不过的门槛：`check_evidence.py` 不读这个页面，门禁不读这个页面，`RELEASE_STANDARD.md` 也没改。它唯一的效果是：以后有人改掉那句话或改错方向分类时，套件会红。",
+  "follow_up": "队列里下一项与这条守卫无关：`prelease_publish.py` 的发布原子性（写 8 个产物之后才发现 ledger 被改动并 RC=1，且被拒绝的那次仍留下 published 块）、`Scheduler` 的连续 prefill-only 上界（需要真门禁轮）、`rotary_embedding.py` 的 fp32 表（需要专门的 dtype 轮）。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change turns a tautological assertion into three real predicates inside tests/ only, so timed_path_untouched is honestly true: no file the gate times was touched, and no file the engine can import changed. The licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}

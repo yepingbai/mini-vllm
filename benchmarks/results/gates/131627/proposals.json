@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "eos 分支的账（scheduler.py:181-184、:22；model_runner.py:627）：eos 与 stop_token_ids 是同一支判定——把 llm.scheduler.eos 注入成 576 得 [576]/stop/num_tokens=11，不注入而用 stop_token_ids=[576] 得逐 token 相同的结果（A≡E）；ignore_eos 是唯一开关（B 臂同注入 + ignore_eos=True → 8 token/length/num_tokens=18）；eos 自然生成几乎不可达（8 prompt × 16 token + 3 prompt × 96 token 贪心扫描 0 命中，eos_pos 全 null）；eos id 在代码里有两份拷贝（scheduler.py:22 判停用 vs model_runner.py:627 采样屏蔽用），C 臂注入 + min_tokens=3 时第一个 token 仍是 576、跑满 8 个报 length，证明采样屏蔽盯的是 config.eos 而判停否决走的是 scheduler 侧 num_completion_tokens；token_ids 与 text 可完全对不上（special token 151667 作停止时 token_ids=[151667]、finish_reason=stop、text 是空串）；上下边界复核：255 token prompt + max_model_len=256 → 只给 1 个 token、num_tokens=256",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "approved",
+  "id": "eos-branch-accounting"
+ },
+ {
+  "agent": "w2",
+  "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内，因为 chunked prefill 的头部阻塞只影响队首一个请求",
+  "measured": false,
+  "variable": "调度顺序",
+  "verdict": "refuted",
+  "id": "prefill-insertion-itl-k1"
+ },
+ {
+  "agent": "w3",
+  "claim": "单核顺序拷贝能触到 70.5 GB/s 之外的更高带宽上限，改 memcpy 路径可让 prefill 每 token 从 2.3 ms 降到 1.8 ms",
+  "measured": false,
+  "variable": "内存拷贝",
+  "verdict": "refuted",
+  "id": "linear-bandwidth-ceiling-k3"
+ },
+ {
+  "agent": "w4",
+  "claim": "allocator trim 能把跨引擎 RSS 增量 2383.9 MB 压到 1000 MB 以内",
+  "measured": false,
+  "variable": "内存分配器",
+  "verdict": "refuted",
+  "id": "allocator-trim-rss-channel-k4"
+ },
+ {
+  "agent": "w5",
+  "claim": "把 top_k/top_p 合并进同一次 softmax 前筛选，temp=1 核采样吞吐可提升 3%",
+  "measured": false,
+  "variable": "采样路径",
+  "verdict": "refuted",
+  "id": "sampler-topktopp-temp1-nucleus-k5"
+ },
+ {
+  "agent": "w6",
+  "claim": "perf_index 三例比值在 1.03 附近会出现估计器翻转，改 pooling 方式能稳定判据",
+  "measured": false,
+  "variable": "估计器",
+  "verdict": "refuted",
+  "id": "estimator-flip-census-k6"
+ },
+ {
+  "agent": "w7",
+  "claim": "k7 _CONTEXT 单例跨引擎泄漏可通过在 LLM 析构里重置 _CONTEXT 修掉，且不改变调度行为",
+  "measured": false,
+  "variable": "全局上下文",
+  "verdict": "refuted",
+  "id": "context-singleton-cross-engine-k7"
+ },
+ {
+  "agent": "w8",
+  "claim": "发布版本快照可以从 v011 升到 v012 而不需要新门禁数据",
+  "measured": false,
+  "variable": "发布元数据",
+  "verdict": "refuted",
+  "id": "release-version-snapshot-k8"
+ }
+]

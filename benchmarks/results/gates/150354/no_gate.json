@@ -1,0 +1,208 @@
+{
+  "run_id": "150354",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-150354-agent1",
+  "base_sha": "7b94f0d8527b336a66ae263e735f0ccd58b0a460",
+  "generated_at": "2026-11-30T15:11:02+08:00",
+  "gate_invoked": false,
+  "reason": "No perf variable: all four perf lanes remain structurally closed (a single-case pass needs 1.0927 and the largest remaining bit-exact lever, the b8 gather, is short by 0.78 ms = 0.35 sigma of the A/A null). The one genuinely perf-moving proposal this round (sched-150354) was ruled out precisely because it is NOT gate-inert: Scheduler.schedule() runs inside the timed block (llm_engine.py:102-106, bench_cpu.py:374-376), so capping prefill admission changes batch composition and would require a re-baseline it cannot pay for under perf_index >= 1.03. Per the escape clause this round records the reason instead of burning gate time.",
+  "loadavg_during_lanes": "5.18 / 9.56 / 11.54 at cycle start (quiet window; 8 lanes kept read-only and CPU-light)",
+  "proposal_lanes": [
+    {
+      "lane": "corr",
+      "id": "corr-150354",
+      "verdict": "APPROVED (landed)",
+      "gate_inert": true,
+      "summary": "Async facade fail-fast: a dead step thread now surfaces as RuntimeError everywhere and /health turns 503.",
+      "evidence": [
+        "mini_vllm/engine/async_engine.py:142-166 (old except BaseException -> _abort_all only, no state)",
+        "mini_vllm/engine/async_engine.py:90-121 (generate awaited a queue nobody drained)",
+        "mini_vllm/server/api_server.py:204-206 (health returned ok unconditionally)"
+      ]
+    },
+    {
+      "lane": "sched",
+      "id": "sched-150354",
+      "verdict": "rejected this round",
+      "gate_inert": false,
+      "summary": "REAL DEFECT, carried forward. scheduler.py:69 caps prefill admission on len(scheduled_seqs) (this call's list) and never on len(self.running), so the running set grows until the KV pool refuses instead of stopping at max_num_seqs (observable as stats()['running'], measured up to 6x). Correct predicate is running + only the not-yet-running entries of this step; a seq fully prefilled is appended to running at :90-92 and must NOT be counted twice, while a chunked-prefill head stays in waiting and must be. The naive len(running)+len(scheduled_seqs) form double-counts and breaks test_max_num_seqs_caps_the_batch (test_scheduler.py:107) and test_kv_exhaustion_evicts_the_running_tail_not_the_requesting_head (test_scheduler_tail_preempt.py:39). Rejected here for gate reasons, not merit: schedule() is inside the timed region, so it needs a re-baselined gate this cycle cannot pass.",
+      "files": [
+        "mini_vllm/engine/scheduler.py",
+        "tests/test_scheduler.py",
+        "tests/test_scheduler_tail_preempt.py"
+      ]
+    },
+    {
+      "lane": "rel",
+      "id": "rel-150354",
+      "verdict": "approved, deferred",
+      "gate_inert": true,
+      "summary": "Dashboard provenance is unchecked: head_sha must be an ancestor of origin/prerelease, verified in both the working tree and the committed blob. Precedent cafb9fb published non-ancestor 377fa8ae (verified here: git cat-file -t -> commit, merge-base --is-ancestor -> rc 1). Must use --disambiguate=<rev> as one token (space form silently resolves an ordinary rev), cat-file -t, and fail closed on a shallow repo. Correction to the recipe: the machine-readable key lives in benchmarks/results/dashboard/dashboard.json:5, NOT index.html (which only prints the sha as text). Baseline test count is 10 functions / 12 collected cases, not '12 -> 23'.",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_release_state.py",
+        "docs/CYCLE_RUNBOOK.md",
+        "docs/SCHEDULED_CYCLE_PROMPT.md"
+      ]
+    },
+    {
+      "lane": "meth",
+      "id": "meth-150354",
+      "verdict": "approved, deferred",
+      "gate_inert": true,
+      "summary": "All four claims verified: (a) 0/61 ledger entries carry provenance while run_gate.py:468-475 already emits it; (b) 8/9 archived comparison run_ids differ from their directory (root cause: ci_local.sh:52-61 chooses --out while run_gate.py:322 auto-timestamps run_id); (c) 18/28 metric-bearing entries lack gates/<run_id>/ (19 lack comparison.json; only 26 gate dirs for 61 run_ids); (d) decide() skips a None CV (run_gate.py:206) yet uses the single sample in the geometric mean (:223) and record_ledger accepts 'accepted' with G4=false (:97-101). Recommend (a) only; (d) changes the acceptance bar and must travel as its own proposal per governance.",
+      "files": [
+        "scripts/record_ledger.py"
+      ]
+    },
+    {
+      "lane": "samp",
+      "id": "samp-150354",
+      "verdict": "approved, deferred",
+      "gate_inert": "claimed true",
+      "summary": "min_tokens already exists, is validated and is plumbed (sampling_params.py:17,42-43; protocol.py:19,62; api_server.py:119) but is only enforced post-hoc in scheduler._finish_reason (:144), which declines to *finish* while still appending the EOS id to the completion. Fix = mask the banned ids in Sampler.forward after repetition penalty and before the greedy short-circuit (sampler.py:83-87), predicate n+1 < min_tokens. Deferred because it changes sampling output for min_tokens>0 users AND touches the timed decode path, so its gate-inert claim needs the same bite evidence this cycle's landed change now has.",
+      "files": [
+        "mini_vllm/layers/sampler.py",
+        "mini_vllm/engine/model_runner.py",
+        "tests/test_sampling.py"
+      ]
+    },
+    {
+      "lane": "lin",
+      "id": "lin-150354",
+      "verdict": "rejected",
+      "gate_inert": true,
+      "summary": "Dead code. loader.py:49-55 already computes the missing-parameter set and warns; turning partial arrival into a raise adds no coverage because no save_pretrained checkpoint can trigger it, and the '0 < |arrived| < |expected|' predicate never fires for already-packed checkpoints. Better target flagged instead: loader.py:36-38 routes by substring and uses str.replace for every occurrence."
+    },
+    {
+      "lane": "doc",
+      "id": "doc-150354",
+      "verdict": "approved, deferred",
+      "gate_inert": true,
+      "summary": "README:17 overstates config-stage enforcement: config.py:77 only rejects when 0 < num_kvcache_blocks < min_blocks, so the default sentinel (-1) surfaces later as a RuntimeError from model_runner.py:195-203 (the only path that offers gpu_memory_utilization). README:226-228 also claims a step can mix prefill and decode; scheduler.py:95-96 returns immediately after any prefill, so a step is one or the other. Deferred as docs errata so this cycle keeps a single landed variable."
+    },
+    {
+      "lane": "test",
+      "id": "test-150354",
+      "verdict": "approved, deferred",
+      "gate_inert": true,
+      "summary": "Rank-1 gap is real: no test ever deallocates a sequence whose blocks are shared (ref_count > 1). All scheduler tests force enable_prefix_caching=False (test_scheduler.py:18) and test_block_manager.py:52-69 allocates a sharer but never frees either side, so block_manager.deallocate's decrement-instead-of-free branch is never exercised and grep 'ref_count' tests/ returns nothing.",
+      "files": [
+        "tests/test_block_manager.py"
+      ]
+    }
+  ],
+  "accepted_change": {
+    "id": "corr-150354",
+    "title": "Async engine fail-fast: a dead step thread fails every request instead of hanging, and /health reports 503",
+    "variable": "liveness signalling of the async facade (no numeric path touched)",
+    "gate_inert_justification": "Touches only AsyncLLMEngine thread-lifecycle plumbing and one FastAPI handler. No file under the timed path (model_runner forward, Scheduler._schedule/postprocess, attention kernels, sampler, tokenizer) changes, so decode_b1 / decode_b8 / prefill_512 cannot move and perf_index is unchanged by construction.",
+    "files": [
+      "mini_vllm/engine/async_engine.py",
+      "mini_vllm/server/api_server.py",
+      "tests/test_async_engine.py",
+      "tests/test_api_server.py",
+      "README.md",
+      "docs/TEAM_PROTOCOL.md",
+      "docs/SCHEDULED_CYCLE_PROMPT.md"
+    ],
+    "behaviour": [
+      "AsyncLLMEngine._fatal records the exception that killed the step thread; is_fatal()/fatal_error expose it.",
+      "generate() and abort() raise RuntimeError('engine is in a fatal state: ...') with the original exception as __cause__, instead of queueing work for a thread that is gone.",
+      "In-flight and queued-but-never-drained requests are failed with that same RuntimeError (previously a silent empty completion with finish_reason='abort').",
+      "A worker thread that exits without shutdown and without an exception is also recorded as fatal, so the facade cannot go quiet.",
+      "Clean shutdown stays non-fatal (guarded on _shutdown), so graceful drain semantics are unchanged.",
+      "GET /health returns 503 {status: 'error', detail} once the thread is dead, and 200 ok otherwise.",
+      "The original exception type is never handed to callers: an internal ValueError escaping the step loop would otherwise be misread as a 400 bad request upstream."
+    ],
+    "before_after": {
+      "in_flight_at_crash": "before: HTTP 200 + empty text + finish_reason='abort' (indistinguishable from a client cancel) -> after: request raises RuntimeError, HTTP 500",
+      "request_after_crash": "before: hangs forever (measured: TimeoutError after 3 s, no error, no result) -> after: immediate RuntimeError",
+      "health": "before: 200 {'status':'ok'} with a dead loop -> after: 503 {'status':'error','detail':...}",
+      "clean_shutdown": "unchanged: not fatal",
+      "oversized_prompt": "unchanged: per-request ValueError, engine stays healthy and keeps serving"
+    }
+  },
+  "docs_errata": [
+    {
+      "loc": "README.md:248",
+      "change": "384 -> 390 tests"
+    },
+    {
+      "loc": "README.md:280",
+      "change": "384 -> 390 tests"
+    },
+    {
+      "loc": "README.md:162",
+      "change": "/health row now documents the 503 dead-engine contract"
+    },
+    {
+      "loc": "README.md:18",
+      "change": "new bullet: 死线程不再静默 (fail-fast + 503), with the __cause__ rule"
+    },
+    {
+      "loc": "docs/TEAM_PROTOCOL.md:220",
+      "change": "tests: 384 -> 390 passed"
+    },
+    {
+      "loc": "docs/SCHEDULED_CYCLE_PROMPT.md:130",
+      "change": "145008 时点整套 384 条 -> 150354 时点整套 390 条"
+    }
+  ],
+  "deferred_with_plan": [
+    {
+      "id": "sched-150354",
+      "priority": 1,
+      "why": "real cap violation (running grows past max_num_seqs to KV capacity)",
+      "plan": "replace scheduler.py:69 guard with running + count of still-waiting entries in scheduled_seqs; never count a seq appended to running at :90-92 twice; expect to re-baseline because the scheduler is timed",
+      "blocked_on": "needs a gate this machine cannot pass, or an explicit ruling that a concurrency cap fix may skip the perf gate"
+    },
+    {
+      "id": "rel-150354",
+      "priority": 2,
+      "why": "cafb9fb precedent already in history; nothing checks ancestry today",
+      "plan": "check_release_state.py: resolve_commit (--disambiguate=<rev>, single match, cat-file -t == commit), is_ancestor (shallow => fail closed), dashboard_provenance over both the working tree and git show <ref>:.../dashboard.json"
+    },
+    {
+      "id": "samp-150354",
+      "priority": 3,
+      "why": "min_tokens is advertised but EOS still leaks into completions",
+      "plan": "_apply_token_bans between repetition penalty and the greedy short-circuit; prepare_bans returns (None,None) outside the window; OOV ids filtered, never clamped; prove bit-identical output at the default"
+    },
+    {
+      "id": "meth-150354",
+      "priority": 4,
+      "why": "immutable ledger entries are the audit artifact and 0/61 carry provenance",
+      "plan": "copy comparison['provenance'] into the record_ledger entry; nothing reads it yet, so pin it with a behavioural test"
+    },
+    {
+      "id": "corr-150354b",
+      "priority": 5,
+      "why": "client disconnect still strands the engine sequence, not just the async request",
+      "plan": "generate()'s finally pops _requests (:120-121) before _abort_request runs, so the later abort finds no state and early-returns; reverse-look-up _seq_to_request for the id and call engine.abort_request(seq_id). Measured: _seq_to_request={0: 'cmpl-...-0-0'} with the engine still decoding after a mid-stream close"
+    },
+    {
+      "id": "doc-150354",
+      "priority": 6,
+      "why": "README:17 tells an operator to expect a config-stage error on a default auto-sized pool",
+      "plan": "split the two stages in README:17 and RELEASE_STANDARD.md:130: explicit blocks fail in Config, auto-sized (-1/0) fail in allocate_kv_cache; fix README:226-228 (a step is never prefill+decode mixed)"
+    },
+    {
+      "id": "test-150354",
+      "priority": 7,
+      "why": "ref_count>1 deallocate branch has zero coverage",
+      "plan": "tests/test_block_manager.py: allocate two seqs sharing 2 prefix blocks, deallocate one, assert num_free_blocks unchanged and the survivor's blocks drop to ref_count 1, then free the survivor"
+    },
+    {
+      "id": "lin-150354b",
+      "priority": 8,
+      "why": "loader routes weights by substring and str.replace of every occurrence",
+      "plan": "loader.py:36-38: make routing component-exact rather than substring-based; also consider promoting the missing-parameter warning at :49-55 to an error"
+    }
+  ],
+  "doors": {
+    "perf_lanes_status": "all four structurally closed",
+    "rule5_reminder": "absolute ms are not a measurement on this machine; only interleaved in-process ratios count",
+    "single_case_bar": "1.0927 (cube root of 1.03 with two cases pinned at 1.0)"
+  }
+}

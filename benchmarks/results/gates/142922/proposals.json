@@ -1,0 +1,59 @@
+{
+ "run_id": "142922",
+ "agent": "agent1",
+ "base_sha": "ef8356fb57ecd189563e1d9132ae7f4e479e102a",
+ "proposals": [
+  {
+   "id": "pytest-command-scope-142922",
+   "lane": "read-only-checker",
+   "claim": "a pytest artifact is commanded against the scope file it names, and that file's stem carries its own run id",
+   "measured": {
+    "archived_pytest_artifacts": 74,
+    "artifacts_with_a_command_and_scope": 22,
+    "commands_reading_another_file": 0,
+    "stems_naming_another_run": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_command_scope.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/pytest.json"
+  },
+  {
+   "id": "decision-partitions-proposals-142922",
+   "lane": "read-only-checker",
+   "claim": "the decision file lists every proposal exactly once, approved or rejected",
+   "measured": {
+    "pairs": 370,
+    "partitions": 59,
+    "failures": 311
+   },
+   "outcome": "rejected",
+   "note": "311 of 370 do not enumerate the rejected proposals at all, so the decision file was never a partition; an arm would red on the archive"
+  },
+  {
+   "id": "approved-id-is-a-proposal-142922",
+   "lane": "read-only-checker",
+   "claim": "the approved id is one of the ids in the proposal file",
+   "measured": {
+    "approved_ids": 368,
+    "not_in_proposals": 8
+   },
+   "outcome": "rejected",
+   "note": "8 of 368 name an id no proposal file carries, so membership never held; the round-level arms bind the approved id to the ledger row instead"
+  },
+  {
+   "id": "landed-files-echo-the-proposal-142922",
+   "lane": "read-only-checker",
+   "claim": "the landed file list repeats the approved proposal's own file list",
+   "measured": {
+    "pairs": 24,
+    "identical": 23,
+    "differing": 1
+   },
+   "outcome": "rejected",
+   "note": "only 24 archives carry both lists and one (035303) landed a narrower pair, so equality would red on a legitimate narrowing"
+  }
+ ]
+}

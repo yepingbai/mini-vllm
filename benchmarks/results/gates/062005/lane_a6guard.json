@@ -1,0 +1,24 @@
+{
+  "lane": "a6-guard-rails",
+  "admissible": true,
+  "tree_clean": true,
+  "head": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "main": "882232ae84d92749c9360b637e74bab96829bd32",
+  "single_file_scope": "mini_vllm/layers/linear.py",
+  "signing_rule": "perf_index=((T_b1b/T_b1c)*(T_b8b/T_b8c)*(P_pre_c/P_pre_b))**(1/3) >= 1.03 with floors b8>=0.98, b1>=0.98, pre>=0.95, CV<=0.08, min-samples 2, and median of per-round perf_index > 1.0 (run_gate.py:42, :418, :420-448)",
+  "gate_command": "python scripts/run_gate.py --baseline-ref prerelease --candidate-repo . --model /data/home/lucasbai/models/Qwen3-0.6B --reps 1 --rounds 4 --accuracy --out /tmp/gate_$(date +%H%M%S)",
+  "close_without_merge": "both non-merge endings are kind=no_gate with a single `decision` key (never `accepted`); rejected = built and judged bad on merit, timeout = no buildable candidate inside the timebox; keep the branch, mkdir -p the gate dir before hand-writing JSONs, and never add schema-external keys",
+  "traps": [
+    "suite must stay near 46 s / 466 tests",
+    "no per-model memory blowups",
+    "no third pad width",
+    "gate is one-shot",
+    "stop all subagents for the whole gate run",
+    "commit before gating (candidate_dirty at run_gate.py:580)",
+    "do not chase 1.01-1.02 readings against an MDE of 1.0423"
+  ],
+  "note_for_record": "run_gate.py's current sha256 is not among the 6 archived gate-script versions, so a perf claim must name the file version",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1"
+}

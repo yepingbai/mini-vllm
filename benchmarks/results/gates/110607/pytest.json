@@ -1,0 +1,26 @@
+{
+ "baseline": {
+  "files": 387,
+  "passed": 6204
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope110607.txt)",
+ "errors": 0,
+ "failed": 0,
+ "files": 388,
+ "new_tests": 13,
+ "note": "新增 1 个模块 13 个用例：文件数 387 -> 388，用例 6204 + 13 = 6217",
+ "passed": 6217,
+ "predicted": 6217,
+ "run_id": "110607",
+ "scope_file": "/tmp/scope110607.txt",
+ "skipped": 0,
+ "suite_size": 6217,
+ "published": {
+  "final_head": "baf609cdafc989af1d6330842cd7fdc6b5860d27",
+  "final_tree": "809f46fecdd0c3c217f050f34eec02bbe490d390",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-110607-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

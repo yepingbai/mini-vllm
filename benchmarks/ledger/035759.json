@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "035759",
+  "created_at": "2026-12-01T04:11:42+0800",
+  "branch": "bench-dev-improved-035759-agent1",
+  "proposal_id": "verification-035759",
+  "agent": "agent1",
+  "tl_approval": "approved",
+  "tl_signoff": "one variable: B1 fires on passed=true without a parseable decision; no-false-refusal control green; zero retro-fail proven byte-identical; 701 -> 705",
+  "decision": "rejected",
+  "reason": "No timing gate was run: the approved variable is a read-only evidence-validator predicate with no runtime path. Suite 701 -> 705 (+4), the decision=null+passed=true pass->fail hole is now refused, real-tree checker output byte-identical (md5 3d72cc63...), negative control 2 failed / 45 passed.",
+  "notes": "no_gate cycle per established pattern; perf_index recorded 1.0 because nothing was measured; B8 carried at the accepted v008 level 79.2357 tok/s. Closes deferred_findings[0] of cycle 034350. G0/G5 queue unchanged: mid-stream SSE terminal frame, _cache_view short-table spill, sampler DEFECT 1 (now scale-free pinned) and DEFECT 2 remain queued; runtime-threads gate-provenance hole unchanged.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/035759/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

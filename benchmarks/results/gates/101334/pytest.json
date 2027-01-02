@@ -1,0 +1,27 @@
+{
+ "passed": 5375,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5366,
+ "raw": "5375 passed, 1 xfailed, 1 warning in 1467.18s (0:24:27)",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_check_evidence_gate_rss_asymmetry.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-101334-agent1 at b1d3beb2 with the cycle's gate directory present but no_gate.json/pytest.json not yet written (no_gate.json cites benchmarks/ledger/101334.json, and A6/A7 cannot see the tree green until both exist; writing them needs these numbers -- so the suite was taken first, the records after). 5375 passed + 1 xfailed = 5376 collected, against a 5367-collected baseline (5366 passed + the same 1 xfailed), i.e. 9 new tests for the A327 gate-rss-asymmetry arm. Exit 0, log pytest_full_run2.log. This is the SECOND of two runs of the identical command on the identical bytes: the first (pytest_full_run1.log) ended '1 failed, 5374 passed, 1 xfailed in 1482.57s' with tests/test_kv_mirror_mixed_length.py::test_mixed_length_batch_is_bit_identical_to_the_gather diffing one greedy token ([63,112,76,26] vs [63,112,76,0]) between a mirror-live and a mirror-off engine. It is a flake, not a regression and not this round's: that node passes in isolation on the same bytes (4 passed in 3.03s), passes with its four kv-mirror sibling modules (26 passed in 0.75s), and passed on the immediate re-run of the whole suite. Nothing in this diff can reach it -- the round's only production change is scripts/check_evidence.py, the offline archive auditor, on no timed path and imported by no engine module -- and the first run's own failure sits inside the mirror/gather engine path the 130141 cycle last touched, carrying that file's documented history of order-dependent divergence. Both runs are recorded; the green one is the reading, the red one is not deleted and not explained away.",
+ "delta": 9,
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "published": {
+  "final_head": "b1d3beb24727ccfeeb4da0a54e29766826bd4c00",
+  "final_tree": "2382d0d607fce71a6a948ed688021a55b7187599",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-101334-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

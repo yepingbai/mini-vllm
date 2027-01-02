@@ -5,6 +5,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 from torch import nn
 
+from mini_vllm.layers.linear import _linear
 from mini_vllm.utils.context import get_context
 from mini_vllm.utils.parallel import get_tp_rank, get_tp_size
 
@@ -24,6 +25,23 @@ class VocabParallelEmbedding(nn.Module):
 
     def weight_loader(self, param: nn.Parameter, loaded_weight: torch.Tensor) -> None:
         shard_size = param.data.size(0)
+        # Every rank loads the FULL vocabulary table and narrows its own shard
+        # out of it, so the source must hold exactly ``num_embeddings`` rows.
+        # ``narrow`` truncates rather than complain, which used to make a
+        # checkpoint with more rows than the config declares load "successfully"
+        # with its tail dropped (token ids past the declared vocabulary became
+        # unaddressable), and a shorter one fail later inside narrow with a
+        # shape message that names neither the vocabulary nor the config.
+        expected_rows = shard_size * self.tp_size
+        rows = loaded_weight.size(0) if loaded_weight.dim() > 0 else 0
+        if rows != expected_rows:
+            raise ValueError(
+                f"embedding table mismatch: the checkpoint has {rows} rows but the model "
+                f"declares num_embeddings={expected_rows}"
+                + (f" (per-partition {shard_size}, tp={self.tp_size})" if self.tp_size > 1 else "")
+                + "; the vocabulary must agree exactly, because slicing a longer table would "
+                "silently drop token ids and a shorter one cannot fill the table"
+            )
         start_idx = self.tp_rank * shard_size
         param.data.copy_(loaded_weight.narrow(0, start_idx, shard_size))
 
@@ -49,7 +67,9 @@ class ParallelLMHead(VocabParallelEmbedding):
             # Only the last token of each prefill sequence needs logits.
             last_indices = context.cu_seqlens_q[1:] - 1
             x = x[last_indices].contiguous()
-        logits = F.linear(x, self.weight)
+        # Shares the decode fast path (batch-1 pad + column panels) with the
+        # attention/MLP GEMMs instead of carrying its own copy of the padding.
+        logits = _linear(x, self.weight)
         if self.tp_size > 1:
             all_logits = [torch.empty_like(logits) for _ in range(self.tp_size)] if self.tp_rank == 0 else None
             dist.gather(logits, all_logits, 0)

@@ -1,0 +1,28 @@
+{
+  "run_id": "101637",
+  "tl": "lead",
+  "approved": {
+    "id": "runbook-sequence-101637",
+    "landed": {
+      "commit": "e78277ed",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_sequence.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "runbook-sequence-gap-free",
+      "why": "measured one real gap (7.524 -> 7.527); the runbook is append-only and the missing numbers belong to sections that were never written, so gap-freeness is not a claim the file makes and enforcing it would red the shipped archive"
+    },
+    {
+      "id": "runbook-sequence-title-run",
+      "why": "the section-to-run relation is already an arm: each section's stated run id is read against its gate directory, so this would be a second name for one relation"
+    },
+    {
+      "id": "runbook-sequence-count",
+      "why": "the ledger carries no runbook field, so the second side of a count would be reconstructed from the runbook itself, which is the same one-sided reading the numbering arm already refuses"
+    }
+  ]
+}

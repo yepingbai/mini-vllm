@@ -1,0 +1,103 @@
+{
+ "approved": [
+  "183513-k1-docs"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 8,
+  "findings": 2,
+  "rejected": 4,
+  "viable_but_unapproved": 1
+ },
+ "created_at": "2026-12-16T18:57:00+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k1-docs.json",
+   "lane": "k1 (benchmark methodology / published-report truth)",
+   "proposal_id": "183513-k1-docs",
+   "title": "RESULTS.md's 单流 ITL 56.37 ms must be recomputable from a cell: S3 gains an ITL p50 column and the §1 bullet names the winning row (S3 / L=128 / 16 线程) — pin the naming inside the existing test",
+   "verdict": "VIABLE",
+   "viable": true,
+   "why": "DEFECT CONFIRMED on base 9cb6b1d3: RESULTS.md:11 published `- **单流 ITL p50**：`56.37 ms`（每 token 最快）` with no cell on the page backing 56.37. Reproduced the generator's own selector against the shipped summary.csv (20 rows, all status ok): `best_itl = [r for r in ok if r.get('batch') == 1 and r.get('itl_p50_ms')]` (benchmarks/make_report.py:633) yields exactly 7 competitors -- S1 T=8 62.37, S1 T=16 59.38, S1 T=32 450.63, S2 B=1 71.7, S3 L_in=128 56.365, S3 L_in=512 65.96, S3 L_in=2048 107.125 ms (S9's B=1 row has an empty itl_p50_ms, so the truthiness guard drops it). min() is unique: scenario S3, batch=1, threads=16, prompt_len=128, output_len=32, itl_p50_ms=56.365 = summary.csv:13, printed 56.37 by `_num(..., 2)`. The fastest B=1 ITL a reader could find was S1/T=16's 59.38 ms (RESULTS.md:49, summary.csv:4) -- 3.015 ms = 5.08% away; S2's 71.70 ms was 21.5% away. Cause: the S3 table (:774-776) emitted L_in / TTFT p50 / E2E p50 / 总 tok/s / 输出 tok/s only, so the winning scenario's own table had no ITL column while S1 (:757) and S2 (:752) both publish one, and the bullet at :641-642 takes min() without naming the row. SPEC (both sites, as they stood at base): site A, benchmarks/make_re"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k2-kv.json",
+   "lane": "k2 (attention / KV cache)",
+   "proposal_id": "183513-k2-kv",
+   "title": "b8 KV write path is the only bit-identical residue left in the attention lane and its 100%-deletion ceiling is index 1.0276 (< 1.03); the 'KV is 1.5% of the stream' premise is refuted (249.6 MB/step = 9.5%), which makes SDPA a bandwidth floor rather than a hidden overhead pool",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Independently re-derived from the code and the archived blocks; the door is closed, and it is closed tighter than CLOSED_DOORS.md:10 states. (1) STEP AND BAR. b8 decode tok/s 78.76436 (benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate; 045851/no_gate.json b8_basis) = 8 tokens per step (benchmarks/bench_gate.py:239-242 max_tokens 16; exactly 8 prompts x 128 tokens per benchmarks/golden/golden.json perf_cases.decode_b8; decode windows are n_out-len(seqs)=120 tokens over 15 steps, bench_gate.py:186-190) => step = 8000/78.76436 = 101.5688 ms (211001's 78.7567 gives 101.5787 ms). perf_index is the cube root of three case ratios (docs/RELEASE_STANDARD.md:227-233), so a b8-only variable needs r_b8 = 1.03^3 = 1.092727, i.e. 101.5688*(1-1/1.092727) = 8.619 ms removed. Every number below is against that 8.619 ms. (2) THE ZERO-COPY READ IS REAL AND ALREADY SHIPPED. mini_vllm/engine/model_runner.py:62 MIRROR_MAX_LEN_DEFAULT=160 and :450/:459-479 build the plan only when len({len(seq)})==1, so the gate's 8 x 128-token batch (all identical length, ignore_eos) is a uniform batch, mirror_rows stays the identity (model_runner.py:583-590 returns None) and attention.py:338-341 "
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k3-linear.json",
+   "lane": "k3 (linear / GEMM panel policy)",
+   "proposal_id": "183513-k3-linear",
+   "title": "Row-dependent decode panel count: body 8 panels (M<=2) / 32 panels (M>=8), LM head 32 panels (M<=2) / 4 panels (M>=8) -- bit-identical, exceeds CLOSED_DOORS #3/#5 ceilings as a pair",
+   "verdict": "FINDING",
+   "viable": true,
+   "why": "Bit-identical by construction and now proven bitwise, not argued: for a real gate_up [6144,1024], qkv [4096,1024] and the 155,582,464-elem head, bmm with C panels vs 32 panels at M=1 and M=8 gives torch.equal(out_C, out_32)==True with maxdiff exactly 0.0 (each output column's K-reduction order is untouched, only the N split changes), and the full 3-case token streams (16/16/1 tokens) are identical A vs B. So this is not a precision change. Measurement (single process, OMP/MKL=8, ABBA interleaved, loadavg ~2.7-3.8, all ratios same-process): (1) b8 body panels 8 -> 32 at M=8, head fixed 4 panels: step median 103.56 -> 97.61 ms (-5.7%), body linear 55.82 -> 51.25 ms (-8.2%, i.e. 1.7616 GB/step from 30.3-31.5 GB/s to 34.4 GB/s), head unchanged 17.95 vs 18.54 (noise), decode_tok_s ratio median 1.0531, 12/12 arm-pairs same sign; a second independent ABBA run gave 1.0663 and a third (row-dependent composite) 1.1065. That is 2x the 5.65 ms / 5.1% recorded in docs/CLOSED_DOORS.md:12 (#3) and 3.7x its 1.019 index ceiling (1.0554^(1/3)), i.e. this is the 'new paired measurement exceeds the row ceiling' case, not a re-file. Mechanism is exactly #3's: M=8 sgemm sits at 121-139 GFLOP/s (7.05 GFL"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k4-mem.json",
+   "lane": "k4 (memory / allocator)",
+   "proposal_id": "183513-k4-mem",
+   "title": "b1 memory side re-derived: 38.145 MB non-weight traffic is exact, the only large buffer is already a zero-copy view, and page/alloc churn is 6.72 MB = 0.18 ms (0.28%) against a 197.9-363.0 MB bar",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Re-derived the closed lane from code and arithmetic; it stays closed, and the two candidate leaks a memory lane would normally open are both structurally absent at the gate's operating point. (1) Traffic: the weight stream is 596,049,920 params x 4 B = 2,384,199,680 B (env model.params_est; make_report.py:338-343). Per-step non-weight bytes at gate b1 are KV read 160 x 229,376 = 36,700,160 B (kv_bytes_per_token = 2*28*8*128*4 = 229,376, make_report.py:555, used at :343 with context_len=160), K/V store 1 x 229,376 = 229,376 B (attention.py:78-79 index_copy_ of one token), logits 151,936 x 4 = 607,744 B written (linear.py:72) and read once by the mandatory greedy argmax 607,744 B (sampler.py:167), i.e. 38,145,024 B = 1.5999% of the weight stream, ratio 1.01626. Adding the <1 MB of activations gives 39,145,024 B = 1.6419% and ratio 1.01669, which reproduces the quoted 40.2 MB / 1.0169 within the activation allowance, so the client's figure is confirmed (its exact composition is 38.145 MB, not 40.2 MB, of measured bytes). (2) The one buffer big enough to matter -- the paged-KV materialisation -- does not exist here: _gather_cached's k_cache[ids] advanced index allocates one whole block"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k5-samp.json",
+   "lane": "k5 (sampling / tokenizer)",
+   "proposal_id": "183513-k5-samp",
+   "title": "Greedy sampler + detokenizer lane re-derived: 0.48%/0.32% of a step, perf_index ceiling 1.00268 vs bar 1.03 -> REJECTED (the three hypothesized levers all refuted at the site)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "CONFIRMED (with two corrections). (a) The gate never detokenizes: benchmarks/bench_gate.py:143 run_case drives engine.step() in the loop at :158-160, while IncrementalDetokenizer is built only in LLMEngine.generate at mini_vllm/engine/llm_engine.py:201 and used at :244 (update) / :251 (finalize); generate() is not on the gate path, so detokenization contributes exactly 0 us to every gate case (both decode cases and prefill_512). (b) The timed in-lane work is mini_vllm/engine/model_runner.py:769-783 (prepare_sample :769, prepare_seeds :770, prepare_bans :771, sampler call :773-783) landing in mini_vllm/layers/sampler.py:130 forward, with the greedy short-circuit at :165-167 returning logits.argmax(dim=-1) at :167. Reproduced at 8 threads with Qwen3-0.6B's vocab 151,936 (benchmarks/golden/golden.json model path): whole greedy Sampler.forward 258.2 us (b1) / 261.4 us (b8) matching the recorded 271.2 / 283.3 us; argmax alone 222.9 us (b1, logits 607,744 B) / 243.9 us (b8, logits 4,861,952 B -- the brief's '607,744 B' is the b1 figure only; b8 is 8x that, still 0.2% of the ~2.4 GB weight stream). Step denominators from benchmarks/results/gates/225740/raw.json itl_p50 medians: 62.8 ms (d"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k6-sched.json",
+   "lane": "k6 (scheduler / batching)",
+   "proposal_id": "183513-k6-sched",
+   "title": "REJECTED: the b8 decode-step gap is not in the step loop (0.062 ms of batch-scaling vs 9.18 ms required; even the union with the lm_head excess and all Python glue is 1.0885 < 1.0927)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Lane closed by measurement, independently re-derived on this host (CPU gate, Qwen3-0.6B, gate config benchmarks/bench_gate.py:218-231, decode window built exactly as benchmarks/bench_gate.py:187). Anchor reproduced: b8 decode step p50 108.169 ms and decode window 1623.06/15 = 108.20 ms/step (b1 73.51 ms; this host runs ~6% slower than the 102.29 ms anchor, so every ratio below is given at both scales). The bar is 1.0927 = 1.03**3 (scripts/run_gate.py:117 min_perf_index=1.03, geometric mean over the 3 cases), so a b8-only win must remove 9.18 ms from 108.17 ms (8.68 ms from 102.29, i.e. down to 93.61 ms). (1) Confirmed, not refuted: schedule 0.0194 + postprocess 0.0293 = 0.0487 ms -> 1.00045 (parent 0.048 -> 1.00047); the whole non-transformer envelope (plan_kv_mirror 0.0249, prepare_decode 0.1127 incl. block tables 0.0207, prepare_sample 0.0446, prepare_seeds 0.0031, prepare_bans 0.0160, Sampler 0.3348) = 0.5848 ms -> 1.00544 (parent 0.604 -> 1.00594, reproduced exactly). The b1 envelope is 0.5228 ms, so the lane's ENTIRE per-step batch-scaling footprint is 0.0620 ms (= 1.00057): 148x short of the 9.18 ms. (2) Per-sequence Python loop: prepare_decode (mini_vllm/engine/model_runner."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k7-test.json",
+   "lane": "k7 (correctness / test pinning)",
+   "proposal_id": "183513-k7-test",
+   "title": "Pin the 单流 ITL p50 headline to an S3 table cell so an unbacked 56.37 ms cannot ship again",
+   "verdict": "VIABLE",
+   "viable": true,
+   "why": "HEAD is a clean tree on bench-dev-improved-183513-agent1 (9cb6b1d3). The min() selector the comment at benchmarks/make_report.py:633-641 describes is already committed, yet RESULTS.md:11 still prints 单流 ITL p50 56.37 ms while the only tables on the page that mention ITL are S1 (make_report.py:735-737) and S2 (:757-759); the S3 table at :765-767 emits L_in/TTFT/E2E/总/输出 tok-s and no ITL column, and summary.csv backs 56.365 ms on the S3/batch=1/L_in=128 row only. So the headline digit is real data but unpublished data: nothing under the summary lets a reader recompute it, and no test notices because test_headline_itl_is_the_minimum_batch1_row only checks the bullet against itself and against R1. The guard is therefore a table-vs-bullet consistency assertion, appended inside that existing test (line 415) so pytest --collect-only stays at 5,219 and README.md:252 does not move. Verified mechanically, not by inspection: a scratch harness executes the exact assertion against render_report on the current fixtures (S2/batch=1/71.7 as row 0, S3/batch=1/56.365 second) and it fails at HEAD on the missing header, passes once the simulated k1 patch adds an ITL p50 (ms) column to the S3 _table ca"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-183513/proposals/183513-k8-release.json",
+   "lane": "k8 (release engineering / evidence schema)",
+   "proposal_id": "183513-k8-release",
+   "title": "Two accounting gaps behind A3/A7 and A17: the GEN2 clock boundary is only written in audit prose (§7.43), never as a pre-filing rule; and the A17 approval binding can be closed for the 59 perf_index-null no_gate dirs by reading approved out of proposals.json (19/19 bindable, 0 mismatches, green on arrival)",
+   "verdict": "FINDING",
+   "viable": true,
+   "why": "READ-ONLY audit, no tracked file touched. (A) The GEN2 boundary is real in code but absent from every pre-filing instruction an operator follows. scripts/check_evidence.py:47 sets GEN2 = \"180002\"; :168-176 is_modern(cyc) = cyc.isdigit() and cyc >= GEN2, i.e. a clock string compare; check_dir (:212-213) computes era = modern or schema_era, and only inside if era: does A3-required fire on the eight REQUIRED keys (:74-75, :243-249); A7 (:264-267) additionally demands a pytest.json beside the record. So a cycle id >= 180002 must ship eight keys plus pytest.json, and 181245 was refused exactly there (A3-required missing ['cycle','test_suite'] + A7-pytest-json-missing). Where is this written before filing? Not in docs/SCHEDULED_CYCLE_PROMPT.md: step 9 (:44) only says run check_evidence.py and fix what is red, i.e. a post-hoc refusal, and it never names the key list or the boundary. Not in docs/CYCLE_RUNBOOK.md §5 (:146-152), the filing section: it names no_gate.json / proposals_decision.json / pytest.json as hand-written files and warns only that the directory must be mkdir -p'd first, and its single A3 mention (:161) is a warning against writing accepted=false, not the key list. Not in "
+  }
+ ],
+ "findings": [
+  "183513-k3-linear",
+  "183513-k8-release"
+ ],
+ "rejected": [
+  "183513-k2-kv",
+  "183513-k4-mem",
+  "183513-k5-samp",
+  "183513-k6-sched"
+ ],
+ "run_id": "183513",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "Eight lanes filed. Approved one claim: lane k1's repair of the unbacked 单流 ITL p50 headline, with lane k7's assertion as its pin -- S3 gains an ITL p50 column (make_report.py:765), the section-1 bullet names the winning row (S3 / L=128 / 16 线程), RESULTS.md is regenerated (6 of 168 lines move, 12 diff lines, 0 added/removed), and two assertions inside the existing test_headline_itl_is_the_minimum_batch1_row pin the value to a table cell and pin the sentence that says which row it came from. This is the queued item from section 7.448 F.2, now shipped. Lane k3 filed a FINDING that is the strongest number any lane has produced in weeks -- a row-dependent panel plan (body 8 panels at rows<=2 / 32 at rows>=8, head 32 at rows<=2 / 4 at rows>=8) proven bit-identical with torch.equal/maxdiff 0.0 on the real gate weights, measured at r_b8 1.0531 (repeats 1.0663 / 1.1065), composite perf_index 1.0364 over 8 ABBA pairs -- and it is queued, not shipped: it changes a timed path, so it needs a real gate run with --rounds 4, and one round gets one claim. Lanes k2/k4/k5/k6 re-derived their lanes closed with numbers rather than adjectives. Lane k8 found that the GEN2 clock boundary is documented only in audit prose, never as a pre-filing rule, and sketched the A322 arm that would finally bind a no_gate row's tl_approval to its proposals.json.",
+ "viable_but_unapproved": [
+  "183513-k7-test"
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "id": "025057-p8",
+ "lane": "release/docs",
+ "agent": "q8-docs",
+ "hypothesis": "Of the deferred docs items only CLOSED_DOORS #1's deletion-ceiling clause is both refuted on disk and safe to correct in place: docs/CLOSED_DOORS.md:10 still advertises '删除上限 1.052（gather+store 18.17 ms 全删，不可实现）' while gates/013815/no_gate.json:131 records the measured absolute ceiling 1.006032 and :77 records that the 5.33 ms component is a profiler attribution (117 us/op vs ~18 us/op; real b8 scatter 1.012-1.070 ms, store+mirror 1.811 ms). The same file already voids 1.052 at :364, so :10 contradicts :364.",
+ "single_variable": "docs/CLOSED_DOORS.md:10: annotate the 1.052 cell in-row as 作废 with the measured bound and its source; keep the literal, insert no row, touch no other line",
+ "files": [
+  "docs/CLOSED_DOORS.md:10,:12,:364,:390,:391",
+  "docs/CYCLE_RUNBOOK.md:41467-41474,:41480,:44534,:44561,:44581"
+ ],
+ "expected_effect": "removes the last live >1.03 ceiling in the door table not backed by a measurement",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "docs-only; 1.0 sentinel",
+ "measurements": [
+  "VERIFIED repaired cells 7/7 hit their def lines; A24 :2760 already exact",
+  "STILL STALE: the 逐格比对 column's 1228-chip basis -- today 1284 ledger files / 1284 chips, so A35 7704, A29 6421, A30/A31/A38 3852, and 相对 A29 for A28 moves 0.007->0.006 (which is why a blind numeric edit is not this round's variable)",
+  "prose at :41480 ('这一轮的发布字节上是 :4213') is true of commit ab0bd0ef (git show probe) and is scope-ambiguous, not wrong",
+  "tail: 44534 §7.399, 44561 §7.400, 44581 §7.451, 44634 §7.452, 44661 §7.453 -- last in-order header 44476 (7.450); 7.451 is cited by immutable gates/010934/no_gate.json:56",
+  "CORRECTION to the queued 1.019->1.018 for :12/:390/:391: #3's 1.019 is what ledger/084008.json:12 records, so it is not stale; the refuted pair is #1's ceiling cell",
+  "18.17/1.052 are frozen in ledger/133419.json:12 and ledger/143001.json:12, so the fix must annotate, never delete or renumber"
+ ],
+ "risk": "must annotate only; inserting a row would shift :12/:390/:391 which other docs cite by line",
+ "test_plan": "sed the two lines, grep that the immutable ledger strings are unchanged, rerun the docs test group + check_evidence",
+ "transcribed": false
+}

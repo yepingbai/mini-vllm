@@ -1,0 +1,5 @@
+{
+ "note": "本轮改的是 KV mirror 规划的非原子提交：`plan_kv_mirror` 失败分支过去会把已遍历序列的 `_mirror_row_of`/`_mirror_row_seq`/`_mirror_last_use` 与 `_mirror_step` 留在活状态里，而 `_mirror_filled` 是局部副本不落盘；成功路径的算子、行数、填充值与时间戳全部不变。没有计时结论（正确性修复，perf 中性），未跑门禁；B8 复用上次公开中位数 78.76 tok/s",
+ "measured": false,
+ "b8_tok_s": 78.76
+}

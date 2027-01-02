@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "cycle": "083443",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/083443.json",
+  "benchmarks/results/gates/083443/no_gate.json",
+  "benchmarks/results/gates/083443/proposals.json",
+  "benchmarks/results/gates/083443/proposals_decision.json",
+  "benchmarks/results/gates/083443/pytest.json",
+  "benchmarks/results/gates/083443/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_refresh_clock.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634 -> 002315 -> 005918 -> 020039 -> 023757 -> 033606 -> 041015 -> 044611 -> 052914 -> 062311 -> 071059 -> 083443",
+  "what_changed_is_not_on_the_timed_path": "本轮改动是 `scripts/version_snapshot.py`（冻结看板的 `generated_at` 取值）与 `tests/test_version_snapshot_refresh_clock.py`，外加 `docs/CYCLE_RUNBOOK.md`。`timed_path_files` 列的是 `mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py`——`scripts/` 与 `tests/` 都不在其中，`git diff --name-only` 里也没有 `mini_vllm/` 下任何文件。所以交集为空。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量」，不是「这段代码不可能变快」。pin 一格字典键的代价本轮没有测量，不写数字。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，本轮为空，如实列出。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change pins one rendered field to the bundle's own clock -- not on the timed path -- so the licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}

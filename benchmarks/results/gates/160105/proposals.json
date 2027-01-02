@@ -1,0 +1,19 @@
+{
+ "run_id": "160105",
+ "round": "is the signoff receipt on gate artifacts read by anything",
+ "proposals": [
+  {
+   "id": "signoffreceipt",
+   "kind": "construction",
+   "title": "read the artifact tl_signoff receipt against its run id or its approved proposal",
+   "claim": "tl_signoff carries SIGNED:<x> on 350 gate artifacts -- all of them no_gate.json, none of them gate.json -- and no arm opened it. x is the run's own id 299 times, its own decision's approved proposal 45 times, and a foreign run id 6 times (SIGNED:165452 on 171700/175249/181154, SIGNED:231003 on 232002-r4/233311/234002-r2), i.e. exactly the six records whose approval receipt the archive already knows was copied. Two anchors, grandfather the six by value: binds 350, reds 0.",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_approval_binding.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  }
+ ],
+ "note": "160105 answers the question 151303 and 153702 each left open by name ('200739 stores SIGNED:<proposal> in gate.json's tl_approval, still unread'). The answer is bigger than one record: the signoff slot holds 350 named receipts, and its six anomalies are the same six rows as the approval defect -- one copied receipt, two witnesses."
+}

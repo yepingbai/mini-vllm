@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "top-k 保留恰好 k 个，并列按索引升序补齐",
+  "id": "sampling-filter-pipeline",
+  "measured": "全并列 40 维 k=1/3/7 保留 0、0-2、0-6；最大值并列在 5 与 7 时 k=1 留 5、k=2 留 5 和 7",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "top-k 的保留集合与同批其它行无关",
+  "id": "sampling-filter-pipeline-w2",
+  "measured": "200 条取整并列行单独过滤与夹在随机 k 行里过滤，掩码 0/200 不同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "top_k 为 0 或 -1 的行在同批里是逐位空操作",
+  "id": "sampling-filter-pipeline-w3",
+  "measured": "三行批 [3, 0, -1] 后两行保留 100 个 id 且与输入逐位相同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "top-p 保留 floor(p*V)+1 个 token，比 p 多留边界一个",
+  "id": "sampling-filter-pipeline-w4",
+  "measured": "V=100 全并列 p=0.1/0.5/0.9 保留 11/51/91，丢掉质量 0.89/0.49/0.09",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "top-p 的并列次序由排序给出，不按索引",
+  "id": "sampling-filter-pipeline-w5",
+  "measured": "V=20 p=0.5 留 0 与 10-19；V=100 p=0.1 留 62 与 65-74",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "贪心短路让 top-k/top-p 不执行，但 ban 与惩罚照旧生效",
+  "id": "sampling-filter-pipeline-w6",
+  "measured": "温度 0 下 top_k 1/2/5 与 top_p 0.01/0.5 均逐位等于无参；惩罚 2.0 把 argmax 从 4 改到 9",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "全行非有限时支撑集取有限 logits，溢出的 token 反被排除",
+  "id": "sampling-filter-pipeline-w7",
+  "measured": "penalty 1e-40 打 3 号，2000 seed 只抽 0-6 中 6 个，3 号 0 次，计数 312-364",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "ban 覆盖整表时退回全词表均匀",
+  "id": "sampling-filter-pipeline-w8",
+  "measured": "40 维全 ban，2000 seed 抽到 40 个 id，最小计数 35",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.163（只读盘点采样过滤流水线）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,126 @@
+{
+ "cycle": "094245",
+ "run_id": "094245",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-094245-agent1",
+ "base_sha": "eb6bc606b016a58674f68c336bef5c1d4f50f289",
+ "approved_proposal": "094245-lane6-bench-wall-rounding-selfconsistency",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "the wall the rate columns divide: benchmarks/bench_cpu.py:summarize rounds the wall to the 3 dp it prints and derives out_tok_s/total_tok_s/req_s from that same value, pinned by two tests in tests/test_benchmarks.py",
+ "reason": "Zero-tok/s round: the approved unit is a measurement-integrity fix in the harness's own writer, so there is no variable to measure and no gate to run. benchmarks/bench_cpu.py printed wall_s at 3 dp but divided the *unrounded* clock when it derived out_tok_s / total_tok_s / req_s, so 14 of the 34 shipped raw summary lines carry a total_tok_s their own records do not produce (A185's per-cell identity), and because median_row early-returns for a single repetition, a --reps 1 point publishes those rates as-is. The fix rounds the wall once and derives all three rate columns from that printed value. It cannot move perf_index: bench_gate.py publishes the unrounded wall, takes decode ratios from per-token timestamp spans and prefill from ttft_p50_ms, and never imports bench_cpu, so no rounded wall reaches any ratio. No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/BENCHMARK.md",
+  "benchmarks/bench_cpu.py",
+  "benchmarks/ledger/094245.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/094245/no_gate.json",
+  "benchmarks/results/gates/094245/proposals.json",
+  "benchmarks/results/gates/094245/proposals_decision.json",
+  "benchmarks/results/gates/094245/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_benchmarks.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat eb6bc606b016a58674f68c336bef5c1d4f50f289 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/` prints nothing: no engine module, no gate harness and no golden file moved. benchmarks/bench_cpu.py IS touched and is named in changed_files, but it is not on the gate's path: scripts/run_gate.py runs benchmarks/bench_gate.py, which never imports bench_cpu, so the only process inside the timed window cannot see this diff.",
+  "No rounded wall can reach a gate ratio: benchmarks/bench_gate.py publishes the unrounded wall in its own artifacts, derives the two decode cases from per-token timestamp spans and prefill_512 from ttft_p50_ms, and computes perf_index itself. The rounding this round removed was only ever applied to the CSV's rate columns.",
+  "No benchmark tier was re-run and no file under benchmarks/results/raw/ or benchmarks/results/summary.csv changed, so every shipped reading this round is byte-identical to the one 060754 published; the 14 A185 warnings are pre-existing and are neither cleared nor added to."
+ ],
+ "defect_provenance": {
+  "proposal_id": "094245-lane6-bench-wall-rounding-selfconsistency",
+  "source": "benchmarks/bench_cpu.py:summarize is the only writer of the published table, and the table's own identity (out_tok_s == n_requests*output_len/wall_s) is what A185 re-derives per raw cell and what A319's credential recomputes over summary.csv. Two arms read that identity and one writer broke it, so the defect is measurable from shipped bytes alone.",
+  "defect": [
+   "benchmarks/bench_cpu.py:466 took the raw clock, :478 printed it at 3 dp and :486-488 divided the raw clock, so every rate column is the ratio of a number the row does not show to a number it does.",
+   "benchmarks/bench_cpu.py:640-641 makes median_row return the single repetition unchanged for --reps 1, so the recompute at the end of median_row (which rebuilds the three rate columns from the median wall) never runs for that shape: the writer is the only thing standing between a --reps 1 run and a row that contradicts its own wall_s.",
+   "Both existing tests are blind by construction: tests/test_benchmarks.py:137 pins wall_s=2.0, where 3-dp rounding is a no-op, and tests/test_benchmarks.py:533 pins only the multi-repetition identity -- the path that already recomputed."
+  ],
+  "blast_radius": "A185 over the 34 shipped raw files: 14 failing traces / 14 failing claims, all total_tok_s, worst residual 0.0567 against a 0.01 tolerance. 34 rate cells in 27 files move when the identity is restored, 9 of them downward. RESULTS.md:107 publishes 28.49 from a row shaped like this.",
+  "fix": "one line: round the wall to the precision the row prints, then derive wall_s and the three rate columns from that value. median_row is deliberately untouched -- it already recomputes for the multi-repetition case, and with a consistent writer its early return inherits a row that closes its own identity."
+ },
+ "correctness_evidence": [
+  "Two new tests, both red on the pre-fix writer: test_summarize_divides_by_the_wall_it_prints builds a run whose wall is 0.5004 s (prints 0.5) and requires out_tok_s == 128.0 / total_tok_s == 192.0 / req_s == 8.0, where the old code printed 127.90 / 191.85 / 7.99 -- the difference is 0.1 tok/s on a column printed to 2 dp, i.e. past half a printed unit; the test also asserts the unrounded divisions to show it is not vacuous. test_single_repetition_row_still_closes_the_table_identity passes that row through median_row([row]) and requires the published row to satisfy its own identity, pinning the --reps 1 early return that no test covered.",
+  "The pre-existing tests still pass unchanged: 49 passed in 0.69s for tests/test_benchmarks.py (47 before this round).",
+  "The fix is confined to what it names: the diff is benchmarks/bench_cpu.py (one expression plus its comment), tests/test_benchmarks.py (two tests) and benchmarks/BENCHMARK.md (one sentence stating that --reps 1 points take no median_row recompute, which is why the writer rounds first)."
+ ],
+ "test_suite": {
+  "passed": 5124,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5122,
+  "raw": "5124 passed, 1 xfailed, 1 warning in 1333.01s (0:22:13)",
+  "command": "python -m pytest -q",
+  "duration_s": 1333.01,
+  "new_tests": 2,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/094245 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5122 is the 084149 reading; this round adds two tests (the blinded printed-wall case and the single-repetition identity case), so new_tests is 2 and the expected total is 5124.",
+  "artifact": "benchmarks/results/gates/094245/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "094245-lane6-bench-wall-rounding-selfconsistency",
+  "filed": [
+   "094245-lane1-gate-kv-pool-geometry",
+   "094245-lane2-readme-kv-capacity",
+   "094245-lane3-linear-panel-abstain",
+   "094245-lane4-decode-alloc-abstain",
+   "094245-lane5-sampling-argmax-floor",
+   "094245-lane6-bench-wall-rounding-selfconsistency",
+   "094245-lane7-kwargs-guard",
+   "094245-lane8-ledger-row-schema"
+  ],
+  "viable": [
+   "094245-lane1-gate-kv-pool-geometry",
+   "094245-lane2-readme-kv-capacity",
+   "094245-lane6-bench-wall-rounding-selfconsistency",
+   "094245-lane7-kwargs-guard",
+   "094245-lane8-ledger-row-schema"
+  ],
+  "abstained": [
+   "094245-lane3-linear-panel-abstain",
+   "094245-lane4-decode-alloc-abstain",
+   "094245-lane5-sampling-argmax-floor"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "benchmark",
+   "finding": "Clearing the 14 on-disk A185 warnings needs the core tier re-run (about 6 minutes plus a report render), and that re-measure would move the A183-pinned decimals in RESULTS.md, so it belongs to a round that also re-baselines -- the same reason 084149 gave for deferring the writer fix. The writer is now consistent; the archive is not, and every archived row keeps the value it was published with.",
+   "cost": "~10 min core tier + report render, in a round that owns the A183 decimals"
+  },
+  {
+   "lane": "scheduling",
+   "finding": "The gate's KV pool is 256 blocks x 32 = 8192 tokens (benchmarks/bench_gate.py:227), twice the 128 blocks benchmarks/BENCHMARK.md:330 pins for bench_cpu.py, while the three gate cases start at 4 / 32 / 16 blocks and reach about 40 when decoding, so no gate case can preempt. A doc sentence saying these are two different harnesses is missing, and a prior proposal priced an allocator cost on the opposite assumption.",
+   "cost": "15 min docs + one arm extension; the bench_gate.py half needs the witness credential"
+  },
+  {
+   "lane": "docs",
+   "finding": "README.md:374-375 quotes 37.6 s / 76 s for the S8 B=32 point, which commit 7b388d4d regenerated to 32,893.01 ms / 56,920.36 ms, so the bullet overstates the report it links by 1.14x and 1.34x; it also calls capacity the engine's ceiling when the shipped auto-sizer gives ~93,440 tokens on this host, i.e. 4.4% occupancy at that point. Six more rows in README.md:359-365 are stale against the same regeneration.",
+   "cost": "25 min, one table block, and it must stay consistent with RESULTS.md (A88)"
+  },
+  {
+   "lane": "correctness",
+   "finding": "LLMEngine.__init__ still filters **kwargs against fields(Config) and drops the rest silently, so a typo'd engine option vanishes. A299 cannot see it (bare-ast.Name receivers only, **kwargs receivers exempt). Census at this head: 16 literal constructor sites with 0 offending keywords, 21 spreads, 3 of which resolve to literal dicts that are all subsets of Config.",
+   "cost": "40 min, new test module; needs a round whose suite budget it owns"
+  },
+  {
+   "lane": "release",
+   "finding": "benchmarks/ledger holds 1243 rows and 1226 carry the 20-key core; the 17 violators are the 16 known 11-key rejected rows plus 084149 itself (15 keys). A forward-only key-set test needs a frozen 17-name allowlist, which is a permanent exception list, so it was not bundled with a live-path fix.",
+   "cost": "35 min, tests only"
+  }
+ ]
+}

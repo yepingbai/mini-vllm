@@ -1,0 +1,216 @@
+{
+ "cycle": "122819",
+ "base_sha": "96c137b70604ac6c1693ba1905f49c685689fd75",
+ "lanes": 8,
+ "approved_id": "122819-lane7-chat-template-failure-swallowed",
+ "proposals": [
+  {
+   "proposal_id": "122819-lane1-laneD-ceiling-unreproducible",
+   "lane": "scheduling / batching",
+   "class": "docs-erratum",
+   "one_variable": "the per-step scheduler+postprocess host-tail ceiling published for lane D (docs/CYCLE_RUNBOOK.md:40772); no code variable exists that can move the gate",
+   "ceiling": "1.000379",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "docs/CYCLE_RUNBOOK.md:40772 states 'scheduler + postprocess 每步 0.031 / 0.053 ms ⇒ 上限 1.00012', but the archive it comes from, benchmarks/results/gates/133419/no_gate.json:77, records schedule 0.013 + postprocess 0.031 and no 0.053 anywhere, so the bullet drops the 0.013 term and mixes two component sets. The arithmetic refuses all three readings: 0.044 ms off the gate steps gives 1.000694 (b1) / 1.000442 (b8) and index 1.000379; lane D's own 0.084 ms gives 1.000723; even the whole 0.504 ms tail only reaches 1.002662, so 1.00012 is 3.2x-6x below every reproducible value. CLOSED_DOORS.md:20 row #11 quotes it as '1.0081*；各 lane ≤1 ms', so the table other rounds cite now absorbs a fifth unsupported number. The lane's perf space is closed: schedule+postprocess are 0.044 ms/step and the fairness guard's KV-headroom branch (mini_vllm/engine/scheduler.py:76-93) is short-circuited whenever waiting is empty, which is the gate workload. A 300-config legal fuzz over queue membership, refcounts, block leaks and num_cached_tokens found 0 failures. The carried 'scheduler.py:179 untested defensive branch' is correct as written and must not be conflated with tests/test_scheduler.py:317, which pins the adjacent :173 branch.",
+   "evidence": [
+    "docs/CYCLE_RUNBOOK.md:40772",
+    "docs/CYCLE_RUNBOOK.md:42927",
+    "benchmarks/results/gates/133419/no_gate.json:67",
+    "benchmarks/results/gates/133419/no_gate.json:68",
+    "benchmarks/results/gates/133419/no_gate.json:77",
+    "docs/CLOSED_DOORS.md:20",
+    "mini_vllm/engine/scheduler.py:76",
+    "tests/test_scheduler.py:317"
+   ],
+   "files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CLOSED_DOORS.md",
+    "tests/test_lane_ceiling_arithmetic.py"
+   ],
+   "expected_effect": "0 tok/s: replaces one unreproducible ceiling with the archived pair and pins both bounds in a doc-reading test.",
+   "risk": "Runbook is append-only cycle history, so the fix must be an appended bullet; the archived gate row must not be edited; the new test hard-codes the gate constants.",
+   "test_plan": "New tests/test_lane_ceiling_arithmetic.py recomputing every published lane ceiling from its own stated delta; fails today on 1.00012 and 1.0081."
+  },
+  {
+   "proposal_id": "122819-lane2-cache-view-short-table",
+   "lane": "attention / KV cache",
+   "class": "test-only",
+   "one_variable": "the block-table capacity guard in _cache_view (require len(ids) == ceil(length/block_size) before returning a view) and the expectation it is pinned by at tests/test_attention_kv.py:35-37",
+   "ceiling": "1.0000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "The carried finding reproduces: tests/test_attention_kv.py:24 builds its reference through A._gather_cached itself, and :43 feeds an illegal [0,1,2,-1] table that silently truncates 96 of 128 rows. The NEW defect is the second illegal case in the same file: :35 calls _cache_view(k, v, [3,4,5,6], 130), a 4-block table declaring 128 tokens for a 130-token request, and :36-37 assert a 130-row view whose data_ptr is block 3. _cache_view only checks that the ids are an ascending run (mini_vllm/layers/attention.py:206-212) and never checks len(ids) == ceil(130/32) == 5, so :214-215 slices rows 96..226 of the flattened cache and rows 128-129 are read out of the undeclared block 7 -- the shape is fabricated 130 and the data_ptr assertion cannot see it, while _gather_cached on the same table returns 128. This view is the b1 gate decode read path (812/812 and 1680/1680 hits recorded), so an over-read there serves an adjacent sequence's KV rather than raising.",
+   "evidence": [
+    "tests/test_attention_kv.py:24",
+    "tests/test_attention_kv.py:35",
+    "tests/test_attention_kv.py:37",
+    "tests/test_attention_kv.py:43",
+    "mini_vllm/layers/attention.py:206",
+    "mini_vllm/layers/attention.py:214"
+   ],
+   "files": [
+    "tests/test_attention_kv.py",
+    "mini_vllm/layers/attention.py"
+   ],
+   "expected_effect": "0 tok/s: a short table returns None and falls back to the gather path instead of fabricating a full-length view over undeclared memory.",
+   "risk": "One integer comparison in the guard; it is a no-op for every legal table, so the b1 view fast path keeps all its hits.",
+   "test_plan": "Assert _cache_view(k, v, [3,4,5,6], 130) is None after the guard, add the positive [3,4,5,6,7] case, and keep the legal-shape tests green."
+  },
+  {
+   "proposal_id": "122819-lane3-bmm-out-scratch",
+   "lane": "linear / GEMM",
+   "class": "perf-opt",
+   "one_variable": "pass a persistent per-(module, rows) scratch tensor as torch.bmm(..., out=) in _linear's panel branch, leaving the returned transpose/reshape copy byte-identical",
+   "ceiling": "1.03991 claimed, 1.0 measured",
+   "viable": false,
+   "abstain_reason": "the claim does not survive re-measurement: the lane measured 20.19 -> 17.07 ms (3.12 ms) on the head shape, but an independent 8-thread run of the same [4,8,1024]x[4,1024,37984] bmm here gave 15.88 vs 14.72 ms on the first pass and 14.92 vs 14.95 ms on the second, i.e. the allocation win is noise in [-0.02, +1.16] ms; even the best reading is ~1% of decode_b8 and the index moves ~0.3%, inside the 0.9694-1.0290 A/A null band",
+   "finding": "mini_vllm/layers/linear.py:116 allocates a [C, rows, panels] bmm result and :119 allocates a second same-sized tensor for the transpose/reshape, so the 622 MB LM head produces two 4.86 MB transients per step. The copy cannot be deleted (the (c, j) flat order is only a view for rows == 1), and the measured alternatives are worse: 4 sequential torch.mm is 56.96 ms vs the panel bmm at rows=8, and F.linear is 55.88 ms. The out= variant is bit-exact (torch.equal True) but its delta is allocator noise across passes, so the carried index 1.03991 does not hold.",
+   "evidence": [
+    "mini_vllm/layers/linear.py:116",
+    "mini_vllm/layers/linear.py:119",
+    "mini_vllm/layers/linear.py:99",
+    "tests/test_linear_layout.py:49"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py",
+    "tests/test_linear_layout.py"
+   ],
+   "expected_effect": "0-1 ms on decode_b8 at best; index moved by ~0.3% in an independent re-measurement.",
+   "risk": "bmm(out=) refuses autograd, needs a scratch keyed by (weight.data_ptr(), bias is None, rows) threaded through ParallelLMHead, and retains 4.86 MB per module.",
+   "test_plan": "Bit-exactness test on the head shape plus an aliasing test that calls _linear twice with different activations."
+  },
+  {
+   "proposal_id": "122819-lane4-s8-capacity-sweep-scope",
+   "lane": "memory / KV capacity",
+   "class": "docs-erratum",
+   "one_variable": "benchmarks/BENCHMARK.md:193's S8 spec row (concurrency 8->64 with a num_kvcache_blocks sweep) versus what bench_cpu.scenario_capacity actually runs (a batch-only (8, 32) sweep on a 128-block pool)",
+   "ceiling": "1.0000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "BENCHMARK.md:193 specifies S8 as 'concurrency 8->64 climbing, sweep num_kvcache_blocks' with the purpose 'find the max concurrency with no preemption', but benchmarks/bench_cpu.py:925-935 only sweeps the batch tuple (8, 32) over one engine whose pool is pinned at 128 blocks by the Ctx default at :585; num_kvcache_blocks appears only as a field, a kwarg, a CLI flag and a metadata echo, never as a swept variable. The same file contradicts itself at :207 and :330. The pinned pool also cannot produce the promised knee: 8 x ceil(544/32) = 136 blocks against 128, so the smallest S8 point preempts by construction, and both archived S8 rows carry kv_usage_peak 1.0 (B=8 needs 136 blocks, B=32 needs 544). Separately, the carried runbook:6192 finding is real but mis-diagnosed: the substituted quantity is Config's kvcache_block_size=256, not '256 blocks', and the 128-block pool it criticises belongs to bench_cpu while the gate pins 256 blocks, so the corrected paragraph must fix the block geometry (7,340,032 B/block, 896.0 MiB, 4,096 slots, 1 full-length sequence, 3.1%) and the scenario label together.",
+   "evidence": [
+    "benchmarks/BENCHMARK.md:193",
+    "benchmarks/BENCHMARK.md:207",
+    "benchmarks/bench_cpu.py:925",
+    "benchmarks/bench_cpu.py:585",
+    "benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl:1",
+    "docs/CYCLE_RUNBOOK.md:6192",
+    "mini_vllm/config.py:41"
+   ],
+   "files": [
+    "benchmarks/BENCHMARK.md",
+    "docs/CYCLE_RUNBOOK.md"
+   ],
+   "expected_effect": "0 tok/s: the S8 row stops promising a block sweep and a preemption-free point that the harness never measured.",
+   "risk": "Both defects on :6192 (geometry and mislabel) must move in one edit, and :10264/:10272 must not be touched.",
+   "test_plan": "Doc-reading test asserting BENCHMARK.md's S8 row equals the literal (8, 32) sweep and the 128-block pin, plus the corrected block arithmetic."
+  },
+  {
+   "proposal_id": "122819-lane5-vocab-tail-clamp",
+   "lane": "sampling / detokenizer",
+   "class": "correctness-latent",
+   "one_variable": "one static per-step vocabulary bound on Sampler.forward, plumbed from ModelRunner and applied as an out-of-place mask before both the greedy short-circuit and the temperature/top-k/top-p path",
+   "ceiling": "1.000539 cost, 0 benefit",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "The carried finding reproduces: mini_vllm/layers/sampler.py:167 takes an unbounded argmax over the 151,936-wide row and :225-228 samples the same unbounded row, while none of the 267 tail rows is zero (mean row norm 0.3048) and decode([151669/151700/151935]) is ''. The NEW defect is the domain asymmetry created by the token_id_upper_bound work: every inbound door is narrowed to 151,669 (config.py:163-187, llm_engine.py:102-107, api_server.py:87, :472-483) on the stated premise that the sampler draws only inside [0, vocab_size) (api_server.py:103-106), but no outbound path was narrowed, so the engine can emit 151700 and the same server then answers 400 'outside the model vocabulary' when that id is echoed back to /v1/detokenize. A clamp costs +0.034 ms of a 63.4455 ms b1 step (index -0.018%), so it is viable only as a zero-measurement unit.",
+   "evidence": [
+    "mini_vllm/layers/sampler.py:167",
+    "mini_vllm/layers/sampler.py:225",
+    "mini_vllm/server/api_server.py:103",
+    "mini_vllm/server/api_server.py:124",
+    "mini_vllm/config.py:163"
+   ],
+   "files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/server/api_server.py",
+    "tests/test_sampler_vocab_tail_clamp.py"
+   ],
+   "expected_effect": "No sampled id can decode to '' and the stop-id/detokenize domain becomes a superset of the output domain; -0.018% index.",
+   "risk": "The mask must be out-of-place (logits may be a view of the CUDA-graph output buffer) and the bound must be token_id_upper_bound(), not vocab_size.",
+   "test_plan": "Model-free tests: a row whose sole max is 151700 with bound 151669 returns the runner-up; 200 seeded rows are bit-identical with and without the bound; 1000 draws never exceed 151669."
+  },
+  {
+   "proposal_id": "122819-lane6-r4-literal-speedup",
+   "lane": "benchmark methodology",
+   "class": "docs-erratum",
+   "one_variable": "the prefix-cache speedup quoted inside the R4 recommendation must be the ratio its own S6 rows produce (8.7x), not the frozen literal 8.2x",
+   "ceiling": "1.0000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "benchmarks/make_report.py:931-939 derives the speedup at :930 (s6_off.ttft_p50_ms / s6_on.ttft_p50_ms) and then appends a bare non-interpolated literal at :937: '上面的 8.2x 是预热后的'. With the tree's own summary.csv the S6 rows are 4241.09 and 490.13 ms, i.e. 8.653 -> 8.7x, so RESULTS.md:154 contradicts :12 and :166 in the same table cell. The literal is not random: README.md:363 still carries the old 3,849 -> 467 ms (8.2x) run and the only test that renders R4 (tests/test_make_report.py:797-806) uses exactly that stale fixture and never checks the ratio, so the suite stays green. A88 only byte-compares the published file against what the same writer renders (scripts/check_evidence.py:10005-10073), and today's render is byte-identical to the committed file (168/168 lines, 0 diff), so the page is green and self-contradictory. Regeneration is also not blocked right now: a one-line writer fix yields a `git diff --stat benchmarks/results` of exactly one line.",
+   "evidence": [
+    "benchmarks/make_report.py:930",
+    "benchmarks/make_report.py:937",
+    "benchmarks/results/RESULTS.md:154",
+    "benchmarks/results/RESULTS.md:12",
+    "benchmarks/results/RESULTS.md:166",
+    "benchmarks/results/summary.csv:16",
+    "tests/test_make_report.py:797"
+   ],
+   "files": [
+    "benchmarks/make_report.py",
+    "benchmarks/results/RESULTS.md",
+    "tests/test_make_report.py"
+   ],
+   "expected_effect": "0 tok/s: the three statements of the cache gain become one derived value (8.7x) and RESULTS.md changes by exactly one line.",
+   "risk": "The new test must use the real 4241.09/490.13 rows, not the README fixture whose ratio is 8.249, or the stale literal looks correct again.",
+   "test_plan": "Add an R4 render test over the real S6 rows asserting 8.7x and no 8.2x, fix :937, re-render, confirm a one-line diff, and re-run the A88 path."
+  },
+  {
+   "proposal_id": "122819-lane7-chat-template-failure-swallowed",
+   "lane": "correctness / API semantics",
+   "class": "correctness-latent",
+   "one_variable": "when the served tokenizer carries a chat template and applying it raises, /v1/chat/completions must return a typed 500 server_error instead of a 200 whose completion was generated from a plain 'role: content' transcript; the no-template transcript fallback and the kwargs retry stay byte-identical",
+   "ceiling": "1.0000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "mini_vllm/server/api_server.py:180-204 has three swallowing branches: the outer try's TypeError arm retries without kwargs inside a nested try/except Exception: pass when kwargs were supplied, and a separate except Exception: pass catches everything else; every path then reaches :202-204, which builds 'role: content\\n' per message and returns transcript + 'assistant: '. The comment claims the narrow contract ('Tokenizers without a chat template get a plain transcript instead'), but the code never tests tokenizer.chat_template, so a Jinja error, a template that rejects a tool role or a content-part list, or a genuine TypeError all become a 200. create_chat_completion tokenises that transcript with add_special_tokens=False (:667-670), so an instruct checkpoint is served a prompt with no template scaffolding, no BOS/EOS and no generation marker, and the client sees a normal finish_reason. The raise happens before StreamingResponse is constructed (:691-697), so propagating produces the typed server_error envelope from unhandled_error_handler (:838-845) on both transports, with no 200 SSE status line already committed.",
+   "evidence": [
+    "mini_vllm/server/api_server.py:180",
+    "mini_vllm/server/api_server.py:191",
+    "mini_vllm/server/api_server.py:200",
+    "mini_vllm/server/api_server.py:202",
+    "mini_vllm/server/api_server.py:667",
+    "mini_vllm/server/api_server.py:691",
+    "mini_vllm/server/api_server.py:838",
+    "tests/test_api_server.py:428",
+    "tests/test_api_server_empty_prompt.py:186"
+   ],
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_chat_template_failure.py"
+   ],
+   "expected_effect": "0 tok/s: a template that raises now answers a typed 500 instead of a 200 built from a transcript the caller never asked for; the no-template fallback and the kwargs retry are byte-identical.",
+   "risk": "Deployments relying on the transcript fallback for a broken template will see 500s; the kwargs retry and the empty-template refusal (tests/test_api_server_empty_prompt.py:186) must stay green.",
+   "test_plan": "New module with unit branches (raising template, TypeError with no kwargs, kwargs retry, failed retry, no template) plus API tests: non-stream and stream both 500 server_error, and the kwargs path still 200."
+  },
+  {
+   "proposal_id": "122819-lane8-measurement-block-presence-arm",
+   "lane": "release engineering",
+   "class": "release-engineering",
+   "one_variable": "one read-only audit arm (A320): every ledger row must carry the full 11-key identity core, and the 9-key measurement block must be all-or-none with a shape exemption, reading no name allowlist and editing no row",
+   "ceiling": "1.000000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "On HEAD the ledger holds 1,246 rows: the 11-key identity core is present in 1,246/1,246, the 9-key measurement block is complete in 1,229, 16 rows are pure 11-key rejected no-measurement records, and exactly one row is partial -- benchmarks/ledger/084149.json has 15 keys and writes perf_index 1.0 at :10 with the other 8 measurement keys absent. No existing arm can see it: A10 only resolves the citation path and A14 only relates cycle identities, so a row can silently drop 8 of its 9 measurement keys and stay green. The previous round deferred this work because its first run necessarily prints one more WARN (532), but that deferral misreads the machinery: WARNINGS is a plain non-ERROR count (scripts/check_evidence.py:33083-33084), baselining absorbs only level == ERROR (:31668-31670), and scripts/evidence_baseline.json keeps known:[] with a _doc saying warnings are never listed, so no baseline has to be re-set -- the file stays byte-identical and the per-rule count is what matters.",
+   "evidence": [
+    "benchmarks/ledger/084149.json:10",
+    "scripts/check_evidence.py:33083",
+    "scripts/check_evidence.py:31668",
+    "scripts/evidence_baseline.json:2",
+    "docs/CYCLE_RUNBOOK.md:246"
+   ],
+   "files": [
+    "scripts/check_evidence.py",
+    "docs/CYCLE_RUNBOOK.md",
+    "tests/test_check_evidence_ledger_shape.py"
+   ],
+   "expected_effect": "One new WARN-only arm, 0.08 s; the printed total becomes 532 WARN with RESULT: PASS and the per-rule delta is A320 = 1.",
+   "risk": "The exemption must key on shape (identity core complete + zero measurement keys + rejected), never on a frozen list of the 16 ids; the counter/render/arity/docstring arms must be wired in the same edit.",
+   "test_plan": "Unit-test the predicate on three synthetic rows, run the arm over a temp copy of the real ledger asserting exactly one finding at 084149, and assert the baseline file keeps known == []."
+  }
+ ]
+}

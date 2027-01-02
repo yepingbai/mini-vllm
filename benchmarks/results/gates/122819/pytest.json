@@ -1,0 +1,23 @@
+{
+ "passed": 5137,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5129,
+ "raw": "5137 passed, 1 xfailed, 1 warning in 1324.63s (0:22:04)",
+ "command": "python -m pytest -q",
+ "duration_s": 1324.63,
+ "new_tests": 8,
+ "note": "full suite on the round's final code bytes with benchmarks/results/gates/122819 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5129 is the 112845 reading; this round adds one eight-test module (tests/test_api_server_chat_template_failure.py), so the expected total is 5137 passed plus 1 xfailed.",
+ "published": {
+  "final_head": "96c137b70604ac6c1693ba1905f49c685689fd75",
+  "final_tree": "e474c60d9095b2e6770ca2fbfb1ae36dd381983c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-122819-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

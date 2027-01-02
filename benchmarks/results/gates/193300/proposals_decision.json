@@ -1,0 +1,38 @@
+{
+ "run_id": "193300",
+ "cycle": "193300",
+ "branch": "bench-dev-improved-193300-agent1",
+ "base_sha": "bdd41cb67f2ba5b9e6d6580ac5f2c2e9173c58f4",
+ "filed": [
+  "193300-p1",
+  "193300-p2",
+  "193300-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "193300-p1",
+  "title": "发布标准里写的门槛，必须是 gate 真正在用的门槛",
+  "landed": {
+   "commit": "3866ff1a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_standard_vs_gate.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "193300-p2",
+   "reason": "6 个 MFU 都能重算，但与既有「百分比必须能从它概括的数重算」同一读法（S9 吞吐比、§10 分层占比、§12.2 E_T 已各有臂）；一轮只做一个变量，留作后续候选"
+  },
+  {
+   "id": "193300-p3",
+   "reason": "10 个点都对，但与已落地的 s1 图读取臂是同一读法（按刻度把顶点读回 CSV），只是换了一张图；同类第二种画法不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:193300-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T19:38:24+08:00"
+}

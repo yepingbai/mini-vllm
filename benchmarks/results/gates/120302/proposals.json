@@ -1,0 +1,36 @@
+{
+ "cycle": "120302",
+ "dispatched": 4,
+ "submitted": 4,
+ "note": "Four read-only lanes on the one question 'the reader-side rule 114242 landed has a writer-side sibling in record_ledger.py:901 -- is it one item, is it reachable, and what does it cost'. The perf route stays exhausted (110212 and the archive census behind it), so this is a tooling round with no gate. Scratch: /tmp/p120302{spec,test,risk,alt}/; no lane edited the repo.",
+ "lanes": [
+  {
+   "lane": "p1spec",
+   "question": "the exact minimal patch, the per-site census of the field, and how a wrong-typed accuracy gets in",
+   "filed": true,
+   "proposal_id": "p1spec",
+   "finding": "One site: record_ledger.py:901 `accuracy = comparison.get(\"accuracy\") or {}`, dereferenced nine times in the row literal (:977-985 at base), and `or {}` absorbs every falsy shape so only a *truthy* non-mapping reaches it. Two functions in the same file already type-test the field (accuracy_gate :337, accuracy_identity_mismatches :224); _ledger_provenance :584-587 and branch_identity_mismatch :423 are likewise already guarded. The fix is the house idiom, two lines: `accuracy = comparison.get(\"accuracy\")` then `accuracy = accuracy if isinstance(accuracy, dict) else {}`. It cannot fabricate a pass -- accuracy_gate returns False for the same payload -- so the row ends with G2_accuracy=false and nine nulls. Census over the archive: 1371 ledger rows, accuracy 1336 dict / 1 null / 34 absent / 0 non-dict; 74-79 on-disk gates/*/comparison.json, accuracy dict or null only, 0 non-dict. Injection: load_comparison (:520-551) refuses only unreadable/non-object top level by design, so a hand-edited comparison is accepted; the machine producer always writes a dict (check_accuracy.py:174)."
+  },
+  {
+   "lane": "p2test",
+   "question": "which shapes reproduce, where the test belongs, and the verified test bodies",
+   "filed": true,
+   "proposal_id": "p2test",
+   "finding": "Red matrix on 158a6679 over the same shape set: str/list/int/bool reproduce at :977; [] {} 0 False None '' never do (absorbed by `or {}`), so a fixture built on falsy shapes is a no-op -- the trap 114242 hit with metrics:[]. Recomputed red on its own copy: 4 failed / 12 passed; green after the guard 16 passed. Proposed a *new* file tests/test_record_ledger_accuracy_shape.py on the theory that accuracy is a writer concern while the existing file is about load_comparison refusal. Also flagged that failure_reasons is iterated at :136, :344 and copied at :900 with no shape test at all."
+  },
+  {
+   "lane": "p3risk",
+   "question": "does the crash leave anything behind, what is the blast radius, and is the guard neutral on the real archive",
+   "filed": true,
+   "proposal_id": "p3risk",
+   "finding": "Fail-loud-and-clean: the AttributeError precedes out.exists() (:1002) and _write_entry, so no row, no gates directory, no temp file -- the cost is a publish that cannot run, not a corrupted record. `--decision accepted` refuses earlier (:905); `--dry-run` still crashes. Neutrality measured against three real archived comparisons (gates/172002, gates/231304): rows byte-identical before and after, and PERF_TREND.md / GATE_REGISTRY.md / gate_registry.json / dashboard.json / index.html rebuild identically. Priced the *other* field instead of this one: failure_reasons fails **open** -- the proper list [\"accuracy_failed\"] leaves G2 false, the mistyped string \"accuracy_failed\" is iterated character-wise and flips G2 **true**; rounds_incomplete behaves the same for G4."
+  },
+  {
+   "lane": "p4alt",
+   "question": "is this the right item at all, or is it a second variable next to the reader rule",
+   "filed": true,
+   "proposal_id": "p4alt",
+   "finding": "AGAINST. Three charges: (1) it is a second variable -- 114242 ruled the *reader* rule, this is the writer, and the round's one-variable claim is weaker for it; (2) reachability is asserted from a workflow no document describes: the 34 rows with no accuracy and the 1 null got there without the writer dying, and nothing in the runbook tells an operator to hand-edit accuracy into a comparison; (3) coercing a field to {} on an append-only row can read as laundering a malformed record into a clean-looking one, even though the verdict it produces matches accuracy_gate. Preferred instead: a failure_reasons marker naming the malformed field (cheap, leaves the row honest), or a field-shape refusal inside load_comparison (its first choice, and it would cover every field at once). Ranked the next round: (1) load_comparison field-shape contract, (2) gates: [] / gates: \"x\" semantics, (3) the case-side reads at check_evidence.py:28200-28201/:28303."
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "062055",
+  "created_at": "2026-12-01T06:32:09+0800",
+  "branch": "prerelease",
+  "proposal_id": "release-engineering-062055",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:release-engineering-062055",
+  "tl_signoff": "TL approved 1 of 8 (release-engineering: ownership-checked lock release) and deferred verification (the four hardcoded 'measured' recommendation sentences, next default), attn-kv (atomic derived-artifact writers, OS-level truncation proof), runtime-threads (--check 8 -> 11 paths), prefill-sched (heartbeat fail-open / TTL from mtime, queued because it shares the file), memory-capacity (negative KV capacity in env.json), decode-sampling (stop-freeze leak + zero-token 200/400 split) and gemm-linear (MFU denominator is best-of-15 on a 2048-square GEMM with an unreachable caveat). Re-ran the decisive repro myself: injected steal at delete time fires 20/20 on both trees, unpatched deletes a live owner's lock 20/20, patched 0/20; direct adversarial calls confirm mismatch and ownerless refuse with the lock restored and no detach leftovers; 752 -> 760 with a 4 failed / 4 passed negative control.",
+  "decision": "rejected",
+  "reason": "scripts/cycle_guard.py released a lock with read-OWNER -> compare -> shutil.rmtree(LOCK) as three separate steps, so an owner that acquired in between had its fresh lock destroyed while it was running and two cycles could proceed concurrently with different run ids: both merge into prerelease, both record ledger rows and both time the same box. Re-proved on ba13c9b by injecting the steal at delete time with the module's own acquire() (the hook fired 20/20 on both trees, so the race is real, not vacuous): unpatched, 20/20 rounds deleted a lock a live owner had just acquired; patched, 0/20, with the new owner still in place. release_checked() now detaches first with rename, reads owner.json from the detached directory, deletes only on a run_id match and otherwise restores the directory, so the failure mode is 'release refused, lock still held'. Measured directly: wrong owner -> released false / run_id_mismatch / restored true with the lock and owner intact; no owner.json -> released false / owner_unverifiable / restored true; correct owner -> released and the lock gone; no lock -> released true note no_lock; no leftover detach directories. The same unguarded delete was reachable from cmd_start's three failure paths (dirty worktree, missing prerelease, bootstrap exception) and they now refuse when an owner.json appeared mid-bootstrap. The no---run-id break-glass release keeps its unconditional behaviour. A concurrent cycle is not only a lost lock file: this cycle's GEMM lane measured the same probe at 569.4 GFLOPS under loadavg 11.5 versus 853.7 at loadavg 1.6 (1.50x, same protocol), so two overlapping cycles divide every published MFU by different denominators.",
+  "notes": "no_gate cycle: one lock-integrity variable outside mini_vllm/, 0 lines under the timed path. Still open in the same file and queued behind this fix: heartbeat accepts a run with no --run-id (refreshes a foreign lock, wrong --run-id exits 0), TTL is wall-clock mtime so utime alone steals a live lock, a stale read turns the lock dir into a regular file and blocks the next acquire for the full TTL, pid/host are recorded but never read, and no documented step calls heartbeat at all. Residuals carried: derived-artifact writers still non-atomic; --check blind to PERF_TREND.md/figs; RESULTS.md still prints four hardcoded measured sentences; a SIGKILL can leave an untracked crash tmp invisible to *.json readers.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/062055/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

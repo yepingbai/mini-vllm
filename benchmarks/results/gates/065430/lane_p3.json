@@ -1,0 +1,78 @@
+{
+ "id": "065430-y3",
+ "lane": "y3-linear",
+ "verdict": "closed",
+ "hypothesis": "The 622 MB lm_head.weight might be streamed twice per decode step (once for logits, once for a sample-side cast/nan_to_num copy or a transposed view forcing a re-materialisation), so removing the second pass would be free money. Counting consumers per step says no: exactly one full read.",
+ "single_variable": "Per-step read count of the 622 MB [151936,1024] lm_head.weight on the decode path (one full stream vs two). No code change proposed; this is a pricing question, not an edit.",
+ "files": [
+  "mini_vllm/layers/embed_head.py:59-77 (ParallelLMHead.forward: one _linear call, no bias, no cast of the weight)",
+  "mini_vllm/models/qwen3.py:166-176 (lm_head constructed once; compute_logits is a thin delegate; tied weight alias at :170)",
+  "mini_vllm/layers/linear.py:68-129 (_linear, single bmm over a pure view of the weight)",
+  "mini_vllm/engine/model_runner.py:768-790, 838-857 (one compute_logits per step)",
+  "mini_vllm/layers/sampler.py:150-205 (all post-logits work is on [8,151936], 4.86 MB, never on the weight)"
+ ],
+ "expected_effect": "0 ms. The head's weight is read exactly once per decode step, so there is no second-pass DRAM traffic to delete; the only abstractable work on the head is its single mandatory 622.3 MB stream, whose M=8 in-situ rate (36.2 GB/s at 17.196 ms) is already below the 56.4 GB/s 8-thread read wall and is an arithmetic-intensity limit, not a redundant read.",
+ "risk": "None for the verdict: it is a counting claim verified three ways (call sites, view storage identity, and a bandwidth impossibility argument). The only way this reopens is if a future change adds a second consumer (e.g. logits post-processing moved onto the weight, or a TP>1 gather path that re-streams the shard), which the per-step call counter in the test plan would catch.",
+ "test_plan": "1) Grep census: every lm_head / compute_logits / embed_tokens.weight reference outside tests sits on mutually exclusive branches, exactly one taken per step. 2) Storage identity: _panel_plan returns weight.view(4,37984,1024).transpose(1,2), data_ptr equal to the weight, is_contiguous()=False -- metadata-only view, no 622 MB copy. 3) Bandwidth impossibility: 0.6223 GB in 17.196 ms is 36.2 GB/s; two passes need 72.4 GB/s vs a 56.4 GB/s read wall (today torch.sum of the same tensor: 11.07 ms = 56.2 GB/s), so two passes are excluded. 4) Sampler traffic is O(batch*vocab)=4.86 MB, not O(vocab*hidden). 5) git status --short stayed empty; probe script is outside the repo.",
+ "ceiling_estimate": "1.0000 for the double-touch question (0 ms recoverable). For reference, the head's single stream is 17.196 ms of a 99.69 ms b8 step; even making the head free only gives 99.69/82.49 = 1.208, and the reachable part of that is already priced at CLOSED_DOORS #5 (index 1.0085-1.0147) and #5-b (contiguous operand, not bit-exact).",
+ "measurements": [
+  {
+   "what": "Full-read rate of the same 0.6223 GB tensor in this process today (read wall)",
+   "value": "torch.sum(W): 11.07 ms = 56.2 GB/s (min of 3, 8 threads)",
+   "how": "in-process probe /data/home/lucasbai/dsh_output/cycle-065430/lanes/y3_probe.py, W=randn(151936,1024) fp32; matches the recorded 8-thread read wall 56.4 GB/s"
+  },
+  {
+   "what": "Shipped M=8 head path (_linear -> 4-panel bmm over the transposed view) time and rate",
+   "value": "19.88 ms = 31.3 GB/s = 0.56x read wall; bit-identical to F.linear (maxdiff 0.0)",
+   "how": "same probe, _linear(x[8,1024], W); consistent with the recorded in-situ lm_head 17.196 ms = 36.2 GB/s (CLOSED_DOORS #16 / gates/071007 b8_breakdown)"
+  },
+  {
+   "what": "Does two passes fit in the shipped 17.196 ms?",
+   "value": "No: 2 x 0.6223 GB / 0.017196 s = 72.4 GB/s > 56.4 GB/s wall, so at most one pass is possible",
+   "how": "arithmetic on recorded numbers + probe read wall; this is the decisive bound, it needs no instrumentation"
+  },
+  {
+   "what": "Operand is a view, not a copy (no 622 MB re-materialisation per step)",
+   "value": "panels.data_ptr() == weight.data_ptr(), panels.is_contiguous() == False",
+   "how": "probe printed storage identity and contiguity for _panel_plan(W, None)"
+  },
+  {
+   "what": "Pre-materialised contiguous operand for the same bmm (the #5-b shape)",
+   "value": "15.53 ms = 40.1 GB/s, i.e. 4.35 ms faster at M=8 but not bit-exact and +622 MB resident",
+   "how": "probe: one-time wp.contiguous() then bmm; this is CLOSED_DOORS:159 #5-b, closed on bit-exactness/arithmetic, not re-proposed here"
+  },
+  {
+   "what": "Consumer count per decode step",
+   "value": "1 compute_logits call, 1 _linear call on lm_head.weight, 0 casts/copies of the weight",
+   "how": "call-site census: model_runner.py:774 (eager decode, the CPU path since enforce_eager = not is_cuda at :76) vs :788 (CUDA-graph decode, unreachable on CPU) vs :813/:816 (prefill); mutually exclusive branches, one taken per step"
+  },
+  {
+   "what": "Post-logits traffic (the only repeated touch in the sample path)",
+   "value": "logits block [8,151936] = 4.86 MB; .float() identity + nan_to_num (out-of-place) + optional index_put ~= 14.6 MB = 0.26 ms",
+   "how": "sampler.py:167,203 (and :179 index_put, skipped in the gate: min_tokens=0 makes prepare_bans return (None,None)); matches the recorded sampler 0.357 ms in CLOSED_DOORS #11"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/embed_head.py:59-77",
+  "mini_vllm/layers/embed_head.py:64-72",
+  "mini_vllm/models/qwen3.py:166-176",
+  "mini_vllm/models/qwen3.py:168-170",
+  "mini_vllm/layers/linear.py:50-66",
+  "mini_vllm/layers/linear.py:68-129",
+  "mini_vllm/layers/linear.py:99-124",
+  "mini_vllm/engine/model_runner.py:76",
+  "mini_vllm/engine/model_runner.py:768-790",
+  "mini_vllm/engine/model_runner.py:838-857",
+  "mini_vllm/layers/sampler.py:150-205",
+  "mini_vllm/layers/sampler.py:167",
+  "mini_vllm/layers/sampler.py:203",
+  "mini_vllm/sampling_params.py:96",
+  "docs/CLOSED_DOORS.md:14",
+  "docs/CLOSED_DOORS.md:25",
+  "docs/CLOSED_DOORS.md:159",
+  "docs/CYCLE_RUNBOOK.md:45405-45437",
+  "benchmarks/results/gates/071007/b8_breakdown.json",
+  "/data/home/lucasbai/dsh_output/cycle-065430/lanes/y3_probe.py"
+ ],
+ "transcribed": false
+}

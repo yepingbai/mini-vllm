@@ -1,0 +1,62 @@
+{
+ "run_id": "183819",
+ "agent": "agent1",
+ "base_sha": "c00e0f513a863a36bd7a8edfe286216678840e79",
+ "proposals": [
+  {
+   "id": "pytest-scope-files-183819",
+   "lane": "read-only-checker",
+   "claim": "every path in a pytest.json files list names a file the tree still has, and only once",
+   "measured": {
+    "artifacts_with_a_files_list": 22,
+    "entries": 2761,
+    "entries_missing_from_the_tree": 0,
+    "repeated_entries": 0,
+    "pytest_json_without_a_files_list": 1382
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_scope_files.py"
+   ],
+   "note": "no timed file is written; the arm resolves pytest.json files[] against the tree"
+  },
+  {
+   "id": "pytest-json-requires-files-183819",
+   "lane": "read-only-checker",
+   "claim": "every pytest.json ships the scope it ran",
+   "measured": {
+    "pytest_json_records": 1404,
+    "carrying_a_files_list": 22,
+    "carrying_none": 1382
+   },
+   "outcome": "rejected",
+   "why": "the field is new: 1382 of 1404 records predate it, so demanding one would red history for a convention it never had",
+   "files": []
+  },
+  {
+   "id": "pytest-files-sortedness-183819",
+   "lane": "read-only-checker",
+   "claim": "a pytest.json files list is sorted",
+   "measured": {
+    "lists": 22,
+    "unsorted": 17
+   },
+   "outcome": "rejected",
+   "why": "17 of 22 lists are unsorted -- the writer writes the scope file's order, which counts nothing wrongly, and a sortedness arm would red the archive for a spelling",
+   "files": []
+  },
+  {
+   "id": "pytest-scope-only-under-tests-183819",
+   "lane": "read-only-checker",
+   "claim": "a scoped suite cites only files under tests/",
+   "measured": {
+    "entries": 2761,
+    "outside_tests_dir": 0
+   },
+   "outcome": "rejected",
+   "why": "all 2761 entries are under tests/, so the claim holds by uniformity; the directory is a convention, not a correctness property, and the approved arm already refuses a path the tree does not have",
+   "files": []
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+  "run_id": "201228",
+  "round": "a record could claim main was touched and nothing read it",
+  "proposals": [
+    {
+      "id": "main-touched-binding",
+      "kind": "construction",
+      "title": "nothing may record that main was touched",
+      "claim": "The one prohibition that outranks every other rule is that a cycle never touches main, and both the artifact and the row carry the field that answers it; no arm read it. Measured: 1155 artifacts and 1388 rows state false, 173 artifacts and 17 rows state nothing, none states true.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_main_touched.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "require-field",
+      "kind": "construction",
+      "title": "require every record to state main_touched",
+      "claim": "A round must declare it did not touch main.",
+      "status": "rejected",
+      "reason": "measured 173 artifacts and 17 rows predate the field; demanding it reds published closed rounds for a shape their writer never had, and absence is not a claim."
+    },
+    {
+      "id": "artifact-vs-row",
+      "kind": "construction",
+      "title": "require the artifact and row to agree on main_touched",
+      "claim": "Two files, one fact.",
+      "status": "rejected",
+      "reason": "the two files do not both carry the field in most rounds (artifact only, or row only), so a comparison would judge a handful of pairs and call the rest silent; the invariant is the value, not the agreement."
+    },
+    {
+      "id": "timed-path-claim",
+      "kind": "construction",
+      "title": "hold timed_path_untouched to the artifact's changed_files",
+      "claim": "A round claiming the timed path was untouched should not list it as changed.",
+      "status": "rejected",
+      "reason": "measured 126 artifacts claim timed_path_untouched true while listing a timed-root file among their changed files: the field describes the measurement's own walk, not every file the round touched, so the comparison would red a well-formed spelling."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

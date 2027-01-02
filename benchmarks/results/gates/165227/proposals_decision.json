@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "165227-sigma-distance-arithmetic",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "87f6aef2",
+ "branch": "bench-dev-improved-165227-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_NULL_RECALIBRATION.md",
+  "benchmarks/ledger/165227.json",
+  "benchmarks/results/gates/165227/no_gate.json",
+  "benchmarks/results/gates/165227/proposals_decision.json",
+  "benchmarks/results/gates/165227/pytest.json",
+  ".orchestrator/proposals/165227/"
+ ],
+ "cycle": "165227",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the sigma distance and its tail probability in §1 must be the arithmetic of the SD band §4 measures). No test references this document (grep over tests/: 0 files), the 49 doc-reading tests re-run green, and the suite still collects 4489, so the full suite's 4489 stands from cycle 162454 on identical sources. check_evidence stays at 0 errors and 386 warnings (the one new advisory is the timeout verdict gap recorded by 164622).",
+ "one_variable": "sigma-distance-arithmetic",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/165227/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §1 stated that the 1.03 line sits 1.0-1.2 sigma from the null centre while the same document's §4 measures SD 1.58%-2.06%, which puts 3.0% at 1.46-1.90 sigma and the quoted tail at 2.9%-7.2% rather than the 2.3% the sentence paired with it; the sentence now shows the division and matches both, and no inference path is touched, so perf_index stays pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/165227/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; no test references the document, 49 doc-reading tests re-run green, suite still 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 87f6aef2..HEAD lists docs/ANALYSIS_NULL_RECALIBRATION.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

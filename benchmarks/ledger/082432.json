@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "082432",
+  "created_at": "2026-12-19T08:42:43+0800",
+  "branch": "bench-dev-improved-082432-agent1",
+  "proposal_id": "d7docs",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:d7docs",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "NO GATE SPENT. TL approved one main proposal (d7docs: append runbook 7.529, a defect register for two client-reachable defects reproduced at this HEAD plus this round's corrections) and the one pure test/tool supplement TEAM_PROTOCOL.md:143 allows (d4evid: scripts/record_ledger.py now prints the exact MEASURED_UNSTABLE pin append and grows a --dry-run, with tests/test_record_ledger_pin_hint.py). No engine source changed, so the timed path is untouched and perf_index is pinned to exactly 1.0 per A243.",
+  "notes": "8 lanes dispatched in one message, 8 submitted. Filed: d1samp (greedy path bypasses the addressable-vocab mask; 504 of 681 fuzzed greedy rows leaked, but 192 real golden steps showed zero tail wins with worst margin 10.065 logits and 25920 archived accuracy ids max out at 118139), d2api (measured 500 server_error for a schema-legal non-string text part, 200 for image/audio-only turns, and default_max_tokens=0 booting ready then 400ing every defaulting request), d4evid (supplement, landed), d7docs (main, landed). Negative: d6kv ran 3114 invariant trials with 0 violations and a working negative control. d3perf returned new_mechanism null and corrected the per-case price constants to 5.385/8.229/74.39 ms; it also found 7.525.1's ratio inverted. d5gate (analytical) found 7 of the 15 bar-clearing candidates were rejected on per-cell CV alone and that the whole legal knob space spans P(pass|1.03) 0.1968-0.2041. d8red did not return before the deadline; the landing was checked with its pre-commit sequence instead.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/082432/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

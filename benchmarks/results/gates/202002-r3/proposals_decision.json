@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "202002-r3-p1",
+  "title": "ledger 行的 created_at 必须与同轮 pytest.json 的 recorded_at 落在同一个时区"
+ },
+ "approved_proposal": "202002-r3-p1",
+ "base_sha": "9e13b76a076fa8a33d99341fb98f35b31b193a69",
+ "branch": "bench-dev-improved-202002-r3-agent1",
+ "cycle": "202002-r3",
+ "decided_at": "2027-01-02T20:24:24+08:00",
+ "filed": [
+  "202002-r3-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}

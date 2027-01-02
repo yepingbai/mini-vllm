@@ -1,0 +1,50 @@
+{
+  "run_id": "200030",
+  "round": "two proposals in one file could share an id",
+  "proposals": [
+    {
+      "id": "proposal-ids-unique",
+      "kind": "construction",
+      "title": "proposal ids are distinct within a file",
+      "claim": "Every later reader keys on the id and the membership arm compares a decision's names to the file's set; a repeated id collapses that set. Measured: 297 proposal files state string ids and none repeats one.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_ids.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "rejected-scope-membership",
+      "kind": "construction",
+      "title": "also hold rejected_scope ids to the proposal list",
+      "claim": "A rejected scope names a proposal too.",
+      "status": "rejected",
+      "reason": "measured 26 decisions carry rejected_scope and 14 name ids the file never lists (perf-gate, signed-receipt and friends): the field names a scope the TL declined, not a lane's proposal, so the rule would red a well-formed spelling."
+    },
+    {
+      "id": "require-ids",
+      "kind": "construction",
+      "title": "require every proposal entry to carry an id",
+      "claim": "Without ids nothing can be keyed.",
+      "status": "rejected",
+      "reason": "the prose-schema files state a sentence, not a record; demanding ids reds published closed rounds for a writer they never had."
+    },
+    {
+      "id": "unique-across-files",
+      "kind": "construction",
+      "title": "require ids to be unique across the whole archive",
+      "claim": "A lane's id should name one proposal everywhere.",
+      "status": "rejected",
+      "reason": "ids are run-local by design (a round's lanes reuse lane names), so a global uniqueness rule would red every round that named a lane the same way twice."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

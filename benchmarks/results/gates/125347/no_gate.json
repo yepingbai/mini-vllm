@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "kind": "no_gate",
+  "run_id": "125347",
+  "created_at": "2026-12-27T12:59:00+0800",
+  "base_sha": "1b9e1cc",
+  "note": "No gate run: no perf variable was approved. 8 lanes returned 4 abstain / 4 non-perf proposals; TL approved exactly one deliverable, a test-only package (correctness-125 G1+G2 dispatch/fall-through pins) plus method-125's doc errata. Both are release engineering with zero executable-path change, so burning a gate would measure a null by construction (3.9 min of gate wall for a known-1.000 candidate). Every admissible single-variable ceiling measured this cycle is 1.004-1.040 against a 1.0927 single-case requirement.",
+  "lane_summary": {
+    "epilogue_b1": {
+      "verdict": "propose (not adopted)",
+      "measured": "b1 gate-config step 60.4 ms; per-aten ledger over 28 layers: bmm 39-46.9 ms (71%), epilogue 4.7-7.6 ms, attention+KV 6.72 ms, residual ~6.6 ms",
+      "dispatch_share": ">=96% of the epilogue's self-time is inside 47 torch launches/layer (input_ln 7, post_ln 7, q_norm 6, k_norm 6, RoPE 18, SiLU-mul 3) - the arithmetic is 2-3 us of real work per call",
+      "hard_ceiling": "even deleting the whole epilogue for free gives index 1.025 on b1 alone; a single-case pass needs 1.0927 (-8.5% step time). Confirms CLOSED_DOORS.md row 6",
+      "why_not_adopted": "no single variable inside the 4.7 ms both clears 1.03 and is bit-exact"
+    },
+    "epilogue_fuse": {
+      "verdict": "abstain",
+      "measured": "47 -> 35 launches/layer is worth only 0.72 ms/step (index 1.004); deleting 6 of the 18 RoPE launches measured 1.8 us SLOWER, i.e. inside the noise and the opposite sign",
+      "only_winner": "stacking q and k through one norm call = 22 us/layer = 0.62 ms/step, still index <=1.01",
+      "conclusion": "the epilogue is NOT launch-bound; a pure-torch ceiling of index 1.004 is the honest number. A native fused kernel would reach ~1.034 but forfeits token-exactness and cannot land through this gate's 12/12 requirement"
+    },
+    "attention_kv_b1": {
+      "verdict": "propose-informational",
+      "measured": "b1 attention+KV = 6.72 ms of a 60.37 ms step (11.1%): SDPA 3.80 + KV store index_copy_ 2.40 + _cache_view 0.52; residual 0.0 elsewhere",
+      "prefix_cache_resolved": "under the gate's --no-prefix-cache the block table is contiguous and _cache_view hits 812/812 (verified 420/420 with 0 gathers), so the 33-37 MB/step gather fallback seen in earlier notes belongs to prefix-caching-on only",
+      "hard_ceiling": "delete ALL 6.72 ms for free -> index 1.0402; realistic in-repo route (dense row view + skip the store) <=1.01",
+      "why_not_adopted": "both SDPA and the KV store are required math; the only way to reach the 1.0402 ceiling is to stop doing them"
+    },
+    "prefill": {
+      "verdict": "abstain",
+      "measured": "body GEMMs at 97.7-98.9% of a contemporaneous 460.3 GFLOPS 8-thread sgemm wall, i.e. <=1.0027 of headroom; causal SDPA 126.6 ms at 51.6% of that wall, already closed by #12 (ceiling 1.020/1.0297)",
+      "new_finding": "the KV re-gather inside _naive_prefill is worth only 7.5 ms -> index 1.0018; not worth a round",
+      "conclusion": "prefill has no non-closed lever above 1.002"
+    },
+    "sampling_head": {
+      "verdict": "abstain",
+      "micro": "head-only A/B at rows==1, n=20 interleaved, bit-exact (maxdiff 0.0): 4 panels 12.161 ms (51.17 GB/s) < 8 panels 12.415 ms (50.13) < 16 panels 12.607 ms (49.37) - the shipped _BMM_PANELS_LARGE=4 is already the fastest shape",
+      "engine": "the same comparison on the real engine reads the OTHER way: step 59.845 ms at 4 panels vs 58.330 ms at 8 (n=16 per arm, ABBA), i.e. 8 panels 1.5 ms faster, which contradicts the 0.25 ms micro gap and is larger than it",
+      "verdict_reason": "the sign disagreement between a clean micro A/B (+0.25 ms for 8) and the engine A/B (-1.5 ms for 8) means the head lever is not reproducible at this effect size; the honest bound is |index| <= 1.0086, well below the 1.03 need",
+      "consequence": "CLOSED_DOORS.md row 5's premise (8 panels winning at rows==1) did NOT reproduce this cycle; row 5 stays closed and its numbers were renormalised to the 2.5-4.29% band actually measured"
+    },
+    "measurement_methodology": {
+      "verdict": "propose (deferred: changes the evaluation unit, needs its own proposal)",
+      "null_envelope": "n=8 identical-code A/A draws: 0.9695 / 1.0037 / 1.0074 / 1.0076 / 1.0129 / 1.0146 / 1.0189 / 1.0290, mean 1.007949, sample sd 1.746pp, population 1.633pp, 0/8 at or above 1.03",
+      "bar_position": "the 1.03 bar sits ~1.26 sample sd above the null centre (~1.008), so a 0% candidate passes roughly 1 draw in 8; same-sha strict n=4 = 1.006212 / 2.6045pp, same-sha+dirty n=5 = 1.007896 / 2.2868pp",
+      "per_case_null": "b1 mean 1.0174 (sd 1.19pp), b8 mean 0.9954 (sd 4.42pp), prefill mean 0.9988 (sd 0.42pp) - the index is dominated by b8 variance",
+      "applied_now": "12 doc patches landed (SCHEDULED_CYCLE_PROMPT.md null paragraph + order-contrast range + cycle counts + lever table; RELEASE_STANDARD.md A/A paragraph; CLOSED_DOORS.md rows 5/6 renormalisation)",
+      "deferred": "gate-semantics items A-D stay separate proposals: rebuild the A/A registry from sha fields, adopt the paired per-round geomean estimator, a null-calibrated round-consistency rule, and symmetric role assignment"
+    },
+    "redteam": {
+      "verdict": "propose (deferred: all 9 are gate-semantics changes)",
+      "critical": "3 remain: (1) run_gate.py:399-402 has no sample-count contract, so a caller can pass --reps 1 --rounds 2 and the 1.03 bar is evaluated on 2 samples; (2) run_gate.py:118-125 falls back to out_values when decode_values is absent, silently mixing two different bases per side; (3) round-consistency is only median(rounds) > 1.0 (:213-218), which a single hot round can satisfy",
+      "high": "odd --rounds biases first=(rounds+1)//2 (:357-365); the pooled and paired estimators disagree in the same data (123839 pooled 1.003681 / paired 1.003724 / median-of-rounds 0.998552; 122800 1.012876 vs 1.003038); accuracy is optional and argmax-only over 192 tokens; CV is skipped when n<2; record_ledger.py:48 tests the substring 'cv' for G4",
+      "routed": "RT125-1..9 are registered and must travel as their own proposal - they change the acceptance bar and hard rule 8 forbids folding them into a perf cycle"
+    },
+    "correctness": {
+      "verdict": "propose (APPROVED and landed)",
+      "deliverable": "tests/test_linear_panel_dispatch_pin.py (5 tests) + tests/test_linear_single_row_fallthrough.py (3 tests), 8 passed in 0.20 s, full suite 281 -> 289 passed in 5.64 s",
+      "gap_1_pins": "the panel-dispatch thresholds _BMM_PANELS==8, _BMM_PANELS_LARGE==4, _LARGE_WEIGHT_ELEMS==64_000_000 were unpinned: assert the literals, then prove rows 1/8 take bmm_batches==[8] bit-exact vs F.linear, rows 9 takes [], and a monkeypatched _LARGE_WEIGHT_ELEMS=10_000 routes [2048,8]->[4] and [512,16]->[8]",
+      "gap_2_fallthrough": "rows below the panel width must fall through to F.linear with no bmm: biased [4096,1024] weight -> bmm==[] / linear_rows==[2] / shape (1,4096) / assert_close(atol=1e-4) (measured 3.05e-05, 60x below the 2.19e-3 greedy-safe margin); non-panel-divisible [12,8]; zero-row -> linear_rows==[0], shape (0,12)",
+      "gap_3_open": "rows>8 with a ragged/odd panel count is specified but not written; carries to the next correctness round",
+      "proof_it_bites": "mutation check in a /tmp copy: _BMM_PANELS=4 -> 5 failed, _BMM_PANELS_LARGE=8 -> 2 failed, rows<=_BMM_PANELS+1 -> 1 failed; linear.py restored, git diff --stat empty"
+    }
+  },
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "passed": false,
+  "accuracy": {},
+  "failure_reasons": [
+    "no approved perf variable: 4/8 abstain, 4 propose non-perf (correctness pins approved; estimator + red-team + docs deferred) - every admissible single-variable ceiling measured this cycle is 1.004-1.040 and a single-case pass needs 1.0927",
+    "b1 epilogue is >=96% dispatch but deleting all 4.7-7.6 ms for free only reaches index 1.025, and the launch-count experiment (47 -> 35) measured 0.72 ms = 1.004 with one sub-experiment 1.8 us slower",
+    "b1 attention+KV has an absolute ceiling of index 1.0402 if all 6.72 ms were removed for free, and both SDPA and the KV store are required math"
+  ],
+  "aa_calibration_reference": "benchmarks/results/gates/aa_calibration/summary.json (null envelope 0.9695-1.0290 from 8 identical-code draws; mean 1.007949, sd 1.75pp)",
+  "reference_numbers": {
+    "decode_b1_tok_s": 14.7989,
+    "decode_b8_tok_s": 67.7427,
+    "prefill_512_ttft_ms": 1356.3,
+    "source": "benchmarks/results/gates/123839/comparison.json (prerelease baseline; no gate ran this cycle)"
+  }
+}

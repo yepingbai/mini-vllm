@@ -1,0 +1,100 @@
+{
+ "schema_version": 1,
+ "cycle": "181235",
+ "filed": [
+  "181235-w1-release-bar",
+  "181235-w2-approved-shape",
+  "181235-w3-scanner-shape-guards",
+  "181235-w4-greedy-oracle",
+  "181235-w5-frozen-errata",
+  "181235-w6b-test-source-of-truth",
+  "181235-w7-test-evidence-anchor",
+  "181235-w8-whole-file-writers"
+ ],
+ "lane_count": 8,
+ "approved": "181235-w6b-test-source-of-truth",
+ "record": "benchmarks/results/gates/181235/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/181235/w*/proposal.json，8/8 全部提交（w1 18:49、w3 18:46、w4 18:51；时点取自各 proposal.json 的 mtime，B1 提交 18:43:10，B2 补记）。approved 恰好 1 条（w6：保真测试必须测本仓）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.322.E。",
+ "proposals": [
+  {
+   "id": "181235-w1-release-bar",
+   "lane": "w1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "accepted_cycle re-derives every self-claim of an accepted ledger row except perf_index vs GATE, so a coherently re-published 0.97x cycle multiplies the chain, mints a vNNN bundle whose README prints 门禁 >= 1.03 beside 0.9700x, and check_release_state.py -- the go/no-go for `git push origin prerelease` -- exits 0 on it",
+   "one_variable": "benchmarks/make_dashboard.py 的 accepted_cycle()：把「perf_index 不是 None」改成「perf_index >= GATE」，让发布门槛成为 accepted 定义的一部分（另加一条 below-bar fixture）。",
+   "tl_note": "队列第 0（后果最重）。TL 亲验（clone 上打补丁后）：干净档案仍 exit 0 / problems [] / accepted 11 / cumulative 2.8371683108159402；同一行 accepted_cycle 在 base 接受 perf_index=0.97，补丁后拒绝（1.0299 拒、1.03 收）。自报部分（构造 0.97x 自洽档案 → 补丁后 exit 1 + 5 条 problems、不铸 v012）未逐项复核。补丁 2 文件（make_dashboard.py 一处判据 + test_gate_tooling.py fixture）。18:49 落盘，晚于 B1 提交，留队列第 0。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w1/proposal.json"
+  },
+  {
+   "id": "181235-w2-approved-shape",
+   "lane": "w2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "prelease_publish: a truthy non-object `approved` must refuse the row, not raise AttributeError",
+   "one_variable": "scripts/prelease_publish.py:450 `(decision.get(\"approved\") or {}).get(\"id\")` — 在调用 .get 之前校验 approved 的形状，其余绑定规则一律不动。",
+   "tl_note": "潜在形状：766 份 decision 里 approved 为 dict 453 / missing 310 / null 3 / 非对象 0；崩溃发生在任何写之前。真实命中 1 例（082002-r2）已在 37ecbe54 修过、无半途发布。队列第 1。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w2/proposal.json"
+  },
+  {
+   "id": "181235-w3-scanner-shape-guards",
+   "lane": "w3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "One malformed artifact must cost one finding, not the whole scan: guard the twelve reads that assume a JSON object",
+   "one_variable": "scripts/check_evidence.py 里假设「拒稿件是 JSON 对象」的那一批读点：json.load 返回 []/\"x\"/42/null 时 except (OSError, ValueError) 不触发、随后的 .get/in/[0] 抛异常、run()/main() 没有兜底，整次扫描在打印 summary 之前中止；补丁用一个 shape_or_report helper 让调用方跳过读并发 1 条 finding。",
+   "tl_note": "潜在形状，但崩溃面比 171344 r3 自报的大：13 个读点 / 11 个 arm；注入 [] 到 no_gate.json 时旧代码 72.76 s 后才炸在 check_dir:227（整轮白跑）。自报 clean 0 ERROR/505 WARN 两侧不变、注入后 exit 0 / 507 WARN、新测试 34 例（base 33 failed/1 passed → patched 34 passed）。与 r3 的 +15/−0 / 507 WARN / 10 failed→26 passed 冲突，两套数字 TL 都未逐项复核（§7.322.I.3）。队列第 2。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w3/proposal.json"
+  },
+  {
+   "id": "181235-w4-greedy-oracle",
+   "lane": "w4",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Greedy selection must read a finite token: one masked-max reduce behind both call sites, landed with an in-process alternating non-regression oracle",
+   "one_variable": "greedy 归约：sampler.py:146（快路径）与 :207（混合批）的 argmax 改为 max(nan_to_num(logits, nan=-inf, posinf=+inf, neginf=-inf), dim=-1).indices；两处必须同改，但只有一个语义变量。",
+   "tl_note": "队列第 3。自报：torch 2.15.0+cpu 的 argmax 在含 NaN 行返回第一个 NaN 下标（200 次 × 线程 1/2/4/8/16），故必须先擦后归约；lm_head.weight[12345] 一行 NaN → 恰好 1 个 NaN logit，base 返回 12345、真最大 92013；85 例 oracle（base 22 failed/63 passed → patched 85 passed）；采样器相关 185 + greedy-e2e 184 两侧全绿。成本自报 b1 0.919 / b8 0.894 / b32 0.931（b32 与 171344 r7 的 0.908 冲突，噪声带自报 0.96–1.09，TL 未复核）。另证整行 NaN（KV-pad 类）两条路径都返回 token 0，与本缺陷正交。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w4/proposal.json"
+  },
+  {
+   "id": "181235-w5-frozen-errata",
+   "lane": "w5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Correct the three frozen READMEs' '8 版' with an append-only versions/ERRATA.md plus a ledger-recomputing guard test (frozen bytes untouched)",
+   "one_variable": "新增 append-only 的 benchmarks/results/versions/ERRATA.md 更正三个冻结 README 里的「8 版」字样（正确值 9/10/11），冻结文件字节不动。",
+   "tl_note": "生成器侧 CHAIN_NOTE 已在 c9ffb07e 修好；残留只在冻结的 v009/v010/v011（冻结提交 7c7b4ccf / 0e02b0d7 / 4ca43ffe）。纯文档、扫描面为零，队列第 4。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w5/proposal.json"
+  },
+  {
+   "id": "181235-w6b-test-source-of-truth",
+   "lane": "w6",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "tests/test_prelease_text_fidelity.py exercises a /tmp copy of the producer and pins an absolute archive size; point it at the checkout under test",
+   "one_variable": "tests/test_prelease_text_fidelity.py 的实验对象与期望来源：从 /tmp/probe171344/patched/prelease_publish.py 副本 + 绝对 REPO + 精确基数 2244，改为被测树自己的 scripts/prelease_publish.py（spec_from_file_location）+ 枚举下界 2249 + 显式 MIXED_LAYOUT 集合 + pytest tmp_path。",
+   "tl_note": "本轮唯一变量。TL 亲验：HEAD 65a1e88b 上旧文件 1 failed / 5 passed（2246 == 2244）；把写端改回 json.dumps(indent=1) 后旧文件失败集合完全不变（5 条行为测试 0 反应 = 假绿），新文件 5 failed / 1 passed；新文件在真树上 6 passed，从 /tmp 作 cwd 也 6 passed。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w6/proposal.json"
+  },
+  {
+   "id": "181235-w7-test-evidence-anchor",
+   "lane": "w7",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Derive the accepted-row G1 test-evidence boundary from the archived pytest.json instead of a hand-picked timestamp",
+   "one_variable": "scripts/check_evidence.py 的 G1 证据边界：从手写时间戳常量改为「该行是否归档了 gates/<id>/pytest.json」，未归档的行按祖父边界 2026-11-30T17:26:54+0800（172002 的 created_at）豁免。",
+   "tl_note": "TL 独立复核：git log -S 'G1_tests' -- scripts/record_ledger.py 只有 d6471881 与 0594af4a；0594af4a:scripts/record_ledger.py:45 起就写 \"G1_tests\": None；7 条 null accepted 行的 gates/<id>/ 目录 7/7 不存在，根因是「没有归档证据」而非「recorder 还不会写」。补丁 3 文件，验证器输出逐字节相同。队列第 6。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w7/proposal.json"
+  },
+  {
+   "id": "181235-w8-whole-file-writers",
+   "lane": "w8",
+   "status": "rejected",
+   "verdict": "NEGATIVE_RESULT",
+   "title": "发布器写端之外没有第二个会吃掉作者内容的整文件写者：17 个写者里 16 个是纯生成（可逐字节重生成），唯一的半作者文件（gates/*/pytest.json）上一轮已修好",
+   "one_variable": "（负结果，无变量）发布器写端之外是否还有第二个会吃掉作者内容的整文件写者。",
+   "tl_note": "17 个写者里 16 个是纯生成物（可逐字节重生成）；重生成 6 份产物逐字节相同；versions/vNNN/README.md 的 M 提交 0 → §7.321.K 第 7 项可关闭。",
+   "filed_at": "/data/home/lucasbai/dsh_output/181235/w8/proposal.json"
+  }
+ ]
+}

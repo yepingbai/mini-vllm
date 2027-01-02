@@ -1,0 +1,35 @@
+{
+  "approved": {
+    "id": "183006-approval",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "405 rows, 20 bindable to a decision file, 20 matched, 0 unbound; check_evidence RESULT: PASS",
+      "commit": "PENDING",
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_approval.py"
+      ],
+      "predicate": "a row's cited proposal_id must equal the approved.id in its cycle's proposals_decision.json, modulo the legacy <run_id>- prefix; uncovered rows are counted",
+      "tests_added": 8
+    },
+    "single_variable": "whether the approval a row cites is re-read by the archive-wide checker against the decision file that granted it, or only reported by the publish tool",
+    "tl_approval": "approved as the cycle's single construction; the lane showed the binding existed only as publish output, that the archive binds 20 rows and mismatches none once the legacy spelling is understood, and that 79 check_evidence tests stay green.",
+    "why": "The approval is the fact that authorises construction, and it was the last one the archive-wide checker did not read. Making it an A-id turns a line of publish output into a verdict that fails the run, and the coverage count states honestly that 339 rows cannot be bound because their decision file was never kept."
+  },
+  "base_sha": "dee14b9",
+  "branch": "bench-dev-improved-183006-agent1",
+  "carried": {
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "record-ledger-blank-proposal": "the writer still defaults --proposal-id to \"\"; A17 now counts such a row if its decision file exists (approved != blank), and the freeze refuses an accepted one.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound rather than blaming an append-only row for a document the archive never kept.",
+    "unchecked-contract-halves": "manifest.contract dtype/device remain writer constants, recorded nowhere in the archive."
+  },
+  "cycle": "183006",
+  "filed": ["183006-approval"],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "183006",
+  "tl_signoff": "agent1 (TL)"
+}

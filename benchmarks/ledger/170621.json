@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "170621",
+  "created_at": "2026-12-12T17:52:29+0800",
+  "branch": "bench-dev-improved-170621-agent1",
+  "proposal_id": "170621-lane8-a103-warn-to-error",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:170621-lane8-a103-warn-to-error",
+  "tl_signoff": "SIGNED:170621",
+  "decision": "rejected",
+  "reason": "publish-safety record: `check_evidence.py` 的 A103（`check_release_thresholds`）是唯一把 `docs/RELEASE_STANDARD.md` §4.4 的发布阈值与 `scripts/run_gate.py` 实际执行的门禁代码对照起来的规则，但它三处发射点全部走 `WARN`，而 `main()` 只按 level 折退出码（`hard = [f for f in rep if f[\"level\"] == \"ERROR\"]`，`scripts/check_evidence.py:31094`；`return 1 if bad else 0`，`:31101`）——于是「标准里写了、门禁里不执行」这件事只进警告栏，`RESULT: PASS`、退出码 0，CI 照样绿。改法是把 `check_release_thresholds()` 的三处 `add(rep, 'docs', 'WARN', 'A103-release-threshold-drift', ...)`（`:10248` 缺一侧分支、`:10257` 方向不一致分支、`:10266` 量级不一致分支）里的 level 字面量改成 `'ERROR'`，并补一条把「level 真的折进退出码」钉住的用例 `test_a_drift_is_hard_so_the_run_fails`（复用文件里既有的 `_repo()`/`_scan()`/`TABLE`/`CODE`，用 `TABLE.replace(\"| \\`T_b8\\` 比值 | ≥ 0.98 |\", \"| \\`T_b8\\` 比值 | ≥ 0.97 |\")` 造漂移，断言 `counts == [5, 5, 1]`、`[f[\"check\"]] == [\"A103-release-threshold-drift\"]`、`[f[\"level\"]] == [\"ERROR\"]`）；消息文案、计数、阈值键、正则、baseline 语义、其余所有 arm 一字节不动，改动 2 个文件 +26/−3，numstat 恰为 `3 3 scripts/check_evidence.py` + `23 0 tests/test_check_evidence_release_thresholds.py`（文件 87 → 110 行、7 → 8 条用例）。升级在真树上不改判决：`release-thresholds: 5 threshold(s) stated, 5 compared with the gate code, 0 drift`、`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 493`、`RESULT: PASS`、exit 0（`real_tree_check.log:79/:302/:797`，`REAL_EXIT=0`），因此不会烧到任何历史行（账本 1181 行里一条 A103 都没有，`scripts/evidence_baseline.json` 的 `known` 有意为空）。判别力是同一份真实 gates 档案下的三路实测（`a103_e2e.py`，日志 `a103_e2e_{A,B,C}_*.log`，汇总 `a103_e2e.json`）：A 本轮源码 + 文档原样 ⇒ `0 drift` / `ERRORS: 0` / `RESULT: PASS` / exit **0**；B 基线 `5f7bb1ba` 的源码（`WARN`）+ A103_DOC 指向漂移副本（`T_b8` 0.98 → 0.97）⇒ `1 drift` / `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 494` / `RESULT: PASS` / exit **0**（这就是洞）；C 本轮源码 + 同一份漂移副本 ⇒ `1 drift` / `ERRORS: 1 (0 baselined, 1 new); WARNINGS: 493` / `RESULT: FAIL (1 new error(s))` / exit **1**。B 与 C 只差三个 level 字面量，B/C 的 WARNINGS 差 1 正是那条 A103 从警告栏搬到错误栏。第一次做 B 路时的方法学失误留在 `a103_e2e.py` 的注释里：把基线源码拷到仓库外再 import 会让 `ROOT` 由 `__file__` 推出、A6 把 4417 条历史 changed-file 全判成缺失（`ERRORS: 4417`），变体必须用仓库内路径 `compile(..., filename=<真路径>)`，否则测的不是 A103。RED 是活的红：在未打补丁的源上跑已提交的新用例 `1 failed, 7 passed in 0.15s`（`RED_EXIT=1`），失败文本正是 `assert ['WARN'] == ['ERROR']`（第一次捕获时 `RED_EXIT` 被 `pytest | tail` 的管道吃掉、误记 0，改成重定向后才是真值，`red.log` 保留原样）；GREEN：`tests/test_check_evidence_release_thresholds.py` 8 passed（`green_a103.log`，`GREEN_EXIT=0`），A103 方向性回归 `tests/test_check_evidence_a103_direction.py` + 该文件 12 passed（`green_regression.log`，`REG_EXIT=0`）。全量 `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q` 在干净的已提交 B1 树上 `4762 passed, 1 xfailed, 1 warning in 1133.94s (0:18:53)`，`FULL_SUITE_EXIT=0`（`full_suite.log`；比上一轮 4761 多 1 条，正是本轮新增的那条用例，没有删除或 skip 节点）。本轮**没有构建性能变量**，所以不起门禁：`timed_path_files` 恰好是 `benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`，本轮的 numstat 两个路径与 tuple 的交集为空，authored ∪ regenerated 共 19 个路径与 tuple 逐条前缀匹配的交集也为空，`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`（`timed_path_proof.json`）；因此 `perf_index` 写占位的 1.0、`b8_tok_s` 复述 v011 的 78.76、`accuracy.passed` 为 null（`acc -/12` 是如实写法：没有性能变量，也没有跑 12 条 golden）。跳过队列第 1 位（lane2 的 `attention.py:343` 写穿）是刻意的：它在计时 tuple 内 ⇒ `gate_required`，而一个 perf 中性的安全拷贝按构造到不了 `perf_index>=1.03`（`scripts/run_gate.py:117`；worker 实测交错中位比 0.996、`max_abs_diff 0.0`），这类「必须落地但不产生性能收益」的通道 `docs/PROPOSAL_NON_PERF_LANDING.md` 仍是 DRAFT，批准它只会换来一条注定 rejected 的行而缺陷仍敞着。",
+  "notes": "(1) 8/8 车道落盘（lane3 17:11:16 / lane4 17:11:32 / lane7 17:11:38 / lane2 17:12:05 / lane5 17:12:10 / lane6 17:12:10 / lane1 17:12:14 / lane8 17:28:50），TL 批准恰好 1 条（lane8）、其余 7 条 deferred（lane1/lane2/lane4 是 worker 自评 DEFER）、0 REJECT；census build 5 / defer 3。 (2) 时钟：7 条提案 mtime 17:11:16–17:12:14，全部早于裁决（tl/decision.json 落盘 2026-12-12T17:27:46），裁决早于 B1（96b130ec，17:30:18）——decision_precedes_b1 与 proposals_written_after_b1 都是如实的 true/false。唯一不体面的一处如实记在 proposals_decision.json：lane8 的 proposal.json 在 17:26:58 已落盘（裁决引用的就是那一版），但替换 worker p170621-l8b 在裁决之后 64 秒（17:28:50）又重写了一次同一条提案，所以 proposals_written_after_decision 记 [\"lane8\"]，不写「8 份全部早于裁决」。起因是第一位 lane8 worker 停摆约 11 分钟没有落盘（TL 催过一次后起了替换 worker），并发的两个 worker 对同一路径各写一次。 (3) 判别力证据不是推理而是三路实测，且三路跑的是同一份真实 gates 档案（1181 行账本 + 全部历史 comparison.json）：A 本轮源码 + 文档原样 ⇒ 0 drift / ERRORS 0 / PASS / exit 0；B 基线 5f7bb1ba 源码（WARN）+ 漂移副本 ⇒ 1 drift / ERRORS 0 / WARNINGS 494 / PASS / exit 0；C 本轮源码 + 同一份漂移副本 ⇒ 1 drift / ERRORS 1 / FAIL / exit 1。日志 a103_e2e_{A,B,C}_*.log、汇总 a103_e2e.json、脚本 a103_e2e.py；第一次 B 路因为把基线源码拷到仓库外 import 让 ROOT 错位、A6 报 4417 条缺失，方法学失误写在脚本注释里。 (4) 真树未被升级改变判决：release-thresholds 5 threshold(s) stated / 5 compared / 0 drift、ERRORS 0（0 baselined, 0 new）、WARNINGS 493、RESULT PASS、REAL_EXIT=0（real_tree_check.log），账本 1181 行里 0 条 A103、baseline known 为空 ⇒ 升级不烧历史行。 (5) 全量套件只跑一遍、跑在干净提交树上，日志 full_suite.log 末尾是 FULL_SUITE_EXIT 戳；不传 --timeout、不接管道、env -u MINI_VLLM_PREFILL_THREADS。 (6) 本轮没有构建性能变量：两个改动路径（scripts/check_evidence.py、tests/test_check_evidence_release_thresholds.py）都不在计时 tuple 内，authored ∪ regenerated 19 个路径与 tuple 的前缀匹配交集为空，bench_gate.py sha256 仍是 662ccd3e…6523（timed_path_proof.json）。perf_index 1.0 是占位值，b8_tok_s 78.76 照抄 v011 的 78.7643590802359，accuracy.passed null（acc -/12）。 (7) 带进下一轮的队列（8 项，含本轮 worker 的四处更正）：1 lane2 attention.py:343 copy=True（在计时 tuple 内，必须先有 PROPOSAL_NON_PERF_LANDING 定稿或随后的门禁轮）；2 lane6 run_gate.py 增记 bench_gate_sha256 + A73 泛化（一个变量）；3 lane5 采样器洞掩码（在计时 tuple 内，先补见证）；4 lane1 headroom 取舍；5 lane3 七处 linear.py 陈旧锚点（6 个文件）；6 lane4 config.py 注释矛盾（真值 ceil(max_model_len/block)*max_num_seqs，实测 64/128 而非 1024/32）；7 lane7 tests/test_kv_mirror_budget.py:301 恒定中项；8 check_evidence.py A64（:6476-6477）。 (8) main 全程未动、也未推：本轮只推 prerelease 与 bench-dev-improved-170621-agent1 两个 ref（M3 之后同步 cycle 分支用快进/强推该分支，prerelease 永远快进）。 (9) 四处 worker 更正值已接受并取代旧记录：lane2 普查（1181 行账本里 gate_script_sha256 60 行、全部嵌在 provenance 下，顶层 0 行；bench_gate_sha256 0 行）；lane4 实测（bare runner 64 块、真实 LLM 128 块，对 0 与 -1 都一样；「64/16」应为 64/32）；lane5 锚点（logits 交接 model_runner.py:758-759，token_id_upper_bound 已在 config.py:163）；lane3（7 处 / 6 个文件，710c06d1 是 52+/26− 而非只插不删）。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/170621/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

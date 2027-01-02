@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-175429-agent1",
+  "cycle": "175429",
+  "filed_at": "2026-12-24T17:54:55+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-24T17:54:55+08:00",
+      "id": "175429-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 1045,
+        "breaks": 0,
+        "detail": "1045 份切片记录声明 skipped，全部为 0；既有臂只把它与收据/裁决互读"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/pytest.json skipped -> 必须为 0",
+      "title": "绿切片不许带跳过的用例"
+    },
+    {
+      "filed_at": "2026-12-24T17:54:55+08:00",
+      "id": "175429-p2",
+      "lane": "evidence",
+      "measured": {
+        "binds": 108,
+        "breaks": 7,
+        "detail": "7 处不等（192142 起 1995/1996 等），属历史预测写法，需另立 grandfather 集合"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/pytest.json predicted -> passed",
+      "title": "pytest.json 的 predicted 必须等于 passed"
+    },
+    {
+      "filed_at": "2026-12-24T17:54:55+08:00",
+      "id": "175429-p3",
+      "lane": "release",
+      "measured": {
+        "binds": 315,
+        "breaks": 2,
+        "detail": "2 处为 105130/112445，已在 PYTEST_SCOPE_GRANDFATHERED，既有臂已覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/pytest.json command -> scope_file 的基名",
+      "title": "pytest.json 的 command 必须点出 scope 文件"
+    }
+  ]
+}

@@ -1,0 +1,347 @@
+{
+  "schema_version": 1,
+  "run_id": "075232",
+  "created_at": "2026-12-19T08:03:13+0800",
+  "branch": "bench-dev-improved-075232-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "CALIBRATION SPEND, NOT A CANDIDATE GATE. Same-sha A/A (baseline sha == candidate sha == aac9439417f5): no mechanism, no proposal approved, no gate path consumed. perf_index 1.0099 is an empty-draw reading of the estimator, not a win. The 12-cell CV veto fired on a box whose loadavg(1m) was 0.68 at window open (decode_b1.candidate.primary_tok_s_cv 0.0866 > 0.08), and rounds were not consistent (median 0.9910). This retracts runbook 7.526.1's load-meter reading of the veto: comparison.loadavg is endogenous (r=0.842 against it, 0.110 against provenance.env_start, n=16), and the gate's own engines drive load1 to ~10, so a quiet box cannot mean P(1.03)~0.50. G3 false (did not pass) and G4 false: the CV veto and the inconsistent rounds are exactly the reasons reproducibility() cannot certify this run (record_ledger.py:106-158), so the row joins MEASURED_UNSTABLE alongside the other same-code A/A draws 122003/111224/122008/123009/125002/210135.",
+  "notes": "kind gate_comparison per run_gate.py:620; record_ledger copies kind from the artifact. G1 is false: no candidate was built, so no suite was owed; gates/075232/pytest.json is a 21-test spot check of three path-relevant files and is explicitly not claimed as G1 (full suite 5367 tests / ~1599 s exceeds the 1250 s G1 ceiling). proposals_decision.json deliberately absent (A19 reads approved.landed.files from it). Draw NOT folded into aa_calibration/summary.json because A83 freezes envelope.{n,min,max} and A11 reads envelope.max as a governance constant. Archive context: quiet A/A draws 105009 = 1.02902, 111224 = 1.03164 (blocked by decode_b1.baseline.ttft_cv 0.090), 122003 = 1.0037; 17 archived A/A draws centre 1.0044 +/- 0.0151, so this 1.0099 and the 050019 near miss 1.02917 are inside one instrument band. Runbook section 7.527 appended; section 7.526.1 withdrawn. MEASURED_UNSTABLE pin appended in tests/test_gate_registry.py in this cycle's artifacts commit; without it prelease_publish refuses (unstable_pin_problem, scripts/prelease_publish.py:443-477), which is the same publish-ordering trap 191509/225740 hit.",
+  "kind": "gate_comparison",
+  "config": {
+    "threads": 8,
+    "reps": 1,
+    "rounds": 4,
+    "order": "warm engines, ABBA x rounds, two passes with opposite start order",
+    "prefix_cache": false,
+    "cases": [
+      "decode_b8",
+      "decode_b1",
+      "prefill_512"
+    ],
+    "min_perf_index": 1.03,
+    "min_samples": 2,
+    "max_cv": 0.08,
+    "sentinel_min_ratio": 0.9,
+    "sentinel_max_cv": 0.2,
+    "floors": {
+      "decode_b1": 0.98,
+      "decode_b8": 0.98,
+      "prefill_512": 0.95
+    },
+    "consistency": {
+      "enforced": true,
+      "enabled": true,
+      "rule": "median",
+      "threshold": 1.0
+    },
+    "burn_in": 1,
+    "cooldown": 2.0,
+    "golden": "/data/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json",
+    "accuracy": true,
+    "sentinel_cases": []
+  },
+  "provenance": {
+    "argv": [
+      "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+      "--baseline-ref",
+      "prerelease",
+      "--candidate-repo",
+      ".",
+      "--model",
+      "/data/home/lucasbai/models/Qwen3-0.6B",
+      "--reps",
+      "1",
+      "--rounds",
+      "4",
+      "--accuracy",
+      "--out",
+      "/tmp/gate_075319"
+    ],
+    "gate_script_sha256": "4ae64c8d9f83b2c1dab22faaba963bee1217882b6abb202a0153a74c559ae474",
+    "python_version": "3.11.6",
+    "torch_version": "2.15.0+cpu",
+    "platform": "Linux-6.6.119-49.27.tl4.x86_64-x86_64-with-glibc2.38",
+    "cpu_count": 32,
+    "env_start": [
+      0.705078125,
+      1.74853515625,
+      4.314453125
+    ],
+    "env_end": [
+      10.89501953125,
+      5.990234375,
+      5.51611328125
+    ]
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 0.9920095997011303,
+      "decode_b1": 1.0056380044737998,
+      "prefill_512": 0.9982192401445885,
+      "perf_index": 0.9986067476433795
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0291870347749863,
+      "decode_b1": 0.9340119603179114,
+      "prefill_512": 0.9783412323195061,
+      "perf_index": 0.979743446414268
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 0.95057359054022,
+      "decode_b1": 1.0456926832512,
+      "prefill_512": 0.9562617446981939,
+      "perf_index": 0.9832309299428724
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9944052411730275,
+      "decode_b1": 1.0061210958910958,
+      "prefill_512": 0.9952914900028595,
+      "perf_index": 0.998591772491599
+    }
+  ],
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/075232/comparison.json",
+  "perf_index": 1.0099074660321634,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "aac9439417f5ae6f343481d616f7b2082473c2f6",
+    "branch": "bench-dev-improved-075232-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "aac9439417f5ae6f343481d616f7b2082473c2f6",
+    "worktree": "/tmp/mini-vllm-baseline-eqythe3a/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 36.844731863373134,
+        "decode_tok_s": 82.7252111634186,
+        "primary_tok_s": 82.7252111634186,
+        "primary_tok_s_values": [
+          79.11862946543465,
+          81.24939750921742,
+          82.33453268790952,
+          81.31834073161471,
+          83.30161148902401,
+          83.73845172643291,
+          83.28234308867232,
+          83.11588963892768
+        ],
+        "primary_tok_s_cv": 0.017623809859460188,
+        "ttft_p50_ms": 2025.9282058104873,
+        "ttft_values": [
+          2171.0387226194143,
+          2033.5019789636135,
+          2039.9329978972673,
+          1961.7889001965523,
+          2048.4042558819056,
+          2006.454361602664,
+          2018.354432657361,
+          1931.9072309881449
+        ],
+        "ttft_cv": 0.032735722234768706,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 36.98073960354427,
+        "decode_tok_s": 82.73363737312732,
+        "primary_tok_s": 82.73363737312732,
+        "primary_tok_s_values": [
+          83.37813842653046,
+          75.70848381745424,
+          83.57159659984492,
+          84.85781892720138,
+          78.74790664651768,
+          80.03596600826454,
+          82.87157033635854,
+          82.59570440989611
+        ],
+        "primary_tok_s_cv": 0.03510218175376741,
+        "ttft_p50_ms": 2017.4606861546636,
+        "ttft_values": [
+          1962.6736920326948,
+          2109.0946570038795,
+          2088.8889506459236,
+          2020.4482916742563,
+          2014.4730806350708,
+          1913.3761562407017,
+          2040.3227787464857,
+          1953.2171804457903
+        ],
+        "ttft_cv": 0.03133735082775968,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0001018578204903
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 12.943030463811095,
+        "decode_tok_s": 16.768526091493598,
+        "primary_tok_s": 16.768526091493598,
+        "primary_tok_s_values": [
+          17.788621503357994,
+          18.147097355633456,
+          14.907365818927406,
+          16.44136155961298,
+          17.095690623374217,
+          17.41379889564909,
+          16.43382918760772,
+          16.325436614703793
+        ],
+        "primary_tok_s_cv": 0.05688574550907654,
+        "ttft_p50_ms": 351.01508907973766,
+        "ttft_values": [
+          366.3613423705101,
+          340.9998398274183,
+          363.71934972703457,
+          390.51780849695206,
+          357.0677135139704,
+          344.96246464550495,
+          325.13550110161304,
+          321.0461437702179
+        ],
+        "ttft_cv": 0.06121805838667345,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 13.263692459006514,
+        "decode_tok_s": 17.30156348211848,
+        "primary_tok_s": 17.30156348211848,
+        "primary_tok_s_values": [
+          18.09573390413264,
+          18.042590698555014,
+          13.914580247465942,
+          15.365506064836348,
+          17.974280701780543,
+          18.112039990996095,
+          16.628846262456413,
+          16.330942147152946
+        ],
+        "primary_tok_s_cv": 0.08661502525609077,
+        "ttft_p50_ms": 337.5914627686143,
+        "ttft_values": [
+          355.6241448968649,
+          339.76071141660213,
+          336.89715899527073,
+          364.98760618269444,
+          338.28576654195786,
+          324.8034045100212,
+          326.80994272232056,
+          331.23986423015594
+        ],
+        "ttft_cv": 0.03840532123256222,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0317879691820548
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 1.1151826470479902,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1151826470479902,
+        "primary_tok_s_values": [
+          1.1349473462022013,
+          1.0974368283875655,
+          1.13918578250349,
+          1.0765053726142961,
+          1.1075633463546504,
+          1.100162276067884,
+          1.1457355127403666,
+          1.1228019477413302
+        ],
+        "primary_tok_s_cv": 0.02017404721670026,
+        "ttft_p50_ms": 896.7511635273695,
+        "ttft_values": [
+          881.0940161347389,
+          911.2101644277573,
+          877.8156451880932,
+          928.9274029433727,
+          902.8787389397621,
+          908.9526366442442,
+          872.7980479598045,
+          890.6235881149769
+        ],
+        "ttft_cv": 0.020278820668062462,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 1.1131046998817635,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1131046998817635,
+        "primary_tok_s_values": [
+          1.1153016599598033,
+          1.112481172945341,
+          1.1556509221444546,
+          1.0189154643655736,
+          1.0452877676307764,
+          1.0660569541593488,
+          1.1443111956246381,
+          1.1137282268181858
+        ],
+        "primary_tok_s_cv": 0.04111593673568578,
+        "ttft_p50_ms": 898.3837626874447,
+        "ttft_values": [
+          896.6144304722548,
+          898.8871071487665,
+          865.3093948960304,
+          981.4317915588617,
+          956.6704332828522,
+          938.031917437911,
+          873.8835863769054,
+          897.8804182261229
+        ],
+        "ttft_cv": 0.04188590453286186,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 0.9981827374582201
+    }
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "aac9439417f5ae6f343481d616f7b2082473c2f6",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [
+    "decode_b1.candidate.primary_tok_s_cv=0.087>0.08",
+    "perf_index=1.010<1.03",
+    "rounds_not_consistent:0.999,0.980,0.983,0.999"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": false,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 200.75783302262425
+}

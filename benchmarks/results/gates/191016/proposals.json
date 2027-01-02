@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-191016-agent1",
+ "cycle": "191016",
+ "filed_at": "2026-12-24T19:15:05+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T19:15:05+08:00",
+   "id": "191016-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals_decision.json decided_at -> proposals.json filed_at",
+   "title": "裁决必须晚于它所裁决的提案",
+   "measured": {
+    "binds": 146,
+    "breaks": 6,
+    "detail": "146 轮两侧俱全，140 轮晚于登记；2026-12-22 的 6 轮恰好早 2 分钟，同一写入者偏移错误，按 id 记入 DECISION_TIME_GRANDFATHERED"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T19:15:05+08:00",
+   "id": "191016-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/lane_p*.json tl_decision -> 裁决文件的批准/拒绝成员",
+   "title": "lane 记录的裁决必须与裁决文件一致",
+   "measured": {
+    "binds": 48,
+    "breaks": 0,
+    "detail": "0 破，但字段词汇混用（approved/rejected 与 REJECTED - <理由>、ACCEPTED AS METHOD 等十余种写法），判别力弱"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T19:15:05+08:00",
+   "id": "191016-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json test_suite.passed -> 不小于 files",
+   "title": "用例总数不小于文件数",
+   "measured": {
+    "binds": 133,
+    "breaks": 0,
+    "detail": "0 破，但同族已有 suite-count 回声臂，且 133 个绑定过窄"
+   }
+  }
+ ]
+}

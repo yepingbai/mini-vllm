@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 6,
+ "role": "release-witness",
+ "proposal_id": "101334-r6",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "RELEASE_STANDARD.md:334 lists a G4 witness set the writer at scripts/run_gate.py:742-754 no longer produces, so the standard names evidence the gate never writes.",
+ "evidence": "Lane census: the page names witnesses the writer does not emit; the remedy is an edit to scripts/run_gate.py, which is a GATE_TIMED_ROOT.",
+ "perf_index_upper_bound": 0,
+ "why": "Rejected on structure, not on merit: scripts/run_gate.py is one of the four GATE_TIMED_ROOTS, so the round could not claim timed_path_untouched and would have to spend a gate run whose result is a parity draw. The coupling is carried as debt (it is the same class as the carried r6 from 072429).",
+ "files": [
+  "docs/RELEASE_STANDARD.md",
+  "scripts/run_gate.py"
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-101530-agent1",
+ "cycle": "101530",
+ "filed_at": "2026-12-27T10:30:45+08:00",
+ "proposals": [
+  {
+   "binds": 62,
+   "breaks": 5,
+   "detail": "本轮实测 62 份 no_gate 的 timed_path_untouched=true 与 changed_files，5 份仍列着 mini_vllm/ 下的文件，立不住",
+   "filed_at": "2026-12-27T10:30:45+08:00",
+   "filed_clock": "10:30:45",
+   "id": "101530-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "62 份里 5 份一边声称定时路径没动、一边把 mini_vllm/ 下的文件列进了改动",
+   "rel": "no_gate.json 的 timed_path_untouched=true -> changed_files 无 mini_vllm/",
+   "title": "声称没动定时路径就不该改引擎文件",
+   "why": "定时路径就是引擎的那几个文件。"
+  },
+  {
+   "binds": 1727,
+   "breaks": 33,
+   "detail": "本轮实测 1727 行 no_gate 台账的 gates.G2_accuracy，33 行写成了 true，立不住",
+   "filed_at": "2026-12-27T10:30:45+08:00",
+   "filed_clock": "10:30:45",
+   "id": "101530-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1727 行里 33 行的 G2_accuracy 不是 false：没跑门禁的轮次不可能过精度门",
+   "rel": "ledger 的 kind=no_gate -> gates.G2_accuracy 为 false",
+   "title": "没跑门禁的轮次不会过精度门",
+   "why": "精度只在门禁里量。"
+  },
+  {
+   "binds": 2240,
+   "breaks": 890,
+   "detail": "本轮实测 2240 个样本的 itl_p50_ms 与 tpot_p50_ms，890 个间隔比每 token 中位数还长，立不住",
+   "filed_at": "2026-12-27T10:30:45+08:00",
+   "filed_clock": "10:30:45",
+   "id": "101530-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2240 对里 890 对 itl_p50 > tpot_p50：间隔不含首 token 等待，每 token 中位数含",
+   "rel": "raw.json 的 itl_p50_ms -> 同一样本的 tpot_p50_ms",
+   "title": "间隔中位数短于每 token 中位数",
+   "why": "间隔是每 token 中位数的一部分。"
+  },
+  {
+   "binds": 143,
+   "breaks": 0,
+   "detail": "本轮实测 143 份提案的 binds，全部大于零，0 破",
+   "filed_at": "2026-12-27T10:30:45+08:00",
+   "filed_clock": "10:30:45",
+   "id": "101530-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "143 份提案的 binds 全为正，0 破",
+   "rel": "proposals.json 的 binds -> 大于零",
+   "title": "143 份提案的绑定数都大于零：0 破",
+   "why": "没有绑到任何记录的规则没有普查可报。"
+  }
+ ]
+}

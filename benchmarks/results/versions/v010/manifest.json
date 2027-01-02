@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "version": "v010",
+ "run_id": "091641",
+ "created_at": "2026-12-02T09:58:30+0800",
+ "snapshot_at": "2026-12-02T09:58:33+0800",
+ "cycle": 218,
+ "decision": "accepted",
+ "perf_index": 1.1659242746272722,
+ "cumulative": 2.580304890857378,
+ "candidate_sha": "2753a9a1",
+ "baseline_sha": "55c1b650",
+ "baseline_ref": "prerelease",
+ "proposal_id": "thd-091641-prefill-threads",
+ "agent": "",
+ "accuracy": "12/12",
+ "cv_max": 5.51,
+ "reason": "perf_index 1.1659 vs the 1.03 bar, driven by one variable: the process-wide intra-op pool was created once at --threads=8, which is the decode working point, and prefill (a compute-bound GEMM phase) keeps scaling past it. Raising torch.set_num_threads to min(cpu_count//2,16)=16 only around the prefill forward, and restoring the configured count in a finally, moved prefill_512 ttft 1335.4 -> 876.6 ms (1.523x, all four rounds 1.40-1.55) and left decode alone: decode_b8 80.02 -> 80.25 tok/s (1.0029), decode_b1 15.99 -> 16.59 tok/s (1.0375). Accuracy exact 12/12 on the release golden (sha 654aaf2a",
+ "cases": {
+  "decode_b1": {
+   "baseline": 15.989747916106566,
+   "candidate": 16.589015756827106,
+   "ratio": 1.037478254433073
+  },
+  "decode_b8": {
+   "baseline": 80.01933683319845,
+   "candidate": 80.25020714912088,
+   "ratio": 1.0028851815705957
+  },
+  "prefill_512": {
+   "baseline": 1335.3930842131376,
+   "candidate": 876.6541769728065,
+   "ratio": 1.5232837751648118
+  }
+ },
+ "gate": 1.03,
+ "contract": {
+  "model": "Qwen3-0.6B",
+  "dtype": "float32",
+  "device": "cpu",
+  "threads": 8
+ },
+ "ledger_entry": "benchmarks/ledger/091641.json",
+ "files": [
+  "manifest.json",
+  "ledger.jsonl",
+  "metrics.csv",
+  "trend.json",
+  "dashboard.html",
+  "README.md"
+ ]
+}

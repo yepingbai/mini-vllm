@@ -1,0 +1,161 @@
+{
+ "id": "071101-y2",
+ "lane": "y2-docs",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "docs/RELEASE_STANDARD.md 的六处活体计数之所以一轮就被证伪，不是因为数字错，而是因为句子把它们说成「今天/现在」——append-only 归档每天都在长。把六个时态限定词从现时改成「写这句的那轮」，数字与重算命令字节不变，句子就变成对某一轮（可由 git 定位）的陈述：今天的归档再长也无法证伪它。",
+ "single_variable": "docs/RELEASE_STANDARD.md 中六处计数的时态限定词（归档里 / 今天是 18 / 今天数 / 今天 744 份 / 隐式承接的 254·196·294 / 今天合计 490）",
+ "files": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "六行由「活体断言」变为「带作者的定点断言」，净行数 0、字节差仅 6 处插入的 6 个汉字的语义替换（写这句的那轮 取代 今天/归档里）。归档继续 append 时这六句仍为真，无需每轮改文档；读者仍能用行内命令重算当日值，并可用 git log -S 定位作者轮。",
+ "risk": "1) 六处数字在今天已经与实测不符（1299 行 / A52 30 条 / 1223 份 / 487·203·533），若只改时态不改数字，读者可能误以为仍是最新——文本已用「写这句的那轮」明示其为历史快照，但句子没有给出轮次 id，需要 git log -S 才能定位作者轮；2) 若某处数字从未在其父提交上成立，改写就会把「过期」洗成「说谎」，故四处均已逐一在父提交上复算通过；3) 与 CYCLE_RUNBOOK.md:315-316 同族，但那是独立变量，本 lane 不捆绑。",
+ "test_plan": "在 /tmp 副本上施加六处替换：diff 恰好 6 对行（12 行 diff 输出），wc -l 518→518；六个 from 串用 repr 逐一校验为今日原文且各出现一次；A183 只抽取 \\d+\\.\\d{6,} 的长小数（本处全为整数，且不改行数，行号与 WARN 文本不变），A119 只打开 README.md（A119_README='README.md'），故两臂读数不变；两处数字用行内命令复算：grep -c A52… = 30（18 个点名的 id 全部仍在，新增 12 个 → 18+12=30），gate.json+no_gate.json = 1223；再在作者提交的父提交上复算得 818 / 772 / 744(254·196·294·490)，与文中数字逐个相等。",
+ "ceiling_estimate": "6/6 可改；零净行、零 WARN 位移；不需要任何后续轮次维护（计数不再随归档漂移）。",
+ "measurements": {
+  "repo_head": "bench-dev-improved-071101-agent1",
+  "git_status_short": "(empty, before and after; no repo file touched)",
+  "wc_l_before": 518,
+  "wc_l_after_tmp_copy": 518,
+  "diff_pairs": 6,
+  "diff_output_lines": 12,
+  "live_today": {
+   "ledger_rows": 1299,
+   "gate_dirs": 1264,
+   "gate_json_plus_no_gate_json": 1223,
+   "proposals_str": 487,
+   "proposals_count": 203,
+   "proposals_missing": 533,
+   "sum_check": 1223,
+   "skipped_decision_grep_hits": 0,
+   "a52_warn_lines": 30
+  },
+  "doc_pinned": {
+   "line_371_rows": 818,
+   "line_376_a52": 18,
+   "line_430_ledger_rounds": 772,
+   "line_485_gate_files": 744,
+   "line_486_str_count_missing": [
+    254,
+    196,
+    294
+   ],
+   "line_487_two_last_sum": 490
+  },
+  "authoring_commits": {
+   "归档里 818 行": "5c03d9ba",
+   "今天是 18": "d66e94e0",
+   "是 772 轮": "1ec28a13",
+   "（今天 744 份）/254/490": "7348e3e1"
+  },
+  "reproduced_at_parent_commit": {
+   "5c03d9ba^": {
+    "benchmarks/ledger/*.json": 818
+   },
+   "1ec28a13^": {
+    "benchmarks/ledger/*.json": 772
+   },
+   "7348e3e1^": {
+    "gate_or_no_gate": 744,
+    "str": 254,
+    "count": 196,
+    "missing": 294,
+    "two_last": 490
+   }
+  },
+  "a52_census": {
+   "named_ids_present_today": 18,
+   "named_ids_missing": 0,
+   "new_ids_today": 12,
+   "new_ids": [
+    "001801",
+    "003052",
+    "010934",
+    "013815",
+    "022954",
+    "025057",
+    "032353",
+    "033711",
+    "110011",
+    "111851",
+    "142900",
+    "150907"
+   ],
+   "recompute_command": "python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision"
+  },
+  "check_evidence_before": {
+   "ERRORS": "0 (0 baselined, 0 new)",
+   "WARNINGS": 567,
+   "RESULT": "PASS",
+   "exit": 0
+  },
+  "check_evidence_after": "not run in-repo (read-only lane); argued by arm inspection: A183 extracts only \\d+\\.\\d{6,} long decimals and reports per-page (count, claims, unmatched); A119 opens only README.md"
+ },
+ "evidence": [
+  {
+   "claim": "六处 from 串是今日原文，且每处在所在行恰好出现一次（替换无歧义、不需 reflow）",
+   "method": "python repr + str.count == 1，逐行打印"
+  },
+  {
+   "claim": "归档行数今天是 1299，文中 :371 的 818 已过期；818 在作者提交 5c03d9ba 的父提交上精确成立",
+   "method": "ls benchmarks/ledger/*.json | wc -l 与 git ls-tree -r --name-only 5c03d9ba^ benchmarks/ledger | wc -l"
+  },
+  {
+   "claim": "A52 WARN 今天是 30 条，文中 :376 的 18 已过期；点名的 18 个 run id 全部仍在，多出的 12 条全为新轮次，18+12=30",
+   "method": "grep -c A52-ledger-artifact-decision 于 check_evidence 全量输出；comm 比对点名 id 列表"
+  },
+  {
+   "claim": "gate.json+no_gate.json 今天是 1223 份（487 str / 203 count / 533 missing，和=1223），文中 744/254/196/294/490 已过期；这五数在 7348e3e1^ 上精确复现",
+   "method": "glob 计数 + 逐文件 json 解析 proposals.approved 类型，再对父提交 git show 复算"
+  },
+  {
+   "claim": "A119 只读 README.md：A119_README='README.md'（scripts/check_evidence.py:29493），A119_CLAIM 匹配 (\\d[\\d,]*)\\s*个测试（:29496）；本 lane 不触碰 README.md",
+   "method": "阅读 scripts/check_evidence.py 29515-29575"
+  },
+  {
+   "claim": "A183 只抽取 (?<![\\w.])(\\d+\\.\\d{6,})(?![\\w.]) 的长小数（scripts/check_evidence.py:17114-17122），六处改动的数字均为整数、且行数不变，故 (pages, claims, unmatched) 三元组与 WARN 文本/行号均不变",
+   "method": "阅读 scripts/check_evidence.py 17018-17112 与 17114-17122"
+  }
+ ],
+ "edit_list": [
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 371,
+   "from": "归档里 818 行没有一行用它（`grep -l '\"decision\": \"skipped\"' benchmarks/ledger/*.json` 零命中），",
+   "to": "写这句的那轮归档里 818 行没有一行用它（`grep -l '\"decision\": \"skipped\"' benchmarks/ledger/*.json` 零命中），"
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 376,
+   "from": "这条失配在归档里不是五行，而是十八行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 今天是 18）；下面两组 id 加起来必须正好等于这个数，多出来的行只能是新增的 timebox 轮：",
+   "to": "这条失配在归档里不是五行，而是十八行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 写这句的那轮是 18）；下面两组 id 加起来必须正好等于这个数，多出来的行只能是新增的 timebox 轮："
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 430,
+   "from": "  今天数 `benchmarks/ledger/*.json` 是 772 轮、版本仍是 11 个，`git log --all --",
+   "to": "  写这句的那轮数 `benchmarks/ledger/*.json` 是 772 轮、版本仍是 11 个，`git log --all --"
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 485,
+   "from": "按 `benchmarks/results/gates/*/gate.json` 与 `*/no_gate.json` 计（今天 744 份），`proposals.approved`",
+   "to": "按 `benchmarks/results/gates/*/gate.json` 与 `*/no_gate.json` 计（写这句的那轮 744 份），`proposals.approved`"
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 486,
+   "from": "是字符串的 254 份、是计数的 196 份、整块缺失的 294 份——三类相加等于总数。结论不随这些数字变：",
+   "to": "写这句的那轮是字符串的 254 份、是计数的 196 份、整块缺失的 294 份——三类相加等于总数。结论不随这些数字变："
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 487,
+   "from": "后两类（今天合计 490 份）的“产物承认哪份提案”从未被 `A108` 校验过。口径就是这三个判定，",
+   "to": "后两类（写这句的那轮合计 490 份）的“产物承认哪份提案”从未被 `A108` 校验过。口径就是这三个判定，"
+  }
+ ],
+ "deferred": [
+  "docs/CYCLE_RUNBOOK.md:315-316 的同类时态修正——独立变量，本 lane 只登记不捆绑，避免一次改动跨两个文件而失去单变量可回滚性"
+ ],
+ "transcribed": false
+}

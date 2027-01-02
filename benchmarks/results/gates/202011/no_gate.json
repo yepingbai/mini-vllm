@@ -1,0 +1,49 @@
+{
+ "approved_proposal": "trend-summary-latest-accepted",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "9a515ad7",
+ "branch": "bench-dev-improved-202011-agent1",
+ "changed_files": [
+  "benchmarks/ledger/202011.json",
+  "benchmarks/results/gates/202011/no_gate.json",
+  "benchmarks/results/gates/202011/pytest.json",
+  "benchmarks/results/gates/202011/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "202011",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "PERF_TREND.md's summary block is generated from latest = accepted[-1] (benchmarks/make_trend.py:152-167), so '最新 B1/B8/prefill' are the last ACCEPTED cycle's candidate readings, not the last row's. Measured: accepted[-1] is 033005, ledger row #316 of 835, with 519 rows after it and 201007 (rejected) as the last row -- so the advertised 15.94/78.76/902 ms are 2026-12-02 numbers quoted as if current. The 'accepted / 总轮次' denominator is ledger rows, not cycles: 835 rows include 103 *-rN retry rows (12%), and the script's own 'wrote ... (835 cycles)' uses len(entries) too. The three bullets are also worded asymmetrically: the first says 最近 accepted, the third only says 最新. §7.6 records the source row, the row-vs-cycle accounting and the # ordinal (zip at :189), and points at the separate 读图规则 block (:214) which covers the charts but not this block. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.6",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "trend-summary-latest-accepted",
+  "filed": [
+   "trend-summary-latest-accepted",
+   "trend-summary-latest-accepted-w2",
+   "trend-summary-latest-accepted-w3",
+   "trend-summary-latest-accepted-w4",
+   "trend-summary-latest-accepted-w5",
+   "trend-summary-latest-accepted-w6",
+   "trend-summary-latest-accepted-w7",
+   "trend-summary-latest-accepted-w8"
+  ],
+  "record": "benchmarks/results/gates/202011/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: PERF_TREND.md's summary block is generated from latest = accepted[-1] (benchmarks/make_trend.py:152-167), so '最新 B1/B8/prefill' are the last ACCEPTED cycle's candidate readings, not the last row's. Measured: accepted[-1] is 033005, ledger row #316 of 835, with 519 rows after it and 201007 (rejected) as the last row -- so the advertised 15.94/78.76/902 ms are 2026-12-02 numbers quoted as if current. The 'accepted / 总轮次' denominator is ledger rows, not cycles: 835 rows include 103 *-rN retry rows (12%), and the script's own 'wrote ... (835 cycles)' uses len(entries) too. The three bullets are also worded asymmetrically: the first says 最近 accepted, the third only says 最新. §7.6 records the source row, the row-vs-cycle accounting and the # ordinal (zip at :189), and points at the separate 读图规则 block (:214) which covers the charts but not this block. Nothing measured: release-engineering record, perf_index 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/202011/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 9a515ad7..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

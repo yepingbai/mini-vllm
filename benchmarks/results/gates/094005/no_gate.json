@@ -1,0 +1,100 @@
+{
+ "cycle": "094005",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-094005-agent1",
+ "base_sha": "fc7950e",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读档案：21 次 CV 触顶各自是哪个字段、哪个臂触的）。",
+ "one_variable": "none built。本轮把『约 30% 抽样被 CV 上限判死』拆到字段级：吞吐离散度和队列延迟离散度被判据混为一谈。",
+ "cv_attribution": {
+  "path": "benchmarks/results/gates/094005/cv_attribution.json",
+  "doc": "docs/PROPOSAL_CV_DECOMPOSITION.md",
+  "n_runs": 62,
+  "n_breaches": 21,
+  "rate": 0.339,
+  "breach_composition": {
+   "ttft_only": 8,
+   "ttft_and_tok_s": 13,
+   "tok_s_only": 0
+  },
+  "baseline_side_only_ttft_jitter": 8,
+  "ttft_magnitudes_ms": {
+   "decode_b1": 410,
+   "decode_b8": 2254,
+   "prefill_512": 877
+  },
+  "load_amplification_of_cv_median": {
+   "decode_b8_ttft": [
+    0.0146,
+    0.0732,
+    5.0
+   ],
+   "decode_b8_tok_s": [
+    0.0145,
+    0.0324,
+    2.2
+   ],
+   "decode_b1_ttft": [
+    0.0312,
+    0.0596,
+    1.9
+   ],
+   "decode_b1_tok_s": [
+    0.0401,
+    0.0674,
+    1.7
+   ],
+   "prefill_ttft": [
+    0.0177,
+    0.0259,
+    1.5
+   ]
+  },
+  "loosening_ttft_to_0_10": {
+   "breaches": 13,
+   "rate": 0.21,
+   "flips": 8,
+   "all_flips_at_L1_ge_9_8": true,
+   "flips_are_real_candidates": false,
+   "note": "the 8 rescued draws are null (A/A) or already-closed thread-widen cycles; so the flat 0.08 default must stay"
+  },
+  "refuted_hypothesis": "prefill TTFT was NOT the culprit: it is the argmax cell in only 4/62 runs, and judging prefill on tok_s alone flips 0 draws",
+  "conclusions": [
+   "21 次触顶里 0 次是『只有吞吐不稳』；8 次是吞吐完全稳定、只有 TTFT 抖动，且其中 8 次都是基线臂自己在抖（候选无法影响）",
+   "负载放大 TTFT 离散度比放大吞吐快得多（b8：5.0× vs 2.2×），TTFT 是先被污染的那块仪表",
+   "放宽 TTFT 上限救回的全是负载污染的空跑/加宽轮，所以默认值 0.08 不动",
+   "提议只改记账：只有 TTFT、且只有基线臂触顶 -> inconclusive:baseline_latency_jitter；并在理由里点名字段/臂/case"
+  ]
+ },
+ "changed_files": [
+  "docs/PROPOSAL_CV_DECOMPOSITION.md",
+  "docs/PROPOSAL_HOST_ADMISSION.md",
+  "benchmarks/results/gates/094005/cv_attribution.py",
+  "benchmarks/results/gates/094005/cv_attribution.json",
+  "benchmarks/results/gates/094005/no_gate.json",
+  "benchmarks/results/gates/094005/pytest.json",
+  "benchmarks/ledger/094005.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/094005/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat fc7950e -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/094005/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/results/gates/*/comparison.json",
+  "新提案是 DRAFT，未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "090007/091850/092358 把『约 30% 抽样被 CV 上限判死』一路追到主机负载，但都没问过是哪个字段触的顶。本轮读 62 个 comparison.json 的六个 CV 单元：21 次触顶里 0 次是『只有 primary_tok_s_cv 超限』，13 次是 TTFT 与吞吐同时超限，8 次是吞吐完全稳定、只有 ttft_cv 抖动。ttft 不是同一种量——decode_b8 的一次 TTFT 是 2254 ms（8 条并发一起等 prefill）、b1 410 ms、prefill 877 ms，它量的是排队延迟，候选代码改不动；而 8 次纯 TTFT 触顶里 8 次都只出现在 baseline 臂，候选臂是稳的，等于把基线臂的排队抖动算在候选头上。负载放大两者也不对称：b8 的 ttft_cv 中位数 0.0146->0.0732（5.0×），吞吐只有 0.0145->0.0324（2.2×）；b1 是 1.9×/1.7×，prefill 1.5×，所以 TTFT 是这台机器最先被外来负载污染的仪表。同时否掉两个诱人改法：把 TTFT 上限放到 0.10 确实把触顶率 0.339 降到 0.210，但 8 次翻案全在 L1>=9.8、全是 A/A 空跑或已测死的加宽轮，所以默认值必须保持 0.08；我原本猜的『prefill TTFT 拖累判决』也不成立（它只在 4/62 次是最大 CV 来源，只按吞吐判 prefill 翻案 0 次）。据此写 DRAFT：只改记账——只有 TTFT 且只有基线臂触顶的抽样记 inconclusive:baseline_latency_jitter 并重抽一次，理由里必须点名字段/臂/case；不改阈值、不改 passed。该提案正好补上 091850 自己承认的风险 #2（loadavg 判整机不分臂）。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "前三轮我把『30% 抽样被判死』当成一个整体在处理——先是『修不了』，再是『负载决定的』，从没把 30% 拆开看是哪个数超了限。而 decide() 对六个 CV 一视同仁，其中至少两个（稳态吞吐 vs 首 token 排队延迟）在物理上不是同一种量：后者在任何机器上都会被邻居的排队污染，且候选完全无法影响。",
+  "before_after": "before: '约 30% 的抽样被 --max-cv 0.08 判死，这件事由主机负载决定，只能靠准入/re-draw 缓解。' after: '21 次触顶 0 次是纯吞吐不稳；8 次吞吐全稳、只因 ttft_cv 抖动，而其中 8 次是基线臂自己在抖；负载把 b8 的 ttft_cv 放大 5.0×、吞吐只放大 2.2×。放宽上限不值（救回的全是空跑/加宽轮），但记账该拆：只有 TTFT 且只有基线臂时记 inconclusive 并重抽。'"
+ },
+ "next_variable": "若人类批 CV 记账提案：下一轮把该规则记进 CYCLE_RUNBOOK 的引用段（不改判定），并在下一次真实门禁上验证理由文本。若仍无裁决：下一轮追 093001 §5 留的口子——用补丁等价性查那 10 条『纯记账残留』分支是否吞掉了代码改动；或把 091850 的准入规则与 094005 的 ttft_cv 信号合成一条『二选一或门』的准入表，给出各自漏检/误拦的 2×2。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；分析脚本可复跑（约 1 s）。"
+}

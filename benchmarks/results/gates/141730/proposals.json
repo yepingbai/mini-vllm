@@ -1,0 +1,85 @@
+{
+ "run_id": "141730",
+ "filed": [
+  {
+   "proposal_id": "141730-p1-sched-no-lever-budgets-nonbinding",
+   "lane": "scheduling",
+   "kind": null,
+   "title": "Scheduling lane has no lever left: the gate's three cases expose zero scheduling degrees of freedom, and the whole per-step host path is 0.038-0.041% of a decode step",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Lane abstains on its own arithmetic: the measured host path is 0.0363 ms of a 96.06 ms b1 step and 0.0463 ms of a 113.49 ms b8 step (0.038%/0.041%), so deleting 100% of it caps perf_index at 1.000289, and the batch composition has no degree of freedom on any of the three cases (b1 is one sequence, b8 is already the maximal decode batch of 8 against max_num_seqs=16, prefill_512 is one 512-token forward under a 2048-token budget).",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p1-sched.json"
+  },
+  {
+   "proposal_id": "141730-p2-kv-skip-paged-scatter-eager-decode",
+   "lane": "attention/kv",
+   "kind": null,
+   "title": "Skip the paged KV scatter on eager decode steps whose rows the dense mirror already holds (best remaining single variable in the lane); lane read = closed",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Real finding, dead by arithmetic: after the dense mirror landed, the paged KV scatter is written but never read on mirrored decode steps (5.33 ms of a 128.2 ms b8 step = 4.16%). It is b8-only (b1 never enters the mirrored path, prefill has no mirror), so index = (1.000*1.0434*1.000)^(1/3) = 1.0143, and even granting b1 its whole 2.6% attention headroom the product is 1.0705 < 1.0927. 1.0434 also sits at the 4-round MDE 1.0423.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p2-kv.json"
+  },
+  {
+   "proposal_id": "141730-p3-linear-fused-head-argmax",
+   "lane": "linear",
+   "kind": null,
+   "title": "Fused LM-head->argmax (no logits row) and the M=8 sgemm flop ceiling: both killed by in-situ measurement",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Killed by measurement, not by taste. The gate path is a bare logits.argmax on greedy, so a fused head-then-argmax can only delete the logits row: 9.73 MB at b8 = 0.178 ms of 120.2 ms (0.15%), 30x short of the 4.5% a decode-only lane needs. The head's apparent 33.5-vs-54.7 GB/s gap is a small-M sgemm flop ceiling (130 GFLOP/s at M=8), not a layout gap, and the shipped 4-panel head is the swept minimum (18.6 ms vs 57.0 ms at 1 panel).",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p3-linear.json"
+  },
+  {
+   "proposal_id": "141730-p4-mem-weight-stream-ceiling",
+   "lane": "memory",
+   "kind": null,
+   "title": "No new bit-exact memory lever clears the bar: allocator (1.00719) and page behaviour (THP 1.0240) are both spent, leaving only the mandatory fp32 weight stream",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Negative result with the lane's two real quantities both already spent: all per-step churn costs 0.649/1.088 ms of 61.6/100.2 ms steps (ceiling 1.00719) and page behaviour is the burned THP row at 1.0240 (b1 flat at 0.996). What remains is the mandatory 2.4 GB fp32 weight stream, which is reducible only by changing bytes-per-value -- a dtype lane, fenced by RELEASE_STANDARD.md:108.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p4-mem.json"
+  },
+  {
+   "proposal_id": "141730-p5-samp-logit-bias",
+   "lane": "sampling/tokenizer",
+   "kind": null,
+   "title": "Refuse a non-empty `logit_bias` instead of answering 200 with the unconstrained completion",
+   "viable": true,
+   "verdict": "APPROVED",
+   "why": "The only filed lane whose unit is red on today's bytes, invisible to the caller, and entirely off the timed path. Measured on the tiny fixture: banning the token the model actually emits ({\"62\": -100.0}) still returned that token as choices[0].text with a 200 and a body byte-identical to the same request without a bias; out-of-vocabulary (999999) and negative (-5) ids behaved the same, while the same client mistake in stop_token_ids is already a typed 400. logit_bias is absent from _build_sampling_params and the string appears nowhere else in mini_vllm, so no sampler can honour it: declare-and-refuse is the one-place fix, the same decision as echo (130743), suffix (133217) and tools (134905). benchmarks/bench_gate.py:66 imports only LLMEngine and SamplingParams, so no gate window is spent.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p5-samp.json"
+  },
+  {
+   "proposal_id": "141730-p6-meth-a322-cited-construct",
+   "lane": "methodology",
+   "kind": null,
+   "title": "A322-cited-construct: the cycle prompt's line-number citations must still name the construct they point at (20 pinned probes, 7 already wrong, 13 correct)",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "Filed after the approval window closed (the lane finished late), so it was not eligible this round; not dismissed. The finding is real and better scoped than the queued sibling: a 20-probe re-sample of the prompt's construct citations finds 7 drifted pointers (13 in spec), the extra one being doc line 27, while A54 (functions at scripts/check_evidence.py:6175) reads only line counts and A116 (scripts/check_evidence.py:29093) only line existence, so all 17 citations resolve and the document passes by construction. Predicted delta on a clean tree: WARNINGS 532 -> 539, ERRORS 0, baseline byte-identical. Deferred to the next window because landing a new WARN arm requires re-baselining the archive's warning count on the merged tree, which this round has no room left to verify after its own audit.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p6-meth.json"
+  },
+  {
+   "proposal_id": "141730-p7-corr-finish-stale-gauges",
+   "lane": "correctness",
+   "kind": "needs_gate",
+   "title": "Make _finish refresh the published gauges so an aborted request stops leaving /metrics reporting running=1 and a pinned kv_cache_usage on a fully idle engine",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Stronger defect than the queued sibling and measured red on today's bytes: _finish pops the request but never calls _refresh_stats, so after one normal completion plus one abort the facade reports running 1 / kv_cache_usage 0.0625 / num_free_kvcache_blocks 30 beside active_requests 0 while engine truth is running 0 / kv 0.0 / free 32, and it never self-heals. Rejected this round on procedure only: mini_vllm/engine/async_engine.py is inside GATE_TIMED_ROOTS, so the no_gate arm's byte-identity rule refuses it no matter how unreachable the changed line is, and it therefore needs a paid gate window. Best landed as one 3-line `_finish accounts like _process` change together with the queued _totals increments, paying the window once.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p7-corr.json"
+  },
+  {
+   "proposal_id": "141730-p8-docs-r4-warmup-ratio-literal",
+   "lane": "release engineering",
+   "kind": null,
+   "title": "Derive R4's warm-up speed-up from the S6 rows instead of hard-coding 8.2x",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "Correct and verified red (the R4 cell renders both 8.7x and a hard-coded 8.2x for one measurement; today's summary.csv is 4241.09/490.13 = 8.653, so the literal is a rotted 2026-era copy, and the existing test cannot see it because its fixture lands on exactly 8.25). Deferred, not dismissed: it is a one-line rendering literal in benchmarks/make_report.py, so it loses this round to a unit that changes what a client observes; queued with its proposed 10.5x-fixture regression test.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-141730/proposals/p8-docs.json"
+  }
+ ]
+}

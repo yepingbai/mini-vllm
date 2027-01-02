@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "070002-r2",
+  "id": "gate-dir-probe-scripts-and-unread-logs",
+  "note": "gate dirs archive 91 tracked probe scripts (8507 lines) and 238 logs; 9 AST arms parse the scripts for language hazards, only pytest.log is read, and changed_files names none of them"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "90344c09",
+ "branch": "bench-dev-improved-070002-r2-agent1",
+ "cycle": "070002-r2",
+ "decision": "rejected",
+ "filed": [
+  "gate-dir-probe-scripts-and-unread-logs",
+  "gate-dir-probe-scripts-and-unread-logs-w2",
+  "gate-dir-probe-scripts-and-unread-logs-w3",
+  "gate-dir-probe-scripts-and-unread-logs-w4",
+  "gate-dir-probe-scripts-and-unread-logs-w5",
+  "gate-dir-probe-scripts-and-unread-logs-w6",
+  "gate-dir-probe-scripts-and-unread-logs-w7",
+  "gate-dir-probe-scripts-and-unread-logs-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/070002-r2/proposals.json",
+ "run_id": "070002-r2"
+}

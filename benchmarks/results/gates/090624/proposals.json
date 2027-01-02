@@ -1,0 +1,61 @@
+{
+ "run_id": "090624",
+ "agent": "agent1",
+ "base_sha": "872b08336364c27a8d7ec8c33ac513fbb5667d69",
+ "proposals": [
+  {
+   "id": "gate-dir-run-identity-090624",
+   "lane": "read-only-checker",
+   "claim": "every artifact in a gate round's directory that states a run_id names that directory's run, and the artifacts of one directory name one run",
+   "measured": {
+    "round_directories": 1420,
+    "artifacts": 4096,
+    "stating_a_run": 1031,
+    "mismatches_against_the_directory": 0,
+    "directories_whose_artifacts_disagree": 0,
+    "contradictions": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_dir_identity.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/*.json only"
+  },
+  {
+   "id": "gate-dir-identity-type-strict",
+   "lane": "read-only-checker",
+   "claim": "a run id written as an integer is itself a contradiction",
+   "outcome": "rejected",
+   "measured": {
+    "note": "6 artifacts write the run as an integer 234625/235159/2 and one directory is zero-padded 000002; the archive's own convention spells the same run two ways, so the value is compared by decimal spelling rather than by type"
+   }
+  },
+  {
+   "id": "gate-dir-identity-required",
+   "lane": "read-only-checker",
+   "claim": "every artifact must carry a run_id",
+   "outcome": "rejected",
+   "measured": {
+    "note": "only 1031 of 4096 artifacts state one: proposals files are often a bare list and the older pytest/no_gate pairs predate the field, so requiring it would condemn the convention instead of measuring it"
+   }
+  },
+  {
+   "id": "gate-dir-identity-scope-count",
+   "lane": "read-only-checker",
+   "claim": "the pytest artifact's files count equals the scope it names",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the scope lives in /tmp and is gone after the round; 13 historical rows point their test_suite artifact at the scope file itself, so the count has no durable second side"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}

@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-154813-agent1",
+  "cycle": "154813",
+  "filed_at": "2026-12-26T15:50:12+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T15:50:12+08:00",
+      "filed_clock": "15:50:12",
+      "id": "154813-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 74,
+        "breaks": 0,
+        "detail": "本轮实测 74 份 comparison.json 的 rounds 条数与 config.rounds 一致，0 破，但已有 _gate_round_count_is_its_own_round_records_unbound 覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "comparison.json 的 rounds 条数 -> config.rounds",
+      "title": "门禁画几轮就是配置里写的那几轮",
+      "why": "档里画的轮数就是它说要跑的轮数。"
+    },
+    {
+      "filed_at": "2026-12-26T15:50:12+08:00",
+      "filed_clock": "15:50:12",
+      "id": "154813-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 72,
+        "breaks": 0,
+        "detail": "本轮实测 72 份准确率块的 git_commit / git_branch 与 candidate.sha / candidate.branch 一致，0 破，已有 _gate_commit_identity_unbound 覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "accuracy.git_commit/git_branch -> candidate.sha/branch",
+      "title": "准确率块评的就是候选那个提交",
+      "why": "12/12 是对被计时的那棵树说的。"
+    },
+    {
+      "filed_at": "2026-12-26T15:50:12+08:00",
+      "filed_clock": "15:50:12",
+      "id": "154813-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 72,
+        "breaks": 0,
+        "detail": "本轮实测 72 份准确率块的 started_at 都在 comparison.json 的 created_at 之后，0 破，已有 _gate_accuracy_pass_begins_after_the_timing_it_judges_unbound 覆盖"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "accuracy.started_at -> comparison.json 的 created_at",
+      "title": "评分那一趟在计时记录之后才开始",
+      "why": "先记完计时的数，再单独跑评分。"
+    },
+    {
+      "filed_at": "2026-12-26T15:50:12+08:00",
+      "filed_clock": "15:50:12",
+      "id": "154813-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 820,
+        "breaks": 20,
+        "detail": "本轮实测按目录名排序的落款：台账 820 处、门禁 20 处倒序（跨了不同的模拟日期），时间线不是单调的，立不住"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "benchmarks/ledger/*.json 与 gates/*/comparison.json 的 created_at -> 目录名顺序",
+      "title": "台账与门禁按时钟排就是按目录名排",
+      "why": "一轮的落款不会早过它前面的那一轮。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，评分那一趟不能在另一个仓里跑，换 checkout 评出来的 12/12 会在提交前被拦下来。",
+      "filed_at": "2026-12-26T15:50:12+08:00",
+      "filed_clock": "15:50:12",
+      "id": "154813-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 72,
+        "breaks": 0,
+        "detail": "本轮实测 72 份带准确率块的 comparison.json 两边都写着仓路径，逐份比字符串，72 份都指向同一个仓，0 破；缺任一边、不是字符串、或是空白的不判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/comparison.json 的 accuracy.repo -> 同文件 candidate.repo",
+      "title": "准确率块要写清它是在哪个仓里评的",
+      "why": "一轮门禁的 comparison.json 把自己的候选仓写在 candidate.repo，把评分那一趟跑的仓写在 accuracy.repo；这两个是同一个地方才叫“这一轮的 12/12 是对这棵树说的”。已有臂把准确率块的提交、分支、权重、用例和算术都核过，读 repo 的臂只拿候选那份去把基线工作树摆进档里，没有一条把两个仓互相比。所以评分那一趟要是从另一个 checkout 里跑的（自己的 golden、自己的 import 路径），这份 12/12 仍然读起来像在给比率描述的那棵树作证。"
+    }
+  ]
+}

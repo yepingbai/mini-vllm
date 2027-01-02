@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-142015-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T14:20:15+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/142015/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "Last round documented the decision record side of the TL-approval binding; the artifact side was still undocumented, and that is the side every hand-written round gets wrong. `A108` (scripts/check_evidence.py:10519-10590) reads `proposals.approved` only when it is a string, then requires it to appear in `proposals.filed` and to equal the row's `proposal_id`; `A18` (:2200-2235) treats `filed` as the set of filed lanes. Write counts instead of ids and both arms classify the round as old format and skip it: of 773 gate artifacts, 245 carry the string form (the gate rounds), 190 carry counts (the hand-written no_gate rounds) and 338 carry no block at all -- so for those rounds nothing ever checked which proposal the artifact credited. RELEASE_STANDARD §10 now spells out the block, with the ids rather than the tallies. Doc-only; perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "artifact-proposals-block",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: Last round documented the decision record side of the TL-approval binding; the artifact side was still undocumented, and that is the side every hand-written round gets wrong. `A108` (scripts/check_evidence.py:10519-10590) reads `proposals.approved` only when it is a string, then requires it to appear in `proposals.filed` and to equal the row's `proposal_id`; `A18` (:2200-2235) treats `filed` as the set of filed lanes. Write counts instead of ids and both arms classify the round as old format and skip it: of 773 gate artifacts, 245 carry the string form (the gate rounds), 190 carry counts (the hand-written no_gate rounds) and 338 carry no block at all -- so for those rounds nothing ever checked which proposal the artifact credited. RELEASE_STANDARD §10 now spells out the block, with the ids rather than the tallies. Doc-only; perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "142015",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:artifact-proposals-block",
+ "tl_signoff": "SIGNED:artifact-proposals-block"
+}

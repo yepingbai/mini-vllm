@@ -1,0 +1,61 @@
+{
+ "base_sha": "8d1b99516b2b0585b13e9a34fd7dd88fd6cb32b3",
+ "branch": "bench-dev-improved-104922-agent1",
+ "changed_files": [
+  "benchmarks/ledger/104922.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/104922/no_gate.json",
+  "benchmarks/results/gates/104922/proposals.json",
+  "benchmarks/results/gates/104922/proposals_decision.json",
+  "benchmarks/results/gates/104922/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_scope_names_added_module.py"
+ ],
+ "cycle": "104922",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "把切片撑大的那个用例文件出现在这段切片自述里",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can report adding a test module and state a scope sentence that never names it, because the arms read the count in that sentence, the scope file path, the command that read it and the prose of scope_note, but none reads the sentence against the module the round itself reports adding, so the words that explain the slice and the file that grew the slice are never compared",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "104922-p1",
+  "filed": [
+   "104922-p1",
+   "104922-p2",
+   "104922-p3",
+   "104922-p4",
+   "104922-p5"
+  ],
+  "record": "benchmarks/results/gates/104922/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 10:51:15 (a slice sentence names the test module the round added: 138 rounds compared, 0 leaving it out) and the construction commit landed at 10:51:19, inside the T+6 box from the 10:49:21 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "138 份加了用例文件的轮次都在切片自述里点出它（104922，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/104922/pytest.json",
+  "failed": 0,
+  "files": 594,
+  "passed": 9166
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

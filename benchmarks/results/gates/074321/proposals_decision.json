@@ -1,0 +1,55 @@
+{
+ "approved": {
+  "id": "074321-p5",
+  "landed": {
+   "commit": "4648947e5c0a3ced01c0c1e5267afc1b1a4c7acd",
+   "files": [
+    "benchmarks/ledger/074321.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/074321/no_gate.json",
+    "benchmarks/results/gates/074321/proposals.json",
+    "benchmarks/results/gates/074321/proposals_decision.json",
+    "benchmarks/results/gates/074321/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_clock.py"
+   ]
+  },
+  "title": "3360 个轨迹样本的时钟都为正：0 破"
+ },
+ "approved_proposal": "074321-p5",
+ "base_sha": "8d6999729607b2e542c14bb4b00e66769dced707",
+ "branch": "bench-dev-improved-074321-agent1",
+ "cycle": "074321",
+ "decided_at": "2026-12-27T07:58:58+08:00",
+ "filed": [
+  "074321-p1",
+  "074321-p2",
+  "074321-p3",
+  "074321-p4",
+  "074321-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "074321-p1",
+   "reason": "556 份里 57 份只列了 prerelease，合并后的分支不在表里"
+  },
+  {
+   "id": "074321-p2",
+   "reason": "587 份里 439 份落地清单比 changed_files 窄，后者还含 publish 刷新的看板"
+  },
+  {
+   "id": "074321-p3",
+   "reason": "97 份里 73 份的标题与手册标题不是同一句，标题可以后来重写"
+  },
+  {
+   "id": "074321-p4",
+   "reason": "1680 对全对，但同一用例名的输出长度已有臂（15040 行）在全部记录间对齐，立不住"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

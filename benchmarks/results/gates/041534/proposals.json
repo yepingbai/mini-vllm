@@ -1,0 +1,75 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "采样栈契约十三条（只读探针：schema/sampler/detokenizer 纯张量观测 + 真实 Qwen3-0.6B CPU/bf16 E2E，81 条观测）：（1）27 个非法输入（nan/inf temperature、bool 冒充 int、top_k=2**31、seed=2**63、5 条 stop_sequences、129 个 stop_token_ids 等）全部 ValueError 且消息点名出错字段，四条上界均为闭区间；（2）top_k=0 归一化为 -1（关闭），2**31-1 接受、2**31 拒绝；（3）Sampler.forward 顺序为 apply_bans -> greedy 短路 -> top_k -> penalty -> top_p -> multinomial，贪心行忽略 top_k 但尊重 ban（logits [5,9,1]、k=1、ban{9} 仍返回 5）；（4）top_k 保留集按索引升序补齐并列项（[0,1,2] / [2,3]），且单独跑与拼 batch 完全相同；（5）top_p=1.0 是严格 no-op（(top_p>=1.0).all() 整批短路）、top_p=0.1 只保 1 个；（6）重复惩罚先 clone，正 logit 除以 p、负 logit 乘以 p，|p-1|<=1e-5 视为 no-op；（7）penalty=1e-40 通过 schema 却不抛异常：除出 inf/nan 后被 argmax fail-closed 兜住且 ban 仍生效；（8）种子为逐行独立 generator（@torch.compiler.disable），同 seed 同结果且与 batch 位置无关，被 ban 的 id 40 次抽样从未出现；（9）detokenizer 用 CONTEXT_TOKENS=4 增量差分，15 token CJK+emoji 逐帧拼回原文且零 \\ufffd；（10）min_tokens 只保护生成循环（0/6/10 -> 2/9/12 token），finalize(reason=length) 直接截断；（11）stop_token_ids 只在 reason=stop 时被裁（24->23），reason=length 时保留（24）；（12）E2E 复验：贪心两次逐字节相同、top_k=1+temperature=1.0 与贪心逐字节相同、seed=42 可复现/seed=43 不同、stop=[Paris] 输出只有空格（holdback=4）、temperature=nan 在任何序列创建前被拒且引擎健康；（13）四个门禁生成器全部固定 temperature=0.0，上述 top_k/top_p/惩罚/抽样分支在门禁上一行都跑不到，所以本轮 perf_index 记 0.0000，是文档/审计记录而非性能主张。本轮未改代码。",
+    "measured": true,
+    "variable": "文档记录：0.6B 采样栈契约——schema 27 个非法输入全部 ValueError 且点名字段、贪心短路在 top_k 之前但在 ban 之后、top_k 并列按索引升序且与 batch 组成无关、top_p 用全批 (top_p>=1.0).all() 守卫、重复惩罚 clone 且 |p-1|<=1e-5 为 no-op、seed 逐行独立 generator 且与 batch 位置无关、detokenizer 用 CONTEXT_TOKENS=4 增量差分且 stop_token_ids 只在 reason=stop 时裁剪",
+    "verdict": "approved",
+    "id": "decode-sampling-20261210-201500"
+  },
+  {
+    "agent": "w2",
+    "claim": "307 尾斜杠重定向用客户端 Host 拼绝对 Location，且 405/404/HEAD 都带统一 error 信封",
+    "measured": false,
+    "variable": "重定向确实回显 Host（是缺陷但门禁测不到），405/404/HEAD 无 error 信封且匿名调用被中间件掩盖",
+    "verdict": "refuted",
+    "id": "api-server-307-host-echo"
+  },
+  {
+    "agent": "w3",
+    "claim": "MINI_VLLM_PREFILL_THREADS / MINI_VLLM_DEVICE / MINI_VLLM_ATTN 三个环境变量都有取值域校验",
+    "measured": false,
+    "variable": "THREADS=1000 无上界、DEVICE=gpu 静默退化成 bf16 CPU、ATTN=flash 在 CPU 上被接受",
+    "verdict": "refuted",
+    "id": "runtime-env-unbounded"
+  },
+  {
+    "agent": "w4",
+    "claim": "调度/前缀缓存还有可观的吞吐余量（>1.01）",
+    "measured": false,
+    "variable": "门禁 --no-prefix-cache 且 0 个可共享块，chunked prefill/preemption 不可达，车道天花板约 1.001-1.002",
+    "verdict": "refuted",
+    "id": "prefill-sched-lane-open"
+  },
+  {
+    "agent": "w5",
+    "claim": "非贪心采样的 _apply_top_p 只有 15.76 ms（b1）/23.73 ms（b8），不足以构成变量",
+    "measured": false,
+    "variable": "同进程交错测得 B1 58.06 ms / B8 26.218 ms，比 argmax 贵 1-2 个数量级（绝对值受 loadavg 13-31 影响不可比）",
+    "verdict": "refuted",
+    "id": "top-p-cost-15ms"
+  },
+  {
+    "agent": "w5",
+    "claim": "混合 batch 里只有 1 行 top_p<1 时开销应接近 0",
+    "measured": false,
+    "variable": "62.995 ms，>= 全激活 B1 的 58.06 ms：(top_p>=1.0).all() 是全批守卫，部分采样没有价格优势",
+    "verdict": "refuted",
+    "id": "mixed-batch-cheap"
+  },
+  {
+    "agent": "w6",
+    "claim": "prefill_512 的 ~310-330 ms 非 GEMM 部分可归因到某个具体 kernel，值得立项",
+    "measured": false,
+    "variable": "探针只能给出非 GEMM 未归因区间，24 线程宽池可能中性，不足以构成单变量",
+    "verdict": "refuted",
+    "id": "gemm-prefill-attributable"
+  },
+  {
+    "agent": "w7",
+    "claim": "docs/CLOSED_DOORS.md 引用的数字都能在产物里逐字验证",
+    "measured": false,
+    "variable": "104/176 小数可逐字解析，行 3/7/8/9/10/11 按引用解析率 0%（0 条悬空路径）——文档本身缺产物校验",
+    "verdict": "refuted",
+    "id": "closed-doors-artifacts-valid"
+  },
+  {
+    "agent": "w1",
+    "claim": "plan_kv_mirror 的 batch-1 提前返回（len(seqs) < 2）所依赖的「b1 decode 必然零拷贝」只对门禁的 --no-prefix-cache 成立；默认 enable_prefix_caching=True 下块表被洞穿（[0,1,2,55,56]），每层每步回退到 _gather_cached（640 KB 高级索引拷贝），测得 76.13 us vs 11.60 us（6.56x，-1.80 ms/步）",
+    "measured": false,
+    "variable": "batch-1 decode 在块表非连续时走 _gather_cached 还是 dense-mirror 行；门禁臂要求 +1 连续性守卫保证字节相同",
+    "verdict": "deferred",
+    "id": "attn-kv-20261210-201500",
+    "why": "自报诚实：门禁 --no-prefix-cache 下该路径 0 收益（420/420 命中），这是默认部署配置的 1-3% 解码缺陷，不是门禁变量；且其绝对毫秒在 loadavg 1.3->30 期间取得，只有同进程交错比例可引用。本轮不授权代码编辑，登记为下一周期候选（含 contiguity 守卫必须先 pin 住门禁路径字节相同）"
+  }
+]

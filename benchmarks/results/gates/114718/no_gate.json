@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "114718",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-114718-agent1",
+  "base_sha": "e5b087fedc34e715ef31b0f1551ae8f267c1431c",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:detokenizer-stream-contract-ledger",
+  "tl_signoff": "SIGNED:114718",
+  "tl_approved": true,
+  "tl_proposal_id": "detokenizer-stream-contract-ledger",
+  "approved_proposal": "detokenizer-stream-contract-ledger",
+  "one_variable": "文档记录：增量 detokenizer 的流式 delta 契约——多字节整窗重试、min_tokens 永久丢弃窗口内 stop、stop id 按 reason 裁剪、重写型 tokenizer 的 delta 拼不回全文",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/114718/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/114718/no_gate.json",
+    "benchmarks/results/gates/114718/proposals.json",
+    "benchmarks/results/gates/114718/proposals_decision.json",
+    "benchmarks/results/gates/114718/timed_path_proof.json",
+    "benchmarks/results/gates/114718/pytest.json",
+    "benchmarks/ledger/114718.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/114718/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1048.31s (0:17:28)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.269",
+  "runbook_heading": "增量 detokenizer 的流式契约实测：多字节字符被扣到完整才发、`min_tokens` 是“永久丢弃窗口内的 stop”而不是“延后”、stop id 只在 reason 为 stop 时裁剪、重写型 tokenizer 的 delta 拼不回全文",
+  "probe_dir": "/data/home/lucasbai/dsh_output/114718/detok",
+  "note": "release-safety record: no perf lane is open; runbook §7.269 added（增量 detokenizer 流式契约）。（1）无 stop：`你好，世界` 的 delta 是 ['你好','，','世界']，每一步 emitted == decode(ids[:i])（3/3）。（2）多字节：𠀀=[172,63219,222]，delta ['','','𠀀']，无 U+FFFD；_commit 在尾部 FFFD 时不推进 _committed。（3）特殊 token：skip=True 时 eos delta 为空串，skip=False 原样输出 <|im_end|>，都等于整体解码。（4）stop：'。'(holdback 0) 一次切；'世界'(holdback 1) 只发 '你好，'；不出现的 stop 不影响正文；stop 比全文长时 delta '' + finalize '你好'；空串 stop 被过滤。（5）min_tokens：文本 。a。、stop 。，min_tokens=0→''、1→'。a'、2→'。a'、3→'。a。' 且 finished_by_stop=False。（6）stop_token_ids：update 阶段 'ab'；finalize reason=stop→'ab'、length→'ab!'、abort→'ab!'、None→'ab'。（7）[a b ! !]+length → update 'ab!'、finalize 'ab!!'。（8）半个 UTF-8 + holdback：两步 ''、完整时 'ab'、finalize '中'，拼接 'ab中'，无 FFFD。（9）重写型 tokenizer：delta ['a',' ','.'] 拼成 'a .' ≠ emitted 'a.'；加 stop '.' 时 delta ['a',' ',''] 拼成 'a '；finalize 幂等（第二次 ''），冻结后 update ''。探针落 /data/home/lucasbai/dsh_output/114718/detok/{detok_probe.py,detok_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1048.31s (0:17:28), EXIT=0。"
+}

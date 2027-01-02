@@ -1,0 +1,13 @@
+{
+  "note": "The edited files are scripts/prelease_publish.py, tests/test_prelease_status_entries.py and README.md. The publisher is not imported by any gate shape: benchmarks/bench_gate.py and mini_vllm/ are untouched, so the timed path has no new byte in it. Nothing was timed this round; B8 reuses the frozen v011 value 78.7643590802359 tok/s (benchmarks/ledger/033005.json candidate decode_b8). perf_index 1.0 is parity-by-assumption, not a measurement.",
+  "measured": false,
+  "b8_tok_s": 78.7643590802359,
+  "timed_path_untouched": true,
+  "timed_path_intersection": [],
+  "changed_outside_timed_path": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_status_entries.py",
+    "README.md"
+  ],
+  "numeric_delta": "One porcelain reader replacing two slicers, 6 new cases, README 5288 -> 5294, 9 projections still declared by publish rather than by hand."
+}

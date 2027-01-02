@@ -1,0 +1,125 @@
+{
+ "schema_version": 2,
+ "kind": "gate",
+ "cycle": "212458",
+ "run_id": "212458",
+ "branch": "bench-dev-improved-212458-agent1",
+ "base_sha": "98ae86ae940a48f3e73bda45ccd64473f642387c",
+ "candidate_sha": "b75dee48baf960afe7bc2b7282039e8dc72b9126",
+ "base_sha_note": "prerelease was 98ae86a (published v010, the artifact commit of 210135) when the gate started and is still 98ae86a now; the candidate ran from bench-dev-improved-212458-agent1 at b75dee4, dirty=false. main was never touched. Timing, recorded because the previous cycle missed it: T0 21:24:58, construction commit 21:29:27 = T+4:29 (inside the T+6 stop), gate started 21:30:32 = T+5:34, gate finished 21:34:10.",
+ "approved_proposal": "a212458",
+ "tl_approval": "APPROVED:a212458",
+ "tl_verdict": ".orchestrator/tl/212458.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 0.9738011237857664,
+ "min_perf_index": 1.03,
+ "b8_baseline_tok_s": 77.27138420415903,
+ "b8_tok_s": 77.22849611188003,
+ "b8_basis": "decode_b8 primary_tok_s 77.2714 -> 77.2285 tok/s (ratio 0.99944, CV 3.23% / 2.78%). Flat, as predicted: the change is prefill-side and decode_b8 spends 15 of its 16 steps decoding. The candidate's ttft reading is 2185.7 ms against 2451.2 ms baseline, but that is the case's own ttft noise (CV 4.8% / 7.3%) and it does not survive into the ratio.",
+ "b1_basis": "decode_b1 primary_tok_s 16.0278 -> 14.8451 tok/s (ratio 0.92621, CV 5.85% / 8.12%, ttft CV 8.33% / 6.23%). This is the one case the gate names as a regression, and it is not one: the candidate's own CV is 8.12% (over the 0.08 ceiling) and the four round ratios are 1.016 / 0.934 / 0.893 / 1.010 -- the same case that read +8.7% in 210135 with no code change anywhere near it. At 8 samples per side this case cannot resolve a 7% difference.",
+ "prefill_basis": "prefill_512 ttft 1153.9995 ms baseline vs 1156.8123 ms candidate (ratio 0.99757, primary_tok_s 0.8669 -> 0.8645). This is the decisive reading: the case the change is aimed at did not move at all. The in-process measurement that approved it (-61 ms per prefill forward, 56 norm calls at [512, 2048]: 3540.7 -> 2443.5 us) was taken at T=2048, where the three throwaway buffers are 16 MB each and the page-fault churn dominates; at the gate's T=512 they are 4 MB each, four times fewer faults per token of work, and the saving disappears into this case's 6.6% / 8.7% CV. The allocation removal is real and bit-exact; it is simply worth ~0% at the geometry the gate measures.",
+ "one_variable": "Where the fused RMSNorm writes its intermediate values: add_rms_forward used to build `total = x + residual` in a fresh [T, H] fp32 tensor, and both rms_forward and add_rms_forward built `out * self.weight` in another; now, for fp32 inputs whose residual is same-shaped and contiguous with no autograd graph attached and with the weight in the output dtype, the add accumulates into the caller's residual buffer (`residual.add_(x)`, bit-identical because float addition is commutative) and the weight scale is folded into the norm output (`out.mul_(weight)`). Every other case keeps the allocating path verbatim, including the mixed-precision promotion to fp32 that `out.to(dtype) * fp32_weight` performs.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "This round changes a timed path on purpose (mini_vllm/layers/layernorm.py) and the comparison was measured rather than skipped: 4 rounds, warm engines, two passes with opposite start order, run alone on the host, 8 samples per side.",
+  "Bit-exactness is established three ways: torch.equal against an independent reference formula for fp32 at T=1/7/128 (tests/test_rmsnorm_inplace.py), torch.equal for the fp16/bf16 promotion branch, and the gate's own accuracy check -- 12/12 exact, token_agreement 1.0, against the same golden sha256 every accepted cycle used.",
+  "pytest is green at 1304 passed / 0 failed with 13 new cases pinning the aliasing by identity, the reused norm buffer, the fallbacks and a three-layer residual chain."
+ ],
+ "rounds": [
+  0.991983845616803,
+  1.0251998592716383,
+  0.9462694850598599,
+  0.9677947501770768
+ ],
+ "round_details": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 0.981582806490281,
+   "decode_b1": 1.014128730055673,
+   "prefill_512": 0.9806042479727767,
+   "perf_index": 0.991983845616803
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 1.029460969207004,
+   "decode_b1": 0.930949947505919,
+   "prefill_512": 1.1243186025752012,
+   "perf_index": 1.0251998592716383
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 1.0156854546073144,
+   "decode_b1": 0.8934192198833062,
+   "prefill_512": 0.9337486391837235,
+   "perf_index": 0.9462694850598599
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9638769770291507,
+   "decode_b1": 0.9622911342621271,
+   "prefill_512": 0.9772860380867149,
+   "perf_index": 0.9677947501770768
+  }
+ ],
+ "failure_reasons": [
+  "decode_b1.baseline.ttft_cv=0.083>0.08",
+  "decode_b1.candidate.primary_tok_s_cv=0.081>0.08",
+  "prefill_512.candidate.primary_tok_s_cv=0.087>0.08",
+  "decode_b1_regressed:0.926",
+  "perf_index=0.974<1.03",
+  "rounds_not_consistent:0.992,1.025,0.946,0.968"
+ ],
+ "why_not_accepted": "perf_index 0.97380 < 1.03, and the case the change targets did not move: prefill_512 ttft 1154.0 -> 1156.8 ms (ratio 0.9976). The run also tripped three noise guards -- decode_b1 baseline ttft CV 8.33%, decode_b1 candidate primary CV 8.12%, prefill_512 candidate primary CV 8.73% -- and the four rounds (0.992 / 1.025 / 0.946 / 0.968) disagree. The honest read is that removing three [T, H] allocations per norm call is genuinely free in isolation (-61 ms on a 2048-token prefill forward, 4 failed / 9 passed red-first) but worth nothing at the gate's 512-token geometry, where the buffers are four times smaller and the fault churn is not the bottleneck. Kept on the branch; not merged, prerelease stays 98ae86a. Second consecutive cycle where a fault-churn lever measured large in-process and ~0 at gate geometry -- that is now the pattern to test BEFORE approving, not after.",
+ "test_suite": {
+  "command": "python -m pytest -q",
+  "result": "1304 passed, 1 warning in 44.64s",
+  "passed": 1304,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/212458/pytest.json",
+  "new_tests": 13
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "b75dee48baf960afe7bc2b7282039e8dc72b9126"
+ },
+ "main_touched": false,
+ "candidate_changed_files": [
+  "mini_vllm/layers/layernorm.py",
+  "tests/test_rmsnorm_inplace.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/212458.json",
+  "benchmarks/results/gates/212458/accuracy.json",
+  "benchmarks/results/gates/212458/baseline_server_p1.log",
+  "benchmarks/results/gates/212458/baseline_server_p2.log",
+  "benchmarks/results/gates/212458/candidate_server_p1.log",
+  "benchmarks/results/gates/212458/candidate_server_p2.log",
+  "benchmarks/results/gates/212458/comparison.json",
+  "benchmarks/results/gates/212458/gate.json",
+  "benchmarks/results/gates/212458/pytest.json",
+  "benchmarks/results/gates/212458/raw.json",
+  "tests/test_gate_registry.py"
+ ],
+ "ledger_decision": "rejected",
+ "reason": "rejected on the performance bar: perf_index=0.97380 < 1.03, with prefill_512 (the case the change targets) flat at ratio 0.9976. Three noise guards also tripped (decode_b1 ttft CV 8.33%, decode_b1 candidate primary CV 8.12%, prefill_512 candidate primary CV 8.73%) and the rounds disagreed, so the -7.4% decode_b1 reading is noise, not a regression. Bit-exact and kept on the branch; not merged into prerelease.",
+ "post_gate_test_only_changes": [
+  "tests/test_gate_registry.py: appended \"212458\" to the MEASURED_UNSTABLE pin (the frozen, append-only audit list of cycles that really measured an unstable G4). The member predicate is unchanged; no timed-path file and no behavioural assertion was touched, and the measured commit stayed b75dee4."
+ ]
+}

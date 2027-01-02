@@ -1,0 +1,40 @@
+{
+  "approved_proposal": "145812-docs-warmup-ratio-literal",
+  "b8_basis": "unchanged and unmeasured this round: 78.7643590802359 tok/s is the frozen accepted level at benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (v011 = run 033005). No gate was run, so this is a carried version number, not a measurement of this branch. perf_index is null rather than 1.0 because null states 未测量 while 1.0 would claim parity nobody measured.",
+  "b8_tok_s": 78.7643590802359,
+  "base_sha": "5910cb31d5f8b5e66886cfae9cdd09176873540b",
+  "branch": "bench-dev-improved-145812-agent1",
+  "changed_file_sha256": {
+    "benchmarks/make_report.py": "9cd096d1765b0746493d19664a2d37aa822f85838d759378a8d88282f9e38c1e",
+    "tests/test_make_report.py": "17a11b0437d64f00394f81eae9d16227532a4708c3494ed7bca907d507420876"
+  },
+  "changed_files": [
+    "benchmarks/make_report.py",
+    "benchmarks/results/RESULTS.md",
+    "tests/test_make_report.py"
+  ],
+  "created_at": "2026-12-16T15:02:54+08:00",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "note": "Recorded in the 115807/121604/123423/124836/130743/132118/133217/134905/141730/144746 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Red-first: the new tests/test_make_report.py::test_r4_back_reference_ratio_is_derived_from_the_same_rows renders S6off 3000 / S6on 500 and failed on the committed writer with the whole rendered cell in the assertion message -- '（6.0×）... 上面的 8.2× 是预热后的' -- after which the one-line f-string change made tests/test_make_report.py 88 passed. Blast radius measured: `python benchmarks/make_report.py` rewrites exactly one line of RESULTS.md (1 insertion / 1 deletion), 'grep -c 8.2×' goes 1 -> 0, and the cell now names 8.7x twice; the three figures it writes are byte-identical. The pre-existing pin at tests/test_make_report.py:841 exercises the OTHER derived line (:1016) with the old synthetic 3848.94/466.72 rows, so it stays green and was not touched -- retyping '8.2' to '8.7' there would have fossilised the value a third time. Anti-duplication: an unmerged twin exists (48a8199d, ledger 171545, decision rejected, tl_signoff REJECTED, kind no_gate) plus earlier filings in .orchestrator/proposals/084118, 090436, 092654, 095921; none is merged, no gates/*/gate.json candidate_changed_files names make_report.py, and `git log --all -S '8.2×'` finds only that twin and the ancestor 6f6b900a. README.md:363 carries the same fossil and is explicitly out of scope to keep the variable single; the other ratio cells at :943/:956/:963/:971/:980 are labelled recommendations, not measurements.",
+  "one_variable": "exactly one line of benchmarks/make_report.py (the R4 back-reference at :944) changing from a hard-coded '8.2×' literal to an f-string over the `speedup` already computed at :937, plus the regenerated benchmarks/results/RESULTS.md and the regression test that pins the derivation. No other literal, threshold, mini_vllm/ file or benchmark input is touched.",
+  "passed": false,
+  "perf_index": null,
+  "proposal_id": "145812-docs-warmup-ratio-literal",
+  "proposals": {
+    "approved": 1,
+    "filed": 8,
+    "record": "benchmarks/results/gates/145812/proposals.json"
+  },
+  "proposals_record": "benchmarks/results/gates/145812/proposals.json",
+  "reason": "no_gate: zero-tok/s published-prose repair. benchmarks/results/RESULTS.md:154 (R4) printed the S6 on/off TTFT ratio derived from its own rows -- (8.7x) on today's archive, summary.csv S6off 4241.09 / S6on 490.13 = 8.652990 -- and then referred back to it as '上面的 8.2×', a hard-coded literal from an older dataset, while the same page says 8.7x at :12 and :166. That is one cell asserting two different ratios for one comparison. The fix derives the back-reference from the same `speedup` variable instead of retyping a number, so it cannot drift again; regenerating the page changes exactly 1 of its lines and removes the last '8.2×'. Every filed perf lane this round is closed: the KV-mirror corruption claim was refuted with a 0-violation walk of the aborted-plan paths and the local-snapshot publish at model_runner.py:452/:476, so there is no 1.0927 product available and no gate window was spent.",
+  "run_id": "145812",
+  "schema_version": 1,
+  "timed_path_proof": "benchmarks/bench_gate.py:66 imports only `LLMEngine` and `SamplingParams` from mini_vllm (AST check: the single mini_vllm ImportFrom names ['LLMEngine','SamplingParams']); the changed module benchmarks/make_report.py renders summary.csv into RESULTS.md and is imported by no gate path, scripts/run_gate.py's perf arithmetic is untouched, and no file under mini_vllm/ is modified. The other two changed paths are a generated markdown page and a test.",
+  "timed_path_untouched": true,
+  "tl_approval": "APPROVED:145812-docs-warmup-ratio-literal",
+  "tl_record": ".orchestrator/tl/145812.json",
+  "tl_signoff": "REJECTED"
+}

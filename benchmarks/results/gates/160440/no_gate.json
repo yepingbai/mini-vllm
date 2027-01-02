@@ -1,0 +1,61 @@
+{
+ "base_sha": "f96a2c0138d064c78416206ecdffde6d0a3d60a6",
+ "branch": "bench-dev-improved-160440-agent1",
+ "changed_files": [
+  "benchmarks/ledger/160440.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/160440/no_gate.json",
+  "benchmarks/results/gates/160440/proposals.json",
+  "benchmarks/results/gates/160440/proposals_decision.json",
+  "benchmarks/results/gates/160440/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_suite_names_test_modules.py"
+ ],
+ "cycle": "160440",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "套件记录列的都是测试模块",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a suite record can report a slice full of files no test run would collect and still read clean, because one arm checks that every listed path is a file the tree holds today and the count arms check that the list adds up, but none reads what kind of file it is -- so a record can count a README or a benchmark script as a test the suite ran",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "160440-p1",
+  "filed": [
+   "160440-p1",
+   "160440-p2",
+   "160440-p3",
+   "160440-p4",
+   "160440-p5"
+  ],
+  "record": "benchmarks/results/gates/160440/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 16:06:25 (a suite record lists test modules: 32 records and all 4176 of their entries are tests/ modules) and the construction commit landed at 16:06:32, inside the T+6 box from the 16:04:40 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "套件记录列的都是测试模块（160440，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/160440/pytest.json",
+  "failed": 0,
+  "files": 605,
+  "passed": 9365
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

@@ -1,0 +1,379 @@
+{
+  "lane": "a5book",
+  "question": "This round is an A/A calibration gate: run_gate.py --rounds 4 --accuracy with candidate tree identical to baseline tree, so comparison.json will carry candidate.sha == baseline.sha and perf_index ~= 1.0 and passed may be true or false. What exact bookkeeping (gate-dir artifact shape, ledger row kind/decision, changed_files, A42 row count) makes such a row honest AND green under every evidence arm, and what must the artifacts carry so A44 (registry digest), A52, A108, A173 and A314 (run-tree-sha published block) stay green?",
+  "answer": "File it as a real timed gate, not as a non-gate: gate dir benchmarks/results/gates/<id>/ ships gate.json (kind \"gate\", cycle <id>, decision \"rejected\", passed false, perf_index as measured ~1.0, failure_reasons copied verbatim from comparison.json, timed_path_untouched true, changed_files as a list, test_suite as a plain string, accuracy block, reason stating A/A), the run_gate.py-written comparison.json (kind \"gate_comparison\", unchanged apart from an optional notes/reason sentence) and pytest.json (A7). Record the ledger row with --decision rejected: record_ledger.py has no 'passed' value at all, 'accepted' is refused unless comparison.passed is true, and an A/A round at the standard bar emits perf_index=1.00x<1.03 -> passed:false. The row's kind is copied from comparison.json and is therefore gate_comparison (A246). The honest earned bit is G4_reproducibility=true (the CV veto cleared), while G3_performance stays false, which A150 requires for a rejected row. No arm forbids candidate.sha == baseline.sha and no arm forbids perf_index == 1.0 for a gate_comparison artifact (the 1.0 parity rule A243 exists only for no_gate.json). Publish order must be: row first, then prelease_publish.py --run-id so step 2 rebuilds gate_registry.json with the new digest (A44) and stamp_run_tree writes the published{contract:run-tree-sha/1,...} block into pytest.json, then one data commit carrying row+registry+projections+pytest.json as a child of the commit that ran; never --amend a commit named in published{}, because A314 holds an unanchored claim inside published{} to ERROR.",
+  "kind_options": [
+    "gate_comparison",
+    "no_gate"
+  ],
+  "kind_options_detail": [
+    {
+      "kind": "gate_comparison",
+      "accepted_by": "scripts/record_ledger.py:602-603 has no kind argument; the row copies comparison.get('kind') at scripts/record_ledger.py:692, and run_gate.py writes kind='gate_comparison' at scripts/run_gate.py:620",
+      "use_it": true,
+      "why": "A real timed gate ran. Reproducibility() then returns True/False from the metrics block, so the calibration earns a real G4 bit; 'no_gate' would return None (record_ledger.py:129-130) and the run would prove nothing about the CV veto. A246 requires row.kind == artifact.kind, so the row must say gate_comparison too."
+    },
+    {
+      "kind": "no_gate",
+      "accepted_by": "scripts/record_ledger.py:129-135 (kind=='no_gate' -> reproducibility None); A0 scripts/check_evidence.py:207-215",
+      "use_it": false,
+      "why": "Only correct when the timed gate was NOT invoked. Using it for a run that did invoke run_gate.py would be a false record, would zero G4 (the only thing this calibration measures), and A243's timed_path_untouched/perf_index==1.0 parity rule (check_evidence.py:25402) would then bind."
+    }
+  ],
+  "decision_recommendation": "rejected",
+  "decision_justification": {
+    "mechanics": [
+      "scripts/run_gate.py:360-448 decide() appends 'perf_index=<pi><<min_perf_index' to failure_reasons and scripts/run_gate.py:664-667 writes passed/that list; at the default bar min_perf_index=1.03 (scripts/run_gate.py:642) an A/A index near 1.0 cannot pass.",
+      "scripts/record_ledger.py:630-634 refuses --decision accepted unless comparison['passed'] is True and accuracy_gate() holds; scripts/record_ledger.py:602-603 has no 'passed' value at all ('accepted' is the pass).",
+      "scripts/record_ledger.py:646-654 computes G3_performance = (comparison['passed'] is True), so an A/A row records G3_performance=false, which is exactly the pair A150 demands for a non-accepted row (scripts/check_evidence.py:14231-14247).",
+      "benchmarks/make_dashboard.py:134-158 accepted_cycle also requires perf_index >= 1.03 AND an empty failure_reasons, and scripts/check_release_state.py:318 fails the release on 'accepted rows fail canonical accepted_cycle()' -- so filing accepted would redden the release gate, not just look wrong."
+    ],
+    "not_inconclusive_because": "inconclusive is a verdict about an artifact that could not decide (run_gate.py emits only pass/fail plus reasons; there is no inconclusive branch). The measurement here completes and lands inside the null, so the artifact's own verdict is 'rejected'. If you file inconclusive while gate.json says rejected, A52 compares first tokens and would WARN unless you also write decision:'inconclusive' into the comparison -- i.e. you would be editing the artifact to match the filing, which is backwards.",
+    "not_passed_because": [
+      "B4 (check_evidence.py:293-296) makes decision 'passed' with perf_index < 1.03 an ERROR unless gate_invoked is exactly false, so a 'passed' A/A requires a lowered --min-perf-index, which then sits in the row's config as a documented bar change.",
+      "A false 'passed' is indistinguishable in the dashboard/registry from a +3% mechanism: accepted_cycle's chain multiplies perf_index and the row counts as a cycle (benchmarks/make_dashboard.py:119-164), the registry prints the verdict, and A11's dispersion arm would independently WARN that the row sits inside the A/A null (check_evidence.py:728-760). A calibration must never be filed in a way a reader can mistake for a landing.",
+      "Even an honest mechanical 'pass' at a lowered bar earns G3 twice over a null: the same sha was measured on both sides, so the only defensible record is 'the null was measured, the envelope is quiet' (G4 true, G3 false)."
+    ]
+  },
+  "arms_checked": [
+    {
+      "arm": "A0",
+      "requires": "a gate dir under benchmarks/results/gates/ must ship no_gate.json OR gate.json; a modern cycle with only comparison.json is an ERROR (no-evidence)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:207-215"
+    },
+    {
+      "arm": "A1",
+      "requires": "gate.json's own kind must equal the file basename: gate.json -> \"kind\": \"gate\" (the ledger row's kind is a different field, see A246)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:233-234"
+    },
+    {
+      "arm": "A2",
+      "requires": "gate.json's cycle (or run_id) must equal the directory name",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:235-238"
+    },
+    {
+      "arm": "A3",
+      "requires": "PRESENCE ONLY of the 8 REQUIRED keys (cycle, kind, reason, decision, perf_index, changed_files, timed_path_untouched, test_suite); it never inspects the list's contents, so an EMPTY changed_files passes",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:240-242 (REQUIRED at scripts/check_evidence.py:74)"
+    },
+    {
+      "arm": "A4",
+      "requires": "reason must be a non-empty string -- this is where the A/A disclaimer belongs, because A42 never reads gate.json",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:243-244"
+    },
+    {
+      "arm": "A5",
+      "requires": "type only: timed_path_untouched must be a bool, changed_files a list (empty list legal)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:245-247"
+    },
+    {
+      "arm": "A6",
+      "requires": "every changed_files entry that resolves under ARTIFACT_ROOTS must exist at record time; gate dir / ledger / runbook paths in the list must be real",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:254-260 (scripts/check_evidence.py:95,scripts/check_evidence.py:190-205)"
+    },
+    {
+      "arm": "A7",
+      "requires": "a schema-era record (it carries cycle/test_suite) must have a sibling pytest.json in the SAME gate dir; this is also what enrolls the dir into A314",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:270-274"
+    },
+    {
+      "arm": "B1",
+      "requires": "decision must start with passed|rejected (case-insensitive) whenever decision is non-null OR passed is true",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:276-285"
+    },
+    {
+      "arm": "B2",
+      "requires": "passed must be a bool when present",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:286-289"
+    },
+    {
+      "arm": "B3",
+      "requires": "(decision starts 'passed') must XOR-equal passed; an A/A run whose artifact says passed:false therefore MUST be filed 'rejected' (or 'inconclusive', but see A52)",
+      "aa_safe": false,
+      "evidence": "scripts/check_evidence.py:290-292"
+    },
+    {
+      "arm": "B4",
+      "requires": "decision 'passed' + numeric perf_index < 1.03 (BAR) is an ERROR unless gate_invoked is exactly false; this is the arm that forbids calling an A/A round a pass at the standard bar",
+      "aa_safe": false,
+      "evidence": "scripts/check_evidence.py:293-296 (scripts/check_evidence.py:47)"
+    },
+    {
+      "arm": "B5",
+      "requires": "decision 'passed' requires a finite numeric perf_index (null/NaN/string refused)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:301-306"
+    },
+    {
+      "arm": "C2",
+      "requires": "a prose perf_index in reason must equal the field; the arm carries an explicit 1.0 escape 'not (pi == 1.0 and gate_invoked is not True)', i.e. 1.0 itself is never a contradiction",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:323-328"
+    },
+    {
+      "arm": "A11",
+      "requires": "only decision=='accepted' rows are replay-enforced; for those a seeded bootstrap CI must clear the recorded A/A envelope max 1.0290213670611388 (WARN today, A11_ENFORCE_FROM is None). A rejected calibration row is entirely outside this arm",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:660-760 (scripts/check_evidence.py:103,aa_calibration/summary.json envelope.max)"
+    },
+    {
+      "arm": "A12",
+      "requires": "runs ONLY for decision=='accepted': the row must byte-bind kind/config/rounds/metrics/failure_reasons/candidate/baseline/provenance to the cited artifact, which must carry kind/metrics/perf_index/config/rounds",
+      "aa_safe": false,
+      "evidence": "scripts/check_evidence.py:815-894 (scripts/check_evidence.py:112-114,scripts/check_evidence.py:854)"
+    },
+    {
+      "arm": "A13 + release state",
+      "requires": "an accepted row obliges a frozen versions/vNNN bundle: check_release_state requires len(bundles)==accepted and 'no manifest for accepted cycle', so 'accepted' on an A/A would force a fake version bump",
+      "aa_safe": false,
+      "evidence": "scripts/check_release_state.py:330-331,scripts/check_release_state.py:357-359 (scripts/prelease_publish.py:9-12)"
+    },
+    {
+      "arm": "A19",
+      "requires": "ERROR if gates/<id>/proposals_decision.json exists with approved.landed.files and those names are missing from the cycle record's changed_files -- note it reads no_gate.json/comparison.json, NOT gate.json, and run_gate.py never writes changed_files",
+      "aa_safe": false,
+      "evidence": "scripts/check_evidence.py:2247-2325 (scripts/check_evidence.py:2318; scripts/run_gate.py:618-668 has no changed_files)"
+    },
+    {
+      "arm": "A42",
+      "requires": "OPTIONAL: the prose 'Measured after publish, on N rows' is only searched in notes|reason|approved_proposal of no_gate.json or comparison.json (never gate.json); when present N must equal the row's 1-based place in (created_at, run_id) archive order. Absent sentence = skipped, not accused",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:5693-5779 (scripts/check_evidence.py:5758-5760,scripts/check_evidence.py:5728)"
+    },
+    {
+      "arm": "A44",
+      "requires": "benchmarks/results/gate_registry.json.ledger_digest must equal sha256 over (filename\\0bytes\\0) of EVERY ledger row as committed -- ERROR: the new row invalidates the committed registry until publish step 2 rebuilds it, and the rebuild must ship in the same commit as the row",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:30405-30460"
+    },
+    {
+      "arm": "A50",
+      "requires": "each changed_files path must resolve in the tree (WARN, not ERROR)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:5892-5966 (scripts/check_evidence.py:5961)"
+    },
+    {
+      "arm": "A51",
+      "requires": "the ledger row's perf_index must equal the cited artifact's (null vs number is a disagreement); WARN",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:5968-6028"
+    },
+    {
+      "arm": "A52",
+      "requires": "the row's decision first token must equal the cited artifact's decision first token; SKIPPED when the artifact has no string decision (comparison.json as written by run_gate.py has none, so this is vacuous unless you add one)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:6031-6095 (scripts/check_evidence.py:6080-6088)"
+    },
+    {
+      "arm": "A74",
+      "requires": "accuracy.git_commit must equal candidate.sha (and accuracy.model_sha256 == model.sha256) when both sides are present; WARN",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:8315-8385"
+    },
+    {
+      "arm": "A83",
+      "requires": "aa_calibration/summary.json envelope.n/min/max must equal the stats of its own runs[] perf_index values; do not fold a new draw into envelope/runs or this drifts (WARN) and A11's cut silently moves",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:9139-9262"
+    },
+    {
+      "arm": "A84",
+      "requires": "if a draw is appended to post_freeze_same_sha.draws, n/mean/sample_sd/min/max and all_inside_frozen_bounds are recomputed from draws, each draw's same_sha must match its sha_pair, and each draw's cycle must name an existing ledger row (WARN)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:9446-9545"
+    },
+    {
+      "arm": "A108",
+      "requires": "only if gates/<id>/proposals_decision.json has a proposals.approved: the row's proposal_id must equal it and be in filed (WARN); no decision file = skipped",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:11385-11454"
+    },
+    {
+      "arm": "A132",
+      "requires": "any 'perf_index=<q><<bar>' quoted inside gate.json's failure_reasons must match the recorded perf_index (rounded) and min_perf_index -- so copy comparison.failure_reasons verbatim",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:12724-12800"
+    },
+    {
+      "arm": "A150",
+      "requires": "gates.G3_performance must be true EXACTLY when decision=='accepted'; a rejected A/A row must therefore record G3_performance:false, and claiming G3 true on a rejected row is the drift this arm names (WARN)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:14189-14247"
+    },
+    {
+      "arm": "A156",
+      "requires": "candidate.dirty == true beside passed == true is a WARN; also candidate_worktree_dirty in failure_reasons blocks acceptance independently",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:14645-14702 (benchmarks/make_dashboard.py:157)"
+    },
+    {
+      "arm": "A173",
+      "requires": "when test_suite is an object, test_suite.artifact must be a file inside the same gate dir; a string test_suite (the 231304 precedent) makes it vacuous",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:16154-16225"
+    },
+    {
+      "arm": "A241",
+      "requires": "gate.json and comparison.json in one dir must agree on perf_index to 5e-7, on passed, and on failure_reasons item-for-item (WARN) -- so both files must be written from one measurement, byte-identically for the list",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:25566-25643 (scripts/check_evidence.py:25615,scripts/check_evidence.py:25629-25632)"
+    },
+    {
+      "arm": "A243",
+      "requires": "the 'timed_path_untouched true implies perf_index exactly 1.0' parity rule reads ONLY no_gate.json; a timed calibration's comparison.json/gate.json is outside it",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:25369-25463 (scripts/check_evidence.py:25402)"
+    },
+    {
+      "arm": "A246",
+      "requires": "the ledger row's kind must equal the cited artifact's kind (and the artifact's cycle, if present, must equal run_id); comparison.json says gate_comparison, so the row records gate_comparison -- WARN",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:24717-24791"
+    },
+    {
+      "arm": "A309",
+      "requires": "a gate artifact's base_sha must name a commit the repository still holds (existence only)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:19566-19600"
+    },
+    {
+      "arm": "A314",
+      "requires": "for every gate dir whose pytest.json names head/run_head/final_head or carries a published{} block: each named commit must be a commit object reachable from some ref, and published.final_tree must be tree(published.final_head). Unanchored claim inside published{} = ERROR; hand-written head/run_head/final_head with no published block = WARN. A pytest.json naming no commit is silent",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:19606-19945 (scripts/check_evidence.py:19610-19612,scripts/check_evidence.py:19892-19934,scripts/check_evidence.py:19965)"
+    },
+    {
+      "arm": "A315",
+      "requires": "a row that states a config object must also state a provenance object (WARN); run_gate/record_ledger both write them, so this is automatic",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:19408-19454"
+    },
+    {
+      "arm": "A317",
+      "requires": "changed_files must cover the non-projection names shipped between base_sha and the row's anchor commit (own gate artifacts, ledger row, runbook section); names only, WARN",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:20200-20282"
+    },
+    {
+      "arm": "A323",
+      "requires": "the row's candidate.sha and accuracy.git_commit must be commits reachable from a ref (WARN)",
+      "aa_safe": true,
+      "evidence": "scripts/check_evidence.py:19972-20040"
+    },
+    {
+      "arm": "accepted_cycle (dashboard release gate)",
+      "requires": "re-derives 'accepted' from the row itself: decision=='accepted', perf_index >= 1.03, G2_accuracy and G3_performance true, G4/G1 not false, accuracy.passed true, EMPTY failure_reasons, and all three cases with baseline+candidate. An A/A run appends 'perf_index=...<1.03' to failure_reasons, so it can never satisfy this",
+      "aa_safe": false,
+      "evidence": "benchmarks/make_dashboard.py:119-164 (benchmarks/make_dashboard.py:143,benchmarks/make_dashboard.py:148,benchmarks/make_dashboard.py:157); scripts/check_release_state.py:246-247,scripts/check_release_state.py:318"
+    }
+  ],
+  "aa_forbidden_by_any_arm": false,
+  "aa_forbidden_notes": [
+    "No arm compares candidate.sha with baseline.sha for a gate_comparison artifact; the only same_sha logic in the checker is the A/A envelope replay, which reads gates/aa_calibration/summary.json draws (scripts/check_evidence.py:9179,scripts/check_evidence.py:9332-9355).",
+    "No arm forbids perf_index == 1.0 for a gate_comparison: the exact-1.0 parity rule belongs to no_gate.json only (scripts/check_evidence.py:25402), and C2 carries an explicit 1.0 escape (scripts/check_evidence.py:323-328).",
+    "B4/B5 are the only arms that care about the bar, and both are gated on decision=='passed' -- which is precisely why the row must not be filed passed."
+  ],
+  "n_rows_required": 1358,
+  "n_rows_required_note": "The task brief pre-filled 1357; that number is the archive BEFORE this cycle's own row and is exactly the off-by-one A42's docstring warns about (check_evidence.py:5702-5706). Verified on disk: benchmarks/ledger holds 1357 rows and 073020 is 1-based position 1357 in (created_at, run_id) order, which is the order A42 uses (_version_rows, check_evidence.py:5340-5359; place at :5728). A new cycle's row is therefore 1358. A42 only reads the sentence from notes|reason|approved_proposal of no_gate.json or comparison.json (:5758-5760) and skips files that state no sentence (:5761-5762), so the safe options are (a) omit the sentence entirely, or (b) write 'Measured after publish, on 1358 rows' into comparison.json notes as the last edit before recording.",
+  "publish_commit_order": [
+    "1. Run the gate on a branch (run_gate.py --rounds 4 --accuracy) with a clean worktree, writing benchmarks/results/gates/<id>/{comparison.json,accuracy.json} and the marker before the timed window (run_gate.py:600-603).",
+    "2. B1 = branch commit containing the code/docs for the cycle; run the full suite on B1. B2 and the merge are its descendants, so B1 stays reachable forever (docs/CYCLE_RUNBOOK.md:25525-25533).",
+    "3. Write gate.json by hand from comparison.json (kind 'gate', cycle, decision rejected, passed false, perf_index identical, failure_reasons identical, changed_files list, timed_path_untouched true, test_suite string, accuracy block, reason). Commit B2a (artifacts) or fold into B2.",
+    "4. record_ledger.py --comparison benchmarks/results/gates/<id>/comparison.json --run-id <id> --branch <branch> --decision rejected --reason '<A/A calibration: candidate.sha == baseline.sha == <sha>; no mechanism; perf_index is the harness null; G3 not earned; measured to test the CV veto>' (record_ledger.py:592-606, immutable write :720-724).",
+    "5. prelease_publish.py --run-id <id> on the merge target: step 1 version_snapshot is a no-op for a non-accepted run, step 2 rewrites gate_registry.json/GATE_REGISTRY.md from the ledger (this is what keeps A44 green), steps 3-4b rewrite PERF_TREND/figs/dashboard, and stamp_run_tree writes pytest.json's published{contract:'run-tree-sha/1',final_head,final_tree,refs_containing} from HEAD, refusing a HEAD no ref reaches (prelease_publish.py:9-19, :810-842, :1162-1192).",
+    "6. B2 = data commit carrying ledger row + rebuilt registry + projections + pytest.json + runbook section, all referencing run_head = B1 (runbook :25534-25537).",
+    "7. git merge --no-ff B2 into prerelease => M1 with tree(M1) == tree(B2) (verify `git diff --name-only B2 M1` is empty), then re-run prelease_publish.py --run-id <id> so the published block names M1 (runbook :25538-25540).",
+    "8. M2 = child commit of M1 that only rewrites the data files to state final_head = M1 and the 9 republished artifacts (runbook :25541-25544)."
+  ],
+  "a314_safe_order": [
+    "Invariant: a commit named anywhere in pytest.json's published{} must remain reachable from a ref, and published.final_tree must be tree(published.final_head); otherwise A314 is an ERROR, not a warning (check_evidence.py:19892-19934, :19965).",
+    "Therefore: never git commit --amend (and never force-push) a commit that has already been stamped as published.final_head. An amend moves HEAD, the stamp then names an unreachable commit, and last cycle's fix was a separate re-stamp commit (aac94394 rewriting gates/073020/pytest.json) precisely because of that.",
+    "Safe sequence: run on B1 -> B2 data commit -> merge to M1 -> publish (stamps final_head=M1) -> M2 child commit writes the stamp back. Every named sha is a parent of M2, so `git rev-list --all` reaches all of them.",
+    "If HEAD necessarily moves after stamping, re-run prelease_publish.py --run-id and commit the new stamp as a NEW commit; if an amend already happened, rewrite published.final_head/final_tree in a new commit and make sure the orphan sha appears in no head/run_head/final_head field (gates/101251 and gates/105523 are the two archived failures).",
+    "If you would rather not publish at all, ship pytest.json with NO head/run_head/final_head/published keys: A7 is satisfied, A314 yields no claims and stays silent, at the cost of losing the run-tree provenance (a hand-written head is WARN, not ERROR -- check_evidence.py:19934)."
+  ],
+  "recommended_artifact_fields": {
+    "benchmarks/results/gates/<id>/gate.json": {
+      "kind": "gate (A1: must equal the basename)",
+      "cycle": "<id> (A2)",
+      "decision": "rejected (B1/B3: must agree with passed:false)",
+      "passed": false,
+      "perf_index": "the measured value verbatim from comparison.json (A241: equal to 5e-7)",
+      "failure_reasons": "verbatim copy of comparison.json's list (A241 item-for-item; A132 checks the quoted numbers against perf_index/min_perf_index)",
+      "min_perf_index": 1.03,
+      "timed_path_untouched": true,
+      "timed_path_proof": "optional for a gate.json dir (A243's witness rule reads no_gate.json only)",
+      "changed_files": "[gate dir artifacts, benchmarks/ledger/<id>.json, docs/CYCLE_RUNBOOK.md, any real code/doc file] (A3 presence, A5 list, A6 resolvable, A50, A317 coverage)",
+      "test_suite": "\"python -m pytest -q\" style string (A173 vacuous when string; A7 then needs pytest.json)",
+      "accuracy": "{passed, exact, total, token_agreement, mode, git_commit (== candidate.sha, A74), model_sha256, golden_sha256}",
+      "reason": "non-empty (A4) and the only honest home for the A/A statement: 'A/A calibration: candidate.sha == baseline.sha == <sha>; no mechanism landed; perf_index 1.00x is inside the recorded A/A envelope; G3 not earned; filed rejected.'",
+      "one_variable": "state that the single variable is the host, not the tree"
+    },
+    "benchmarks/results/gates/<id>/comparison.json": "unchanged run_gate.py output (kind 'gate_comparison', candidate{repo,sha,branch,dirty}, baseline{ref,sha,worktree}, config{min_perf_index:1.03,max_cv}, rounds, accuracy, metrics, perf_index, passed, failure_reasons, loadavg, provenance, duration_s). Optionally add notes with the A42 sentence at N=1358 -- and nothing else.",
+    "benchmarks/results/gates/<id>/pytest.json": "required by A7. Either leave it free of head/run_head/final_head/published (A314 silent) or let prelease_publish stamp published{contract,final_head,final_tree,refs_containing} (A314 green only while that commit stays reachable).",
+    "benchmarks/results/gates/<id>/accuracy.json": "written by run_gate.py --accuracy (run_gate.py:767-792); its git_commit must be the candidate sha (A74).",
+    "do_not_ship": "proposals_decision.json / proposals.json. A19 is an ERROR when approved.landed.files is non-empty and comparison.json carries no changed_files -- and run_gate.py never writes changed_files. A108/A18 are additionally skipped when the decision file is absent. A calibration is not a construction landing.",
+    "ledger_row": "benchmarks/ledger/<id>.json via record_ledger.py: kind 'gate_comparison' (copied, R:692), decision 'rejected', gates {G0: bool(--tl-approval), G1: from pytest.json, G2: accuracy_gate, G3: false, G4: true, G5: false, G6: false}, failure_reasons copied, main_touched false. Do not touch benchmarks/results/gates/aa_calibration/summary.json's envelope{} / runs[]; if you want this draw archived there, append to post_freeze_same_sha.draws and recompute its six scalars (A84)."
+  },
+  "risks": [
+    {
+      "risk": "An --amend or force-push after publish leaves published.final_head naming a commit no ref reaches -> A314 ERROR and the tested tree becomes uncheckoutable (gates/105523, gates/101251).",
+      "mitigation": "Use the runbook K order (B1 run -> B2 data -> merge M1 -> publish -> M2 stamp write-back); re-stamp only in new child commits; never amend a published sha."
+    },
+    {
+      "risk": "Filing the A/A row accepted (or passed) to make the calibration look green: check_release_state fails on canonical accepted_cycle and on the bundle count, and a fake versions/vNNN bundle would be required.",
+      "mitigation": "File rejected; let G4_reproducibility=true be the calibration's result. Evidence: check_release_state.py:318, :330-331, :357-359; make_dashboard.py:134-158."
+    },
+    {
+      "risk": "A reader (or the dashboard) reads 'rejected + perf_index 1.00x' as a broken gate rather than as a calibration, or reads a hypothetical 'passed' as a landed mechanism.",
+      "mitigation": "Put the A/A statement in gate.json.reason and in the ledger row's --reason; state candidate.sha == baseline.sha there; never file passed/accepted."
+    },
+    {
+      "risk": "A42 off-by-one: writing 1357 (the pre-row count) instead of 1358 raises a WARN that cannot be repaired because rows are immutable.",
+      "mitigation": "Omit the sentence, or write it last with N=1358; verified the archive holds 1357 rows with 073020 at position 1357."
+    },
+    {
+      "risk": "Stale gate_registry.json (A44 ERROR) if the row is recorded after publish or the registry is not committed with the row.",
+      "mitigation": "Order: record row -> prelease_publish (rebuilds registry) -> commit row+registry together; re-run publish if a row is added afterwards."
+    },
+    {
+      "risk": "A19 ERROR if a proposals_decision.json with approved.landed.files is shipped while comparison.json has no changed_files (run_gate.py writes none).",
+      "mitigation": "Ship no proposals_decision.json for a calibration; if one is required, add changed_files to comparison.json covering every landed file."
+    },
+    {
+      "risk": "gate.json and comparison.json disagreeing on perf_index/passed/failure_reasons (A241 WARN) because gate.json was retyped by hand.",
+      "mitigation": "Generate gate.json from comparison.json programmatically; copy the three fields verbatim."
+    },
+    {
+      "risk": "Dirty worktree: benchmarks/results/gates/125002/quiet_draws.json is currently modified, which would set candidate.dirty=true, add candidate_worktree_dirty to failure_reasons and (via make_dashboard.py:157) block acceptance independently, besides tripping A156.",
+      "mitigation": "Commit or stash that unrelated file before running the gate; do not touch it otherwise."
+    },
+    {
+      "risk": "Editing aa_calibration/summary.json envelope{}/runs[] to include the new draw silently moves A11's dispersion cut for every accepted row (A83 WARN).",
+      "mitigation": "Leave envelope{}/runs[] frozen; append to post_freeze_same_sha only with its six scalars recomputed (A84), or record the draw solely as this cycle's gate artifact."
+    },
+    {
+      "risk": "A3/A5 only check presence/type, so an empty or decorative changed_files passes the schema but fails A317 coverage and misleads A19/A50 readers.",
+      "mitigation": "List the real artifacts; A317 (WARN) compares names between base_sha and the row's anchor commit."
+    }
+  ],
+  "filed": false,
+  "confidence": "high",
+  "notes": [
+    "Read-only audit: no repo file was modified, no git write was run, no benchmark was executed. All work under /tmp/a5book/.",
+    "Verified counts on disk with a read-only script: benchmarks/ledger holds 1357 rows; 073020 is 1-based position 1357 in (created_at, run_id) order; total check_* arms in check_evidence.py = 312 (33895 lines).",
+    "Existing precedents: 58 rejected / 4 accepted / 2 inconclusive gate_comparison rows; benchmarks/results/gates/231304/{gate.json,comparison.json} is the closest reusable template (rejected at perf_index 1.0177 with failure_reasons ['candidate_worktree_dirty','perf_index=1.018<1.03']).",
+    "run_gate.py writes NO decision key and NO changed_files key: comparison.json therefore cannot satisfy A52 or A19 by itself, and both are either vacuous or ERROR-triggering as described above.",
+    "The A/A calibration scaffold benchmarks/results/gates/aa_calibration/ is not a run directory (isdigit() half of is_modern, check_evidence.py:171-182, and prelease_publish.py:1324 skips it), so it is not a place to file this round's artifacts; this round needs its own numbered gate dir."
+  ]
+}

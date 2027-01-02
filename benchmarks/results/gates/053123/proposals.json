@@ -1,0 +1,84 @@
+{
+ "schema_version": 1,
+ "cycle": "053123",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-053123-agent1",
+ "base_sha": "58201f4cccdce5bd6a39351fac6d01ad1d470939",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "053123-y1",
+   "lane": "y1-scheduling",
+   "file": "benchmarks/results/gates/053123/lane_p1.json",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index ceiling 1.00047（0.047 pp），由三项实测主机开销除以各自 case 分母按立方根合成；b8 单 case 天花板 1.00070、b1 1.00069、prefill 1.0000154。门限要单 case 1.092727：按 index 口径差 2.9126/0.0471 = 62 倍；按每步 ms 口径 b8 要 8.46 ms/step，是 0.070 ms/step 的 121 倍。任何 <0.6% 的读数都在 A/A 空带（mean 1.0080, sd 1.75pp）之内，不可分辨。",
+   "risk": "LOW",
+   "transcribed": false
+  },
+  {
+   "id": "053123-y2",
+   "lane": "y2-attention",
+   "file": "benchmarks/results/gates/053123/lane_p2.json",
+   "verdict": "closed",
+   "ceiling_estimate": "index <= 1.0251 for deleting 100% of the live attention+KV block (SDPA 4.50 + mirror append 2.643 ms/step), which is not implementable; <= 1.0155 for a free SDPA (the brief's accepted 1.0137 is the same measurement, reproduced here to within 0.0018); <= 1.0021 for the best physically attainable SDPA (bandwidth-perfect); negative for the only remaining shape knob. Bar needs 1.0927 on b8 = 137.9 ms = 9.19 ms/step, so attention is 2.06x short of the bar at zero cost and 4.6x short at any legal cost.",
+   "risk": "LOW",
+   "transcribed": false
+  },
+  {
+   "id": "053123-y3",
+   "lane": "y3-linear",
+   "file": "benchmarks/results/gates/053123/lane_p3.json",
+   "verdict": "closed",
+   "ceiling_estimate": "Decode b8: step 99.69 ms of which linear GEMMs 56.0 ms (body 39.3 + tied LM head 16.7). That is 2383.9 MB of fp32 weights read per step at 42.6 GB/s aggregate. Measured pure streaming-read ceiling at 8 threads is 56.4-56.9 GB/s (torch.sum over 622 MB and 1200 MB), so the absolute floor for any weight-streaming linear layer is 2383.9/56.9 = 41.9 ms, saving at most 14.1 ms (14.1% of the step). The bar needs 46.8 ms, i.e. 51.0 GB/s aggregate = 90% of that pure-read ceiling, while simultaneously executing 9.54 GFLOP of real arithmetic (204 GFLOP/s, 43% of the measured 473 GFLOP/s 8-thread fp32 peak). No stock path does both: per-shape best measured is 48-49 GB/s for body GEMMs (86% of ceiling) and 37.3 GB/s for the LM head at M=8, where the head must additionally execute 2.49 GFLOP and is already at 149 GFLOP/s. Prefill_512: body GEMMs are 636 ms of an 876.6 ms wall at 84-94% of the 802 GFLOP/s 24-thread peak, so the 81.3 ms the bar needs exceeds the machine's own measured peak throughput.",
+   "risk": "LOW",
+   "transcribed": false
+  },
+  {
+   "id": "053123-y4",
+   "lane": "y4-memory",
+   "file": "benchmarks/results/gates/053123/lane_p4.json",
+   "verdict": "closed",
+   "ceiling_estimate": "decode_b8: bar needs 9.24 ms/step (9.2727% of 99.69 ms). Measured 95.64 ms/step self-CPU = bmm 67.27 + SDPA 6.50 + everything else 21.87; the copy+alloc family is 8.28 ms (8.66%), its non-KV-write subset 4.55 ms (4.76%), its largest single removable item (panel reshape copy, linear.py:119) 2.05 ms (2.1%). Ceiling for any realistic bit-exact subset: perf_index <= 1.0164; absolute arithmetic ceiling with the whole family deleted: 1.0306. decode_b1: bar needs 4.41 ms of 51.93 ms (8.49%); non-KV copy+alloc pool is 1.80 ms (3.47%) -> perf_index <= 1.0118, absolute 1.0364. prefill_512: bar needs 77 ms of 898.7 ms; non-KV pool is 16.5 ms (1.84%) -> perf_index <= 1.0062, absolute 1.0191. No case reaches 1.03 under any bit-exact member of this lane, so the lane is closed.",
+   "risk": "LOW",
+   "transcribed": false
+  },
+  {
+   "id": "053123-y5",
+   "lane": "y5-sampling",
+   "file": "benchmarks/results/gates/053123/lane_p5.json",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index <= 1.00069 (68.6 us / 99690 us) if every non-forward, non-sampler Python instruction on the b8 decode step were free; <= 1.00046 for the scheduler alone. Hypothetically adding the detokenizer even though it is off-path: 68.6 + 107-122 us = 176-191 us = 0.18-0.19% -> perf_index <= 1.0019. Required: 1.03. Single-case win ceiling 0.069% vs 9.2727% required.",
+   "risk": "LOW",
+   "transcribed": false
+  },
+  {
+   "id": "053123-y6",
+   "lane": "y6-methodology",
+   "file": "benchmarks/results/gates/053123/lane_p6.json",
+   "verdict": "proposable",
+   "ceiling_estimate": "Measurement-only lane: 0 genuinely wrong numbers exist today, so the arm's immediate yield is 0 corrections and the ceiling is preventive - 272 grandfathered ERROR rows plus a 279-claim blind spot removed (35.7% of b8_basis provenance becomes readable). It cannot move perf_index, any ratio, the A/A band (mean 1.0080, sd 1.75pp) or any gate outcome, because it reads no timed number and edits no golden data.",
+   "risk": "LOW",
+   "transcribed": false
+  },
+  {
+   "id": "053123-y7",
+   "lane": "y7-correctness",
+   "file": "benchmarks/results/gates/053123/lane_p7.json",
+   "verdict": "proposable",
+   "ceiling_estimate": "Closes (a) completely at the layer where it fails: 6 changed lines in __getstate__, a 5-line branch restructure in __setstate__, 1 new test file of ~5 cases, no new module-level state beyond reusing Sequence.counter. It cannot prove TP>1 numerics parity (no multi-rank harness here) and it deliberately does not touch (b) the O(batch) duplicate-id bail at model_runner.py:495 or (c) _assert_pristine / the pre-bail _release_finished_mirror_rows call at model_runner.py:462 -- both stay open, and neither is made worse: the identity keys the mirror uses become stable across steps for the first time, which is a precondition for reasoning about (b) at all.",
+   "risk": "LOW",
+   "transcribed": false
+  },
+  {
+   "id": "053123-y8",
+   "lane": "y8-docs",
+   "file": "benchmarks/results/gates/053123/lane_p8.json",
+   "verdict": "proposable",
+   "ceiling_estimate": "1 line, 1 token, ~2 minutes; no code, no test, no archive touched.",
+   "risk": "LOW",
+   "transcribed": false
+  }
+ ],
+ "approved": "053123-y7",
+ "record": "8 份只读提案全部按时归档，TL 只批准 `053123-y7`。理由：它是唯一同时满足「改 mini_vllm/ 内单文件」「现有测试可直接验证」「红先可复现且不带数字噪声」的提案——`Sequence.__getstate__` 的 8 元组不携带 `seq_id`/`status`，而 rank>0 的 seq 是从 shm pickle 来的、`__setstate__` 从不跑 `__init__`，所以 TP>1 + enforce_eager + 已分配镜像在第一步就死在 `model_runner.py:495`（`seq.seq_id`），第二步死在 `:395`→`sequence.py:81`（`status`）。y1–y5 全部闭合：主机尾巴实测 0.0700 ms/步（上界 1.00047）、SDPA 4.50 ms/步（删光注意力上界 1.0251，而删除本身非法）、面板数重排 2.8–3.0 ms/步（上界 ~1.010，门要 9.24 ms/步）、拷贝与分配全家 8.28 ms/步（其中 3.73 ms 是已闭合的 KV 散写，可行子集上界 1.0164）、非采样器非前向 Python 68.6 µs/步（上界 1.00069）。y6 是真缺陷（`A113_BASIS` 只读 503 条引用而归档里有 782 条、`evidence_baseline.json` 的 `frozen_at` 为 null 使冻结守卫形同虚设、HHMMSS 键与 ISO 比较不可比），但它的修法要新增一条 ERROR 臂并祖父化 272 行，超出本轮时间盒。y8 的 `RELEASE_STANDARD.md:430` 772→1296 只是一行数字，留作排队。"
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "205007",
+  "id": "figs-axis-semantics",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/205007/no_gate.json",
+ "base_sha": "ac7820ab",
+ "branch": "bench-dev-improved-205007-agent1",
+ "cycle": "205007",
+ "decision": "rejected",
+ "filed": [
+  "figs-axis-semantics",
+  "figs-axis-semantics-w2",
+  "figs-axis-semantics-w3",
+  "figs-axis-semantics-w4",
+  "figs-axis-semantics-w5",
+  "figs-axis-semantics-w6",
+  "figs-axis-semantics-w7",
+  "figs-axis-semantics-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/205007/proposals.json",
+ "run_id": "205007"
+}

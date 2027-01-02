@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "065557",
+  "created_at": "2026-12-19T07:03:34+0800",
+  "branch": "bench-dev-improved-065557-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "NONE",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "decision": "rejected",
+  "reason": "measured and arithmetic rejection across the whole candidate space: best single admissible mechanism index 1.0226 (< 1.0423 MDE, < 1.03 bar); b1 addressable pool 0.95 ms vs 5.02 ms bar; b8 GEMM window already at/above the filed M8 ceiling; prefill at the GEMM roof; the one real archived >=1.05 mechanism (050019 pad, r_b8 1.09892) is a 0.0008 miss with every successor closed. No candidate built, gate not spent.",
+  "notes": "8 read-only lanes; the only measuring lane decomposed decode_b8 in situ (99.459 ms, 18 segments, 93.8% of the step): GEMM window 70.26 ms wall/67.58 ms bmm = 141.1 GFLOP/s vs filed 139.2 ceiling; elementwise 12.30 ms dispatch-bound and thread-invariant; 6.2 ms unaccounted is as_strided/view/slice/reshape/empty glue; new block in the inventory = 4.77 ms KV scatter (112 index_copy_, fused ceiling index ~1.011); dense KV mirror measured worth 9.7% at b8 (1.0971 vs 1.034 drift null) so it must not be removed; b1 census re-audited to 0.95 ms available with one missed mechanism (q_norm+k_norm fusion ~1.0 ms, index 1.0057); prefill erratum: causal kernel => 481.3 GFLOP and 0.73 of peak, not 511/0.78 (7.522.3); archive audit: 25 >=1.05 case ratios, one real mechanism, plus two traps (055236 1.0938 is an A/A null; same-sha A/A reads 1.0526-1.0541 on one case); G1 budget 1250 s cannot hold a 4-round gate plus a full-suite run (5367 tests, no finish in 420 s).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/065557/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

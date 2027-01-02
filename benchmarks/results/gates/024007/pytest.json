@@ -1,0 +1,11 @@
+{
+ "passed": 1278,
+ "failed": 13,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "13 failed, 1278 passed, 1 warning in 42.54s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [],
+ "note": "prerelease tree; this cycle changes docs and ledger rows only, so the count equals the base tree"
+}

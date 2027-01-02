@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "071059",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "071059-lane5-stop-token-id-vocab-bound",
+ "record": "benchmarks/results/gates/071059/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/071059/lane*/proposal.json，时点取自各 proposal.json 的 mtime，8 条都早于裁决 2026-12-12T07:33:16+0800，且都早于 B1 08:00:22。approved 恰好 1 条（lane5：stop_token_ids 的词汇表下界）。worker 自报数字一律标注为自报；TL 亲验的结论写在 §7.340.C/F/G。",
+ "proposals": [
+  {
+   "id": "071059-lane1-preempt-queue-residency-guard",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Scheduler.preempt(): evict the sequence from running/waiting before requeueing, so one call cannot enqueue the same Sequence twice",
+   "claim": "Scheduler.preempt() appendleft()s the sequence onto waiting without first removing it from waiting/running, so a direct call on a queued or still-resident sequence leaves the same Sequence object in two queues (or twice in one) and the next batch schedules it twice, appending a duplicated token/output; a 6-line residency guard fixes this with zero effect on the engine path.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane1/proposal.json",
+   "filed_clock": "07:14:43"
+  },
+  {
+   "id": "071059-lane2-kv-coverage-test-certification",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "th34: tests/test_attention_kv.py certifies an over-claimed KV block table as correct (foreign-block read + silent truncation); de-tautologise the fallback reference and pin the hazard as a strict xfail",
+   "claim": "The b=1 KV read paths have an unenforced coverage contract, and the only test that touches them certifies two failures of it as correct. (a) mini_vllm/layers/attention.py:_cache_view (196-216) never checks that the block table covers `length`: measured, _cache_view([3,4,5,6], 130) returns a real (130,8,128) view whose rows 128-129 are flat rows 224-225, i.e. block 7, which the sequence does not own -- a shape-plausible read of another sequence's KV that no caller can detect. (b) _gather_cached (184-193) drops negative ids and then slices [:length], so for a table that does not cover `length` it returns FEWER rows instead of raising: measured, _gather_cached([3,-1], 100) -> (64,8,128). tests/test_attention_kv.py asserts both as correct: line 35-38 demands shape (130, HKV, D) from a FOUR-block table (128 owned tokens), and the case at line 51 `[[0, 1, 2, -1], 128]` can only pass because _naive_decode attends 96 rows while its `_reference` (lines 23-30) is built from the same truncating _gather_cached -- verified by mutant isolation: under a half-gather mutant that case stays green with only 48 rows attended. The layer-side guard (raise when len(ids)*block_size < length) lives in mini_vllm/layers/** and needs a gate slot; THIS proposal is the tests-only half that is mergeable now: stop certifying the two wrong behaviours, make the fallback reference independent (explicit per-block cat + rows==length assertion, the pattern tests/test_attention_ragged_decode.py:91-94 already uses), and pin the live hazard as pytest.mark.xfail(strict=True) with the measured symptoms so it flips to XPASS when the guard lands.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane2/proposal.json",
+   "filed_clock": "07:16:12"
+  },
+  {
+   "id": "071059-lane3-divide-o-guard",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "tests-only strict-xfail pin: divide()'s divisibility guard must not vanish under python -O (A295's assert arm scans scripts/ only)",
+   "claim": "Carried item 6's row-count claim is falsified and its residual real defect is already pinned, so the only mergeable-in-this-lane work is a tests/-only pin: mini_vllm/layers/linear.py:12 guards tensor-parallel divisibility with a bare `assert`, which `python -O` compiles away (measured: divide(1024, 3) -> 341 under -O vs AssertionError in plain python), while the repo's own A295 assert-guard arm only scans scripts/ (scripts/check_evidence.py:19498-19503, `folder = os.path.join(repo, \"scripts\")`), leaving all 16 bare asserts in mini_vllm/ unscanned. A subprocess -O test in tests/ documents the invariant 'the guard does not depend on an interpreter flag' and is RED today (strict xfail) so that the eventual 1-line `raise` in the timed-path file has a pre-committed witness.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane3/proposal.json",
+   "filed_clock": "07:14:37"
+  },
+  {
+   "id": "071059-lane4-kvcache-zero-sentinel-doc",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "num_kvcache_blocks=0 is not an \"exact max_model_len\" sentinel: 0 and -1 enter the same auto-size branch. Correct the comment/runbook and pin the sentinel contract with a source+behaviour test.",
+   "claim": "config.py:94-95 states that num_kvcache_blocks=0 means \"size the pool exactly from max_model_len\" while -1 means \"size from available memory\". No code path implements that: model_runner.allocate_kv_cache has exactly one sizing predicate, `if config.num_kvcache_blocks <= 0:` (model_runner.py:233), so 0 and -1 are the SAME request and resolve through the same CUDA-from-free-memory / CPU-min(worst_case, budget) branch. Measured on this host with a bare ModelRunner (block_size=32, max_model_len=2048 => min_blocks=64): under the synthetic 2000-block budget used by tests/test_engine_e2e.py:315 with max_num_seqs=32, both 0 and -1 become 1000 blocks (1000 != 64, the 15.6x in the carried queue); with the real available_memory_bytes() and default max_num_seqs=512, both become 32768 blocks (worst_case=64*512=32768 binds), i.e. 512x the capacity floor. The false comment is load-bearing documentation: it is why the min_blocks guard deliberately exempts 0 (config.py:102 `0 < n < min_blocks`), and docs/CYCLE_RUNBOOK.md:7888 and :14955 repeat it as a measured fact. The exemption itself is safe because model_runner.py:262 re-checks every pool unconditionally after sizing, so this is a documentation/contract bug with no behavioural defect. Proposed change: doc-only correction (comment + Config docstring + the two runbook sentences) plus a new contract test whose doc assertion is RED today and whose behaviour assertion pins 0 == -1 forever. No executable change in config.py; off the timed path; no perf or numeric impact.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane4/proposal.json",
+   "filed_clock": "07:15:11"
+  },
+  {
+   "id": "071059-lane5-stop-token-id-vocab-bound",
+   "lane": "lane5",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "A stop_token_id the model cannot draw is accepted with 200 and silently never fires; bound it where prompt ids and /v1/detokenize are already bounded (off the timed path)",
+   "claim": "`stop_token_ids` is the last token-id field on the HTTP surface that is not held to the model vocabulary. A value of 128 / 9999 / -1 on the 128-row tiny model is accepted with 200 and the request simply runs to max_tokens (measured, finish_reason=\"length\"), while the very same id in a token prompt or in /v1/detokenize is a 400 `token id ... is outside the model vocabulary [0, 128)`. Because the sampler's output domain is [0, vocab_size) (argmax/multinomial over the full-width logits, sampler.py:146,204), an id >= vocab_size or < 0 can never be drawn, so the configured stop condition can never fire: the client gets a truncated completion and finish_reason=\"length\" with no error. Apply the bound that already exists (`token_id_upper_bound`, via `_model_vocab_size`) to `stop_token_ids` at admission, in api_server.py only; both files are off the timed path, so this needs no gate slot.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane5/proposal.json",
+   "filed_clock": "07:31:41"
+  },
+  {
+   "id": "071059-lane6-run-gate-summary-auditable",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Make run_gate's printed verdict self-auditable: add per-round perf_index, rounds_complete and the median actually compared to 1.0 (stdout only, no artifact bytes change)",
+   "claim": "scripts/run_gate.py:780-787 prints a 3-key block (perf_index, passed, failure_reasons) AFTER comparison.json is written, while the consistency rule the gate actually enforces is `median(per-round perf_index) <= 1.0` computed at :435-446 inside decide() and then DISCARDED: decide() is a 2-tuple `(perf_index, reasons)` (:448), so the median, the number of complete rounds, and the per-round values never reach the printed verdict or comparison.json. Per-round rows ARE already streamed to stdout mid-loop (:703) and persisted in comparison.json[\"rounds\"], so the artifact is auditable with arithmetic; the printed block is not self-contained. Correction to the carried-queue premise: it is NOT true that stdout omits per-round values (:703 prints them) — the genuinely absent quantity is the median actually compared to 1.0 plus n_complete/rounds. Minimal fix: extract a pure `summary_block(comparison, args)` returning the existing three keys UNCHANGED plus rounds_perf_index, rounds_complete, rounds_median, consistency_rule, consistency_threshold, consistency_enforced; main prints it. Additive, keeps comparison.json byte-identical, does not touch benchmarks/bench_gate.py.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane6/proposal.json",
+   "filed_clock": "07:14:20"
+  },
+  {
+   "id": "071059-lane7-prelease-legacy-approval-prefix",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "prelease_publish's approval binding is the only reader that rejects the documented legacy `<run_id>-<cited>` form; adopt the A17/writer derivation and pin the legacy-only row set to exactly {151003}",
+   "claim": "The archive's proposal binding is implemented three times and two implementations agree: check_evidence A17 (:2116) and record_ledger (:335) both bind `cited == approved` OR `approved == f\"{run_id}-{cited}\"` (the documented legacy era names an approval `<proposal>` in the row and `<run_id>-<proposal>` in the decision file), while prelease_publish (:492) binds strict equality only. Measured at fe5b0421: 1169 ledger rows, 471 bindable, 470 exact, exactly ONE legacy-only row (151003: row `profile-attribution`, decision `151003-profile-attribution`), 0 rows mismatched under the legacy rule. So (i) prelease prints a permanent warning for a row that the normative, ERROR-level reader considers bound, and (ii) the live defect is worse than the warning: a NEW row of that shape is ACCEPTED by record_ledger and then REFUSED by prelease with no repair path, because the ledger is append-only (the only fix would be a fresh `-r2` row). The fix is not to silence the message: it is to make the publisher use the same anchored derivation the other two readers already use, and to make drift impossible to miss with a test that (a) all three readers return the same verdict for every archived row and (b) the set of rows that bind ONLY via the legacy prefix is exactly {151003} -- so a new legacy-only row fails the test instead of quietly widening the convention. The carried-queue figure '4 historical ledger rows' is NOT reproducible: every reader measures 1 (see verified_facts); the runbook's '4 条历史畸形行' at CYCLE_RUNBOOK.md:29568 belongs to the `tl_signoff` shape item, not proposal binding.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane7/proposal.json",
+   "filed_clock": "07:15:30"
+  },
+  {
+   "id": "071059-lane8-refresh-dashboard-atomic",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Publish refreshed frozen dashboards atomically (staged temp + fsync + os.replace) instead of truncate-then-write",
+   "claim": "With --refresh-dashboards, snapshot() rewrites every frozen benchmarks/results/versions/vNNN/dashboard.html with Path.write_text (truncate-then-write), so SIGKILL/ENOSPC/crash mid-write leaves a truncated board inside an immutable, already-pushed release bundle that no tool rebuilds. The fix is to reuse the helper the previous two cycles added for gates/<id>/pytest.json (prelease_publish._write_text_atomic: staged file in the same directory, flush+fsync, os.chmod to the destination mode, os.replace) -- moved to a tiny shared module, not duplicated, because prelease_publish imports version_snapshot at module level (scripts/prelease_publish.py:62) and a direct import back would be a cycle.",
+   "filed_at": "/data/home/lucasbai/dsh_output/071059/lane8/proposal.json",
+   "filed_clock": "07:15:14"
+  }
+ ]
+}

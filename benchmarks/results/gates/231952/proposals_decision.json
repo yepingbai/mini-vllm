@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "231952-p1",
+  "title": "同一轮的两份记录写的 run_head 必须是同一个 commit",
+  "landed": {
+   "commit": "a0a07efaf",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_run_head.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "b43fe72fad7b4d7b965ec3f0d49dd306fbd5a15e",
+ "branch": "bench-dev-improved-231952-agent1",
+ "cycle": "231952",
+ "decided_at": "2026-12-24T23:21:40+08:00",
+ "filed": [
+  "231952-p1",
+  "231952-p2",
+  "231952-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "231952-p2",
+   "reason": "既有 _pytest_raw_summary_is_the_counts_it_records_unbound 已读同一对，重复"
+  },
+  {
+   "id": "231952-p3",
+   "reason": "只有 3 条记录可判，样本太薄"
+  }
+ ],
+ "run_id": "231952",
+ "tl_approval": "APPROVED:231952-p1",
+ "tl_signoff": "APPROVED"
+}

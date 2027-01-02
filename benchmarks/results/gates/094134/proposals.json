@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-094134-agent1",
+ "cycle": "094134",
+ "filed_at": "2026-12-27T09:56:33+08:00",
+ "proposals": [
+  {
+   "binds": 1727,
+   "breaks": 33,
+   "detail": "本轮实测 1727 行 no_gate 台账的 gates.G2_accuracy，33 行写成了 true，立不住",
+   "filed_at": "2026-12-27T09:56:33+08:00",
+   "filed_clock": "09:56:33",
+   "id": "094134-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1727 行里 33 行的 G2_accuracy 不是 false：没跑门禁的轮次不可能过精度门",
+   "rel": "ledger 的 kind=no_gate -> gates.G2_accuracy 为 false",
+   "title": "没跑门禁的轮次不会过精度门",
+   "why": "精度只在门禁里量。"
+  },
+  {
+   "binds": 1727,
+   "breaks": 6,
+   "detail": "本轮实测 1727 行 no_gate 台账的 gate_artifact，6 行没指向自己目录下的 no_gate.json，立不住",
+   "filed_at": "2026-12-27T09:56:33+08:00",
+   "filed_clock": "09:56:33",
+   "id": "094134-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1727 行里 6 行的产物名不是 no_gate.json，谓词与文件名对不上",
+   "rel": "ledger 的 kind=no_gate -> gate_artifact 以 no_gate.json 结尾",
+   "title": "no_gate 行引用的是 no_gate 产物",
+   "why": "行的谓词和它引的产物是同一件东西。"
+  },
+  {
+   "binds": 2240,
+   "breaks": 890,
+   "detail": "本轮实测 2240 个样本的 itl_p50_ms 与 tpot_p50_ms，890 个间隔比每 token 中位数还长，立不住",
+   "filed_at": "2026-12-27T09:56:33+08:00",
+   "filed_clock": "09:56:33",
+   "id": "094134-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "2240 对里 890 对 itl_p50 > tpot_p50：间隔不含首 token 的等待，每 token 中位数含，两者不是一条序",
+   "rel": "raw.json 的 itl_p50_ms -> 同一样本的 tpot_p50_ms",
+   "title": "间隔中位数短于每 token 中位数",
+   "why": "间隔是每 token 中位数的一部分。"
+  },
+  {
+   "binds": 3360,
+   "breaks": 0,
+   "detail": "本轮实测 3360 个样本的 out_tokens，全是整数，0 破",
+   "filed_at": "2026-12-27T09:56:33+08:00",
+   "filed_clock": "09:56:33",
+   "id": "094134-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "3360 个样本的 out_tokens 全无小数部分，0 破",
+   "rel": "raw.json 的 out_tokens -> 整数",
+   "title": "3360 个轨迹样本的 token 数都是整数：0 破",
+   "why": "请求吐不出三分之一个 token。"
+  }
+ ]
+}

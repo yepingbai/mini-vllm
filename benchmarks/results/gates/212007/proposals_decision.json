@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "212007",
+  "id": "results-md-is-frozen-snapshot",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/212007/no_gate.json",
+ "base_sha": "5badeca4",
+ "branch": "bench-dev-improved-212007-agent1",
+ "cycle": "212007",
+ "decision": "rejected",
+ "filed": [
+  "results-md-is-frozen-snapshot",
+  "results-md-is-frozen-snapshot-w2",
+  "results-md-is-frozen-snapshot-w3",
+  "results-md-is-frozen-snapshot-w4",
+  "results-md-is-frozen-snapshot-w5",
+  "results-md-is-frozen-snapshot-w6",
+  "results-md-is-frozen-snapshot-w7",
+  "results-md-is-frozen-snapshot-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/212007/proposals.json",
+ "run_id": "212007"
+}

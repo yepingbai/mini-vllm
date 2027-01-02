@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "052001",
+  "id": "gates-block-scaffold-census",
+  "note": "documentation census of the universal seven-key gates block: G3 true == accepted, G2 true == accuracy.passed, G6 false in 890/890"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "f000c8fe",
+ "branch": "bench-dev-improved-052001-agent1",
+ "cycle": "052001",
+ "decision": "rejected",
+ "filed": [
+  "gates-block-scaffold-census",
+  "gates-block-scaffold-census-w2",
+  "gates-block-scaffold-census-w3",
+  "gates-block-scaffold-census-w4",
+  "gates-block-scaffold-census-w5",
+  "gates-block-scaffold-census-w6",
+  "gates-block-scaffold-census-w7",
+  "gates-block-scaffold-census-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/052001/proposals.json",
+ "run_id": "052001"
+}

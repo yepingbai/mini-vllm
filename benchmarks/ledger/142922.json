@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "run_id": "142922",
+  "created_at": "2026-12-20T14:35:02+0800",
+  "branch": "bench-dev-improved-142922-agent1",
+  "proposal_id": "pytest-command-scope-142922",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:pytest-command-scope-142922",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+  "notes": "forty-eighth reader arm binds each archived pytest artifact's command to its own scope_file: 22 artifacts record both, all 22 read the file they name and the stem carries their run id; the two no-rerun rounds inherit another scope path but record no command, so they are skipped. Suite 1739 tests (+15; pre-publish 1738 green with the receiptless census case red until this row lands). Four sibling relations were measured and refused: the decision file partitioning the proposal file (59 of 370), the approved id being one of the proposal ids (8 of 368 are not), the landed file list repeating the approved proposal's files (1 of 24 differs, 035303 narrowed legitimately), and a row that does not tick G2_accuracy carrying no accuracy result (8 of 1434 do).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/142922/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "ef8356fb57ecd189563e1d9132ae7f4e479e102a",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_command_scope.py",
+    "benchmarks/results/gates/142922/proposals.json",
+    "benchmarks/results/gates/142922/proposals_decision.json",
+    "benchmarks/results/gates/142922/no_gate.json",
+    "benchmarks/results/gates/142922/pytest.json",
+    "benchmarks/ledger/142922.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/142922/pytest.json",
+    "command": "python -m pytest -q $(cat /tmp/scope142922.txt)",
+    "passed": 1739,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": {
+      "passed": 1724,
+      "failed": 0
+    }
+  },
+  "one_variable": "a forty-eighth reader arm: a pytest artifact must be commanded against the scope file it names, whose stem carries its own run id. No timed file is read or written."
+}

@@ -1,0 +1,71 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "033711",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-033711-agent1",
+ "base_sha": "ebf7bb42e992f908bbfcbc40169c9c493392d07f",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "construction_timeout: prelease_publish --check must not commit/push, committed 57 s past the T+6min box",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "tl_approval": "APPROVED:033711-p6",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "033711-p6",
+ "approved_proposal": "033711-p6",
+ "one_variable": "scripts/prelease_publish.py 的 git 写入门：`if args.commit:` -> `if args.commit and not args.check:`（:1827），并把 :1800 的摘要行改成同一谓词，使 --check --commit 既不做 git add/commit/push 也不再自称已提交",
+ "proposals": "benchmarks/results/gates/033711/proposals.json",
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/033711/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_refusal_before_commit.py",
+  "benchmarks/ledger/033711.json",
+  "benchmarks/results/gates/033711/lane_p1.json",
+  "benchmarks/results/gates/033711/lane_p2.json",
+  "benchmarks/results/gates/033711/lane_p3.json",
+  "benchmarks/results/gates/033711/lane_p4.json",
+  "benchmarks/results/gates/033711/lane_p5.json",
+  "benchmarks/results/gates/033711/lane_p6.json",
+  "benchmarks/results/gates/033711/lane_p7.json",
+  "benchmarks/results/gates/033711/lane_p8.json",
+  "benchmarks/results/gates/033711/no_gate.json",
+  "benchmarks/results/gates/033711/proposals.json",
+  "benchmarks/results/gates/033711/proposals_decision.json",
+  "benchmarks/results/gates/033711/pytest.json",
+  "benchmarks/results/gates/033711/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/033711/pytest.json",
+  "passed": 40,
+  "failed": 0,
+  "suite": [
+   "tests/test_prelease_refusal_before_commit.py",
+   "tests/test_prelease_check.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "被测对象是发布工具 scripts/prelease_publish.py，不是被计时的引擎：改动只在一个 git 写入守卫上，没有任何计时路径被读到（timed_path_untouched），B8 复用上次公开中位数 78.76 tok/s。施工在 T+6min 盒之后 57 秒才落地，按第 7 步记 timeout：commit 保留在分支上，门禁一枚未烧。"
+}

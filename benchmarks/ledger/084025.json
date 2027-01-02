@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-084025-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T09:08:17+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/084025/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：决定记录的 rejected 名单按 filed 的先后顺序点名（371 份每个被否 id 都在自己的filed 里、先后一致、0 破；旁边的臂读成员与理由，但没有一条读 rejected 的次序）；同轮否掉 no_gate 的 G0/G1 都是 true（1422 份 72 破，早期没写）、command 点本轮 scope（532 份 7 份 -rN 复跑目录、剥离后 0 破，既有三条臂已读）、提案 filed_at 对决定戳（275 份 0 破、被两条臂夹着）、基线不大于套件（341 份 1 破 000755）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "084025-p1",
+ "proposals_record": "benchmarks/results/gates/084025/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a decision rejects in the order it filed: 371 rejections compared, 0 out of order) plus 18 tests, green at 08:40:39 and committed at 08:40:54, inside the T+6 box from the 08:40:25 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "084025",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:084025-p1",
+ "tl_signoff": "REJECTED"
+}

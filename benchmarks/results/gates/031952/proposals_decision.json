@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "031952-p1",
+  "landed": {
+   "commit": "6f58200ba2170b86bae06decaefef099beb9a482",
+   "files": [
+    "benchmarks/ledger/031952.json",
+    "benchmarks/results/gates/031952/no_gate.json",
+    "benchmarks/results/gates/031952/proposals.json",
+    "benchmarks/results/gates/031952/proposals_decision.json",
+    "benchmarks/results/gates/031952/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_deltas.py"
+   ]
+  },
+  "title": "看板头牌 delta 必须就是它自己那一对读数算出的百分比"
+ },
+ "base_sha": "e32f82589b0183fd4231ff1c963f1c5866e8f37f",
+ "branch": "bench-dev-improved-031952-agent1",
+ "cycle": "031952",
+ "decided_at": "2026-12-25T03:22:55+08:00",
+ "filed": [
+  "031952-p1",
+  "031952-p2",
+  "031952-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "031952-p2",
+   "reason": "与上一轮被否的文件名约定同族"
+  },
+  {
+   "id": "031952-p3",
+   "reason": "金标集常量回显，无可判读信息"
+  }
+ ],
+ "run_id": "031952",
+ "tl_approval": "APPROVED:031952-p1",
+ "tl_signoff": "APPROVED"
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-153414-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T15:35:18+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: nothing was committed by the T+6 box (15:40:14)"
+ ],
+ "gate_artifact": "benchmarks/results/gates/153414/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮超时：15:34:14 取锁（T+6 盒 15:40:14）。原定的关系——封面 `filed_at` 与 `proposals.json` 内每条车道的 `filed_at` 是同一时刻——已被 35996 的臂 `_a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound` 读过（1019 条车道戳、0 破）；替代候选里，`no_gate.json`/`gate.json` 的 `cycle` 对所在目录已被 34283/35671 的臂覆盖（1938+34 判、0 破），提案 id 全归档唯一则判了 2805 条、28 条重复，需要新增 28 个 id 的祖父集，噪声过大不落。盒内没有定下可落的新关系，按 rule 7 停止施工：本轮不落臂、不跑门禁、无性能主张，perf_index 记 null。套件维持 150054 的 773 文件 12371 例（new_tests 0）。",
+ "perf_index": null,
+ "proposal_id": "153414-p1",
+ "proposals_record": "benchmarks/results/gates/153414/proposals.json",
+ "provenance": null,
+ "reason": "a round whose construction box closed without a commit; no arm survived its probe, no engine file, gate clause or threshold moved, and there is no perf_index to file",
+ "rounds": null,
+ "run_id": "153414",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base d5559dca9f576d0d129647894c462dd28e4d03f5 lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:153414-p1",
+ "tl_signoff": "REJECTED"
+}

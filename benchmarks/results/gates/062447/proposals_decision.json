@@ -1,0 +1,37 @@
+{
+  "run_id": "062447",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:version-readme",
+  "decision": "accepted",
+  "approved": {
+    "id": "version-readme",
+    "landed": {
+      "commit": "262379ddf302dc451458840ec4704ab444adef91",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_readme.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "readme-chain-length",
+      "measured": {
+        "bundles": 11,
+        "mismatches": 2
+      }
+    },
+    {
+      "id": "endpoint-citation",
+      "measured": {
+        "note": "endpoint A/B is external to this tree"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

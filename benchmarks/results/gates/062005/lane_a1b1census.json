@@ -1,0 +1,29 @@
+{
+  "lane": "a1-b1-op-census",
+  "admissible": false,
+  "verdict": "NONE >=5ms",
+  "b1_step_ms": 58.4,
+  "aa_null": "this session's live A/A was 0.675 (loadavg 30-33) and inadmissible; usable archived band is mean 1.0221 sd 0.0092 (aa_calibration/summary.json)",
+  "breakdown_ms": {
+    "qkv": 7.9,
+    "gate_up": 11.3,
+    "down": 5.9,
+    "o_proj": 4.4,
+    "sdpa": 2.8,
+    "kv_store_scatter": 2.0,
+    "gather_misc": 0.9,
+    "rmsnorm_x113": 5.1,
+    "rope_x28": 2.6,
+    "silu_x28": 0.74,
+    "lm_head": 11.25,
+    "sampler_tail": 0.34,
+    "host_schedule_postprocess": 0.036,
+    "allocator_copies_dispatch_unaccounted": 3.1
+  },
+  "largest_addressable_ms": 2.95,
+  "sum_of_all_known_b1_levers_ms": "4.58-4.72 (7.8-8.1% of 58.4), below the 5.02 ms an 8.6% b1-only landing needs, and stacking is barred",
+  "note": "reported 2.95 was the KV-gather item; lane m1-kv-gather has since shown it is already in the tree, so the honest largest single item this round is the 3.4 ms head panel finding from lane a2.",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1"
+}

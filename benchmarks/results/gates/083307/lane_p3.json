@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 3,
+ "role": "gemm-linear",
+ "proposal_id": "083307-r3",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "The b1 LM-head still pays a panel reorder the gate can see.",
+ "evidence": "The only literal copy left in the lane is the rows=8 panel reorder at 1.13 ms/step; the 8/16 panel widths are already bit-exact and saturated (115006, 122800, 130009), and rows==1 already takes the narrow path.",
+ "perf_index_upper_bound": 1.00374,
+ "why": "1.13 ms/step folds to 1.00374, a quarter of the bar. The panel half is CLOSED_DOORS #5/#6 and the copy half is the reshape cost already priced into 115006; nothing in the lane is both legal and larger than the noise band.",
+ "files": [
+  "mini_vllm/layers/linear.py"
+ ]
+}

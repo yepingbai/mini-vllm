@@ -1,0 +1,61 @@
+{
+  "run_id": "152040",
+  "cycle": "152040",
+  "base_sha": "73247cb",
+  "branch": "bench-dev-improved-152040-agent1",
+  "lane_count": 8,
+  "filed": [
+    "152040-sched",
+    "152040-attn",
+    "152040-mem",
+    "152040-linear",
+    "152040-tok",
+    "152040-meth",
+    "152040-docs",
+    "152040-rel"
+  ],
+  "filed_note": "Eight read-only lanes filed before construction. This cycle's construction is the proposal carried out of 150001 and reviewed to LAND-WITH-CHANGES in 151003 (r150001); 152040-rel is its review pass against the live archive during construction, and the other seven re-audit the performance lanes against the corrected decode model from 151003.",
+  "approved": {
+    "id": "r150001",
+    "kind": "release-safety",
+    "single_variable": "does prelease_publish refuse to publish while a finished gate directory has no ledger row",
+    "tl_approval": "approved as the cycle's single construction; carried from 150001, specced by 151003-rel, constructed and committed on the dev branch at aaf4abc inside the T+6min timebox.",
+    "why": "The registry, trend, dashboard and any frozen versions/vNNN bundle are all derived from the ledger, and gate_registry iterates the ledger only, so a gate record on disk without a ledger row is evidence that silently vanishes from every published artifact -- the on-disk twin of the phantom cycle unrecorded_run already refuses for --run-id. Landing it also removes a footgun this project has already paid for twice: publishing before record_ledger leaves the registry stale and breaks three registry tests.",
+    "landed": {
+      "commit": "aaf4abc",
+      "files": ["scripts/prelease_publish.py", "tests/test_prelease_unrecorded_gate_dir.py", "tests/conftest.py"],
+      "predicate": "direct children of benchmarks/results/gates/, name fullmatches \\d{6} or \\d{8}-\\d{6}, holds any of comparison.json|gate.json|no_gate.json, does not hold in_flight.json, and unrecorded_run(name) is non-None",
+      "placement": "main() line ~591, right after read_ledger() and before the --run-id check, so a bare --check is refused too and no write precedes the refusal",
+      "tests_added": 6,
+      "fires_on_todays_archive": "0 of 346 regex-matching dirs (345 digits6 + 7 regate + aa_calibration all have rows whose run_id equals the stem; the three row-less dirs 082001/083007/084007 are empty)"
+    }
+  },
+  "rejected": {
+    "152040-linear": "The one lane with real money on it, and the corrected model says it is already at its ridge. Panel bmm does 32.48 GB/s at 129.93 GFLOP/s = 93.3% of measured 8-thread sgemm peak at 4.0 FLOP/byte, and peak/AI = 32.5 GB/s reproduces the measurement to 0.1%; reaching the 70.3 GB/s streaming wall at 4 FLOP/byte would demand ~281 GFLOP/s = 2.16x platform peak. So the 43.9 GB/s step figure is the blend with bandwidth-bound attention, the 2x gap to the wall is the M=8 fp32 sgemm ridge rather than addressability, and a flawless sgemm would still only be index ~1.07 -- inside the bar but not reachable by any legal change with fp32, 8 panels and 8 threads fixed.",
+    "152040-sched": "Closed; the only named survivor (block-allocator contiguity for the 8-seq batch) is a weaker cousin of the measured paged-gather path: deleting that path entirely gives 1.036, its in-situ reading is 1.0278 and its cut is bandwidth-adjacent, so the ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate.",
+    "152040-attn": "Closed; forcing decode attention to zero caps the index at 1.0267 (r_b1 1.0328, r_b8 1.0477), SDPA alone is 1.018 and the 1.052 delete-all figure is explicitly marked unimplementable. Every sub-idea has an archived measurement: mirror 1.0278 (133419 n=28), zero-copy/key_mask (115006), KV-write scratch reuses all regressions (021011 0.9313, 045003 0.9186, 034009 1.0065), q/k merge ~1.025 (192001).",
+    "152040-mem": "Closed; residual churn is exactly the 112 (168 with mirror) tiny per-step ops = 280 us of a 16.9 ms b1 step and 420 us of a 99.69 ms b8 step, so deleting 100% is 1.0169 / 1.0042, and no sub-wall-clock measurement can certify an accept under RELEASE_STANDARD section 4.",
+    "152040-tok": "Closed; the whole post-LM-head tail is 0.504 ms of a 101.3 ms step (0.50%) and argmax alone is 0.217 ms of it, so the realizable ceiling is 0.28% -- nothing in this lane can reach 1%, and the LM head that can is its own lane at 1.0085-1.0147."
+  },
+  "carried": {
+    "152040-meth-sites": {
+      "why_not_this_cycle": "Five silent-failure sites found by the methodology lane, one of which is already corrupting shipped artifacts; fixing them is a separate variable and the cycle's one construction slot went to r150001.",
+      "ranked": [
+        "scripts/version_snapshot.py:392 -- load_cycles never emits 'agent', so cycle.get('agent') or '' freezes agent=\"\" into every immutable manifest and README; all 11 shipped manifests (v001-v011) are wrong while the ledger rows carry agent1",
+        "scripts/check_evidence.py:1779-1791 -- an unparseable in_flight.json falls back to mtime and counts as live, so a truncated gate dir is skipped as WARN with exit 0 and then published",
+        "benchmarks/make_dashboard.py:267-274 -- a corrupt versions/index.json becomes {} and those versions vanish from the dashboard",
+        "scripts/record_ledger.py:321 -- --proposal-id defaults to \"\", freezing blank provenance into an append-only row",
+        "scripts/gate_registry.py:124-131 -- _evidence lists comparison*.json without parsing, so a truncated artifact still ticks as archived"
+      ]
+    },
+    "152040-docs-sites": {
+      "why_not_this_cycle": "Historical archive, not load-bearing: no CLOSED_DOORS row cites the refuted reading, so nothing reopens.",
+      "sites": [
+        "benchmarks/results/gates/135001-r2/no_gate.json:31 -- the quoted 49.5%/86.2% reading, already superseded by 151003's correction; its 'no new lever' conclusion survives",
+        "benchmarks/results/gates/035026/no_gate.json:95 -- the one reasoning contradiction ('streaming-bound, 93-100% of the memory roofline'); an archived note from a rejected cycle that no CLOSED_DOORS row cites"
+      ]
+    }
+  },
+  "not_filed": [],
+  "tl_signoff": "agent1 (TL)"
+}

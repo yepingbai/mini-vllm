@@ -1,0 +1,11 @@
+{
+ "id": "003052-p1",
+ "role": "scheduling/batching",
+ "hypothesis": "the whole per-step scheduling/sampling/metadata budget is bounded by <=0.42 ms/step, so no scheduling-side change can reach the bar.",
+ "ceiling": {
+  "perf_index_max": 1.0042,
+  "below_bar": true,
+  "basis": "measured budget of every non-weight per-step item outside the kernels (scheduler 0.0259-0.42 ms/step); 0.42 ms off 101.3 ms is 1.0042x on b8 and nothing else moves."
+ },
+ "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+}

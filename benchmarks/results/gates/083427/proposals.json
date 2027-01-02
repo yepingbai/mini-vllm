@@ -1,0 +1,63 @@
+{
+ "run_id": "083427",
+ "agent": "agent1",
+ "base_sha": "fdbb5cf3c4a0be49e0c4425981853a6f65738871",
+ "proposals": [
+  {
+   "id": "registry-g4-invariant-083427",
+   "lane": "read-only-checker",
+   "claim": "the registry's recorded G4 invariant holds on the archive it claims: every ledger row recorded after the boundary run that ticks G4_reproducibility without recording metrics appears in the recorded violations (and every listed violation is such a row), and every exempt run id is flagged exempt on its own registry entry",
+   "measured": {
+    "boundary": "131730",
+    "rows_after_boundary": 1400,
+    "exempt_ids": 23,
+    "exempt_entries_not_flagged": 0,
+    "violations_expected": 0,
+    "violations_recorded": 0,
+    "unlisted": 0,
+    "overlisted": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_g4_invariant.py"
+   ],
+   "note": "no timed file is read or written; the arm only reads benchmarks/results/gate_registry.json and benchmarks/ledger/*.json"
+  },
+  {
+   "id": "registry-g4-exemption-merit",
+   "lane": "read-only-checker",
+   "claim": "every exempt run really deserved the exemption",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the exemption list is a grandfather window recorded by the registry's own build; a rule that re-derived which rounds deserve exemption would be inventing a second rule over the first, so the arm only checks that each exempt id is flagged on its entry"
+   }
+  },
+  {
+   "id": "registry-g4-violation-shape",
+   "lane": "read-only-checker",
+   "claim": "the violations list elements are mappings with run_id and reason",
+   "outcome": "rejected",
+   "measured": {
+    "note": "``violations`` today is empty, so its element shape is unmeasured; the arm reads both strings and mappings with a run_id rather than assuming one, and an archive that ever breaks the rule would still be caught whichever shape the builder writes"
+   }
+  },
+  {
+   "id": "registry-g4-move-counters",
+   "lane": "read-only-checker",
+   "claim": "the summary's move counters equal a recomputation from the rows",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the registry's ``summary.measured_entries_that_move``/``true_to_false`` counters need the builder's move-tracking pass, not the archive: recomputing them from the rows would restate the tallies arm instead of a new relation"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}

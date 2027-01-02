@@ -1,0 +1,75 @@
+{
+  "cycle": "114552",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-114552-agent1",
+  "base_sha": "807c513",
+  "landed_sha": null,
+  "approved_proposal": "A1-sweep-stale-in-flight-before-dirty-sample (corr-114552): one call, run_gate._sweep_stale_in_flight(out_dir), inserted after the --out mkdir and before the candidate worktree sample, plus the red-first tests that pin its ordering and its delegation to check_evidence.in_flight_state. No timed-path proposal existed this round: all eight lanes returned no_proposal with ceiling arithmetic below the gate-worthiness threshold.",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_note": "1.0000 is a declaration, not a measurement. No gate was invoked: the diff is scripts/ + tests/ plus regenerated derived artifacts, it cannot move a timed measurement, and mini_vllm/ is byte-identical to prerelease 807c513. Spending 180 s of quiet box on an unchanged runtime would only sample the null again (9th sample already taken in 113627 at 1.0017).",
+  "gate_invoked": false,
+  "b8_tok_s": 80.222,
+  "b8_basis": "No timing was run this cycle. The value is the last B8 this archive actually measured (113627 candidate, 80.222 tok/s against 80.296 baseline), repeated for result-line format compliance, not a reading taken today.",
+  "one_variable": "Exactly one, and it is not a performance variable: the A15 marker lifecycle gets its missing EDGE. Before this round, run_gate.py armed in_flight.json after the dirty sample (D1) but nothing removed a PREDECESSOR's marker, so a gate killed after arming left an untracked file that the next gate reported as candidate_worktree_dirty before running a case - one crash poisoned an in-repo --out dir permanently. Now one sweep runs between the mkdir and the sample and delegates the verdict to check_evidence.in_flight_state, the single definition of provably stale.",
+  "why_no_timed_variable": {
+    "sched": "entire scheduler surface is 0.0570 ms of the 99.69 ms b8 step (0.0330 of 63.4455 b1, <=0.2206 of 876.6 prefill): deleting 100% = index 1.000448",
+    "attn": "after the landed b8 mirror, b8's whole remaining attention+KV budget is 5.659 ms (SDPA 5.11 + store 0.549) against the 8.457 ms a single-case pass needs; deleting ALL decode SDPA both cases = 1.0297",
+    "lin": "b1's entire linear budget 46.7 ms; a perfect b1 linear (100% of read wall on every byte) saves 3.36 ms = index 1.018, while 1.03 needs 5.38 ms; b8 runs at 94% of the 139.2 GFLOP/s sgemm plateau",
+    "mem": "10 per-step allocations at 5.7 us each (57.0 us/step b8, 41.8 us b1): zeroing 100% gives index 1.000444",
+    "samp": "entire sampling+detok tail 0.6551 ms b1 / 0.900 ms b8: deleting 100% = index 1.006511",
+    "meth": "quiet box lowers the CV tax but is not a location shift; the estimator cannot separate +3% from noise (power 0.583, false pass 2.3% at best)",
+    "corr": "this round's approved construction (A1)",
+    "rel": "no inconsistency in the 113627 null-accuracy row; proposed only an additive archive key for the 9th A/A sample, deferred to its own round"
+  },
+  "tests": {
+    "passed": 1023,
+    "failed": 0,
+    "baseline": 996
+  },
+  "changed_files": [
+    "scripts/run_gate.py",
+    "tests/test_run_gate_in_flight.py",
+    "tests/test_gate_registry.py",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/ledger/114552.json",
+    "benchmarks/results/gates/114552/no_gate.json",
+    "benchmarks/results/gates/114552/pytest.json"
+  ],
+  "changed_files_note": "scripts/run_gate.py (+66: _evidence_reader + _sweep_stale_in_flight + one call site), tests/test_run_gate_in_flight.py (+10 tests via 5 functions: sweep-before-sample, crash-then-retry end-to-end, live marker kept fresh and over-age, foreign live writer kept, and a 5-case parametrised parity check against check_evidence.in_flight_state), tests/test_gate_registry.py (MEASURED_UNSTABLE += 113627, append-only, with the reason), plus regenerated derived artifacts (gate_registry.json, GATE_REGISTRY.md, dashboard/*, PERF_TREND.md, figs/*) that repair a stale registry left by 807c513.",
+  "pytest_repair": "807c513 edited benchmarks/ledger/113627.json (restoring the canonical null accuracy block) WITHOUT rebuilding the derived registry, so on the tree it left behind 11 tests failed: regeneration no longer matched the committed bytes, and 113627 was a real structural_g4 False row missing from the frozen MEASURED_UNSTABLE enumeration. Both are repaired here: prelease_publish.py --run-id 113627 rebuilds the derived artifacts, and the frozen list gains 113627 (it is a gate that ran and failed the consistency rule - rounds 0.963/0.967 - not a guessed failure).",
+  "red_first": "With scripts/run_gate.py stashed (fix absent) the new pins fail: 9 failed / 18 passed in the same file; all 27 pass on the landed tree.",
+  "timed_path_untouched": true,
+  "main_touched": false,
+  "notes": "Tooling round, the same shape as 112453 and under the same licence (docs/TEAM_PROTOCOL.md:139): a correctness defect in the evidence harness, not a performance variable. The A1 predicate is deliberately stricter than the reader's stale: delete iff in_flight_state == 'stale' AND pid_alive(pid) is not True, because age is only an upper bound while pid_alive is one-way in the other direction (False proves death, True proves nothing). Ownership in the sweep is liveness, not run_id: a crashed predecessor's id can never match this run's. The sweep touches no RECORD_NAMES and runs before arming, so a swept dir still has no record and the scan still exits 1 as A0-no-evidence until this run writes one - it can turn a self-inflicted skip into a judgement, never a red into a green. Import failure disables the sweep and keeps the file (fail closed).",
+  "reason": "Tooling round, landed without a gate, and the reason is structural rather than a judgement call. The A15 marker lifecycle had a missing EDGE: run_gate.py armed in_flight.json after the dirty sample (D1) but nothing ever removed a PREDECESSOR's marker, so a gate killed after arming left an untracked file that the next gate's own `git status --porcelain` reported, failing it with candidate_worktree_dirty before a single case ran - one crash poisoned an in-repo --out dir for every later gate. One sweep now runs between the mkdir and the worktree sample and delegates the verdict to check_evidence.in_flight_state, so there is still exactly one definition of provably stale. No timed-path byte changed: mini_vllm/ is identical to prerelease 807c513 and the sweep is two stats and at most one unlink before the perf_counter window opens, so there is nothing a gate could measure.",
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "result": "1023 passed, 1 warning in 37.83s",
+    "baseline": 996,
+    "new_tests": [
+      "tests/test_run_gate_in_flight.py (+10 via 5 functions: A1 sweep ordering, crash-then-retry end-to-end, live marker kept (fresh + over-age), foreign live writer kept, 5-case parity with check_evidence.in_flight_state)"
+    ],
+    "subsets": [],
+    "red_first": "scripts/run_gate.py stashed: 9 failed / 18 passed in the same file; landed tree: 27 passed"
+  },
+  "speed_pass_skipped": {
+    "why": "No performance variable was approved: all eight lanes returned no_proposal with ceiling arithmetic below mu=1.0376, the best honest lever in the archive is the closed b8 mirror at 1.0278, and the 9th A/A null was already taken in 113627 (1.0017).",
+    "ceilings": {
+      "sched": 1.000448,
+      "attn": 1.0297,
+      "lin": 1.018,
+      "mem": 1.000444,
+      "samp": 1.006511
+    }
+  }
+}

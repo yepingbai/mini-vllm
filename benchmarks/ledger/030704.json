@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "030704",
+  "created_at": "2026-12-01T03:43:32+0800",
+  "branch": "bench-dev-improved-030704-agent1",
+  "proposal_id": "verification-030704",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:verification-030704",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate governance cycle: refuse non-finite summary cells. make_report.py's _coerce accepted nan/inf/-inf/overflow, so a single nan cell made the report exit 0 and rewrite RESULTS.md with '达到 nan%' -- and because max() is order-dependent on NaN, the published conclusion depended on CSV row order. _coerce now refuses any non-finite number and main() turns the ValueError into SystemExit('refusing to build ...') before build_figures(), so a refused run leaves the previous RESULTS.md and figures byte-identical. Threshold-free, fail-closed, no mini_vllm/ edit. Suite 683 -> 694, 7/7 poisoned cells refused, 3/3 source mutations killed (incl. the ordering one), negative control 11 failed / 61 passed, real-tree RESULTS.md byte-identical f4127bed.",
+  "notes": "Timed path untouched: git diff --stat 44cfeca -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty. B8 carried at the accepted v008 level 79.23574815981877 tok/s; ver=v008. Seven other lanes banked with measured bite matrices (release era-widening 683->690 first in bank, attn-kv second -1 door 683->690+1 xfail, memory-capacity 683->692 incl. a NEW unpinned fp32-width constant, decode-sampling three epsilon copies 683->695, correctness figure reproducibility 683->691, prefill-sched prefix hash chain 683->687, gemm-linear empty for the 7th cycle with an op-count ledger). No mini_vllm/ edit: sampler.py:152 mixed-batch greedy RuntimeError, sampler.py:91-92 per-call re-seed, _cache_view short-table non-refusal (now also needing test_cache_view_contiguous_returns_view updated) and BlockManager(0,32) ZeroDivisionError stay banked for a human G0/G5 ruling.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/030704/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,61 @@
+{
+ "run_id": "181234",
+ "agent": "agent1",
+ "base_sha": "53378bff3a44e30f55c24a073d1d6dfb40e8c4cb",
+ "proposals": [
+  {
+   "id": "gate-round-design-181234",
+   "lane": "read-only-checker",
+   "claim": "a four-round gate covers the order x start-order design exactly once",
+   "measured": {
+    "four_round_gates": 74,
+    "gates_covering_the_2x2_once": 74,
+    "rounds_per_combination": 74,
+    "gates_that_repeat_a_corner": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_design.py"
+   ],
+   "note": "no timed file is written; the arm reads rounds[].order and rounds[].start_order"
+  },
+  {
+   "id": "threads-within-cpu-count-181234",
+   "lane": "read-only-checker",
+   "claim": "a gate records no more threads than the machine it ran on reports",
+   "measured": {
+    "gates_recording_both": 65,
+    "violations": 0,
+    "observed_shape": "cpu_count 32, threads 8 in all 65"
+   },
+   "outcome": "rejected",
+   "why": "the archive records one shape only (32 cores, 8 threads), so the relation holds by uniformity rather than by being checked -- a gate on a small box would be the first to test it",
+   "files": []
+  },
+  {
+   "id": "order-equals-start-order-mapping-181234",
+   "lane": "read-only-checker",
+   "claim": "a round's ABBA/BAAB order matches which arm it started with",
+   "measured": {
+    "round_records": 296,
+    "pairings": 4,
+    "each_pairing": 74
+   },
+   "outcome": "rejected",
+   "why": "all four order/start combinations occur equally often, so the two fields are independent and there is no mapping to bind; the balance is across rounds, which is what the approved arm reads",
+   "files": []
+  },
+  {
+   "id": "round-accuracy-noise-181234",
+   "lane": "read-only-checker",
+   "claim": "a gate's round perf_index values stay inside a band",
+   "measured": {
+    "four_round_gates": 74
+   },
+   "outcome": "rejected",
+   "why": "the spread of the four round indices is the measurement noise the four-round median exists to absorb, not a defect -- an arm there would red on honest fast rounds",
+   "files": []
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "run_id": "191429",
+ "scope_file": "/tmp/scope191429.txt",
+ "files": 302,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope191429.txt)",
+ "baseline": {
+  "files": 301,
+  "passed": 4733
+ },
+ "predicted": {
+  "passed": 4749
+ },
+ "passed": 4749,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "4733 + 16 = 4749; the new module is the 302nd file",
+ "published": {
+  "final_head": "7f9872b7859e571adc3d9b7dff74156c1ba72601",
+  "final_tree": "e80ec4aaf17f4f06a38b83212b847d53acef5ece",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-191429-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

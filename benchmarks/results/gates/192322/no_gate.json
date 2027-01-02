@@ -1,0 +1,56 @@
+{
+  "base_sha": "7152c869a1e52cf1b020fe020427791b7f00bc94",
+  "branch": "bench-dev-improved-192322-agent1",
+  "changed_files": [
+    "benchmarks/ledger/192322.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/192322/no_gate.json",
+    "benchmarks/results/gates/192322/proposals.json",
+    "benchmarks/results/gates/192322/proposals_decision.json",
+    "benchmarks/results/gates/192322/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_table_walk.py"
+  ],
+  "cycle": "192322",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把看板轮次表逐位置对着它自己的索引读：2140 轮 0 破（只读，192322）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one arm binding the dashboard's cycles table position by position to the ledger index beside it; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "192322-p1",
+    "filed": [
+      "192322-p1"
+    ],
+    "record": "benchmarks/results/gates/192322/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: benchmarks/results/dashboard/dashboard.json carries the cycles table the page renders and ledger-index.json beside it carries the runs list the same page draws its timeline from. The arms that read these files read the dashboard's summary counts, the index's name set against the ledger, and the index's own stamp order; none reads the two lists against each other, so a table rebuilt from a different snapshot -- one round dropped while the timeline still lists it, or the same rounds permuted -- still counts the right rounds on both sides while the two halves of the page describe different arcs. The round lands arm 711, _the_dashboard_cycles_walk_the_rounds_the_index_lists_unbound: cycles[i].run_id is runs[i] -- 2140 rounds on both sides and every position agrees, 0 breaks; the point numbering an earlier arm already reads is left to it. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 19:23:22. construction committed at 19:50:54, inside the lock, after the round's first cut had to be repaired: no perf claim and no gate burned.",
+  "runbook_heading": "看板轮次表逐位置对着它自己的索引走（只读，192322）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/192322/pytest.json",
+    "failed": 0,
+    "files": 746,
+    "passed": 11858
+  },
+  "timed_path_proof": "`git diff --stat` against base 7152c869a lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,62 @@
+{
+  "cycle": "115705",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-115705-agent1",
+  "base_sha": "db8a0e6",
+  "landed_sha": null,
+  "approved_proposal": "115705-corr-a15-a2-host-scoped-pid (corr-115705): the A15 marker now stamps `host`, and pid evidence is admissible only on the host that wrote it - one mechanism, three call sites (writer, reader's pid branch, sweep's pid veto) plus five red-first tests. The timed path is untouched; mini_vllm/ is byte-identical to db8a0e6.",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_note": "1.0000 is a declaration, not a measurement. No gate was invoked: the diff is scripts/ + tests/ only and cannot move a timed measurement. mini_vllm/ and benchmarks/bench_gate.py are byte-identical to prerelease db8a0e6.",
+  "gate_invoked": false,
+  "b8_tok_s": 80.222,
+  "b8_basis": "No timing was run this cycle. The value is the last B8 this archive actually measured (113627 candidate, 80.222 tok/s against 80.296 baseline), repeated for result-line format compliance.",
+  "one_variable": "Exactly one, and it is not a performance variable: the admissibility of pid evidence in the A15 marker. The marker now carries `host`; the reader's death claim and the sweep's live-writer veto both require `pid_is_ours(payload)` (host equal, or absent for legacy markers). Nothing else moves - no ttl, no threshold, no ordering, no measurement.",
+  "reason": "Tooling round, landed without a gate, and the defect is a two-sided soundness hole in the pid shortcut that A15 already documents but did not encode. Foreign marker with a pid this host never ran: the reader called it `stale` on a death claim about the wrong process, and the A1 sweep then UNLINKED a live foreign gate's declaration - the irreversible act. Collision case: a foreign marker whose pid belongs to an unrelated local process read `live` for the full ttl, which re-opens A1's dirty-tree poisoning for up to 30 minutes. The fix is one field plus one predicate: pid evidence counts only on the host that wrote the marker. It can only SUPPRESS a staleness claim, never manufacture one, so it stays one-way safe; legacy markers with no `host` keep today's rule, or a real leftover would become unjudgeable.",
+  "why_no_timed_variable": {
+    "sched": "schedule+postprocess measured 0.0033 ms b1 / 0.0173 ms b8 on this tree; deleting 100% = index 1.000075 (needs 5.39/8.47/74.51 ms per case)",
+    "attn": "b8's entire remaining attention+KV is 5.659 ms against the 8.457 ms a single-case pass needs; delete all decode SDPA = 1.0297; unrealisable envelope = 1.0331 < 1.0376",
+    "lin": "a ZERO-COST b1 linear saves 3.36 ms (index 1.0183) and the b8 plateau itself 3.19 ms (1.0115) - together 1.02939, short by 0.0006, and the -8.5% route needs 59.0 GB/s = 1.18x the machine's own measured read rate. Binding wall is bytes, and fewer bytes/step is forbidden by fp32 bit-exactness",
+    "mem": "10 per-step allocations at 5.7 us (57.0 us/step b8); zeroing 100% = index 1.0004431",
+    "samp": "sampling+detok tail 0.6551 ms b1 / 0.900 ms b8; deleting 100% = index 1.00651; b8 lm_head still reads 622,329,856 B in 11.6264 ms = 53.53 GB/s",
+    "meth": "proposed the additive `post_freeze_same_sha` archive key for the 3 post-freeze same-sha draws (n=3, mean 1.01558, sd 1.297 pp, all inside the frozen bounds); deferred to its own round - this cycle's single variable was A2",
+    "corr": "this round's approved construction (A2)",
+    "rel": "8 stale doc sites / 14 anchors (all off by the +150 lines A15+A1 added, none load-bearing) and a finding that benchmarks/ledger/113627.json:308 overclaims A15 was verified 'end-to-end on a real gate' when that run exercised the happy path only at 390eae1; the row is immutable, so it is recorded here instead"
+  },
+  "tests": {
+    "passed": 1028,
+    "failed": 0,
+    "baseline": 996
+  },
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "scripts/run_gate.py",
+    "tests/test_run_gate_in_flight.py",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/ledger/115705.json",
+    "benchmarks/results/gates/115705/no_gate.json",
+    "benchmarks/results/gates/115705/pytest.json"
+  ],
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "result": "1028 passed, 1 warning in 37.62s",
+    "baseline": 996,
+    "new_tests": [
+      "tests/test_run_gate_in_flight.py (+5: host stamp in the payload, foreign dead-pid stays live, live foreign gate not swept, aged foreign marker swept by age, legacy host-less marker keeps today's rule)"
+    ],
+    "subsets": [],
+    "red_first": "scripts/{run_gate,check_evidence}.py stashed: 4 failed / 3 passed on the new pins (the legacy-compat one passes by design, it guards the old rule); landed tree: 32 passed in that file, 1028 in the suite"
+  },
+  "timed_path_untouched": true,
+  "main_touched": false,
+  "notes": "Same shape and licence as 112453/114552: a correctness defect in the evidence harness (docs/TEAM_PROTOCOL.md:139), not a performance variable, so no gate was charged. The A2 predicate is one-way: `pid_is_ours` returning False only withholds a death claim that would otherwise be about a foreign process; the age bound still carries every positive staleness decision. A4 (ttl does not scale with --reps; breach at --reps 11 under --rounds 4) was quantified and deliberately declined this round: all 48 archived gates ran reps=1 so a red test could only assert a formula, and the sweep's pid veto already protects a live local gate."
+}

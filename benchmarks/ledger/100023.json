@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-100023-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T10:00:23+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/100023/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "release-safety repair (one variable: §7's report line). `CYCLE_RUNBOOK.md:170` tells the reader the one-line report format is in `TEAM_PROTOCOL.md §7`, but §7 printed `[cycle ...] accepted | perf_index=1.42 (B1 1.31x, B8 1.55x, prefill 1.02x)` plus six `key: value` rows, missing `B8 <a>→<b> tok/s`, `acc <n>/12`, `ver` and the evidence path that `SCHEDULED_CYCLE_PROMPT.md:46` mandates. §7 now shows the mandated line, states the seven segments are mandatory (`-` when unmeasured), says failures use the same line, records that the old shape was not the repo's format, and allows extra rows only after it. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "perf_index": 1.0,
+ "proposal_id": "100023-report-line",
+ "provenance": null,
+ "reason": "release-safety repair: doc-only. CYCLE_RUNBOOK.md:170 ends the cycle with \"给用户一行汇报（格式见 TEAM_PROTOCOL.md §7）\", so §7 is the target a reader opens to learn what to print. What §7 printed was `[cycle 20261130-113000] accepted | perf_index=1.42 (B1 1.31x, B8 1.55x, prefill 1.02x)` followed by `branch:`/`commit:`/`accuracy:`/`tests:`/`ledger:`/`trend:`/`next:` rows, with a shorter `rejected | reason=... | branch=... | ledger=...` for failures. The cycle contract in SCHEDULED_CYCLE_PROMPT.md:46 mandates a single line with seven pipe-separated segments, including `B8 <a>→<b> tok/s`, `acc <n>/12`, `ver=<vNNN 或 ->` and the evidence path — four pieces §7's first line never carried, and its six follow-up rows carry fields the contract does not read. A reader following the pointer would therefore emit a report the operator's contract does not recognise, and the B8 before/after pair — the one field that shows whether anything moved — would be missing. §7 now shows the mandated line verbatim, says the seven segments are mandatory and use `-` when a value was not measured, says failures and timeouts use the same line with `rejected`, states plainly that the previous `[cycle ...] (B1/B8/prefill)` shape plus `key: value` rows was not this repo's format, and allows extra rows only after the contract line. Doc-only, no inference path touched, perf_index 1.0",
+ "rounds": null,
+ "run_id": "100023",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:100023-report-line",
+ "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,279 @@
+{
+ "schema_version": 1,
+ "cycle": "143901",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "143901-lane1-bounded-prefill-streak-needs-rebase-two-mode-gate",
+   "verdict": "defer",
+   "filed_clock": "14:44:33",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "143901-lane2-block-table-clamp-write-through",
+   "verdict": "defer",
+   "filed_clock": "14:43:14",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "143901-lane3-rotary-fp32-table-needs-dtype-round",
+   "verdict": "defer",
+   "filed_clock": "14:45:20",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "143901-lane4-kvcache-0-sentinel-doc",
+   "verdict": "defer",
+   "filed_clock": "14:43:09",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "143901-lane5-sampler-vocab-hole-default-path",
+   "verdict": "defer",
+   "filed_clock": "14:43:49",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "143901-lane6-bench-gate-sha-provenance",
+   "verdict": "defer",
+   "filed_clock": "14:48:21",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "143901-lane7-dead-empty-report-placeholder-assert",
+   "verdict": "defer",
+   "filed_clock": "14:47:48",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "143901-lane8-ledger-refusal-before-first-write",
+   "verdict": "approve",
+   "filed_clock": "14:45:53",
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "143901-lane8-ledger-refusal-before-first-write",
+ "approved_lane": "lane8",
+ "record": "benchmarks/results/gates/143901/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 `/data/home/lucasbai/dsh_output/143901/lane*/proposal.json`，每条车道恰好一份文件，mtime 14:43:09–14:48:21；裁决文件写在 2026-12-12T14:54:16+0800，B1 提交在 14:57。**提案 → 裁决 → 施工，顺序正确**，三个时钟都能从文件本身复核；`tl/proposal_mtimes.json` 另存了每份提案的 sha256。worker 全程只读仓库（`git status --porcelain` 为空、HEAD 始终 1c51b895）。裁决分布：1 APPROVED（lane8）/ 7 DEFER / 0 REJECT / 0 DROP。",
+ "proposals": [
+  {
+   "id": "143901-lane1-bounded-prefill-streak-needs-rebase-two-mode-gate",
+   "worker_id": "143901-lane1-bounded-prefill-streak-needs-rebase-two-mode-gate",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "Scheduler 在 self.running 非空时允许的连续 prefill-only 步数：今天无上界（32-token chunk 切 900-token prompt ⇒ 28 步；算术：ceil(900/32)-1=28，本轮 python3 纯计算复核），候选值 1（任何一次 prefill 步没有让任何 seq 走到 num_cached_tokens+num_scheduled_tokens==num_tokens 之后，下一步先强制跑一遍 decode）。除此之外不改 token 预算、不改准入、不改 preempt。",
+   "claim": "队列 2 的机制今天逐行仍在：Scheduler._schedule() 的前半段是 prefill pass，只要这一趟调度到了任何东西就 return (scheduled_seqs, True)（scheduler.py:105-106），而它从不过问这趟是否产出了 token。当 waiting 队头是一条正在被切块的 prompt 时（num_cached_tokens + num_scheduled_tokens < num_tokens），队头并不会转入 running（scheduler.py:98-101 只在 num_cached_tokens+num_scheduled_tokens==num_tokens 时才 popleft→append），因此 len(self.running) 全程不变、num_active 里那一个名额被「每趟都重新计入的 chunked head」占着却永远腾不空（scheduler.py:77-78、102），于是每一步都重新进入 pass 1 ⇒ resident RUNNING 解码器在整个 prompt 期间一次也拿不到 step，产出 0 token。上界就是「prefill-only 连续步数」这一个量。",
+   "declared_files": [
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/block_manager.py",
+    "mini_vllm/config.py",
+    "tests/test_scheduler.py",
+    ".orchestrator/deferred/110939/pfs-110939-bounded-prefill-streak.patch"
+   ],
+   "declared_timed_path": false,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane1/proposal.json",
+   "filed_clock": "14:44:33"
+  },
+  {
+   "id": "143901-lane2-block-table-clamp-write-through",
+   "worker_id": "143901-lane2-block-table-clamp-write-through",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "attention.py:343 的 `clamp_` 改为 `clamp`（1 个 token，1 个调用点，单文件），使 clamp 恒为非原地、与块表 dtype 无关；除此之外不改任何一行。",
+   "claim": "队列 6a 复核（今日行号现查，非沿用旧号）：mini_vllm/layers/attention.py:343 的 `ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)` 在 block table 已经是 int64 时，`.to(torch.long)` 返回同一 storage 的 view（slice 本身也是 view），于是 in-place 的 `clamp_(min=0)` 写穿回调用方的 context.block_tables，把短 ragged 行在 num_blocks 窗口内的 -1 哨兵改写成 0；int32 输入下 `.to(long)` 必然分配新张量，clamp_ 只写那份拷贝，所以安全。今天三处生产者的 dtype 复核实测均为 int32：model_runner.py:470 `_to_device(block_tables, torch.int32)`、model_runner.py:780 CUDA-graph 缓冲 `torch.zeros(max_bs, max_num_blocks, dtype=torch.int32)`、model_runner.py:690 是把 int32 context.block_tables 拷进该 int32 缓冲。因此这是接口层的类型依赖陷阱，而非当前流水线里的活缺陷；上两轮『潜伏』结论今天仍然成立，我这一轮也没能推翻它。",
+   "declared_files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_attention_ragged_decode.py",
+    "tests/test_attention_ragged_decode.py"
+   ],
+   "declared_timed_path": true,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane2/proposal.json",
+   "filed_clock": "14:43:14"
+  },
+  {
+   "id": "143901-lane3-rotary-fp32-table-needs-dtype-round",
+   "worker_id": "143901-lane3-rotary-fp32-table-needs-dtype-round",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "无（本轮不施工）。若下一轮批准：唯一变量 = RotaryEmbedding.__init__ 里 cos/sin 表的构建 dtype 从 torch.float32 改成 torch.float64 并显式 .to(torch.float32) 回填 buffer（buffer 对外 dtype 不变，forward 与 apply_rotary_emb 零改动）；测试侧唯一变量 = 新增 tests/test_rope_table_bits.py。两件事不能同轮。",
+   "claim": "队列 3 的 fp32 cos/sin 表今天仍然是 rotary_embedding.py:32-36 一次性 fp32 构建（:32 与 :33 都显式 dtype=torch.float，:34 einsum 求积，:35 cos/sin，:36 存成 persistent=False 的 buffer），没有 device 分支、没有 dtype 分支、没有按步重建；改成 float64 构建再 .to(torch.float32) 会让表的 40960 行里 40959 行（position 1..40959）逐位改变，而门禁的全部 position 都在 <528，那里的表差只有 3.435e-05——比最小 golden top1-top2 margin 4.38e-3 的 1/2 还小 64 倍，所以门禁对这一改动零判别力：改前改后都会是 12/12。也就是说这是「真实的数值精度缺陷 + 测不到的收益 + 一定变位」的三重组合，只能在专门的 dtype 轮里，配一条新增的表位钉测试和一次显式的 §3.3 提案来做，塞进本轮只会得到一串无法归因的门禁数字（而且它一行计时路径都不改，perf_index 构造上就是 1.0）。",
+   "declared_files": [
+    "mini_vllm/layers/rotary_embedding.py",
+    "mini_vllm/layers/rotary_embedding.py",
+    "mini_vllm/layers/rotary_embedding.py",
+    "mini_vllm/layers/rotary_embedding.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/config.py",
+    "tests/test_linear_layout.py",
+    "tests/test_linear_layout.py",
+    "docs/RELEASE_STANDARD.md",
+    "docs/RELEASE_STANDARD.md",
+    "scripts/run_gate.py",
+    "benchmarks/check_accuracy.py",
+    "benchmarks/golden/golden.json",
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/layers/linear.py",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/CYCLE_RUNBOOK.md"
+   ],
+   "declared_timed_path": true,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane3/proposal.json",
+   "filed_clock": "14:45:20"
+  },
+  {
+   "id": "143901-lane4-kvcache-0-sentinel-doc",
+   "worker_id": "143901-lane4-kvcache-0-sentinel-doc",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "Documentation only: replace the 4-line comment at mini_vllm/config.py:93-97 (the false claim in :94-95) with a statement of the real contract (0 and -1 both select the auto-size branch; neither reserves 'exactly max_model_len'; the floor exemption is safe only because allocate_kv_cache re-applies the ceil floor after sizing). Zero executable lines change: no `if`, no value, no dataclass field, no CLI default, no scheduler/block-manager/runner edit, nothing on the timed path. The identical sentence copied at tests/test_engine_e2e.py:405-406 is corrected in the same doc-only hunk (comment text only, no assertion), because leaving it would keep the repo self-contradictory; if the lane insists on a single-file diff, config.py:93-97 alone removes the load-bearing falsehood and the test copy is listed here as the known remainder.",
+   "claim": "mini_vllm/config.py:94-95 still ships a false contract: it says num_kvcache_blocks=-1 means 'size from available memory' while 0 means 'size the pool exactly from max_model_len'. No such branch exists. ModelRunner.allocate_kv_cache has exactly one sizing predicate, `if config.num_kvcache_blocks <= 0:` (model_runner.py:233), so 0 and -1 are the same request and resolve through the same CUDA `total*util - used - peak + current` / CPU `min(max_num_seqs*ceil(max_model_len/block_size), budget//block_bytes)` branch (model_runner.py:234-252). The CPU branch is explicitly 'worst case batch' (max_num_seqs x one full-length sequence), which is not 'exactly max_model_len' either; a second `<= 0` guard at model_runner.py:253 only fires when the auto result is zero, and the ceil floor is re-applied unconditionally at model_runner.py:261-268. The false sentence is load-bearing documentation, not decoration: it is the stated reason the construction-time floor check exempts 0 (config.py:102 `0 < self.num_kvcache_blocks < min_blocks`), it is copied verbatim into a test comment (tests/test_engine_e2e.py:405-406), and docs/CYCLE_RUNBOOK.md:7888-7889 records a past audit that trusted it ('这与 :96-98 的注释一致：0 是\"按 max_model_len 精确开池\"'), while README.md:17 already states the opposite and is correct. The honest single variable this round is therefore the sentence, not the sentinel: correct the comment to the real contract instead of changing the pinned behaviour (tests/test_engine_e2e.py:233-236 pins both sentinels as exempt aliases).",
+   "declared_files": [
+    "mini_vllm/config.py",
+    "tests/test_engine_e2e.py",
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "declared_timed_path": false,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane4/proposal.json",
+   "filed_clock": "14:43:09"
+  },
+  {
+   "id": "143901-lane5-sampler-vocab-hole-default-path",
+   "worker_id": "143901-lane5-sampler-vocab-hole-default-path",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "The sampler's admissible support: an upper bound equal to token_id_upper_bound(config.vocab_size, tokenizer) = 151669, applied in Sampler.forward before the greedy short-circuit (sampler.py:144) and before the softmax (sampler.py:153), leaving logits width, head width, embedding rows, dtype, top-k/top-p/penalty/ban math, SamplingParams, scheduler, KV path, thresholds and golden data untouched. This is the 'one variable' in behaviour. It is NOT one variable in mechanism, and that is the whole finding: the bound does not exist anywhere the sampler can see. ModelRunner holds no tokenizer (grep -n tokenizer mini_vllm/engine/model_runner.py returns nothing), the only Sampler construction site is model_runner.py:119 `self.sampler = Sampler()`, and ModelRunner itself is built at llm_engine.py:56 without the tokenizer. So publishing the bound is llm_engine.py + model_runner.py + sampler.py = three files, i.e. exactly what the 130626 decision already rejected as 'three variables bundled'. Splitting it the way that decision suggested (`Sampler(vocab_limit=None)`, zero call sites) produces a change that is inert on the engine AND, per the measurement above, is inert on the bug as well.",
+   "claim": "The sampler's support is unbounded: `Sampler` has no __init__ and no state at all (sampler.py:107-108; `grep -n __init__ mini_vllm/layers/sampler.py` prints nothing), so every width-dependent op ranges over the full logits width 151936, not over the 151669 ids the tokenizer can actually name. The 267 hole ids [151669,151936) are therefore reachable on the DEFAULT request path, not only under exotic parameters. Measured on this tree with the real Sampler: greedy (temperature=0) returns 151800 when that column holds the max logit; the SamplingParams defaults (temperature=1.0, top_k=-1, top_p=1.0 from sampling_params.py:94/97/98) drew hole ids 200/200 times when the hole column dominated, and 258/2000 (expected ~252 = e^10/(e^10+151935) = 12.6%) in the mild case; top_k=1 combined with top_p=0.9 did NOT exclude it (returned 151800). Nothing decides 'hole exclusion' today: `min_tokens_to_keep` only ever contributes eos/stop ids to the ban list, `top_k <= 0` is documented and implemented as 'keep the whole row' (sampler.py:11-16), and argmax at sampler.py:146 / sampler.py:207 plus softmax at sampler.py:153 are all full-width. The input side already refuses these ids (llm_engine.py:93-104, prompt-only, using token_id_upper_bound at config.py:163-186); the output side has no counterpart. SECOND, load-bearing half of the hypothesis: the shape agreed in the previous cycle (opt-in `Sampler(vocab_limit=None)`) is the WRONG shape for this measurement — because the vulnerable path is the default one, a flag defaulting to None leaves every real request exactly as exposed as it is today. So the previously deferred item should not be rebuilt verbatim; it needs the bound to be default-on, which is what makes it a multi-file variable.",
+   "declared_files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/sampling_params.py",
+    "mini_vllm/config.py"
+   ],
+   "declared_timed_path": true,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane5/proposal.json",
+   "filed_clock": "14:43:49"
+  },
+  {
+   "id": "143901-lane6-bench-gate-sha-provenance",
+   "worker_id": "143901-lane6-bench-gate-sha-provenance",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "仅在 run_gate.py 的 provenance 字面量内新增恰好一个键 bench_gate_sha256（hashlib.sha256(BENCH 的字节)），benchmarks/bench_gate.py 一字节不动（冻结摘要必须保持不变）、不改任何阈值（--min-perf-index/--max-cv/CASE_FLOORS）、不加新 arm、不改测试。",
+   "claim": "在 scripts/run_gate.py 的 provenance 字面量（今天 725-737 行）里增记一个 bench_gate_sha256 = sha256(benchmarks/bench_gate.py)，能让 comparison.json 自证『是哪个内容的 bench_gate.py 产出了这组数』；但它对任何判定都没有判别力，因为今天没有任何 .py 读这个键名（A73 只读 gate_script_sha256），所以本轮的期望效应是『可审计性 +1，判定 0 变化，新证据 0 条』（本轮无门禁运行，连新的 comparison.json 都不会产生）。",
+   "declared_files": [
+    "scripts/run_gate.py",
+    "benchmarks/bench_gate.py",
+    "scripts/check_evidence.py",
+    "scripts/check_evidence.py",
+    "tests/test_gate_provenance.py"
+   ],
+   "declared_timed_path": true,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane6/proposal.json",
+   "filed_clock": "14:48:21"
+  },
+  {
+   "id": "143901-lane7-dead-empty-report-placeholder-assert",
+   "worker_id": "143901-lane7-dead-empty-report-placeholder-assert",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "Delete the operand ` or report` from the single assert at tests/test_make_report.py:373, i.e. `assert \"暂无\" in report or \"未采集\" in report or report` -> `assert \"暂无\" in report or \"未采集\" in report`. No production code, no fixture, no engine path, no timing path, no release number touched - one token in one test-only assert.",
+   "claim": "tests/test_make_report.py:373 is the next assertion in tests/ that can never fail. The line is `assert \"暂无\" in report or \"未采集\" in report or report`. `report` is the markdown that `mr.render_report([], hw={}, env={})` returns; it always starts with the unconditional heading added at benchmarks/make_report.py:578, so `report` is a 1990-character non-empty string and the trailing `or report` makes the whole disjunction true by construction - the `or True` shape the 135744 sweep removed from test_live_dashboard.py, just written as `or report` so `git grep -nE \"or (True|1)\"` does not see it. Consequence: the empty-report path can silently lose its no-data placeholder and the test still passes.",
+   "declared_files": [
+    "tests/test_make_report.py"
+   ],
+   "declared_timed_path": false,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane7/proposal.json",
+   "filed_clock": "14:47:48"
+  },
+  {
+   "id": "143901-lane8-ledger-refusal-before-first-write",
+   "worker_id": "143901-lane8-ledger-refusal-before-first-write",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": "APPROVED",
+   "verdict_as_written": "approve",
+   "one_variable": "prelease_publish.main() 中 ledger_history_violations() 的求值位置与它触发 return 1 的位置：从 step 5（第 1393-1396 行求值 / 1474-1481 拒绝，均在所有写盘之后）移到 0f 与 0g 之间（第 1303/1305 之间，所有写盘之前）；不动写入顺序、不动任何写手的实现、不动退出码、不动拒绝文案。",
+   "claim": "scripts/prelease_publish.py 的 append-only ledger 检查是在 7 个写盘锚点（0g stamp、step1 vNNN、step2 registry、step3 trend、step4 dashboard/live）之后才求值的：ledger_history_violations() 在 1394 行调用，拒绝逻辑在 1474-1481 才 return 1。因此一次被判 'ledger history: N tracked row(s) modified/deleted' 的发布，仍然已经把 published 块盖进 gates/<run>/pytest.json、冻结了不可回退的 vNNN、并重写了 registry/trend/dashboard —— 也就是说，它为自己拒绝发布的那个 cycle 生产了全套'已发布'证据。该检查是一个只读、且路径被限制在 benchmarks/ledger 的 git diff，而 0g 之后的所有写手都不写 benchmarks/ledger，所以把它的求值和拒绝返回上移到 0f 之后、0g 之前（新的 0h），拒绝语义与消息逐字不变、成功路径逐字节不变，而拒绝路径变成零写盘。",
+   "declared_files": [
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_refusal_before_commit.py",
+    "tests/test_prelease_refusal_before_commit.py",
+    "tests/test_prelease_publish_run_tree.py",
+    "tests/test_prelease_check.py",
+    "scripts/gate_registry.py"
+   ],
+   "declared_timed_path": false,
+   "recommendation": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/143901/lane8/proposal.json",
+   "filed_clock": "14:45:53"
+  }
+ ]
+}

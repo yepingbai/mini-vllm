@@ -1,0 +1,43 @@
+{
+ "run_id": "170021",
+ "round": "the field that sorts the archive is unread",
+ "proposals": [
+  {
+   "id": "ledger-kind-binding",
+   "kind": "construction",
+   "title": "bind ledger kind to the artifact the run wrote",
+   "claim": "`kind` sorts the archive -- 1244 no_gate, 65 gate_comparison, 79 absent -- and no reader compares it with the run's directory: the evidence walk keys off gate_artifact and whichever file exists. So a row could say no_gate beside a merged gate.json. Bind the two spellings and red only contradictions; the 31 gate_comparison runs with no directory and the 79 kindless rows are not defects.",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_kind.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "kind-presence",
+   "kind": "construction",
+   "title": "require every row to carry a kind",
+   "claim": "The field sorts the archive, so a row without it cannot be grouped and should be red.",
+   "status": "rejected",
+   "reason": "measured false: 79 rows (plus 4 explicit nulls) span the whole archive rather than one era, so the rule reds the schema before the field, not a defect."
+  },
+  {
+   "id": "kind-artifact-exists",
+   "kind": "construction",
+   "title": "require the named artifact to exist",
+   "claim": "A no_gate row must have no_gate.json on disk, so the label is backed by a file.",
+   "status": "rejected",
+   "reason": "31 gate_comparison runs never kept their directory; a presence check reds them for a housekeeping fact, and the contradiction check catches the real shape without it."
+  },
+  {
+   "id": "perf-gate",
+   "kind": "perf",
+   "title": "re-open the perf route",
+   "claim": "An untried lever could clear 1.03.",
+   "status": "rejected",
+   "reason": "documented exhausted: best unmerged 1.02917 (050019 re-port, 0b299163 not an ancestor) vs a 1.03 bar and 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162."
+  }
+ ],
+ "note": "Asked what `kind` is for and found the answer was 'grouping in the dashboard', where a mismatch cannot show: dashboard counts accepted rows, and every kind-mismatch would sit on a rejected row."
+}

@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "105909-p5",
+    "landed": {
+      "commit": "ff7a66dc3c0ec41784f822bbb7e82a8ae327d4ac",
+      "files": [
+        "benchmarks/ledger/105909.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/105909/no_gate.json",
+        "benchmarks/results/gates/105909/proposals.json",
+        "benchmarks/results/gates/105909/proposals_decision.json",
+        "benchmarks/results/gates/105909/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_sample_product.py"
+      ]
+    },
+    "title": "每一侧都按它跑的轮数各抽两次"
+  },
+  "approved_proposal": "105909-p5",
+  "base_sha": "8ffd3d3155e8f06c873b88dece8e29d837e30022",
+  "branch": "bench-dev-improved-105909-agent1",
+  "cycle": "105909",
+  "decided_at": "2026-12-26T11:03:14+08:00",
+  "filed": [
+    "105909-p1",
+    "105909-p2",
+    "105909-p3",
+    "105909-p4",
+    "105909-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "105909-p1",
+      "reason": "已有 _gate_ttft_is_the_middle_of_the_archived_samples_unbound 覆盖，不重复立臂"
+    },
+    {
+      "id": "105909-p2",
+      "reason": "已有 _gate_metrics_cover_the_cases_it_was_configured_for_unbound 覆盖"
+    },
+    {
+      "id": "105909-p3",
+      "reason": "503 处 depends_on 里只有 13 行自指，样本太少"
+    },
+    {
+      "id": "105909-p4",
+      "reason": "419 份 change_scope 里 36 份是空表，留空允许"
+    }
+  ],
+  "run_id": "105909",
+  "tl_approval": "APPROVED:105909-p5",
+  "tl_signoff": "REJECTED"
+}

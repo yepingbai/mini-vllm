@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-092119-agent1",
+ "cycle": "092119",
+ "filed_at": "2027-01-02T09:23:08+08:00",
+ "proposals": [
+  {
+   "binds": 1576,
+   "breaks": 0,
+   "detail": "本轮落地：`gates/<轮>/proposals_decision.json` 的 `rejected` 列表里每一项，id 必须是同一目录 `proposals.json` 列过的提案。机械扫描：1576 条归档否决记录，全部否的是自己提案文件里的 id，0 破。",
+   "filed_at": "2027-01-02T09:23:08+08:00",
+   "filed_clock": "09:23:08",
+   "id": "092119-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "决策否掉的提案必须是本轮提案文件真交过的那几条",
+   "title": "决策只能否掉本轮真交过的提案",
+   "why": "否则从邻轮抄来的一条否决、或字母错一位的 id，照样读成「这一轮否了点什么」，而旁边的提案文件从没递过它。"
+  }
+ ],
+ "run_id": "092119"
+}

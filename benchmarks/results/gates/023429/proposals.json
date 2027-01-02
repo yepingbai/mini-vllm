@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-023429-agent1",
+ "cycle": "023429",
+ "filed_at": "2027-01-02T02:35:30+08:00",
+ "proposals": [
+  {
+   "binds": 727,
+   "breaks": 0,
+   "detail": "本轮落地：`benchmarks/results/gates/<轮>/proposals.json` 的 `cycle` 必须是包着它的那个 `gates` 目录名。机械扫描全部提案记录：727 份写了字符串 `cycle`，每一份都点着自己所在的目录，0 条破。",
+   "filed_at": "2027-01-02T02:35:30+08:00",
+   "filed_clock": "02:35:30",
+   "id": "023429-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "`proposals.json` 的 cycle 是最外层 gates 目录里包着它的那一轮",
+   "title": "提案记录点着自己那一轮",
+   "why": "记录被复制到别轮目录时，读它的人会把那一轮的提案当成这一轮的。"
+  }
+ ],
+ "run_id": "023429"
+}

@@ -1,0 +1,62 @@
+{
+ "run_id": "153804",
+ "approved": "153804-k5-samp-logprobs-typed-400",
+ "filed": 6,
+ "tl_record": ".orchestrator/tl/153804.json",
+ "lanes": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-153804/proposals/k1-sched.json",
+   "lane": "k1",
+   "proposal_id": "153804-k1-preemptions-delta",
+   "title": "bench_cpu `preemptions` column reports the Scheduler's lifetime counter, not the point's own delta (re-confirmed on 62e027b5; 2-line fix, latent on the gate)",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "Zero performance effect (pure bookkeeping): no timing, no allocation, no engine work changes. The correction is exact and provable: the `preemptions` column becomes a true per-point delta. Current error magnitude is up to 100% at the second point of a sweep and grows with each subsequent point; e.g. the S8 sweep shows B8=1 then B32=2 where the true per-point deltas are 1 and 1. Since preemptions is purely diagnostic and never a perf metric, no throughput conclusion in RESULTS.md / PERF_TREND.md is invalidated -- only the preemption counts themselves are."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-153804/proposals/k2-kv.json",
+   "lane": "k2",
+   "proposal_id": "153804-k2-contiguity-allocator",
+   "title": "Contiguity-preserving BlockManager allocation so decode b>=2 can take the zero-copy _cache_view (re-file: inherits the 1.0291 ceiling, not viable)",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "No KV-read rewrite can reach 1.0927. The b8 KV read path is fully priced at ratio 1.0901 (measured in situ by the merged dense mirror), so every KV-read rewrite - mirror, contiguous-run allocator, batched-gather tweak, scratch-buffer reuse - is capped at perf_index 1.0291 against the 1.0927 product needed for perf_index 1.03. The gap is 6.0% of index and cannot be closed from inside this lane."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-153804/proposals/k4-mem.json",
+   "lane": "k4",
+   "proposal_id": "153804-k4-mem-negative",
+   "title": "Per-step allocation inventory on the timed decode path: nothing allocates >=3%; the standing docs/x-axis relabel is unmeasurable and is overwritten by make_trend.py, so it cannot post 1.0927",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "A docs/zero-effect unit cannot be gated. The pending unit relabels a figure x axis (docs/PERF_TREND.md + figs/perf_trend.svg / perf_abs.svg); its true effect on any timed path is exactly zero, so a gate run cannot attribute a reading to it - it samples the null. With the b8 leg at sd 5.1pp and rounds=4 SE ~2.5pp, such a run has ~8% chance of posting >=1.03 from noise alone and ~0% chance of a reading that is causally about the relabel. Worse, those artifacts have exactly one legitimate writer (benchmarks/make_trend.py, invoked from scripts/prelease_publish.py:348-358, FIG_FILES at :114), so a "
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-153804/proposals/k5-samp.json",
+   "lane": "k5",
+   "proposal_id": "153804-k5-samp-logprobs-typed-400",
+   "title": "Declare logprobs/top_logprobs and refuse them with the same typed 400 the four already-shipped unsupported options use",
+   "viable": true,
+   "verdict": "APPROVED",
+   "why": "Exactly one behavioural delta on each door: a request naming logprobs (completions, including the 0 case which genuinely asks for the chosen token's logprob) and a truthy logprobs/top_logprobs on chat return 400 with detail text; every other request stays byte-identical 200 (no key sent -> guard is a no-op). Not a perf unit: predicate runs once per HTTP request, before the engine, zero bytes of the timed decode path."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-153804/proposals/k7-corr.json",
+   "lane": "k7 correctness/tests",
+   "proposal_id": "153804-k7-dashboard-axis-audit",
+   "title": "Fix the one surviving stale caption claim: docs/CYCLE_RUNBOOK.md:459 still says the shipped trend label is xlabel=\"cycle #\"",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": ""
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-153804/proposals/k8-releng.json",
+   "lane": "k8",
+   "proposal_id": "153804-k8-releng",
+   "title": "",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": ""
+  }
+ ]
+}

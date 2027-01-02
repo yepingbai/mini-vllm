@@ -1,0 +1,38 @@
+{
+ "run_id": "154001-r2",
+ "cycle": "154001-r2",
+ "branch": "bench-dev-improved-154001-r2-agent1",
+ "base_sha": "20ffea3",
+ "lane_count": 1,
+ "filed": [
+  "154001-r2-throughput-median"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "154001-r2-throughput-median",
+  "kind": "release-safety",
+  "single_variable": "whether the throughput each row publishes -- primary_tok_s, the scalar version_snapshot copies into the bundle manifest and metrics.csv, make_trend charts, the dashboard prints and the B8 headline quotes -- is the median of the primary_tok_s_values vector stored beside it; 88 rows, 528 vectors, 528 identities compared, 0 drift; 9 tests covering an odd and an even median, a throughput its vector does not produce, a side without a vector, a vector without a throughput, an empty vector, a non-numeric sample, a row without metrics and two rows counted once each, no measurement",
+  "why": "primary_tok_s is the one scalar every page of the archive quotes, and nothing recomputed it: A11 replays an accepted row's perf_index from the medians of the vectors but never compares the scalar beside them (and reaches 11 rows), A65 divides the stated ratios without recomputing any, A66 measures dispersion, A76 counts the samples and A77 does this for ttft_p50_ms only. A row whose scalar stopped being the median of its own vector would leave the headline throughput, the bundle, the trend and the dashboard wrong while every other arm still passed.",
+  "tl_approval": "approved as the cycle's single construction; the number the archive prints everywhere had no reader that recomputed it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_throughput_median.py"
+   ],
+   "commit": "91434e28e2551975784f0c12006a00fd235199d6",
+   "tests_added": 9,
+   "predicate": "for both sides of every case, statistics.median(primary_tok_s_values) must equal the recorded primary_tok_s within a 1e-9 relative tolerance; a side missing either half, an empty vector and a non-numeric sample are skipped",
+   "archive": "88 rows with a throughput vector, 528 vectors compared, 528 identities, 0 drift"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm proves the scalar is the median of the stored vector; it cannot prove the vector holds every pass the gate ran (A76 counts its length, not its provenance).",
+  "no-replay": "the arm recomputes a median only; it never re-runs the gate and never recomputes a ratio.",
+  "immutable": "a disagreement is a WARN: the row cannot be repaired and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "003007",
+  "created_at": "2026-12-08T00:30:32+0800",
+  "branch": "bench-dev-improved-003007-agent1",
+  "proposal_id": "config-block-is-the-threshold-witness",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:config-block-is-the-threshold-witness",
+  "tl_signoff": "SIGNED:config-block-is-the-threshold-witness",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: the config block is the only machine-checkable witness that the gate thresholds were never moved, and config.accuracy is the only field that explains a fully null accuracy block - 60 rows carry config with a single 18-key signature and identical values, min_perf_index 1.03, max_cv 0.08, min_samples 2 and floors 0.98/0.98/0.95 in 60 of 60, each matching the default at run_gate.py:118-124 and CASE_FLOORS at :42 written at :629. Two rows, 113627 and 122003, record accuracy false and their accuracy blocks are nine nulls, so a null block does not mean a failed gate; one accepted row, 172002, omits consistency.enforced, so that key cannot be read as a boolean; and min_samples 2 rather than 8 is why two rows legitimately record samples 6. Counted over all ledger rows with no sampling.",
+  "notes": "docs-only variable; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/003007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

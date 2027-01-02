@@ -1,0 +1,36 @@
+{
+ "cycle": "122547",
+ "dispatched": 4,
+ "submitted": 4,
+ "note": "Four read-only lanes on one question: record_ledger's three failure_reasons sites -- is the bare-string reading a real fail-open, what is its blast radius, and what should the shape mean. Scratch: /tmp/q122547{spec,test,risk,alt}/; no lane edited the repo (two worked in copies). Perf route stays exhausted (110212 + the archive census behind it), so this is a tooling round with no gate.",
+ "lanes": [
+  {
+   "lane": "q1spec",
+   "question": "who writes failure_reasons, who reads it, what shapes exist, and what SHOULD a bare string mean",
+   "filed": true,
+   "proposal_id": "q1spec",
+   "finding": "One producer, always list[str]: run_gate.py:667 initialises [], :736/:764-765/:790/:792 only append/extend, and its helpers are typed (`sample_failure_reasons(...) -> list[str]`). Three unguarded readers in record_ledger.py (:136 G4, :344 G2, :900 write-back); every other reader in the house already guards -- make_dashboard.py:181 and check_evidence.py:12768 do `isinstance(reasons, list)`. Census: 1372 ledger rows, 1355 carry the field, 1354 list / 1 dict (081148.json, lane-keyed) / 0 bare strings; 74/74 comparisons list. Reading: refuse, do not wrap -- this file never unwraps a scalar (accuracy_gate :337, accuracy_identity_mismatches :226, _ledger_provenance :584 keeps junk rather than repair it), and wrapping would make a malformed value shape-valid for every downstream reader."
+  },
+  {
+   "lane": "q2test",
+   "question": "which shapes reproduce which verdict flip, and the verified test bodies",
+   "filed": true,
+   "proposal_id": "q2test",
+   "finding": "15-row red matrix through the real CLI. A bare string opens both gates that a one-element list fails: G2 (\"accuracy_failed\") and G4 (\"rounds_incomplete: 2/4\", and the CV sentinel form). `list(\"accuracy_failed\")` is 15 entries, not 14. Dict and int/bool shapes crash or silently pass depending on the site. G3 is immune by construction (it reads `passed is True`)."
+  },
+  {
+   "lane": "q3risk",
+   "question": "measure the fail-open exactly, the blast radius, reachability, and neutrality of a fix",
+   "filed": true,
+   "proposal_id": "q3risk",
+   "finding": "Measured on the pristine tree, one field changed: [\"accuracy_failed\"] -> G2 False, \"accuracy_failed\" -> G2 **True**; [\"rounds_incomplete: 2/4\"]-style -> G4 False, string -> G4 **True**; G3 immune. Blast radius is silent, not a crash: make_dashboard.py:179-181 normalises a non-list to [] so `accepted_cycle` (:157, `if cycle.get(\"failure_reasons\")`) never trips -- the board can lose the reasons and flip to accepted; make_trend inherits it; gate_registry.py:177-186 re-derives structural G4 from the row (measured on a mutated real row: list -> stale/unstable, string -> contradiction, moves 0->1). No producer writes a string; :900 fires only when accuracy_identity_mismatches is non-empty and all 74 archived comparisons yield []. Census: 0 rows have single-character entries, so re-recording changes 0 rows. Recommended coercion; the TL ruled for refuse instead (see proposals_decision.json)."
+  },
+  {
+   "lane": "q4alt",
+   "question": "is this one variable, is it reachable, and is it the right item for this slot",
+   "filed": true,
+   "proposal_id": "q4alt",
+   "finding": "Two variables, not one: the two readers must fail closed, and the writer must not synthesise shape -- a single normaliser forces one default on both and is 'the bug, not the fix'. Corrects the brief: the :900 rewrite cannot open G2 (accuracy_gate fails at the identity check before :344), so :900 is a record-corruption site while the gate enabler is the char-wise read at :136/:344. Wrap is laundering. Ranks this item LAST behind (a) a field-shape contract inside load_comparison and (b) the gates:[] coercion, and recommends scoping (a) to the two fail-open fields plus the read-side fail-closed two-liner. Also warns that reproducibility is imported by gate_registry.py:180, so the registry path must be re-run."
+  }
+ ]
+}

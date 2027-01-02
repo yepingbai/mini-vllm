@@ -1,0 +1,20 @@
+{
+ "id": "003052-p6",
+ "role": "bench-methodology",
+ "hypothesis": "p8's premise no longer holds on prerelease 7122d974: the A221 x-axis calibration is already live when the change is staged, so the two A221 WARNs the repair exposes are audit-arm extrapolation artefacts, not stale-figure evidence. Today's audit: 1 figure read, 24 claims compared, 22 that the figure plots, 2 that it does not; figpt_counts=[1,24,22,2].",
+ "single_variable": "none",
+ "files": [
+  "scripts/check_evidence.py:18789-18815,26829-26967",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gates/001801/lane_p8.json",
+  "benchmarks/ledger/*.json"
+ ],
+ "expected_effect": "no measurement effect: perf_index恒 1.0. The 2 WARNs are row 011820 drawn as 2.60 vs ledger 3.0 (delta 0.40 cycle) and row 040006 drawn as 10.62 vs ledger 11.0 (delta 0.38 cycle). Both sit left of the leftmost parseable tick (500 @ x=273.5; 1k @ x=485.3), i.e. they are extrapolated. The two-anchor slope is 211.8px/500 rows = 0.42360 px/row while the full 1184-point least-squares slope is 0.423769 px/row (0.04% larger), which over 497 extrapolated rows is ~0.21 rows; the 0.1dp rounding of the anchor x (true x(500)=273.46 printed as 273.5) adds ~0.09 rows and the point's own 0.1dp rounding (row 3 predicted 62.85, printed 62.8) adds ~0.12 rows, total ~0.40 rows. All 1184 points sit within 0.112 rows of the least-squares line, below one 0.1px quantisation step (0.118px = 0.24 rows): the figure itself is strictly linear and correct.",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "A221 is a WARN-only, fail-open evidence/figure check in scripts/check_evidence.py; it sits on no benchmarking or gate timing path, writes no ledger row, moves no golden/threshold/estimator. Today's real run: ERRORS 0 / WARNINGS 538 / RESULT: PASS, same class as before this round, so below_bar=true is constructive and perf_index is capped at 1.0."
+ },
+ "risk": "(1) the 2 WARNs are structural rather than one-off: with ticks only at 500/1k, any accepted point in the left band (rows 1-316) sits at the same 0.3-cycle tolerance vs 0.1px-quantisation-plus-extrapolation error (~0.40 rows), so the arm can never be clean under this axis layout; a later round that treats them as 'stale signal' and re-renders the figure would burn a cycle and may corrupt the figure. (2) p8's premise is stale (it claims 0 figures read), so re-doing the axis calibration would be a duplicate patch; confirm 18793/26884 are already live on the green tree first. (3) the only thing that could turn red is promoting figs WARN to ERROR or pinning the real tree's figpt_counts/WARNINGS count -- that would make the audit red on a pseudo-positive unrelated to any measurement. (4) no file was edited, no benchmark and no git operation was run; the ledger aggregate was a read-only glob.",
+ "test_plan": "read-only verification already run: (1) recomputed counts [1,24,22,2] on the real SVG + 1280-row ledger with a script line-for-line isomorphic to check_evidence.py:26829-26967, and the two drift messages match the auditor output verbatim; (2) calibrated all 1184 points by least squares (x=61.576+0.423769*row, y=315.865-204.257*perf) showing every point within 0.112 rows and every value within 0.0002, i.e. the figure is correctly linear and the two WARNs are two-anchor extrapolation error; (3) reconciled point counts 11/11 accepted and 1173/1173 refused with no duplicate created_at, so (created_at, run_id) and (created_at) sort identically; (4) ran python3 scripts/check_evidence.py directly: trend-figure 1 figure / 24 claims / 22 matched / 2 not, ERRORS 0, WARNINGS 538, RESULT PASS, exit 0. Acceptance if these WARNs are ever to be cleared: figpt_counts becomes [1,24,24,0] without changing the figure, without changing the 0.3/0.002 tolerances and without changing the claim set, and the 13 existing trend-figure tests stay byte-identical; matching the count by re-rendering the SVG is forbidden."
+}

@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "165336-p1",
+  "landed": {
+   "commit": "276bf3be536683755a784ceb97e9b4c0fc8bbc4a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_landed_cites_own_gate_dir.py"
+   ]
+  },
+  "title": "落地的文件只落在自己那一轮的目录里"
+ },
+ "approved_proposal": "165336-p1",
+ "base_sha": "e3b1fc411920103987cfffbd769b9e78e7205499",
+ "branch": "bench-dev-improved-165336-agent1",
+ "cycle": "165336",
+ "decided_at": "2026-12-29T17:07:44+08:00",
+ "filed": [
+  "165336-p1",
+  "165336-p2",
+  "165336-p3",
+  "165336-p4",
+  "165336-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "165336-p2",
+   "reason": "8 条越界，但上一轮的臂已经读着回执上的同一条关系，重复"
+  },
+  {
+   "id": "165336-p3",
+   "reason": "130 行里 1 行越界且不是轮次，但同一关系已经在 ledger 行上读着，重复"
+  },
+  {
+   "id": "165336-p4",
+   "reason": "4176 条 0 例外，但已经有臂读着同一条关系，重复"
+  },
+  {
+   "id": "165336-p5",
+   "reason": "3 条样本太小、1 条还是行号引用，读不成不变式"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "012001-r2",
+  "created_at": "2026-12-05T01:21:19+0800",
+  "branch": "bench-dev-improved-012001-r2-agent1",
+  "proposal_id": "012001-r2-cell-ratio",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:012001-r2-cell-ratio",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "a cell's stored ratio must be the ratio of the arms beside it: the stored ratio is the only part of a cell the index uses, and while A65 divides those three numbers into perf_index and A128/A129 keep each scalar honest against its own sample, nothing joins the ratio to the arms it was formed from, so an edited or cross-copied ratio hands A65 a self-consistent product of the wrong ratios; 207 case cells store a ratio, 207 re-divided, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed.",
+  "notes": "Release-safety arm A134 beside A65/A128/A129. Post-publish archive is 538 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/012001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

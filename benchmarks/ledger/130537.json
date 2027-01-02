@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "130537",
+ "cycle": "130537",
+ "created_at": "2026-12-23T13:07:30+08:00",
+ "branch": "bench-dev-improved-130537-agent1",
+ "proposal_id": "130537-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:130537-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the archive (a results row must carry the identity of the run it summarizes); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_results_row_identity_is_the_run_it_summarizes_unbound`: 20 rows join to their archived runs and all 100 identity cells (tier/model/dtype/device/status) equal the archive's value; scope 344 -> 345 files; 5460 + 17 = 5477; runbook sections 8.104 (arm) and 8.105 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/130537/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "2a1e032c746ee09d06bef858ff4335f6e930f533",
+ "changed_files": [
+  "benchmarks/ledger/130537.json",
+  "benchmarks/results/gates/130537/no_gate.json",
+  "benchmarks/results/gates/130537/proposals.json",
+  "benchmarks/results/gates/130537/proposals_decision.json",
+  "benchmarks/results/gates/130537/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_results_row_identity.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "130537-p1",
+  "filed": [
+   "130537-p1",
+   "130537-p2",
+   "130537-p3"
+  ],
+  "record": "benchmarks/results/gates/130537/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 345,
+  "passed": 5477,
+  "failed": 0
+ }
+}

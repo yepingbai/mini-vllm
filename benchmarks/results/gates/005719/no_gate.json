@@ -1,0 +1,56 @@
+{
+  "base_sha": "21c035f5441d0967b4a2e6fcb81cdae2b96753a4",
+  "branch": "bench-dev-improved-005719-agent1",
+  "changed_files": [
+    "benchmarks/ledger/005719.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/005719/no_gate.json",
+    "benchmarks/results/gates/005719/proposals.json",
+    "benchmarks/results/gates/005719/proposals_decision.json",
+    "benchmarks/results/gates/005719/pytest.json",
+    "docs/CHECKER_ROUTE_STATUS.md",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "005719",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一轮把只读检查路线的站位与落臂门槛写成文档：五百八十三条臂已逐列读过回执，三条量过又否掉的关系带破口数记档（005719，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the round writes down where the checker route stands and the bar a new arm has to clear (every record that states the field, no grandfather set bought for an arm), instead of landing a fifth-arm-thin check on a relation that already breaks somewhere in the archive",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "005719-p1",
+    "filed": [
+      "005719-p1"
+    ],
+    "record": "benchmarks/results/gates/005719/proposals_decision.json"
+  },
+  "reason": "construction landed a documentation round with no performance claim: docs/CHECKER_ROUTE_STATUS.md records where the read-only checker route stands -- 583 arms read the receipt families column by column, and the three relations measured to the last record this session (a suite command naming its own round's scope file, a no-gate receipt naming the reason it did not gate, a publish stamp's refs containing the commit) are declined with their break counts and the reason: a relation that is false in a handful of records is a grandfather set, not a contract, and a grandfather set that exists only to buy an arm encodes a defect as permission. Nothing under mini_vllm/, scripts/ or tests/ moved, so there is no gate to run and no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一轮把只读检查路线的站位与落臂门槛写成文档：五百八十三条臂已逐列读过回执，三条量过又否掉的关系带破口数记档（005719，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/005719/pytest.json",
+    "failed": 0,
+    "files": 618,
+    "passed": 9599
+  },
+  "timed_path_proof": "`git diff --stat` against base 21c035f54 lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

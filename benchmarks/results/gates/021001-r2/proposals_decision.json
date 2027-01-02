@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "021001-r2",
+  "id": "reason-has-two-hand-typed-copies",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/021001-r2/no_gate.json",
+ "base_sha": "a8cff51b",
+ "branch": "bench-dev-improved-021001-r2-agent1",
+ "cycle": "021001-r2",
+ "decision": "rejected",
+ "filed": [
+  "reason-has-two-hand-typed-copies",
+  "reason-has-two-hand-typed-copies-w2",
+  "reason-has-two-hand-typed-copies-w3",
+  "reason-has-two-hand-typed-copies-w4",
+  "reason-has-two-hand-typed-copies-w5",
+  "reason-has-two-hand-typed-copies-w6",
+  "reason-has-two-hand-typed-copies-w7",
+  "reason-has-two-hand-typed-copies-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/021001-r2/proposals.json",
+ "run_id": "021001-r2"
+}

@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "142749",
+ "cycle": "142749",
+ "created_at": "2026-12-23T14:30:20+08:00",
+ "branch": "bench-dev-improved-142749-agent1",
+ "proposal_id": "142749-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:142749-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the dashboard (a delta percentage must be the ratio of the two numbers beside it); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound`: recomputes b1_delta/b8_delta/prefill_delta from summary values and the cycle each string names (3 series, 0 breaks); scope 347 -> 348 files; 5511 + 17 = 5528; runbook sections 8.110 (arm) and 8.111 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/142749/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "8d6eae4058a7ed2fb3df150202d33859b62cff2f",
+ "changed_files": [
+  "benchmarks/ledger/142749.json",
+  "benchmarks/results/gates/142749/no_gate.json",
+  "benchmarks/results/gates/142749/proposals.json",
+  "benchmarks/results/gates/142749/proposals_decision.json",
+  "benchmarks/results/gates/142749/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_dashboard_delta.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "142749-p1",
+  "filed": [
+   "142749-p1",
+   "142749-p2",
+   "142749-p3"
+  ],
+  "record": "benchmarks/results/gates/142749/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 348,
+  "passed": 5528,
+  "failed": 0
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "192502-p1",
+  "title": "第 633 条臂：线程放置 run 报出的最大跌幅就是它自己序列的跌幅（192502，只读）"
+ },
+ "approved_proposal": "192502-p1",
+ "base_sha": "8d71f5b338abd8b9f3dc5465b95812afe3d82530",
+ "branch": "bench-dev-improved-192502-agent1",
+ "cycle": "192502",
+ "decided_at": "2026-12-30T19:53:43+08:00",
+ "filed": [
+  "192502-p1"
+ ],
+ "landed": {
+  "commit": "1b4468cc5",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_largest_slip.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

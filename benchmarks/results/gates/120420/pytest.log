@@ -1,0 +1,90 @@
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+........................................................................ [ 31%]
+........................................................................ [ 38%]
+.....F.F................................................................ [ 46%]
+........................................................................ [ 54%]
+........................................................................ [ 62%]
+........................................................................ [ 70%]
+..............................F......................................... [ 77%]
+........................................................................ [ 85%]
+........................................................................ [ 93%]
+............................................................             [100%]
+=================================== FAILURES ===================================
+_________________________ test_no_measured_entry_moves _________________________
+
+registry = {'schema_version': 1, 'source': 'benchmarks/ledger/*.json', 'rule': 'scripts.record_ledger.reproducibility', 'ledger_digest': 'sha256:8dbb60a3f6b4b7a0f5c79a1bc21c119027770c9d9d9b86b189431e08dfb5fab3', ...}
+
+    def test_no_measured_entry_moves(registry):
+        measured = [row for row in registry["entries"] if row["metrics"] == "measured"]
+>       assert len(measured) == 29  # 172002 added the first accepted gate since v007
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 30 == 29
+E        +  where 30 = len([{'run_id': '20261130-004831', 'created_at': '2026-11-30T00:55:53+0800', 'decision': 'accepted', 'recorded_g4': True, ...n_id': '023005', 'created_at': '2026-11-30T02:49:15+0800', 'decision': 'inconclusive', 'recorded_g4': False, ...}, ...])
+
+tests/test_gate_registry.py:143: AssertionError
+______________ test_status_taxonomy_is_exhaustive_and_consistent _______________
+
+registry = {'schema_version': 1, 'source': 'benchmarks/ledger/*.json', 'rule': 'scripts.record_ledger.reproducibility', 'ledger_digest': 'sha256:8dbb60a3f6b4b7a0f5c79a1bc21c119027770c9d9d9b86b189431e08dfb5fab3', ...}
+
+    def test_status_taxonomy_is_exhaustive_and_consistent(registry):
+        for row in registry["entries"]:
+            recorded, structural, metrics = row["recorded_g4"], row["structural_g4"], row["metrics"]
+            expected = (
+                row["status"]
+                if row["status"] == "contradiction"
+                else reg._status(recorded, structural, metrics)
+            )
+            assert row["status"] == expected
+            assert row["status"] in reg.STATUS_LABELS
+            # A green square is quotable only when it was measured.
+            if row["status"] == "measured_clean":
+                assert recorded is True and structural is True and metrics == "measured"
+>       assert registry["summary"]["gates_assessed_clean"] + registry["summary"]["measured_unstable"] == 29
+E       assert (26 + 4) == 29
+
+tests/test_gate_registry.py:172: AssertionError
+_________________ test_llama_batched_generation_is_consistent __________________
+
+tiny_llama = '/tmp/pytest-of-lucasbai/pytest-4752/tiny-llama0'
+prompt_ids = [3, 4, 5, 6, 7, 8, ...]
+
+    def test_llama_batched_generation_is_consistent(tiny_llama, prompt_ids):
+        llm = LLM(
+            tiny_llama,
+            device="cpu",
+            dtype="float32",
+            max_model_len=128,
+            num_kvcache_blocks=64,
+            kvcache_block_size=4,
+            max_num_batched_tokens=256,
+            enforce_eager=True,
+        )
+        prompts = [prompt_ids, prompt_ids[:6], prompt_ids + [20, 21]]
+        try:
+            results = llm.generate(prompts, SamplingParams(max_tokens=4, temperature=0.0), use_tqdm=False)
+        finally:
+            llm.exit()
+>       assert [r["token_ids"] for r in results] == [hf_greedy(tiny_llama, ids, 4) for ids in prompts]
+E       assert [[15, 0, 0, 0..., 21, 15, 21]] == [[15, 21, 80,..., 21, 15, 21]]
+E         
+E         At index 0 diff: [15, 0, 0, 0] != [15, 21, 80, 44]
+E         Use -v to get more diff
+
+tests/test_models.py:100: AssertionError
+----------------------------- Captured stderr call -----------------------------
+Loading weights:   0%|          | 0/21 [00:00<?, ?it/s]Loading weights: 100%|██████████| 21/21 [00:00<00:00, 4694.87it/s]
+Loading weights:   0%|          | 0/21 [00:00<?, ?it/s]Loading weights: 100%|██████████| 21/21 [00:00<00:00, 5255.71it/s]
+Loading weights:   0%|          | 0/21 [00:00<?, ?it/s]Loading weights: 100%|██████████| 21/21 [00:00<00:00, 5040.65it/s]
+=============================== warnings summary ===============================
+../../.local/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /data/home/lucasbai/.local/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_gate_registry.py::test_no_measured_entry_moves - AssertionE...
+FAILED tests/test_gate_registry.py::test_status_taxonomy_is_exhaustive_and_consistent
+FAILED tests/test_models.py::test_llama_batched_generation_is_consistent - as...
+3 failed, 921 passed, 1 warning in 24.81s

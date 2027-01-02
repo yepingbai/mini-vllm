@@ -1,0 +1,13 @@
+{
+ "baseline": 2216,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_bundle_ratio.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-233001-agent1: 2224 = 2216 baseline (A77-A124 included) + 8 new tests for the bundle-ratio arm.",
+ "passed": 2224,
+ "raw": "2224 passed, 1 warning",
+ "skipped": 0
+}

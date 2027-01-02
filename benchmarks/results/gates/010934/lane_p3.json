@@ -1,0 +1,19 @@
+{
+ "id": "010934-p3",
+ "role": "p3 linear/prefill/operator-fusion",
+ "hypothesis": "With rows==8 the linear panel plan can use 4 body panels instead of the current split, so the fused GEMM epilogue runs fewer, larger tiles.",
+ "single_variable": "In _panel_plan, when rows==8, emit 4 body panels instead of the current count.",
+ "files": [
+  "mini_vllm/layers/linear.py (_panel_plan)"
+ ],
+ "expected_effect": "Lane claims a b8 case ratio of 1.051 with a floor of 1.032.",
+ "ceiling": {
+  "perf_index_max": 1.0167,
+  "below_bar": true,
+  "basis": "The lane's 1.051 is a case ratio, not an index: cbrt(1.051) = 1.0167, and the claimed 1.032 floor is cbrt 1.0106. Also contradicts SCHEDULED_CYCLE_PROMPT.md:155-156, which records that changing the panel count moves b8 by about +-3%, i.e. inside the A/A noise band."
+ },
+ "risk": "A panel-count change is a tile-shape change: bit-exactness of the fused epilogue must be re-established, and the prompt's own note says the effect is within noise.",
+ "test_plan": "Bit-exact logits vs the current split, then the interleaved A/B; the claimed ratio has to be re-derived as an index before it can be a candidate.",
+ "transcribed": true,
+ "transcription_note": "TL digest of the filed lane; the index arithmetic above is the TL's correction, not the lane's claim."
+}

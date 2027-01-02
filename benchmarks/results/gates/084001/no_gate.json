@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "084001-base-sha-resolvable",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "2eb7b3b9",
+ "branch": "bench-dev-improved-084001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/084001/proposals_decision.json",
+  "benchmarks/results/gates/084001/pytest.json",
+  "benchmarks/results/gates/084001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_base_sha_resolvable.py",
+  "README.md",
+  ".orchestrator/proposals/084001/",
+  "benchmarks/ledger/084001.json"
+ ],
+ "cycle": "084001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A175 resolves the point a cycle says it began at. The field's copies inside one directory are already held equal (A123, A169) and A56 judges the landed commit's spelling, but nothing ever asked the history whether base_sha exists: 493 records state one, 493 distinct objects answer, so the field has held since it was introduced -- it was simply never looked up.",
+ "one_variable": "one variable: the commit a gate record says it started from must exist. A175 reads base_sha from no_gate.json and gate.json, asks the repository once for every distinct spelling and reports each record naming an object the history does not hold. Ancestry and identity with any other cycle are not judged, records without a commit-shaped base_sha are skipped, and a repository where git cannot answer is skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "084001-base-sha-resolvable",
+  "filed": [
+   "084001-base-sha-resolvable"
+  ],
+  "record": "benchmarks/results/gates/084001/proposals_decision.json"
+ },
+ "reason": "one variable: the commit a gate record says it started from must exist. A175 reads base_sha from no_gate.json and gate.json, asks the repository once for every distinct spelling and reports each record naming an object the history does not hold. Ancestry and identity with any other cycle are not judged, records without a commit-shaped base_sha are skipped, and a repository where git cannot answer is skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/084001/pytest.json",
+  "baseline": 2660,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A175 (the commit a gate record says it started from must exist); the rest of the archive is unchanged.",
+  "passed": 2672,
+  "raw": "2672 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_base_sha_resolvable.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,109 @@
+{
+ "cycle": "101136",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-101136-agent1",
+ "base_sha": "0ba5707",
+ "approved_proposal": "none - all 8 lanes returned no_proposal; the TL approved nothing and no production line was written",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "No timing was run this cycle: no proposal was approved, so the tree is byte-identical to prerelease HEAD 0ba5707 and the honest expectation is exactly 1.0000. The B8 value quoted is the last measured one (095948, same tree) and is not this cycle's measurement.",
+ "one_variable": "none - the TL approved zero proposals, so this cycle carries no performance variable",
+ "reason": "No lane produced a lever above the bar (highest ceiling 1.0296, from corr) and the cycle's headline hypothesis was falsified before a proposal was written: mini_vllm/layers/embed_head.py:47-52 already slices the LM head to the last token of each prefill sequence via context.cu_seqlens_q, so the 512-token prefill pays M=1 logits (measured 14.4 ms at 16 threads) rather than the 306.8 ms an M=512 head would cost - there is no row waste to reclaim. Burning a gate on a guaranteed-null draw was declined.",
+ "speed_pass_skipped": "deliberate: no code change, zero timed-path delta, and the best surviving lever (corr 1.0296) is 0.1044% below the bar by measurement, so a gate could only produce a coin flip on an unchanged tree",
+ "proposals": [
+  {
+   "id": "sched-101136-host-path-census",
+   "lane": "sched",
+   "verdict": "rejected",
+   "ceiling_index": 1.005,
+   "why": "Direct component probe (400 steps/arm, loadavg 1.42): every host component #11 did not cover (plan_kv_mirror, prepare_seeds, prepare_bans, postprocess, check_block_size_agrees) sums to 0.007 ms (b1) / 0.029 ms (b8) = +0.0002 index; the whole decode host path outside the forward is 0.077 / 0.146 ms, and deleting 100% of everything including the unremovable argmax is index 1.0050, 6-12x short.",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/sched/proposal.json"
+  },
+  {
+   "id": "kv-101136-no-residual-byte",
+   "lane": "kv",
+   "verdict": "rejected",
+   "ceiling_index": 1.0023,
+   "why": "The dense mirror (#1) is already shipped (28873c6 is an ancestor of HEAD), so b8 copies only 2x1.84 MB stores per step and b1 0.23 MB; the only legal sub-change left is the strided mirror write (0.56 ms of a 100 ms step, index ~1.002). Prefill_512 pays zero mirror bytes (plan_kv_mirror bails at 512 > stride 160) and its whole KV cost is the 117.4 MB store at 4.40 ms = 0.5% of TTFT.",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/kv/proposal.json"
+  },
+  {
+   "id": "lin-101136-permuted-head-layout",
+   "lane": "lin",
+   "verdict": "rejected",
+   "ceiling_index": 1.02,
+   "why": "Branch census: b1 M=1 bmm P=8, b8 M=8 bmm P=8, prefill body M=512 F.linear, prefill head bmm P=4 (already M=1). The one unmeasured axis - a load-time permuted LM-head parameter, same 0.6223 GB, no second copy - measures b8 17.417->14.776 ms (1.197, bit-exact) and b1 11.169->9.241 ms (maxdiff 1.98e-4), i.e. index 1.020 < 1.03; the body cannot get the same treatment without forcing prefill onto the 0.79-1.06x 16-thread panel path and breaking its 0.95 floor.",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/lin/proposal.json"
+  },
+  {
+   "id": "mem-101136-bandwidth-footing",
+   "lane": "mem",
+   "verdict": "rejected",
+   "ceiling_index": 1.0177,
+   "why": "The 38-vs-120 GB/s premise was a footing error: 120 GB/s is a cache-resident bidirectional memcpy, the one-directional weight-stream wall is 67.7 GB/s (torch.sum, 622 MB footprint), and the bmm block already runs at 49.4 GB/s = 73% of it. The whole remaining 13.1 ms gap decomposes into doors #5 (head panels, 3.42 ms), #6 (body panels, ~0) and residency; the only measured change that moved both cases is 231304's huge-page arena at index 1.0177, already rejected.",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/mem/proposal.json"
+  },
+  {
+   "id": "samp-101136-greedy-tail-recheck",
+   "lane": "samp",
+   "verdict": "rejected",
+   "ceiling_index": 1.0017,
+   "why": "The gate's SamplingParams (greedy, min_tokens 0, penalty 1.0, no seeds) short-circuit at sampler.py:135 to a bare argmax: prepare_bans/index_put, the repetition-penalty branch, top-k/top-p, softmax, multinomial and the final torch.where are all unreachable; logits.float() is a proven no-copy identity. Measured sampler forward 0.254 ms of which argmax 0.236 ms; the numpy-argmax swap would save 0.22 ms on a 63 ms step = index 1.0035 and only 2.1x at b8 (not the archived 14x).",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/samp/proposal.json"
+  },
+  {
+   "id": "meth-101136-gate-bias-audit",
+   "lane": "meth",
+   "verdict": "rejected",
+   "ceiling_index": 1.0,
+   "why": "No methodology change is required or admissible: the CV guard is decision-inert (0 of 46 archived verdicts flipped; all breaches load-conditioned at la1 >= 7.86), and the gate's only first-order systematic error is +0.736 pp in the candidate's FAVOUR (decode_b1 A/A offset +2.223%, 12/13 rounds > 1), so a real +3% lever reads high and no legitimate win is masked. Pooled-median vs per-round +0.083 pp and start-order asymmetry +0.256 pp are sign-inconsistent.",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/meth/proposal.json"
+  },
+  {
+   "id": "corr-101136-dispatch-merge-ceiling",
+   "lane": "corr",
+   "verdict": "rejected",
+   "ceiling_index": 1.0296,
+   "why": "Refuted the phantom equivalence blocker on CLOSED_DOORS #14 (the q/k RMSNorm+RoPE merge is torch.equal at T=1/8/16/128/512, maxdiff 0.0), but the remaining merge is only worth index 1.0292-1.0296: b1*b8 at best 1.091479 vs the 1.092618 the bar needs = 0.1044% short, and the archived 192001 patch no longer applies (git apply --check exit 1) because 082254 already shipped the call-site half (45 dispatches/layer, not 49). At the A/A sd of 1.75 pp a true 1.0296 certifies ~49% of the time.",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/corr/proposal.json"
+  },
+  {
+   "id": "rel-101136-inflight-sentinel",
+   "lane": "rel",
+   "verdict": "rejected",
+   "ceiling_index": 1.0,
+   "why": "Reproduced the deferred in-flight defect: check_evidence.py:1345 skips only cyc < since, so --since 101136 still judges 101136, and A0-no-evidence only fires for is_modern(cyc), so a named or empty dir passes while a staged dir with an authored gate.json reds 9 tests across 3 modules. A verified +51/-1 one-file patch (in_flight.json sentinel + recorded_cycles(), WARN A15-inflight-skip, ERROR A15-inflight-recorded) is ready but cannot merge alone; it must ride inside the next cycle that reaches perf_index >= 1.03.",
+   "proposal_json": "/data/home/lucasbai/dsh_output/cycle-101136/rel/proposal.json"
+  }
+ ],
+ "changed_files": [],
+ "timed_path_untouched": true,
+ "timed_path_proof": "git status is clean at 0ba5707 on bench-dev-improved-101136-agent1: `git diff --stat prerelease` is empty and no file under mini_vllm/ benchmarks/ scripts/ tests/ was written this cycle (the lanes were read-only by contract and every lane reported `git status` clean)",
+ "correctness_evidence": "994 passed / 0 failed / 0 errors in 37.33s on prerelease HEAD 0ba5707 (python -m pytest tests/ -q -p no:cacheprovider); no test was added, weakened or skipped this cycle because no code changed",
+ "test_suite": {
+  "result": "994 passed, 1 warning in 37.33s",
+  "passed": 994,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 994,
+  "delta": 0,
+  "note": "unchanged tree: 994 is the same suite that 0ba5707 shipped"
+ },
+ "deferred_findings": [
+  "mem-101136 closed-door errata: CLOSED_DOORS #9 still records the huge-page weight arena at 1.004 (the 074008/115006 rerun), but 231304 measured the same variable at 1.0177 (b1 1.0329 / b8 1.0247 / prefill 0.9959, 12/12 exact, 989 green) and it was rejected on the bar. Update #9's ceiling/evidence or a future cycle will chase 0.4% of room that is already 1.77% and gone.",
+  "corr-101136 phantom blocker: CLOSED_DOORS #14's note that T=128/512 have no bit-exact probe is stale - forced open, the q/k RMSNorm+RoPE merge is torch.equal at T=1/8/16/128/512, and under the T<=8 guard the dispatch counts are 39==39 at T=16/128/512, so a T=128 probe would compare split against itself.",
+  "rel-101136 in-flight sentinel patch is written and verified (dsh_output/cycle-101136/rel/patch/check_evidence_inflight.diff, +51/-1, marker-free output byte-identical, staged dir 9 failed -> 108 passed); it must ride inside the next cycle that itself reaches perf_index >= 1.03, before that gate run, with a gate dir that carries no in_flight.json.",
+  "corr-101136 test-only candidate: a logits-level e2e Qwen3-vs-transformers test (0.25 s) that is red-first against swapped q_norm/k_norm call sites (argmax identical, logits move 2.27e-02) while all 9 existing test_models.py tests stay green; test-only, so it cannot merge alone.",
+  "meth-101136 measurement fact for future cycles: the A/A decode_b1 candidate-role offset is +2.223% (12/13 rounds > 1, p=0.003), so a candidate's b1 ratio is systematic +0.736 pp of index in its favour; the CV guard has never flipped an archived verdict."
+ ],
+ "main_touched": false,
+ "defect_provenance": "No defect in shipped code was claimed and none was found on the timed path; the only non-perf work products are a verified tooling patch (rel) and a test-only candidate (corr), both disclosed as such and neither landed.",
+ "loadavg": [
+  1.12,
+  1.64,
+  2.36,
+  3.31
+ ]
+}

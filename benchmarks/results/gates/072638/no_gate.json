@@ -1,0 +1,58 @@
+{
+  "base_sha": "6c1ab1d87984ce3bb180d34edcda08a1a905d4df",
+  "branch": "bench-dev-improved-072638-agent1",
+  "changed_files": [
+    "benchmarks/ledger/072638.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/072638/no_gate.json",
+    "benchmarks/results/gates/072638/proposals.json",
+    "benchmarks/results/gates/072638/proposals_decision.json",
+    "benchmarks/results/gates/072638/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_run_windows.py"
+  ],
+  "cycle": "072638",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 651 条臂：线程放置摘要记的窗口数必须等于它那次 run 测的窗口数（072638，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a placement summary's window count to the window count its own run states -- a summary whose count the run does not bear out is a break -- so the two artifacts of a round can no longer disagree about how many windows the measurement probed",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "072638-p1",
+    "filed": [
+      "072638-p1"
+    ],
+    "record": "benchmarks/results/gates/072638/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a round files two artifacts of one measurement, the run's windows, how many windows of the step it measured, and the summary's windows, the same count for the reader who only opens the summary. The two are one measurement by construction, so a summary that counts other windows than its run was not summarised from that run: a reader who takes the summary's window count as the number of probes behind its rates, or divides the run's rates by it, reads a denominator the run never used, while each artifact reads fine alone. The round lands arm 651, _a_placement_summary_counts_the_windows_its_run_probed_unbound, measured on the archive: 1 round files both and states 20 windows on each side, 0 breaks, no grandfather set. This is the fourth arm to hold two artifacts of the same round against each other: 648 reads the summary's moves against the run's rows, 649 its set count against the run's set list, 650 its rate series against the run's values, and this one its window count against the run's -- which closes the pair, since the summary carries no other field the run also files. Arm 644 compares runs' affinities across rounds and arms 645-647 read the summary alone. Arms 610-650 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves against its run's rows, its set count against its run's list, and its rate series against its run's values; this one reads its window count against the run's, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 651 条臂：线程放置摘要记的窗口数必须等于它那次 run 测的窗口数（072638，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/072638/pytest.json",
+    "failed": 0,
+    "files": 686,
+    "passed": 10795
+  },
+  "timed_path_proof": "`git diff --stat` against base 6c1ab1d87 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

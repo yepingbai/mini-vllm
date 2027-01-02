@@ -1,0 +1,8 @@
+{
+  "passed": 705,
+  "failed": 0,
+  "raw": "705 passed, 1 warning in 20.32s",
+  "baseline": 701,
+  "delta": 4,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider"
+}

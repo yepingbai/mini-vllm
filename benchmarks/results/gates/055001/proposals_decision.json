@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "055001-comparison-model",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "e9f896b",
+ "branch": "bench-dev-improved-055001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/055001/proposals_decision.json",
+  "benchmarks/results/gates/055001/pytest.json",
+  "benchmarks/results/gates/055001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_comparison_model.py",
+  "README.md",
+  ".orchestrator/proposals/055001/",
+  "benchmarks/ledger/055001.json"
+ ],
+ "cycle": "055001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A159 binds a pair nothing had re-read: the top-level comparison.model and comparison.model_sha256 beside the perf index. All 69 gate artifacts name the golden's path and digest, so the arm is quiet today: 138 claims compared, 0 on other weights. The digest itself is not re-hashed here (a 1.2 GB read per cycle); the arm binds the record to the committed golden, and A68/A138 already tie the accuracy reports to that same block. Next unowned surface seen while measuring: comparison.candidate.repo/branch against the gate dir's own branch naming, and provenance.cpu_count against the machine the env witnesses describe (two eras, 32 cores and 12 env snapshots).",
+ "one_variable": "one variable: a comparison's own model claim is now bound to the committed golden. A159 requires comparison.model and comparison.model_sha256 to be the golden's path and digest, since a perf index measured on other weights is not the model the golden certifies. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "055001-comparison-model",
+  "filed": [
+   "055001-comparison-model"
+  ],
+  "record": "benchmarks/results/gates/055001/proposals_decision.json"
+ },
+ "reason": "one variable: a comparison's own model claim is now bound to the committed golden. A159 requires comparison.model and comparison.model_sha256 to be the golden's path and digest, since a perf index measured on other weights is not the model the golden certifies. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/055001/pytest.json",
+  "baseline": 2496,
+  "delta": 9,
+  "failed": 0,
+  "note": "9 new tests for A159 (a comparison must name the golden's model); the rest of the archive is unchanged.",
+  "passed": 2505,
+  "raw": "2505 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_comparison_model.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

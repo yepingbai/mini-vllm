@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "173943-p1",
+    "landed": {
+      "commit": "614212063",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_read_only.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    },
+    "title": "只读车道的提案不许自陈改了代码"
+  },
+  "base_sha": "d926efb27c5d3a965192330b719cab25c411aed7",
+  "branch": "bench-dev-improved-173943-agent1",
+  "cycle": "173943",
+  "decided_at": "2026-12-24T17:40:10+08:00",
+  "filed": [
+    "173943-p1",
+    "173943-p2",
+    "173943-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "173943-p2",
+      "reason": "12 份未计时证明无 note，需另立 grandfather 集合"
+    },
+    {
+      "id": "173943-p3",
+      "reason": "7 处历史失败切片记录非零，需另立 grandfather 集合"
+    }
+  ],
+  "run_id": "173943",
+  "tl_approval": "APPROVED:173943-p1",
+  "tl_signoff": "APPROVED"
+}

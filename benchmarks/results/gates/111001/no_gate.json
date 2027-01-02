@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "111001-trace-filename",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "23534983",
+ "branch": "bench-dev-improved-111001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/111001/proposals_decision.json",
+  "benchmarks/results/gates/111001/pytest.json",
+  "benchmarks/results/gates/111001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trace_filename.py",
+  "README.md",
+  ".orchestrator/proposals/111001/",
+  "benchmarks/ledger/111001.json"
+ ],
+ "cycle": "111001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "every table that cites a run cites it by file name, and nothing re-read the name against the summary inside it. 34 traces read, 164 fields compared, 0 the name and the summary disagree on.",
+ "one_variable": "one variable: a trace file's name must be the configuration it reports. A189 parses the archive's two naming shapes (S<scenario>_B<batch>_L<prompt>_out<out>_T<threads>_r<repeat>, plus the S6off/S6on variant and the S9_C<concurrency> shape) and compares each field the name encodes with the summary's own value. A name outside the convention, and a file with no summary, are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "111001-trace-filename",
+  "filed": [
+   "111001-trace-filename"
+  ],
+  "record": "benchmarks/results/gates/111001/proposals_decision.json"
+ },
+ "reason": "one variable: a trace file's name must be the configuration it reports. A189 parses the archive's two naming shapes (S<scenario>_B<batch>_L<prompt>_out<out>_T<threads>_r<repeat>, plus the S6off/S6on variant and the S9_C<concurrency> shape) and compares each field the name encodes with the summary's own value. A name outside the convention, and a file with no summary, are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/111001/pytest.json",
+  "baseline": 2829,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A189 (a trace file's name must be the configuration it reports); the rest of the archive is unchanged.",
+  "passed": 2841,
+  "raw": "2841 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trace_filename.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

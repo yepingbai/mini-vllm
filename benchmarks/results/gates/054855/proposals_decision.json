@@ -1,0 +1,66 @@
+{
+ "schema_version": 1,
+ "cycle": "054855",
+ "run_id": "054855",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-054855-agent1",
+ "base_sha": "5603f907c58f8dc8fc4d18c46844ff001fd3f5cd",
+ "lane_count": 8,
+ "filed": [
+  "054855-y1",
+  "054855-y2",
+  "054855-y3",
+  "054855-y4",
+  "054855-y5",
+  "054855-y6",
+  "054855-y7",
+  "054855-y8"
+ ],
+ "approval": "APPROVED:054855-y6",
+ "approved": {
+  "id": "054855-y6",
+  "approval": "APPROVED:054855-y6",
+  "why": "接受路径上的 fail-open + 单文件语义替换 + 全归档逐字节不变。冻结守卫存在的前提是「基线条目必须被证明足够老」，而它现在既读不懂 `null`（字符串化成真值的 `'None'`），也把 `HHMMSS` 与 ISO 放在同一个词法序里比较，还能被 `<cycle>:Z1-baseline-freeze` 反向吸收。三条中任意一条都足以让 `frozen_at` 这个机制失效，而它恰恰是「不许给未来的轮次开祖父」的唯一执行点。修法是加一对纯函数 `baseline_clock`/`baseline_is_older`：两侧必须落在同一时钟族且条目 <= 冻结值才算「可证明足够老」，其余一律报 `Z1-baseline-freeze` 并计入 NEW；同时把 Z1 从 `bad` 的减法里排除，让它永远不可被祖父。不改基线文件、不改 `load_baseline` 的返回契约、不新增检查、不新增文件。",
+  "landed": {
+   "commit": "e7cf8de0891b83bc4f9f126599726f02143c07bf",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence.py",
+    "tests/test_check_evidence_ledger.py"
+   ]
+  },
+  "numeric_delta": "0：`scripts/check_evidence.py` 只在基线冻结守卫上多一层可证明性判断，对 `frozen_at: null` + `known: []` 的出厂基线是空操作（1221 个 gate 目录的整档扫描stdout 逐字节不变）。被改的第二个文件是测试：新增 3 例钉住三条洞，另把 `tests/test_check_evidence_ledger.py` 里一个 ISO 冻结 + HHMMSS 键的混合时钟夹具改成同族（`235959` vs `235959`），让该用例继续证明它本来要证明的事。没有任何 float、dtype、采样或引擎路径被改动。"
+ },
+ "rejected": [
+  {
+   "id": "054855-y1",
+   "why": "1.00080 (99.69 / (99.69 - 0.0797)): deleting 100% of the measured host path on the stepped path buys 0.080%, i.e. 0.0797 ms of the 8.46 ms required -- 106x short. Required: 8.49% of the step (8.46/99.69) to lift perf_index by 1.03 on this one case."
+  },
+  {
+   "id": "054855-y2",
+   "why": "Required cut: 99.69 -> 8.46 ms/step = 91.23 ms/step (91.5% of the step). Legal attention-read budget: 3.56 ms/step measured here (4.50 established) = 3.9% (4.9%) of the required cut; a free SDPA gives 99.69/96.13 = 1.0370 (1.0473 with the established 4.50). Adding the illegal mirror-write deletion (2.643) still only gives 93.49 ms/step = 1.0663 < 1.0927. Best legal end-to-end index is 1.0155 (established) vs bar 1.0927: short by ~5.8x in log distance, and the entire attention path is short by ~1.9x even at zero SDPA cost."
+  },
+  {
+   "id": "054855-y3",
+   "why": "Bar: 8.46 ms off 56.0 ms => 47.54 ms for 2383.9 MB => 50.1 GB/s aggregate at 200.7 GFLOP/s (still 9.54 GFLOP). Measured M=8 kernel rates: 205 GFLOP/s only when the operand is 16.8 MB and L3-resident; 188-190 at 33.6 MB; 153 at 67.1 MB (just over the 64 MiB L3); 142-148 at 134-268 MB; in-situ shipped block 170 GFLOP/s (9.54/0.056). Since the 2.3839 GB working set cannot be made L3-resident by any bit-exact layout, the achievable ceiling is the L3-busting rate: 2.3839 GB at 45-51 GB/s (the M=8 zero-DRAM control) = 46.8-53.0 ms, i.e. 3.0 ms at best and most likely 0 ms; that is index 99.69/96.7 = 1.0309 raw -> cbrt = 1.0102, 2.8x short of 8.46 ms. The only world that clears the bar is the impossible one where all 9.54 GFLOP run at the 205 GFLOP/s L3-resident rate (46.5 ms, 9.5 ms saved) while streaming 2.38 GB from DRAM - measured fact says the two are mutually exclusive on this host."
+  },
+  {
+   "id": "054855-y4",
+   "why": "1.0306 (delete the entire copy+allocation family incl. the mandatory KV write); the three priced candidates together are 1.0164 at most. Bar requires 1.1000 at 9.2727%."
+  },
+  {
+   "id": "054855-y5",
+   "why": "1.00000 (0% of the 9.2727% bar; no step-time lever in this lane)"
+  },
+  {
+   "id": "054855-y7",
+   "why": "perf_index_max 1.000 -- test-only, nothing on a timed path; the whole file runs in 0.15 s. There is no measurable variable here, only an assertion that stops lying."
+  },
+  {
+   "id": "054855-y8",
+   "why": "1 replacement, 1 line, 4 -> 13 characters; 0 new lint arms, 0 other files, 0 archive edits. Benefit ceiling is permanent (the sentence can no longer rot) vs a literal bump whose correctness ceiling is one ledger write, ~90 s."
+  }
+ ],
+ "one_variable": "「这条基线条目是否可证明不晚于 `frozen_at`」这一判定：由词法 `>` 改为解析到同一时钟族后比较（`baseline_clock` 认 6 位 `HHMMSS` 与 ISO 时刻，其余返回 None＝不可比），并把 `Z1-baseline-freeze` 从可被基线吸收的集合里摘出来。不改冻结值本身、不改基线文件、不改 `load_baseline`、不改任何一条检查的逻辑与任何一条 finding。",
+ "note": "TL 裁决写在 proposals.json 的 `record` 里；施工只碰被批准的三处。"
+}

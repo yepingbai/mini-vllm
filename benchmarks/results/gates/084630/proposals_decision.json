@@ -1,0 +1,41 @@
+{
+  "run_id": "084630",
+  "cycle": "084630",
+  "branch": "bench-dev-improved-084630-agent1",
+  "base_sha": "23a627c7236ec4f89779095b631003f2f9008a45",
+  "filed": [
+    "084630-p1",
+    "084630-p2",
+    "084630-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "084630-p1",
+    "lane": "lane1-readonly",
+    "files": [
+      "scripts/check_release_state.py",
+      "tests/test_check_release_state_row_base_sha_is_the_base_its_verdict_names.py"
+    ],
+    "timed_path_touched": false,
+    "landed": {
+      "commit": "c0cfca24",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_base_sha_is_the_base_its_verdict_names.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "084630-p2",
+      "reason": "timed-path change with no measured headroom left; the perf route is measured exhausted, so it is refused this round"
+    },
+    {
+      "id": "084630-p3",
+      "reason": "benchmark-harness change, not a read-only reader; it widens the timed path's output schema and cannot land in a no-gate round"
+    }
+  ],
+  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+  "tl_approval": "APPROVED:084630-p1",
+  "decided_at": "2026-12-22T08:48:10+08:00"
+}

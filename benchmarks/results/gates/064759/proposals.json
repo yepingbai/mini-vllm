@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-064759-agent1",
+ "cycle": "064759",
+ "filed_at": "2026-12-25T06:50:20+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T06:50:20+08:00",
+   "id": "064759-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "summary.csv 的 e2e_p99_ms 只与同行 p50 比较过，从未与 wall_s 比较；20 行 p99 全部落在自己那口钟里（1 ms 打印舍入内）"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv e2e_p99_ms -> <= wall_s*1000",
+   "title": "summary 每行的 p99 端到端延迟不会比它自己那口钟还长"
+  },
+  {
+   "filed_at": "2026-12-25T06:50:20+08:00",
+   "id": "064759-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 20,
+    "breaks": 9,
+    "detail": "e2e_p99_ms <= wall_s*1000 无 1 ms 容差时 20 行里 9 行“超”（最多超 0.405 ms），正是 wall_s 打印到毫秒的舍入，故不单独成臂"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv e2e_p99_ms -> <= wall_s*1000（零容差）",
+   "title": "summary 的 p99 严格不超墙钟"
+  },
+  {
+   "filed_at": "2026-12-25T06:50:20+08:00",
+   "id": "064759-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 20,
+    "breaks": 2,
+    "detail": "summary.csv 的 status 20 行全是 ok，其中 2 行 preemptions>0（沿用上轮探测），与本轮批准的钟关系不同族但不成立，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv status -> 与 preemptions 一致",
+   "title": "summary 的 status 与抢占次数一致"
+  }
+ ],
+ "run_id": "064759"
+}

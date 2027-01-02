@@ -1,0 +1,28 @@
+{
+ "run_id": "020333",
+ "agent": "agent1",
+ "base_sha": "ea662aa93f5b87136dde2e24e3527c250e0c25da",
+ "proposals": [
+  {
+   "id": "020333-reader-version-date-echo",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the version index must date each snapshot with its ledger row's timestamp",
+   "why": "the release history is sorted by that date and no record denies it",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_echoes_the_row_timestamp.py"
+   ]
+  },
+  {
+   "id": "020333-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "scheduler batch packing",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "run_id": "145008",
+  "created_at": "2026-11-30T15:00:30+0800",
+  "branch": "bench-dev-improved-145008-agent1",
+  "proposal_id": "mem-145",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:mem-145",
+  "tl_signoff": "SIGNED",
+  "decision": "rejected",
+  "reason": "gate-inert correctness: KV pool and prompt admission validated at startup/request boundary; no perf variable, no gate burned",
+  "notes": "no gate: four perf lanes structurally closed (attn-145 re-walked the b8 step: 128.207 ms = GEMM 99.2 [attention 33.0 + MLP 49.5 + head 16.7] + attention core 23.07 [gather 12.83 + store 5.33 + SDPA 5.11] + residual 5.94; a single-case pass needs 10.877 ms and only the gather is large enough, with its best bit-exact implementation short by 0.78 ms = 0.35 sigma of the A/A null). Accepted change is mem-145: validate the KV pool at configuration time and admit prompts at the engine boundary. Config.__post_init__ now rejects num_kvcache_blocks < ceil(max_model_len/kvcache_block_size) (auto-size sentinels -1/0 exempt) and rejects max_model_len < 1 and max_num_seqs < 1; ModelRunner.allocate_kv_cache re-checks the same floor after auto-sizing and never clamps upwards; LLMEngine.add_request rejects len(prompt) >= max_model_len before a Sequence exists; Scheduler loses the provably-dead allow_retry recursion and reports num_total_blocks instead of num_free_blocks. The >= in the prompt guard is load-bearing: postprocess appends a token before _finish_reason tests num_tokens >= max_model_len, so a prompt of exactly max_model_len tokens used to grow past the pool floor. mem-145's adversarial review demanded six corrections and sched-145 two residuals; all eight were applied before commit (both error messages now name the remedies, the model-runner test exercises the auto-size path, docs/RELEASE_STANDARD.md and docs/OPTIMIZATION_CHARTER.md now pin max_model_len=2048 alongside the 256-block pool, bench_cpu S3/S7 record the 2049 prompt dependency, max_num_seqs < 1 is a config error, and two misleading comments were rewritten). Suite 379 -> 384 (5 new engine pins, the strengthened scheduler message pin, and net +1). Deferred with recipe: corr-145 async fail-fast, samp-145 pre-draw min_tokens ban, lin-145 per-shard loader accounting, rel-145 dashboard head_sha ancestry, sched-145 max_num_seqs enforcement, meth-145 provenance passthrough.",
+  "kind": "no_gate",
+  "config": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/145008/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

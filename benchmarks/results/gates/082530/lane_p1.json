@@ -1,0 +1,33 @@
+{
+ "id": "082530-y1",
+ "lane": "y1-readme-suite-count-and-a119-boundary",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "README.md:252 tells a reader the harness holds `5253 个测试`, and the tree collects 5272, so the page understates the suite by 19 tests at the start of the round (5273 once the case below is added) -- the same drift A119 was written to catch, still live on the one page that states a count. A119's own fixture pins the deltas 1664 and 7831, both off by hundreds, so nothing pins the smallest legal delta: relaxing `stated < collected` to `stated < collected - 1` (or to a percentage) keeps both understatement cases green while letting a page be one test stale for ever.",
+ "single_variable": "The number README.md advertises: 5253 -> 5273 (the count after this round's case). The fixture change is the boundary pin for that same number, not a second variable.",
+ "files": [
+  "README.md",
+  "tests/test_check_evidence_readme_test_count.py"
+ ],
+ "expected_effect": "The page states what `pytest --collect-only` reports, and the arm's lower boundary is pinned: the very first step below the collected count is already a finding.",
+ "risk": "Low: one integer in prose plus one test case. Residual: the count is a moving target by construction -- adding a test tomorrow makes this line stale again -- which is exactly the condition A119 exists to report, and the boundary case means the report starts at a delta of one instead of a delta of hundreds.",
+ "test_plan": "1) `python3 -m pytest -q tests/test_check_evidence_readme_test_count.py` -> 9 passed. 2) Red first: a copy of scripts/check_evidence.py with `stated < collected` relaxed to `stated < collected - 1` runs the same file -> 8 passed, 1 failed, the failure being only the new case. 3) `python3 scripts/check_evidence.py` before and after the edit: A119 must go from one WARN to none and no other arm may gain a finding.",
+ "ceiling_estimate": "perf_index_max 1.000: docs plus fixture, no timed-path byte.",
+ "measurements": {
+  "readme_stated_before": 5253,
+  "suite_collected_at_open": 5272,
+  "suite_collected_after": 5273,
+  "understatement_at_open": 19,
+  "suite_file_tests_before": 8,
+  "suite_file_tests_after": 9,
+  "mutant_result": "8 passed, 1 failed"
+ },
+ "evidence": [
+  "README.md:252",
+  "tests/test_check_evidence_readme_test_count.py:83-96",
+  "python3 -m pytest --collect-only -q -> 5273 tests collected (5272 before this round's case)",
+  "python3 -m pytest -q tests/test_check_evidence_readme_test_count.py -> 9 passed in 0.14s"
+ ],
+ "patch_sketch": "5253 -> 5273 in the README table row; add one case at a delta of one test.",
+ "red_first": "Replayed: the tolerance-1 mutant (`stated < collected - 1`) fails the new case with `README.md advertises 2167 个测试 ... the page claims tests the tree does not hold` and leaves the other eight green, so the case pins exactly the boundary the arm needs.",
+ "transcribed": false
+}

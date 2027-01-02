@@ -1,0 +1,32 @@
+{
+ "run_id": "152600",
+ "agent": "agent1",
+ "base_sha": "f9817543a1dcafcca87d9392b4f46be8d9de90af",
+ "proposals": [
+  {
+   "id": "152600-reader-pytest-pointer",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a verdict's pytest pointer must be the record beside it",
+   "why": "every no_gate/gate verdict points at the pytest evidence a reader follows, and nothing resolved that pointer, so a verdict can point at another round's record while being judged against its own",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_points_at_its_own_pytest_record.py"
+   ]
+  },
+  {
+   "id": "152600-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "152600-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

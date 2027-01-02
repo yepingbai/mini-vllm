@@ -1,0 +1,11 @@
+{
+ "baseline": 3551,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 14,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3551 to 3565 tests with the A247 arm, which reads the branch each gate record says it worked on",
+ "passed": 3565,
+ "raw": "3565 passed, 1 warning",
+ "skipped": 0
+}

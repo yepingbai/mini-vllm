@@ -1,0 +1,70 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file.",
+ "b8_tok_s": 82.34,
+ "base_sha": "268b892",
+ "branch": "bench-dev-improved-145007-agent1",
+ "changed_files": [
+  "docs/PROPOSAL_HOST_ADMISSION.md",
+  "docs/ANALYSIS_ADMISSION_SIGNAL.md",
+  "benchmarks/results/gates/145007/admission_signal.py",
+  "benchmarks/results/gates/145007/admission_signal.json",
+  "benchmarks/results/gates/145007/pytest.json",
+  "benchmarks/results/gates/145007/no_gate.json",
+  "benchmarks/ledger/145007.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "145007",
+ "decision": "rejected",
+ "admission_signal": {
+  "doc": "docs/ANALYSIS_ADMISSION_SIGNAL.md",
+  "script": "benchmarks/results/gates/145007/admission_signal.py",
+  "between_band_replication": {
+   "n": 69,
+   "spearman_end_load_vs_max_cv": 0.81,
+   "l1_lt_8": [33, 0],
+   "l1_ge_12": [19, 15]
+  },
+  "era_confound": {
+   "pre_1203": {"n": 43, "median_l1": 7.08, "cv_refusals": 5, "rate": 0.12},
+   "modern": {"n": 26, "median_l1": 12.9, "cv_refusals": 20, "rate": 0.77}
+  },
+  "within_era": {
+   "n": 12,
+   "spearman_end_vs_max_cv": -0.042,
+   "spearman_end_vs_refusal": -0.367,
+   "end_load_range": [10.77, 16.56],
+   "quiet_start_lt_2": {"n": 7, "end_range": [11.01, 12.14], "refusals": 4},
+   "spearman_start_vs_perf_index_aa": 0.0
+  },
+  "operating_point": {
+   "ge_10_retained": "0/12 of the modern 8-thread draws",
+   "ge_12_retained": "7/12, of which 4 still CV-refused; discards 1 passing draw (033005, 1.0995)"
+  },
+  "verdict": "the proposal's load association replicates and strengthens (rho +0.81, n=69) but is perfectly collinear with calendar time: the load split is the 1745023 regime change (background load 7 -> 13), not a selectable quiet/busy state. Within the only era that records both loads, end-of-window load does not separate outcomes (rho -0.04, and its sign is negative), start load carries no information (7 idle starts all ended 11.0-12.1 with 4 refusals), and the proposal's own operating point now retains 0 of 12 draws. Rule not enactable as an absolute threshold."
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: archive arithmetic over comparison.json provenance and metrics; --max-cv, bar, run_gate.py, the golden cases and the accuracy set are untouched and run_gate never started. Sample caveat: only 12 of 69 archived gates record both env_start and env_end, so the within-era test is n=12 and descriptive; the between-era correlation is computed on all 69 and is reported only to show it replicates. PROPOSAL_HOST_ADMISSION.md keeps DRAFT status and is expressly NOT put forward for approval. main untouched; branch kept.",
+ "one_variable": "does host load at gate start (provenance.env_start) predict perf_index or a CV refusal, i.e. is a load admission rule implementable -- read-only archive arithmetic, no engine or gate change.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate to gate; this cycle tested whether PROPOSAL_HOST_ADMISSION's load signal can be enacted. The between-band association is real and stronger than documented (spearman(env_end.L1, max_cv) = +0.810 over 69 gates; L1<8 is 33 draws with 0 CV refusals, L1>=12 is 19 with 15), but it is perfectly collinear with calendar time: all 33 low-load draws predate 2026-12-03 and 26 of the 30 high-load draws follow it, with median L1 7.08 vs 12.90 and CV refusal 12% vs 77%. The split is the 1745023 instrumentation/load regime change, not a quiet-vs-busy state one can choose. Within the only 12 gates that record both loads, end-of-window load does not separate outcomes (rho(max_cv,end) = -0.042, rho(refusal,end) = -0.367) and start load carries no information at all: seven draws that started at 0.60-1.70 all ended at 11.01-12.14 and four of the seven were still CV-refused, with max_cv spanning 0.0692-0.1052 across the 0.08 bar. The proposal's own operating point has therefore expired - L1>=10 retains 0 of 12 modern 8-thread draws, and L1>=12 retains 7 of 12 with 4 refusals among them while discarding one passing draw. Enacting it would label every modern draw inconclusive and rerun into the same 11-12.4 noise floor. So PROPOSAL_HOST_ADMISSION stays DRAFT and is not put forward for approval; the pass-level relative-change variant in its 4.2 would be a different statistic and needs its own proposal. The cycle also records the wrapper-level fact this exposes: after 2026-12-03, 20 of 26 gates (77%) carry a CV refusal, versus 12% before, and 13 of those 26 have perf_index >= 1.05, so the current bottleneck is --max-cv 0.08 on this machine, not the bar. No threshold, gate code, golden case, measurement rule or proposal status changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/145007/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-145007-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/PROPOSAL_HOST_ADMISSION.md, docs/ANALYSIS_ADMISSION_SIGNAL.md, benchmarks/results/gates/145007/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/ or scripts/run_gate.py is touched and run_gate was never started; the proposal's DRAFT status is unchanged.",
+ "timed_path_untouched": true
+}

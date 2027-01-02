@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "141002-r2-p5",
+    "landed": {
+      "commit": "76ab6772df3803e6ca6c8552a51d077b901fdac9",
+      "files": [
+        "benchmarks/ledger/141002-r2.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/141002-r2/no_gate.json",
+        "benchmarks/results/gates/141002-r2/proposals.json",
+        "benchmarks/results/gates/141002-r2/proposals_decision.json",
+        "benchmarks/results/gates/141002-r2/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_clock_stamp.py"
+      ]
+    },
+    "title": "提案上的钟点，就是它落款那一刻"
+  },
+  "approved_proposal": "141002-r2-p5",
+  "base_sha": "783559e05b6b0334db10a7897b2bc2af918a7288",
+  "branch": "bench-dev-improved-141002-r2-agent1",
+  "cycle": "141002-r2",
+  "decided_at": "2026-12-26T14:12:53+08:00",
+  "filed": [
+    "141002-r2-p1",
+    "141002-r2-p2",
+    "141002-r2-p3",
+    "141002-r2-p4",
+    "141002-r2-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "141002-r2-p1",
+      "reason": "1419 份 no_gate 里 5 份的 test_suite.passed 与 pytest.json 的 passed 不等"
+    },
+    {
+      "id": "141002-r2-p2",
+      "reason": "257 份里 0 破，但已有臂按 files/passed/failed 逐字段比对，不重复立臂"
+    },
+    {
+      "id": "141002-r2-p3",
+      "reason": "176 份里 0 破，但已有 _decision_is_taken_after_the_proposals_were_filed_unbound 覆盖"
+    },
+    {
+      "id": "141002-r2-p4",
+      "reason": "1764 行里 2 行指向 /tmp（124848、130141），已在 GATE_ARTIFACT_GRANDFATHERED 里"
+    }
+  ],
+  "run_id": "141002-r2",
+  "tl_approval": "APPROVED:141002-r2-p5",
+  "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 1725,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1719,
+ "raw": "1725 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_perf_backing.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-124002-agent1: 1725 = 1719 baseline + 6 new tests for the perf-backing arm."
+}

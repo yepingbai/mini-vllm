@@ -1,0 +1,40 @@
+{
+ "approved_proposal": "",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no file outside its own gate directory and ledger row, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "465cad1c",
+ "branch": "bench-dev-improved-100001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/100001/proposals_decision.json",
+  "benchmarks/results/gates/100001/pytest.json",
+  "benchmarks/results/gates/100001/no_gate.json",
+  "benchmarks/ledger/100001.json",
+  ".orchestrator/proposals/100001/"
+ ],
+ "cycle": "100001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Timeout round: no code changed and no gate ran. The measured probes and their refusals are recorded in one_variable. Nothing measured: no engine, gate, threshold or golden case changed.",
+ "one_variable": "no construction inside the T+6 window. Three candidate variables were measured and refused: (1) a version trend.json's headline scalars against the last point of its own points[] array -- A13 already binds both this_version_perf_index/cumulative and the last point to the manifest, so the two agree transitively and only a duplicate would be added (11 files, no drift reachable); (2) the cycle id's first four digits as the row's start clock -- 588 six-digit rows, 553 disagree with created_at because the id is the lock's stamp and the row's is the commit's, so the arm would accuse the convention itself; (3) the generated chart benchmarks/results/figs/perf_trend.svg against the ledger -- the SVG carries only axis fragments (0, 0.5, 1, 200, 400) and one text node, so no per-point value is recoverable from it. The rest of the class is already owned: A40 the version README, A87 versions/index.json, A98 the bundle dashboard.html, A23 PERF_TREND.md, A181 metrics.csv, A182 the trend curve.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "",
+  "filed": [],
+  "record": "benchmarks/results/gates/100001/proposals_decision.json"
+ },
+ "reason": "no construction inside the T+6 window. Three candidate variables were measured and refused: (1) a version trend.json's headline scalars against the last point of its own points[] array -- A13 already binds both this_version_perf_index/cumulative and the last point to the manifest, so the two agree transitively and only a duplicate would be added (11 files, no drift reachable); (2) the cycle id's first four digits as the row's start clock -- 588 six-digit rows, 553 disagree with created_at because the id is the lock's stamp and the row's is the commit's, so the arm would accuse the convention itself; (3) the generated chart benchmarks/results/figs/perf_trend.svg against the ledger -- the SVG carries only axis fragments (0, 0.5, 1, 200, 400) and one text node, so no per-point value is recoverable from it. The rest of the class is already owned: A40 the version README, A87 versions/index.json, A98 the bundle dashboard.html, A23 PERF_TREND.md, A181 metrics.csv, A182 the trend curve.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/100001/pytest.json",
+  "baseline": 2757,
+  "delta": 0,
+  "failed": 0,
+  "note": "no test added this cycle; the suite is the one 095001 left green.",
+  "passed": 2757,
+  "raw": "2757 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed nothing outside benchmarks/results/gates/100001/ and benchmarks/ledger/100001.json; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

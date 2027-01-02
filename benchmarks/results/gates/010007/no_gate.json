@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "gate-artifact-pointer-not-evidence",
+ "b8_basis": "not measured this cycle. 78.76 is row 033005's candidate decode_b8, whose baseline side was 80.30 (ratio 0.9808); that row cleared the bar on prefill TTFT. No engine, gate or golden file changed here.",
+ "b8_tok_s": 78.76,
+ "base_sha": "ffcad6c5",
+ "baseline": null,
+ "branch": "bench-dev-improved-010007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/010007.json",
+  "benchmarks/results/gates/010007/no_gate.json",
+  "benchmarks/results/gates/010007/pytest.json",
+  "benchmarks/results/gates/010007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "010007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "gate-artifact-pointer-not-evidence",
+  "filed": [
+   "gate-artifact-pointer-not-evidence",
+   "gate-artifact-pointer-not-evidence-w2",
+   "gate-artifact-pointer-not-evidence-w3",
+   "gate-artifact-pointer-not-evidence-w4",
+   "gate-artifact-pointer-not-evidence-w5",
+   "gate-artifact-pointer-not-evidence-w6",
+   "gate-artifact-pointer-not-evidence-w7",
+   "gate-artifact-pointer-not-evidence-w8"
+  ],
+  "record": "benchmarks/results/gates/010007/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: a null gate_artifact does not mean the gate never ran. Of the 863 ledger rows, 59 carry no gate_artifact key at all, and 10 of them have real gate output sitting under benchmarks/results/gates/<run>/: 9 with a comparison.json and 010008 with comparison_attempt1/2.json. In all 10 the row's perf_index is non-null and bit-identical to the artifact's, accuracy is passed/exact 12/total 12, and reason quotes the artifact's own ratios, so the row was written from a gate run and simply never recorded the pointer. The other 13 orphan directories hold only no_gate.json plus pytest.json and their rows have perf_index null, which is the real never-ran shape (section 7.27). On disk the two populations are separable, in the ledger they are not. Neither the artifact's own run_id nor gate_artifact is a usable join key: only 32 of 69 comparison.json files carry a six-digit clock run_id (all equal to their directory name) while 37 use other id spaces such as 20261203-041343, aa-105009, aa10_122003, repro-v007, and the two rows pointing at /tmp (124848, 130141) already carry A10-artifact-outside WARNs even though the identical comparison.json exists under gates/<run>/ with the same perf_index. No arm enumerates directories, so 26 orphan directories stay invisible: A10 reads only non-null pointers, A200 resolves test_suite.artifact and proposals.record, A309 scans artifacts for base_sha.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/010007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only ffcad6c5..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:gate-artifact-pointer-not-evidence",
+ "tl_approved": true,
+ "tl_proposal_id": "gate-artifact-pointer-not-evidence",
+ "tl_signoff": "SIGNED:gate-artifact-pointer-not-evidence"
+}

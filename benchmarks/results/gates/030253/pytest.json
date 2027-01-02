@@ -1,0 +1,13 @@
+{
+ "passed": 1689,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1684,
+ "raw": "1689 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_ledger_branch.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-030253-agent1: 1689 = 1684 baseline + 5 new tests for the branch-existence arm."
+}

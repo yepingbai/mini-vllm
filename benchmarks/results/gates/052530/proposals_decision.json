@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "052530-p5",
+    "landed": {
+      "commit": "34ed9be142835a6a25da899cc92b8500687adb78",
+      "files": [
+        "benchmarks/ledger/052530.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/052530/no_gate.json",
+        "benchmarks/results/gates/052530/proposals.json",
+        "benchmarks/results/gates/052530/proposals_decision.json",
+        "benchmarks/results/gates/052530/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_untouched_intersection.py"
+      ]
+    },
+    "title": "提案说时序路径没动的证明，就不许在路径上点名任何文件"
+  },
+  "approved_proposal": "052530-p5",
+  "base_sha": "6676919d31a4ed802cded27748c455f727cb9905",
+  "branch": "bench-dev-improved-052530-agent1",
+  "cycle": "052530",
+  "decided_at": "2026-12-26T05:28:03+08:00",
+  "filed": [
+    "052530-p1",
+    "052530-p2",
+    "052530-p3",
+    "052530-p4",
+    "052530-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "052530-p1",
+      "reason": "4 份老记录两份名单连顺序都不同（152040/154001/153003 等）"
+    },
+    {
+      "id": "052530-p2",
+      "reason": "33 份老记录一边写 1 或 lane8、另一边写完整 id"
+    },
+    {
+      "id": "052530-p3",
+      "reason": "199 份老记录指向 .orchestrator/proposals/..."
+    },
+    {
+      "id": "052530-p4",
+      "reason": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected"
+    }
+  ],
+  "run_id": "052530",
+  "tl_approval": "APPROVED:052530-p5",
+  "tl_signoff": "REJECTED"
+}

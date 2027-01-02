@@ -1,0 +1,30 @@
+{
+ "run_id": "144950",
+ "round": "the receipt is a pair: bind the approval half too",
+ "proposals": [
+  {
+   "id": "pairbind",
+   "kind": "construction",
+   "title": "bind tl_approval's id half to the artifact's own decision file",
+   "claim": "484 gate artifacts carry APPROVED:<id> in tl_approval; the two sibling receipt fields never disagree with each other (0 of 484), so the same decision anchor binds both and the same six are the only breaks.",
+   "scope": ["scripts/check_release_state.py", "tests/test_check_release_state_artifact_approval_binding.py"],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "artcensus",
+   "kind": "read-only verification",
+   "title": "independently re-count the approval-half population and the six",
+   "owner": "agent1",
+   "status": "read_only"
+  },
+  {
+   "id": "artrisk",
+   "kind": "read-only adversarial",
+   "title": "try to make the extended reader fail open",
+   "owner": "agent1",
+   "status": "read_only"
+  }
+ ],
+ "note": "144950 continues 143237: that round bound tl_proposal_id and left tl_approval unread. The receipt half is a pair and this round reads the second half."
+}

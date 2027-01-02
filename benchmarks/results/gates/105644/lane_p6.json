@@ -1,0 +1,101 @@
+{
+ "id": "105644-y6",
+ "lane": "Lane 6 (benchmark methodology / evidence integrity)",
+ "verdict": "PROPOSED",
+ "hypothesis": "README.md states three numbers about the suite (README.md:252 '5300 个测试', README.md:284 '509 个 test_*.py', README.md:284 '5,253 个用例') but A119 adjudicates only the first: A119_CLAIM at scripts/check_evidence.py:29559 matches only '个测试'. One collection run already measures all three (5300 cases in the summary line, 515 distinct module prefixes among the same stdout's 5300 node ids, equal to `ls tests/test_*.py | wc -l` = 515), so the two numbers on README.md:284 are unpoliced prose that has already drifted: modules 509 vs 515 (6 short) and cases 5,253 vs 5300 (47 short), measured on the current tree at 93f57a82 and with README uncorrected.",
+ "single_variable": "A119 adjudicates every suite number README.md states (cases and test-module count) against the SAME single `pytest -q --collect-only` run it already performs, instead of only the one '个测试' spelling.",
+ "files": [
+  "scripts/check_evidence.py:29556-29636 (A119 arm: A119_CLAIM at :29559, _a119_collected cache at :29560, _a119_collected_count at :29563-29578, check_readme_test_count at :29581-29636, claim loop at :29608-29636)",
+  "tests/test_check_evidence_readme_test_count.py:1-96 (9 tests; :16 injects the int cache value, :29-:96 assert the 3-slot counts)"
+ ],
+ "expected_effect": "On the current tree with README uncorrected: BEFORE counts [total,match,off] = [1,1,0] and 0 WARN from check_readme_test_count; AFTER counts = [3,1,2] and 2 WARN, precisely: 'README.md advertises 5253 个测试/个用例, but the suite collects 5300; the page has understated the harness for 47 tests' and 'README.md advertises 509 个 test_*.py, but the same collection run holds 515 test modules; the page names a module count the tree does not have'. The count of adjudicated README claims rises 1 -> 3, i.e. 2 of the 3 numbers about the suite move from unchecked prose to machine-adjudicated claims. No extra subprocess: one `pytest -q --collect-only` (2.17 s measured) supplies both cases and modules.",
+ "risk": "Low-to-moderate. (a) The module count is derived from node-id prefixes, so a future pytest output mode without node ids (e.g. `--collect-only -q` combined with a plugin that suppresses them) makes the arm fall back to no reading rather than a false WARN - the patch returns None unless BOTH the summary line and >=1 node id are found, which preserves A119's existing 'will not collect leaves the claim unread' policy (scripts/check_evidence.py:29620-29625). (b) A119_MODULES is anchored on the literal `test_*.py` spelling, so a README rewrite to '509 个测试文件' silently stops being policed - same failure class as the bug being fixed, but scoped to a page edit, not to tree growth. (c) The three-slot counts vector keeps working but the cache value changes int -> (cases, modules), which breaks the 9 existing tests until tests/test_check_evidence_readme_test_count.py:16 is updated. (d) Runtime unchanged: the arm still runs exactly one collection per repo per process (_a119_collected cache at :29560).",
+ "test_plan": "1) Red first on the real tree: run the patched arm with README.md:284 untouched and require exactly 2 WARN and counts [3,1,2]; run the unpatched arm on the same tree and require 0 WARN (this asymmetry IS the bug). 2) Plant both spellings wrong in a tmp repo (509/5,253 with an injected (cases=5300, modules=515) cache) and assert one WARN per wrong number with distinct messages. 3) Plant all three correct (5300/5,253->5300/515) and assert 0 WARN, counts [3,3,0]. 4) Cache returns None (suite will not collect): assert every claim is WARNed as unreadable and counts [3,0,3]. 5) Assert the module count from stdout equals `ls tests/test_*.py | wc -l` on the real tree (both 515) so the derivation is proven, not assumed. 6) Update the 9 existing tests' injected cache to a tuple and re-run `pytest -q tests/test_check_evidence_readme_test_count.py` (9 passed in 0.15 s baseline). No full-suite run.",
+ "ceiling_estimate": "Covers 3 of 3 suite numbers README states (was 1 of 3); today it converts 0 -> 2 live WARNs, i.e. it closes 47 cases of case drift and 6 modules of module drift on this tree, and makes both README.md:284 numbers self-correcting on every future run. It cannot cover a fourth number nobody wrote, a reworded spelling outside the two regexes, or the '21 分钟' runtime claim on the same line (which no test run measures).",
+ "measurements": {
+  "actual_test_modules_ls": {
+   "value": 515,
+   "how": "ls tests/test_*.py | wc -l in /data/home/lucasbai/code/mini-vllm at 93f57a82"
+  },
+  "actual_collected_cases": {
+   "value": 5300,
+   "how": "python -m pytest -q --collect-only -> '5300 tests collected in 2.17s'"
+  },
+  "modules_from_same_stdout": {
+   "value": 515,
+   "how": "regex '(?m)^(\\S+?\\.py)::' over the same stdout -> 5300 node lines, 515 distinct .py prefixes; equals the ls count, so no second collection is needed"
+  },
+  "readme_252_claim": {
+   "value": 5300,
+   "anchor": "README.md:252 '5300 个测试'",
+   "status": "matches collected 5300"
+  },
+  "readme_284_modules_claim": {
+   "value": 509,
+   "anchor": "README.md:284 '509 个 test_*.py'",
+   "status": "drift -6 vs actual 515"
+  },
+  "readme_284_cases_claim": {
+   "value": 5253,
+   "anchor": "README.md:284 '5,253 个用例'",
+   "status": "drift -47 vs actual 5300"
+  },
+  "a119_claims_today": {
+   "value": 1,
+   "how": "A119_CLAIM (scripts/check_evidence.py:29559) only matches '个测试'"
+  },
+  "warn_before": {
+   "value": 0,
+   "counts": [
+    1,
+    1,
+    0
+   ],
+   "how": "unpatched check_evidence.py, check_readme_test_count on the real tree with README uncorrected"
+  },
+  "warn_after": {
+   "value": 2,
+   "counts": [
+    3,
+    1,
+    2
+   ],
+   "how": "patched copy /data/home/lucasbai/dsh_output/l6-105644/ce_patched.py, same tree, same README"
+  },
+  "collection_runtime_seconds": {
+   "value": 2.17,
+   "how": "pytest summary line; also the arm's single subprocess has timeout=300 at scripts/check_evidence.py:29568-29571"
+  },
+  "arm_line_range": {
+   "value": "29556-29636",
+   "how": "A119_README :29556 .. last add() :29635, A120_WF starts :29639"
+  },
+  "patch_size_lines": {
+   "value": {
+    "removed": 35,
+    "added": 50
+   },
+   "how": "diff of scripts/check_evidence.py:29556-29638 against the patched arm at ce_patched.py:29556-29653"
+  },
+  "existing_tests": {
+   "value": 9,
+   "anchor": "tests/test_check_evidence_readme_test_count.py (96 lines), 9 passed in 0.15s on the unpatched tree; :16 and :29-:96 couple to the int cache and counts"
+  },
+  "repo_head": {
+   "value": "93f57a82",
+   "how": "git log --oneline -1"
+  }
+ },
+ "evidence": [
+  "README.md:252 states '5300 个测试' and README.md:284 states '509 个 test_*.py、5,253 个用例' - three numbers, one page.",
+  "scripts/check_evidence.py:29559 A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试') - the only spelling adjudicated; grep for '个用例' in scripts/check_evidence.py returns nothing, so README.md:284 is unpoliced.",
+  "scripts/check_evidence.py:29563-29578 _a119_collected_count runs one `pytest -q --collect-only` and keeps only r'(\\d+)\\s+tests? collected' from its stdout - the module information is on that same stdout and discarded.",
+  "scripts/check_evidence.py:29608-29636 the claim loop increments the 3-slot counts once per '个测试' match; today that is a single claim that matches 5300, hence 0 WARN.",
+  "Measured on the tree: ls tests/test_*.py = 515; pytest -q --collect-only = 5300 cases and 515 distinct node-id modules, so README.md:284 is wrong on both numbers by +6 and +47.",
+  "Before/after on identical input (current tree, README uncorrected): 0 WARN [1,1,0] -> 2 WARN [3,1,2]. No other arm or file changes.",
+  "Alternative variables checked but not chosen: the only arm in the A183 neighbourhood is A183-doc-quoted-decimal at scripts/check_evidence.py:17028/:17115 (a different debt: long decimals in docs vs archive), and no A56_ arm exists under that name in scripts/check_evidence.py, so neither could be verified to a measured number inside this time box; the README suite-number drift is verified end-to-end with two live WARNs."
+ ],
+ "patch_sketch": "In scripts/check_evidence.py, replace the A119 block :29556-29636:\n+ A119_CASES = re.compile(r'(\\d[\\d,]*)\\s*个用例')\n+ A119_MODULES = re.compile(r'(\\d[\\d,]*)\\s*个\\s*`test_\\*\\.py`')\n- def _a119_collected_count(repo) -> int|None\n+ def _a119_collection(repo) -> (cases, modules)|None:\n+     same single subprocess.run([...'-q','--collect-only'], timeout=300)\n+     found = re.search(r'(\\d+)\\s+tests? collected', done.stdout)\n+     nodes = re.findall(r'(?m)^([^\\s:]+\\.py)::', done.stdout)\n+     got = (int(found.group(1)), len(set(nodes))) if found and nodes else None\n+     _a119_collected[repo] = got   # cache unchanged, value becomes a tuple\n  then in check_readme_test_count: cases_claims = A119_CLAIM + A119_CASES, module_claims = A119_MODULES; if both empty -> return (no claim, no collection); if got is None -> one WARN per claim ('cannot be read'), preserving today's policy; else compare each case claim to collected and each module claim to modules, incrementing the same [total, match, off] slots and emitting 'understated the harness for N tests' / 'names a module count the tree does not have'. tests/test_check_evidence_readme_test_count.py:16 becomes ce._a119_collected[str(repo)] = (collected, modules) and the count assertions extend to module claims.",
+ "red_first": "Red on the real tree without touching README.md: run `python - <<'PY'` importing scripts/check_evidence.check_readme_test_count(rep, [repo+'/benchmarks/ledger'], counts) with the UNPATCHED arm -> counts [1,1,0], 0 WARN even though the page is wrong on two numbers; the same call on ce_patched.py -> counts [3,1,2], 2 WARN (509 vs 515 modules, 5,253 vs 5300 cases). The unpatched run is the failing-red observation: the arm passes a page that misstates the suite twice. A second red step in tmp_path plants '509 个 test_*.py、5,253 个用例' with an injected (5300, 515) cache and asserts 2 WARN with distinct messages, then plants 515/5300 and asserts 0 WARN.",
+ "transcribed": false
+}

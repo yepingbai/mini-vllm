@@ -1,0 +1,14 @@
+{
+ "command": "python -m pytest tests/ -q",
+ "result": "905 passed, 1 warning in 24.79s",
+ "passed": 905,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 905,
+ "delta": 0,
+ "new_tests": "none added: the fix is pinned by the existing tests/test_gate_registry.py (two rewritten asserts) and tests/test_ledger_g1_gate.py (15 cases, all still valid); 32 passed for the pair in isolation.",
+ "green": true,
+ "note": "First green full suite on this tree since 81e6fc6. The two deterministic registry failures are gone because the tripwire now derives len(measured) and clean+unstable from registry['summary'] instead of the literal 29; the documented llama load flake did not fire in this run (it is load-dependent and passed in isolation last round too).",
+ "pre_fix_control": "on a pristine git-archive of both 81e6fc6 and ab41a9b, python -m pytest tests/test_gate_registry.py -q -> 2 failed, 15 passed (26+4==29 and 27+4==29); patched tree -> 17 passed."
+}

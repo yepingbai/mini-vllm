@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-073245-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T07:51:30+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/073245/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：07:32:45 取锁，07:32:59 就把施工提交 `830cbb825` 落下（盒 07:38:45 内），然后才跑套件。臂读放置探针的 `distinct_cpus` 对 `placement` 取值集合：实测 32 个探针同时写了这两个字段、32 个都相符、0 条破；同 record 的 `threads_seen` 对 placement 条目数也 32 个全等（0 条破，另一句陈述，没入臂）。这是第 610 条臂 `_a_placement_probe_lists_the_cpus_it_placed_unbound`，上一轮 071141 盒内已写完却因提交超盒按 timeout 撤掉，本轮原样补落；按 AST 重生成 docs/CHECKER_ARM_INDEX.md（609→610 行），并加 18 个用例的测试模块（18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件实测 644 文件 10073 用例（分两段跑绿：432 文件 6834 例 + 212 文件 3239 例），对照账上上一轮的 10067 用例增长 6；新模块本身 18 个用例已单独跑绿",
+ "perf_index": null,
+ "proposal_id": "073245-p1",
+ "proposals_record": "benchmarks/results/gates/073245/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round read a thread-placement probe's own two fields against each other. A probe files placement -- one entry per thread, the cpu it was seen on -- beside distinct_cpus, the cpus it says its threads touched; the list is the set of the mapping's values, and a probe that lists 17 cpus while its placement shows an 18th sends a reader away from a cpu the run really used, while both fields read fine alone. The round lands arm 610, _a_placement_probe_lists_the_cpus_it_placed_unbound, measured on the archive: 32 probes state both and all 32 agree, 0 breaks, no grandfather set. threads_seen was measured too -- it equals the number of placement entries in the same 32, 0 breaks -- but that is a separate statement and is not judged. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "073245",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 8d3a2ac85 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:073245-p1",
+ "tl_signoff": "REJECTED"
+}

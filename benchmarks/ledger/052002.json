@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "052002",
+ "created_at": "2026-12-03T05:25:00+0800",
+ "branch": "bench-dev-improved-052002-agent1",
+ "proposal_id": "prefill-sched",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "把 051007 的粗结论下到块号层：带 prefix cache 时 _cache_view 并非 1260/1260 失败，而是第 1 个请求 420/420 成功、第 2 个请求起全失败，失败表为 [0,1,2,5,6] —— 缓存前缀块在低位、新块从 FIFO 空闲队列尾部取到 5、6，中间 3、4 被排到队尾之后，形成两段游程加缺口。不带 prefix cache 的对照臂 1260/1260 成功且每次都是 [0,1,2,3,4]。因此可修的是块发放顺序（最小块号优先），不是 attention 视图代码，也不需要引用计数论证。本轮按规则 7 超时未施工、未跑门禁、未合并。",
+ "notes": "证据：benchmarks/results/gates/052002/view_order.json + view_order.py。TL 已批准该单一变量但未施工；分支保留，main 未触碰。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/052002/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

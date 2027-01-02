@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-043901-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T04:41:25+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/043901/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "proposal role 只读臂：88 份 lane 文件写了 role，每一份都是非空单行、无首尾空白，0 破、不需要例外集合（键不在不判，收据/账本/决策单不是 lane 文件；confidence/below_bar 不读；此前无任何臂读过这个键）；同轮否掉 below_bar == (perf_index_max < 1.03)（20 份对不上，各 lane 的 bar 口径不统一），以及收据 filed 与决策单一致（417 份不一致）、收据 approved 与决策单 id 一致（33 份写 1/lane8）、record 指向同目录决策单（212 份指向 .orchestrator）、批准的 id 不在 rejected 里（3 份既批准又否掉）；只读工具轮，无 perf 主张；新增 13 用例",
+ "perf_index": null,
+ "proposal_id": "043901-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "043901",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:043901-p5",
+ "tl_signoff": "REJECTED"
+}

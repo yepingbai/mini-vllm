@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "141009",
+  "created_at": "2026-12-17T14:39:06+0800",
+  "branch": "bench-dev-improved-141009-agent1",
+  "proposal_id": "141009-c7",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:141009-c7",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "A123 arming landed as a no-gate audit-coverage round: a suite note that spells its arithmetic without the literal word baseline is now computed, +4 real archived rows (150/154 -> 154/154) with 0 contradictions either side, perf_index 1.0 by construction",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/141009/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

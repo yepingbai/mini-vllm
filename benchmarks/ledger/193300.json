@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "193300",
+ "cycle": "193300",
+ "created_at": "2026-12-23T19:38:24+08:00",
+ "branch": "bench-dev-improved-193300-agent1",
+ "proposal_id": "193300-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:193300-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the published release standard (every threshold the page promises must be the number the gate reads); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_published_standard_is_the_gate_it_enforces_unbound`: RELEASE_STANDARD.md's G2/G3 rows were read against `scripts/run_gate.py` for the first time -- the promised perf floor 1.03, the decode_b1/decode_b8 floors 0.98, the prefill floor 0.95 and its reciprocal bound 1.0526x, the parenthetical 1/0.95, the golden 12/12 against golden.json's 12 accuracy cases, and the gate's CASES count/names against CASE_FLOORS keys and perf_cases keys: 7 bindings, 0 breaks; scope 357 -> 358 files; 5681 + 17 = 5698; runbook sections 8.130 (arm) and 8.131 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/193300/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "bdd41cb67f2ba5b9e6d6580ac5f2c2e9173c58f4",
+ "changed_files": [
+  "benchmarks/ledger/193300.json",
+  "benchmarks/results/gates/193300/no_gate.json",
+  "benchmarks/results/gates/193300/proposals.json",
+  "benchmarks/results/gates/193300/proposals_decision.json",
+  "benchmarks/results/gates/193300/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_standard_vs_gate.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "193300-p1",
+  "filed": [
+   "193300-p1",
+   "193300-p2",
+   "193300-p3"
+  ],
+  "record": "benchmarks/results/gates/193300/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 358,
+  "passed": 5698,
+  "failed": 0
+ }
+}

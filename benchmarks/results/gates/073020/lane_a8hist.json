@@ -1,0 +1,256 @@
+{
+ "lane": "a8hist",
+ "question": "Has the one-variable rule ever been bent for stacking, what happened to every sub-bar near miss [1.02,1.03), what is the accepted ceiling, and does the archive support 'no further +3% is reachable by a single legal mechanism'?",
+ "answer": "11 accepted rounds exist in 1356 ledger rows (benchmarks/ledger/*.json). The one-variable rule was never bent for two independently-measured performance levers: the single explicit stack proposal (074008 THP x 080007 head-flip x KV store, est. 1.062) was NOT approved and is quoted in ledger/081008.json. It WAS stretched once in substance: 082254 (1.04797) landed 7 engine files in 6 modules and its own gate.json one_variable enumerates at least four separable hoists, admitted as one 'mechanism unit' under the doctrine later codified at docs/CYCLE_RUNBOOK.md:49417 ('one variable is a mechanism unit, not a call-site unit'). 7 rounds measured perf_index in [1.02,1.03) and none was ever re-gated (verified by proposal_id and candidate-sha uniqueness across all 1356 rows). The closest, 050019 at 1.029171 (0.0008 short), is a real bit-exact mechanism (panel-stride pad; r_b8 1.09892, 4/4 rounds positive) dragged down by b1 0.99827 and prefill 0.99369: b8 would have needed 1.101575 (+0.242%) to clear 1.03^3=1.092727. Its distance to the bar is 0.078 pp against an instrument whose same-code A/A null produced 1.02902 (105009) and 1.03164 (111224) - i.e. the miss is smaller than the gate's own noise and is not evidence about the mechanism. The accepted ceiling is 031005 at 1.27760 (gemm-linear: pad2 + column-panel bmm decode fast path shared with the LM head, commit 2499f0df, 2 engine files). One accepted mechanism was later partly reverted by a later accepted round (011820's M=2 pad for M=1 decode, removed by 042006 'skip M=1 padding'), and two accepted rounds (091641, 033005) are thread-count changes that are explicitly not bit-exact in principle. Archive verdict: the closed claim is supported for the CURRENT head but it is a claim about the instrument as much as about the engine. Acceptance is a regime that ended: 0 of 15 gate_comparison rows after v011 (2026-12-03T03:37) were accepted, and the best of them (1.03164, 111224) is a byte-identical A/A control, not a mechanism. Meanwhile 11/11 accepts, mean 1.10147, sd 0.07202, all landed while the engine was far from the roofline; the top 3 mechanisms carry 50.0% of the 2.8372x cumulative log-gain.",
+ "stacking_precedent": {
+  "accepted_rounds": 11,
+  "changed_files_distribution": {
+   "engine_files_per_accepted_commit": {
+    "1": 6,
+    "2": 3,
+    "3": 1,
+    "7": 1
+   },
+   "all_non_doc_files_per_accepted_commit": {
+    "1": 6,
+    "2": 3,
+    "3": 1,
+    "4": 1,
+    "7": 2
+   },
+   "gate_artifact_changed_files_entries": {
+    "082254": 7,
+    "091641": 7,
+    "033005": null,
+    "172002": null,
+    "note": "only 4 of 11 accepted rounds have a gates/<id>/ dir; the other 7 (011820,031005,040006,042006,044012,081008,20261130-004831) have no gate directory at all, so changed_files exists for 2 accepted gates only (082254, 091641)"
+   },
+   "per_commit": {
+    "20261130-004831": "1 (attention.py) d99e4405",
+    "011820": "1 (linear.py) 5410fe31",
+    "031005": "2 (embed_head.py, linear.py) 2499f0df",
+    "040006": "2 (linear.py + tests/test_models.py) d6f88296",
+    "042006": "1 (linear.py) ed46880d",
+    "044012": "1 (model_runner.py) e0917978",
+    "081008": "2 (attention.py + tests/test_attention_kv.py) 622c4159",
+    "172002": "4 non-doc (model_runner, attention, context, test_kv_mirror) 28873c66",
+    "082254": "7 engine (context, attention, linear, layernorm, rotary_embedding, activation, qwen3) 710c06d1",
+    "091641": "7 (model_runner, platform + 5 tests) 2753a9a1",
+    "033005": "3 (model_runner, platform + 1 test) 324e09d6"
+   },
+   "source": "git show --stat of the 11 candidate shas recorded in benchmarks/ledger/*.json candidate.sha; gate-json counts from benchmarks/results/gates/082254/gate.json and benchmarks/results/gates/091641/gate.json"
+  },
+  "ever_bent": "yes-in-substance: 082254 (ledger/082254.json, 710c06d1). No for the strict reading: no accepted round composed two separately-gated levers. The one attempted stack was refused in ledger/081008.json notes: 'NOT approved: the panel's 2-variable STACK (074008 THP x 080007 head-flip x KV store, composed est. perf_index ~1.062) - needs an explicitly authorized stack cycle.'",
+  "closest_to_a_bend": {
+   "id": "082254",
+   "perf_index": 1.047965204985951,
+   "evidence": "benchmarks/results/gates/082254/gate.json one_variable enumerates four separable hoists (callables bound once; per-step decode metadata computed once; panel decision + weight view planned once per module; no-op fp32 dtype casts skipped) spread over 7 engine files; ledger/082254.json tl_signoff calls it 'call-site/step-invariant hoist rewrite' and 'frozen 7-file scope' for a single lever",
+   "rule_text": "docs/CYCLE_RUNBOOK.md:49417 - 'One variable is a mechanism unit, not a call-site unit: several hunks inside one subsystem are one variable when they implement one mechanism (7.393.A; 050019's two pad constants), but two subsystems with separately measurable effects are two variables'"
+  }
+ },
+ "near_misses": [
+  {
+   "id": "053641",
+   "perf_index": 1.0236994404798927,
+   "case_ratios": {
+    "decode_b1": 1.04154,
+    "decode_b8": 1.01297,
+    "prefill_512": 1.01683
+   },
+   "round_indices": [
+    1.0374,
+    1.02038,
+    1.0047,
+    1.00706
+   ],
+   "mechanism": "mem-053641 (memory lane; ledger/053641.json carries no mechanism description beyond the proposal id and an internally inconsistent reason 'construction-time validation only; no timed-path bytes')",
+   "regated": "no -> no other row carries proposal_id mem-053641 or candidate sha 11317570; no successor"
+  },
+  {
+   "id": "074008",
+   "perf_index": 1.0239867280933326,
+   "case_ratios": {
+    "decode_b1": 0.9956,
+    "decode_b8": 1.06403,
+    "prefill_512": 1.01355
+   },
+   "round_indices": [
+    1.052,
+    1.022,
+    1.042,
+    0.998
+   ],
+   "mechanism": "THP hint for weights (proposal 074008-runtime-threads-thp-weights-kv; reason records 'THP hint is bit-exact')",
+   "regated": "no -> kept as a stack candidate ('real but sub-threshold - kept as a stack candidate'); that stack was refused in 081008"
+  },
+  {
+   "id": "080007",
+   "perf_index": 1.0244433945830114,
+   "case_ratios": {
+    "decode_b1": 1.04381,
+    "decode_b8": 1.01332,
+    "prefill_512": 1.01647
+   },
+   "round_indices": [
+    1.014,
+    1.022,
+    1.043,
+    1.009
+   ],
+   "mechanism": "head bmm weight-as-A orientation in mini_vllm/layers/linear.py (proposal gemm-linear-080007)",
+   "regated": "no -> 'Branch retained at ff7f4e2' as a stack candidate with 074008; stack refused in 081008"
+  },
+  {
+   "id": "200739",
+   "perf_index": 1.027357705087405,
+   "case_ratios": {
+    "decode_b1": 1.00531,
+    "decode_b8": 1.07756,
+    "prefill_512": 1.00098
+   },
+   "round_indices": [
+    1.01766,
+    1.02846,
+    1.02504,
+    1.02221
+   ],
+   "mechanism": "rows-aware packed panel operand for the lm_head / embed_head (proposal gemm-linear-200739)",
+   "regated": "no -> 'branch kept unmerged'; no later row with that proposal_id or sha dc9b11b1"
+  },
+  {
+   "id": "170725",
+   "perf_index": 1.0277828306106862,
+   "case_ratios": {
+    "decode_b1": 1.0351,
+    "decode_b8": 1.0284,
+    "prefill_512": 1.0199
+   },
+   "round_indices": [
+    1.04403,
+    1.03594,
+    1.01819,
+    1.0264
+   ],
+   "mechanism": "rows-aware panel table, bit-exact vs F.linear (max|diff| 0.0) (proposal gemm-linear-170725)",
+   "regated": "no -> 'Branch kept unmerged at 807d44d'; runbook 7.524.5 still calls its 1.027783 the only fully gate-measured form of that family"
+  },
+  {
+   "id": "105009",
+   "perf_index": 1.0290213670611388,
+   "case_ratios": {
+    "decode_b1": 1.03438,
+    "decode_b8": 1.0541,
+    "prefill_512": 0.99934
+   },
+   "round_indices": [],
+   "mechanism": "NONE - A/A control with byte-identical code (baseline sha == candidate sha == 04e20bd, dirty:false)",
+   "regated": "n/a -> this is the null, not a candidate; re-aggregated with the position-balanced estimator it is 1.0158"
+  },
+  {
+   "id": "050019",
+   "perf_index": 1.0291707747807792,
+   "case_ratios": {
+    "decode_b1": 0.99827,
+    "decode_b8": 1.09892,
+    "prefill_512": 0.99369
+   },
+   "round_indices": [
+    1.04121,
+    1.01508,
+    1.01395,
+    1.04072
+   ],
+   "mechanism": "row/panel stride K -> K+pad in mini_vllm/layers/linear.py (pad 4 for the 8-panel weights, 8 for the 4-panel lm_head), breaking a 4096 B column-alias pattern at K=1024; bit-exact by construction, max abs diff 0.0 at rows 1/2/8/9 (proposal 050019-l2, branch bench-dev-improved-050019-agent1, sha 0b299163)",
+   "regated": "no -> 'Gate judged once and not re-run per TEAM_PROTOCOL.md P4; branch keeps the code'; no later row carries 050019-l2 or sha 0b299163. Successor pad-12 (055236) was never gated: in-situ b8 +0.7%, b1 0.975-0.996 vs the 0.98 floor, G1 not earned, suite hang 607s"
+  }
+ ],
+ "closest_posterior": {
+  "id": "050019",
+  "perf_index": 1.0291707747807792,
+  "case_ratios": {
+   "decode_b1": 0.9982662126118859,
+   "decode_b8": 1.0989162994433077,
+   "prefill_512": 0.993690981136622
+  },
+  "round_indices": [
+   1.0412123040666137,
+   1.0150837357101357,
+   1.0139484525221802,
+   1.0407178625555418
+  ],
+  "round_case_ratios": {
+   "decode_b8": [
+    1.1151,
+    1.101,
+    1.05708,
+    1.08032
+   ],
+   "decode_b1": [
+    1.02666,
+    0.96269,
+    0.99305,
+    1.03526
+   ],
+   "prefill_512": [
+    0.986,
+    0.9868,
+    0.99305,
+    1.00785
+   ]
+  },
+  "product": {
+   "delivered": 1.090087,
+   "required_1.03_cubed": 1.092727,
+   "shortfall_pct": 0.242,
+   "b8_ratio_needed": 1.101575
+  },
+  "dragged_by": "batch-1 decode (0.99827, -0.17%) and prefill (0.99369, -0.63%); b8 carried the whole cube at +9.89%",
+  "noise": {
+   "pooled_vs_position_balanced": "pooled 1.029171 vs geomean of the four round perf_index 1.027655 = 0.152 pp of the excess is aggregation",
+   "null_bandwidth": "same-code A/A draws in the archive: 1.03164 (111224), 1.02902 (105009), 1.00168 (113627), 1.00371 (122003), 1.00432 (123009), 0.99534 (122008), 0.99022 (110003), 0.98911 (023149), 0.98625 (035008); per docs/ANALYSIS_AA_QUIET_HOST.md and ledger/112156.json the 4-round pooled SD is 1.51%-2.06%",
+   "distance_to_bar_pp": 0.078,
+   "reading": "0.078 pp is roughly 1/20 of the instrument's own null SD; the 0.0008 miss cannot distinguish a 1.029 mechanism from a 1.031 one"
+  }
+ },
+ "accepted_ceiling": {
+  "id": "031005",
+  "perf_index": 1.2775983032600229,
+  "mechanism": "gemm-linear: share the _linear decode fast path (M=2 pad + column-panel bmm) with the LM head; commit 2499f0df, 2 engine files (embed_head.py, linear.py), b1 1.40972, b8 1.44718, prefill 1.02218, all 4 rounds >1.2, CV<=7.4%, accuracy 12/12",
+  "later_non_bit_exact_or_reverted": [
+   {
+    "id": "091641",
+    "perf_index": 1.1659242746272722,
+    "why": "ledger/091641.json notes: 'Not bit-exact in principle (16 threads reduce a different partial-sum tree); checked by the accuracy arm 12/12' - accepted anyway"
+   },
+   {
+    "id": "033005",
+    "perf_index": 1.0995477010754384,
+    "why": "runtime-threads-033005, same thread-count class; ledger says the decode path is byte-identical but prefill runs at a different intra-op count"
+   },
+   {
+    "id": "011820",
+    "perf_index": 1.130756377762904,
+    "why": "M=2 padding for M=1 decode was later removed by accepted 042006 ('skip M=1 padding on the decode panel path', ed46880d; reason: 'M=1 pad predates the column panels and only doubled FLOPs once panels supplied the parallelism')"
+   }
+  ]
+ },
+ "trend": {
+  "accepted_index_distribution": {
+   "n": 11,
+   "min": 1.0351848503047913,
+   "median": 1.0969167441521719,
+   "mean": 1.10147,
+   "max": 1.2775983032600229,
+   "sd": 0.07202,
+   "gte_1.05": 7,
+   "gte_1.09": 6,
+   "gte_1.15": 2
+  },
+  "early_vs_late": "first 5 accepts (2026-11-30 00:55-04:33) mean 1.1217; last 6 (2026-11-30 04:49 - 2026-12-03 03:37) mean 1.0846; first 3 mean 1.1684 vs last 3 1.1045. Later accepts are smaller, and the regime ended: 0 of 15 gate_comparison rows after v011 were accepted, best 1.03164 (and that one is an A/A null).",
+  "top_mechanisms_share": "cumulative 2.837168 (exp of sum of log perf_index over 11 accepts = 1.0428); shares of that log-gain: 031005 23.5%, 091641 14.7%, 011820 11.8%, 044012 10.5%, 033005 9.1%, 004831 8.9% -> top 3 = 50.0%, top 5 = 69.6%",
+  "cumulative_source": "benchmarks/results/versions/index.json (cumulative 2.8371683108159402 at v011); recomputed from ledger perf_index products to the same value"
+ },
+ "verdict_on_closed_claim": "FOR (strong): the archive contains exactly one real, bit-exact, in-situ single-variable mechanism above 1.05 since the roofline closed (050019 pad, r_b8 1.09892) and it missed by 0.0008; its successor config (pad-12, 055236) measured b8 +0.7% and could not earn G1; after v011 there are 15 gate_comparison draws and zero accepts; docs/CYCLE_RUNBOOK.md:49455 records can_any_single_mechanism_reach_1_03:false with the best admissible mechanism at 1.0226 and the only clearing sum (1.03466) requiring an inadmissible stack. AGAINST (strong): the claim is not mechanism evidence, it is instrument evidence. The gate's same-code null reaches 1.03164 (111224) and 1.02902 (105009), so the bar 1.03 sits inside the null; a true 1.029 mechanism and a true 1.031 mechanism are indistinguishable at --rounds 4 (per-case effects <=2.5% are inside the null, ledger/105009.json). The archive's own history contradicts a strong reading 'no single mechanism can ever give +3%': 11 accepted rounds did exactly that, mean 1.10147, and the largest (031005, 1.27760) was a single mechanism. What closed is headroom, not the rule: every accept landed before the b8/b1/prefill rooflines were reached, and the post-v011 record is 0/15. CALIBRATION: of the 2.8372x cumulative, half came from 3 mechanisms (031005 1.2776, 091641 1.1659, 011820 1.1308); the remaining 8 accepts average 1.0567 and would take ~13 more such rounds to double throughput. So the closed-space claim is well supported for the current head, is unproven as a statement about all legal mechanisms, and is definitely not a statement that 1.02917 was a weak mechanism - it was a coin flip against a noisy bar.",
+ "filed": false,
+ "confidence": "high on counts (every number recomputed from benchmarks/ledger/*.json, benchmarks/results/versions/index.json, benchmarks/results/gates/<id>/*.json and git show --stat of the 11 accepted shas); medium on the 'ever bent' judgement (082254 is a matter of how the mechanism-unit rule is read); medium on the trend reading (accepted index mixes mechanism size with baseline drift and gate noise)"
+}

@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "112845",
+ "base_sha": "6234aab60d0d8103375fe1dee0c6a46e3b030ac6",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/engine/llm_engine.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/engine/llm_engine.py": {
+   "added": 6,
+   "removed": 3,
+   "why": "deletes 'from dataclasses import fields', deletes the config_fields = {field.name for field in fields(Config)} line, replaces Config(model, **{k: v for k, v in kwargs.items() if k in config_fields}) with Config(model, **kwargs) and adds a five-line comment saying why the filter must not come back"
+  },
+  "tests/test_engine_unknown_kwarg_rejected.py": {
+   "added": 147,
+   "removed": 0,
+   "why": "new model-free test module, five tests; reached by no timed process"
+  }
+ },
+ "why_inert": [
+  "The moved statement is executed exactly once per LLMEngine construction, before Sequence.set_block_size and before the tokenizer is loaded. No timed loop calls LLMEngine.__init__; benchmarks/bench_gate.py:219 builds the engine once per case and scripts/run_gate.py times step()/prefill, not construction.",
+  "The deleted work is one set comprehension over 16 dataclass fields and one dict comprehension over the caller's kwargs -- both O(16) at construction, neither on any step path. Removing them cannot change a per-step millisecond reading, and the change left every default, every field and every arithmetic expression byte-identical.",
+  "The semantic difference only appears when a caller passes a keyword that is not a Config field: before, it was dropped; after, Config raises TypeError. The AST census over the shipped trees finds 8 direct LLMEngine(...) constructor sites and 0 such keywords at this HEAD, so for every shipped and timed call the two versions are observationally identical -- the round is inert on the gate by construction, not by measurement.",
+  "No file under benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden/ or benchmarks/results/ moved, so the gate's cases, its golden tokens and its published trend are untouched."
+ ],
+ "compensating_proof": "tests/test_engine_unknown_kwarg_rejected.py"
+}

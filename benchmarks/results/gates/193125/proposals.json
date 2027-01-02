@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/engine/llm_engine.py（269 行）与 engine/outputs.py（45 行）的 generate() 契约十六条（只读探针：object.__new__(LLMEngine) 跳过 __init__，接真实 Scheduler + SimpleNamespace 假配置 + 假 tokenizer（可声明长度）+ 假 runner（预设 token 流、可定时抛错），19 个观测点）：（1）长度闸门用 >=：8 token prompt 对 max_model_len=8 → ValueError \"prompt has 8 tokens, max_model_len is 8\"，7 token 接受（seq_id=0、WAITING、进 waiting）；（2）词表闸门取 min(表 100, tokenizer 命名 60)：id -1/70/60 全部 \"outside the model vocabulary [0, 60)\"，59 接受；（3）tokenizer 无法定长（len=0）时上界回到表：99 接受、100 拒绝；（4）3.5 → \"prompt token id 3.5 (float) is not an integer\"（Sequence 层），空列表 → \"prompt must contain at least one token\"，字符串 prompt 走 encode → [18,19,20]；（5）成批准入全或无：第二条超长时整批回滚，waiting/running 皆空、free 16、usage 0.0，且准入回滚路径不关进度条（bars_closed=False），随后同一引擎正常生成；（6）stop 串由引擎层裁定：stop=[\"Z\"] 第一个 token 是 25 → 只发生 1 次 forward，StepOutput 仍是 (False, None, 25)，结果 text=\"\"、token_ids=[25]、reason=\"stop\"，结束后 free=16；（7）max_tokens=2：2 次 forward、StepOutput 依次 (False,None,5)/(True,\"length\",6)、text=\"FG\"、token_ids=[5,6]；（8）stop 串与 max_tokens=1 同步命中：调度器给 length，结果 reason 被覆盖成 stop；（9）每 prompt 独立参数：3 条 prompt max_tokens 3/1/2 → 结果按输入顺序、token_ids 长度 [3,1,2]、pbar update=3；（10）参数列表长度不符 → \"number of prompts (2) and sampling_params (1) must match\"；（11）trace 钩子：prefill 步 n_tokens=4、decode 步 n_tokens=-1，四个耗时字段均 ≥0，trace=None 时正常生成；（12）runner 第 2 次调用抛错 → 异常原样抛出、waiting/running 清空、free 16、进度条 closed=True，之后仍可生成；（13）abort_request 摘掉 waiting 序列并置 FINISHED/\"abort\"，不存在的 seq_id 静默成功；（14）输出对象默认值：CompletionOutput(index 0, text \"\", token_ids [], delta \"\", finish_reason None)、UsageInfo 三零、RequestOutput.usage 默认 None、StepOutput 字段 seq/token_id/finished/finish_reason。（15）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "engine/llm_engine.py 的准入三道闸门与全或无回滚、stop 串越权终止与 reason 优先级、结果顺序回填、trace 的带符号 token 计数、步内失败清场（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "llm-engine-admission-rollback-stop-string-order-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "长度闸门改成 > 能让 prompt 刚好占满上下文",
+    "measured": false,
+    "variable": "长度闸门",
+    "verdict": "refuted",
+    "id": "length-gt-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "词表只按 embedding 行数判就够",
+    "measured": false,
+    "variable": "词表上界",
+    "verdict": "refuted",
+    "id": "table-only-vocab-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "准入失败保留已准入序列能提高吞吐",
+    "measured": false,
+    "variable": "全或无回滚",
+    "verdict": "refuted",
+    "id": "keep-orphans-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "stop 串交给调度器判定能少一层",
+    "measured": false,
+    "variable": "stop 串裁定层",
+    "verdict": "refuted",
+    "id": "scheduler-only-stop-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "结果按完成顺序返回更自然",
+    "measured": false,
+    "variable": "结果顺序",
+    "verdict": "refuted",
+    "id": "completion-order-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "num_tokens 不必带符号，分开两个变量更清楚",
+    "measured": false,
+    "variable": "吞吐记账",
+    "verdict": "refuted",
+    "id": "unsigned-tokens-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "离线路径也应填 CompletionOutput.delta",
+    "measured": false,
+    "variable": "输出字段语义",
+    "verdict": "refuted",
+    "id": "delta-in-offline-k7"
+  }
+]

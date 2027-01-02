@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "gates-block-two-flags-one-constant",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5f640579",
+ "baseline": null,
+ "branch": "bench-dev-improved-232007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/232007.json",
+  "benchmarks/results/gates/232007/no_gate.json",
+  "benchmarks/results/gates/232007/pytest.json",
+  "benchmarks/results/gates/232007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "232007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "gates-block-two-flags-one-constant",
+  "filed": [
+   "gates-block-two-flags-one-constant",
+   "gates-block-two-flags-one-constant-w2",
+   "gates-block-two-flags-one-constant-w3",
+   "gates-block-two-flags-one-constant-w4",
+   "gates-block-two-flags-one-constant-w5",
+   "gates-block-two-flags-one-constant-w6",
+   "gates-block-two-flags-one-constant-w7",
+   "gates-block-two-flags-one-constant-w8"
+  ],
+  "record": "benchmarks/results/gates/232007/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: record_ledger.py:348-355 writes G0-G6 on every row but only G2/G3/G4 are computed. G0 is bool(args.tl_approval) and G5 is bool(args.tl_signoff) (False unless accepted), so both only witness that a non-empty CLI string was passed; G6_merge is the literal False at :355 and all 749 base rows read False, including the 11 accepted releases, so it cannot evidence a merge - ahead_of_main or git log main..prerelease can. Measured distribution over 749 base rows: G0 676T/73F, G1 549T/198N/2F, G2 114T/634F/1N, G3 11T/737F/1N, G4 638N/82T/29F, G5 46T/703F, G6 0T/749F. G3 True equals the accepted count while G2 True is 114, so accuracy alone is not the release gate. Counted on rows without a -rN suffix, with None meaning not assessed.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/232007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only 5f640579..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:gates-block-two-flags-one-constant",
+ "tl_approved": true,
+ "tl_proposal_id": "gates-block-two-flags-one-constant",
+ "tl_signoff": "SIGNED:gates-block-two-flags-one-constant"
+}

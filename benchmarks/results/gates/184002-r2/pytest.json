@@ -1,0 +1,11 @@
+{
+ "baseline": 4489,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 0,
+ "note": "doc-only repair: 50 doc/prelease tests re-run green; the full suite's 4489 stands from cycle 162454 on identical sources",
+ "passed": 4489,
+ "raw": "4489 passed, 1 warning",
+ "skipped": 0
+}

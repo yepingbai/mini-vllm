@@ -1,0 +1,13 @@
+{
+ "passed": 1907,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1897,
+ "raw": "1907 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_post_freeze_append.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-164218-agent1: 1907 = 1897 baseline (A77-A83 included) + 10 new tests for the post-freeze-append arm."
+}

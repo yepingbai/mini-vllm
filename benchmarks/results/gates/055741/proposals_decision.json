@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "055741-p5",
+    "landed": {
+      "commit": "e1cf065d43ca007abd53e1859d254999a4848a6b",
+      "files": [
+        "benchmarks/ledger/055741.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/055741/no_gate.json",
+        "benchmarks/results/gates/055741/proposals.json",
+        "benchmarks/results/gates/055741/proposals_decision.json",
+        "benchmarks/results/gates/055741/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_clock.py"
+      ]
+    },
+    "title": "提案交上来的时钟，不能早于它所属那一轮自己的时钟"
+  },
+  "approved_proposal": "055741-p5",
+  "base_sha": "8ca976129dc549e7f00fd11cc87bad4a5815d9ae",
+  "branch": "bench-dev-improved-055741-agent1",
+  "cycle": "055741",
+  "decided_at": "2026-12-26T06:01:03+08:00",
+  "filed": [
+    "055741-p1",
+    "055741-p2",
+    "055741-p3",
+    "055741-p4",
+    "055741-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "055741-p1",
+      "reason": "4 份老记录两份名单不一致（早期只写 lane 名或顺序不同）"
+    },
+    {
+      "id": "055741-p2",
+      "reason": "33 份老记录一边写 1 或 lane8、另一边写完整 id"
+    },
+    {
+      "id": "055741-p3",
+      "reason": "199 份老记录指向 .orchestrator/proposals/..."
+    },
+    {
+      "id": "055741-p4",
+      "reason": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected"
+    }
+  ],
+  "run_id": "055741",
+  "tl_approval": "APPROVED:055741-p5",
+  "tl_signoff": "REJECTED"
+}

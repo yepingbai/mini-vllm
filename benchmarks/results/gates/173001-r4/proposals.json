@@ -1,0 +1,43 @@
+{
+ "run_id": "173001-r4",
+ "round": "two verdicts for one run, never side by side",
+ "proposals": [
+  {
+   "id": "artifact-verdict-binding",
+   "kind": "construction",
+   "title": "compare artifact verdict with ledger verdict",
+   "claim": "gates/<run>/no_gate.json and the ledger row for the same run each carry a decision, and no reader ever compared them: artifact arms read the receipt half of the file, ledger arms read the row. Judge only the two overlapping meanings -- passed beside a non-accepted row, rejected beside an accepted one -- and pin the rest as vocabulary difference (33 rejected/timeout, 3 rejected/inconclusive, 16 prose suffixes).",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_verdict.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "strict-equality",
+   "kind": "construction",
+   "title": "require the two decision strings to be equal",
+   "claim": "The artifact and the row describe the same run, so the words should match.",
+   "status": "rejected",
+   "reason": "measured false: 36 runs differ by design -- a timed-out or inconclusive cycle's gate did reject -- so equality reds 36 well-formed pairs and answers a question neither file asks."
+  },
+  {
+   "id": "normalize-prose",
+   "kind": "construction",
+   "title": "rewrite the 16 prose verdicts to a bare word",
+   "claim": "A verdict field should hold an enum value, so the suffixes should be moved into a note.",
+   "status": "rejected",
+   "reason": "the archive is append-only and those 16 are published artifacts; the head word is read and the suffix is the author's record of why no gate was burned. Rewriting them would edit evidence to fit a parser."
+  },
+  {
+   "id": "perf-gate",
+   "kind": "perf",
+   "title": "re-open the perf route",
+   "claim": "An untried lever could clear 1.03.",
+   "status": "rejected",
+   "reason": "documented exhausted: best unmerged 1.02917 (050019 re-port) vs a 1.03 bar and a 1.0423 four-round MDE; alternatives 1.0085-1.03066 raw, ~1.025 de-biased."
+  }
+ ],
+ "note": "Asked who compares the gate's own verdict with the cycle's verdict; nobody did, in either checker."
+}

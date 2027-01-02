@@ -1,0 +1,112 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "112847",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-112847-agent1",
+ "base_sha": "f141a44a403f9adb87d6db448608f518ec3ea2b5",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "whether `LLMEngine.add_request()` refuses admission on an engine whose `exit()` has already run (it is terminal, so it says so at the door) -- or, like HEAD, accepts the request, lets the first `step()` charge 3 KV blocks and strand it RUNNING, and then dies with a bare `AttributeError` on the deleted `model_runner` while nothing ever returns those blocks.",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:112847-c7",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "112847-c7",
+ "approved_proposal": "112847-c7",
+ "one_variable": "whether `LLMEngine.add_request()` refuses admission on an engine whose `exit()` has already run (it is terminal, so it says so at the door) -- or, like HEAD, accepts the request, lets the first `step()` charge 3 KV blocks and strand it RUNNING, and then dies with a bare `AttributeError` on the deleted `model_runner` while nothing ever returns those blocks.",
+ "proposals": {
+  "filed": [
+   "112847-c1",
+   "112847-c2",
+   "112847-c3",
+   "112847-c4",
+   "112847-c5",
+   "112847-c6",
+   "112847-c7",
+   "112847-c8"
+  ],
+  "approved": "112847-c7",
+  "record": "benchmarks/results/gates/112847/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not re-measured. 78.7643590802359 is v011's decode_b8 candidate (row 033005); this cycle changed no engine kernel, no gate code and no golden case.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/112847/pytest.json",
+  "passed": 67,
+  "failed": 0,
+  "suite": [
+   "tests/test_engine_admission_after_exit.py",
+   "tests/test_engine_e2e.py",
+   "tests/test_generate_owns_only_its_own_batch.py",
+   "tests/test_generate_step_failure_rollback.py",
+   "tests/test_scheduler_add_admission.py",
+   "tests/test_async_engine.py",
+   "tests/test_async_engine_shutdown_window.py",
+   "tests/test_llm_engine_stop_token_id_bounds.py",
+   "tests/test_cache_view_scope.py"
+  ]
+ },
+ "changed_files": [
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_engine_admission_after_exit.py",
+  "README.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/112847.json",
+  "benchmarks/results/gates/112847/no_gate.json",
+  "benchmarks/results/gates/112847/proposals.json",
+  "benchmarks/results/gates/112847/proposals_decision.json",
+  "benchmarks/results/gates/112847/pytest.json",
+  "benchmarks/results/gates/112847/timed_path_proof.json",
+  "benchmarks/results/gates/112847/lane_p1.json",
+  "benchmarks/results/gates/112847/lane_p2.json",
+  "benchmarks/results/gates/112847/lane_p3.json",
+  "benchmarks/results/gates/112847/lane_p4.json",
+  "benchmarks/results/gates/112847/lane_p5.json",
+  "benchmarks/results/gates/112847/lane_p6.json",
+  "benchmarks/results/gates/112847/lane_p7.json",
+  "benchmarks/results/gates/112847/lane_p8.json"
+ ],
+ "published": {
+  "final_head": "a294dd31f0064def26204d8c373fa82dd2756d13",
+  "final_tree": "2e367ff3ff7816da62fb02d03d0d7f166e5757ae",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-112847-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ },
+ "note": "no_gate round: a correctness invariant, not a speed lever. Nothing in `benchmarks/results/gates/` derives a tok/s number from this record.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

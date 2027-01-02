@@ -1,0 +1,58 @@
+{
+  "run_id": "043455",
+  "branch": "bench-dev-improved-043455-agent1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-metrics-csv",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "approved": {
+    "id": "proposal-metrics-csv",
+    "landed": {
+      "commit": "db6fa4f3",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_metrics_csv.py",
+        "benchmarks/results/gates/043455/proposals.json",
+        "benchmarks/results/gates/043455/proposals_decision.json",
+        "benchmarks/results/gates/043455/no_gate.json",
+        "benchmarks/results/gates/043455/pytest.json",
+        "benchmarks/ledger/043455.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "v1",
+      "measured": {
+        "cells": 99,
+        "exactly_equal": 0,
+        "why": "the table is written to four decimals by construction, so an exact rule reds every honest cell"
+      }
+    },
+    {
+      "id": "v2",
+      "measured": {
+        "rows": 33,
+        "disagree": 11,
+        "why": "the prefill case is recorded in milliseconds with lower_is_better, so its ratio is the inverse; the direction follows the unit column, not the arithmetic"
+      }
+    },
+    {
+      "id": "v3",
+      "measured": {
+        "rows": 33,
+        "unit_note_pairs": 2,
+        "would_red": 11,
+        "why": "eleven rows are prefill latencies in ms, so the wording rule would judge the unit convention rather than the numbers"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ],
+  "one_variable": "an eighteenth reader arm: a version bundle's metrics table must be its manifest rounded to four places, with the same case names. No timed file is read or written."
+}

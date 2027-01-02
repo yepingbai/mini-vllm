@@ -1,0 +1,24 @@
+{
+ "id": "025057-p1",
+ "lane": "scheduling/batching/queueing/step-assembly",
+ "agent": "q1-host",
+ "hypothesis": "EMPTY LANE. The gate geometry switches off everything this lane owns: at b1 and b8 the entire per-step host surface is 0.619 ms against a 101.3 ms step, and that figure is already the delete-everything bound. Re-derived on the current geometry it is index 1.005458; the archived 013815-p1 and 022954-p1 both filed 1.0048 from the same accounting.",
+ "single_variable": "none available; the honest filing is the delete-everything ceiling",
+ "files": [
+  "mini_vllm/engine/scheduler.py:73-76,:106-175,:247-260",
+  "mini_vllm/engine/block_manager.py:141,:191,:200,:210,:217",
+  "mini_vllm/engine/model_runner.py:488-491,:595-660,:764-790"
+ ],
+ "expected_effect": "0.619 ms off both decode cases -> r_b8 1.006148, r_b1 1.010252, r_pre 1.000 -> index 1.005458; a realistic lever nets a tenth to a half of that",
+ "perf_index_max": 1.0055,
+ "below_bar": true,
+ "ceiling_basis": "delete-everything bound: 6.2x below the 1.03 run bar; a single-case win needs 8.596 ms off b8 = 13.89x the entire host surface, or 5.176 ms off b1 = 8.36x",
+ "measurements": [
+  "0.619 ms/step whole b8 host surface (CYCLE_RUNBOOK.md:44640,:44667)",
+  "scheduler-only 0.0465 ms of 94.88 ms at b1, 0.0733 ms of 134.14 ms at b8 (CYCLE_RUNBOOK.md:42110)",
+  "prefill host path 0.12% of its case (ledger/100015.json:11)"
+ ],
+ "risk": "re-running a decided round; the only real host wins left are correctness-bearing (admission/preemption state), not perf-bearing",
+ "test_plan": "no gate; if forced, a host-only probe must reproduce ~0.619 ms/step and a stubbed run() must fall by <=0.6 ms at b8",
+ "transcribed": false
+}

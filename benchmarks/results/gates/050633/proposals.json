@@ -1,0 +1,67 @@
+{
+ "branch": "bench-dev-improved-050633-agent1",
+ "cycle": "050633",
+ "filed_at": "2026-12-28T05:27:36+08:00",
+ "proposals": [
+  {
+   "binds": 264,
+   "breaks": 8,
+   "detail": "本轮实测 264 份能与自己那一轮 proposals.json 报的 id 对照的 lane 记录，有 8 破，全在 050019（写的是 `050019-l1p16`、`050019-l2stride` 这类轮内 r 标签，没进文件）",
+   "filed_at": "2026-12-28T05:27:36+08:00",
+   "filed_clock": "05:27:36",
+   "id": "050633-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "264 份里 8 份的 id 是轮内自起的 r 标签（050019 的 `050019-l1p16` 一路到 `050019-l8plan`）：lane 文件先落盘、提案号后归拢，两边各自成号，按\"必须在 proposals.json 里报过\"判就会把一份真 filing 当孤儿",
+   "rel": "lane 文件的 id -> 在它那一轮 proposals.json 报过的 id 里",
+   "title": "lane 的 id 该在它那一轮报过的提案里",
+   "why": "同一批里有 8 份对不上，id 与提案号是两个各自成号的账。"
+  },
+  {
+   "binds": 33,
+   "breaks": 26,
+   "detail": "本轮实测 33 份 transcribed 为 true 的 lane 记录，26 份没有一句 transcription_note（含 001801、002002 这批早期轮），立不住",
+   "filed_at": "2026-12-28T05:27:36+08:00",
+   "filed_clock": "05:27:36",
+   "id": "050633-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "33 份里 26 份的 transcribed 是 true 却没写转录说明：早年的 lane 用 transcribed 表示这份记录是从别处抄进来的，抄没抄由文件名和 role 说明，不另起一栏",
+   "rel": "lane 文件的 transcribed=true -> 带一句 transcription_note",
+   "title": "transcribed 为 true 就该带转录说明",
+   "why": "转录这一栏只有一少半的轮写了说明，另一半把出处留在别处。"
+  },
+  {
+   "binds": 32,
+   "breaks": 28,
+   "detail": "本轮实测 32 份写了 tl_decision 的 lane 记录，与那一轮 decision 文件的 tl_approval 对照有 28 破：083307 的 8 份 lane 写 `rejected`，那一轮的 tl_approval 是 `APPROVED:083307-r7`（8 份里只批 1 份，其余退回）",
+   "filed_at": "2026-12-28T05:27:36+08:00",
+   "filed_clock": "05:27:36",
+   "id": "050633-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "32 份里 28 份与那一轮的 tl_approval 不同字：一轮只批一份、其余退回，lane 的 tl_decision 记的是自己这份的处置，轮的 tl_approval 记的是被批的那一份，两个字段答的不是同一个问题",
+   "rel": "lane 文件的 tl_decision -> 与那一轮 decision 文件的 tl_approval 同字",
+   "title": "lane 的 tl_decision 该与那一轮的决定同字",
+   "why": "一轮里批的和退的各是一份，一个字段装不下两种处置。"
+  },
+  {
+   "binds": 23,
+   "breaks": 0,
+   "detail": "本轮实测 23 份带了 ceiling 的 lane 记录，上限、是否够线、依据三件都在且形状对（上限是数、够线与否是布尔、依据是非空文字），0 破",
+   "filed_at": "2026-12-28T05:27:36+08:00",
+   "filed_clock": "05:27:36",
+   "id": "050633-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "23 份带了 ceiling 的 lane 三件都全，0 破：现有臂把 ceiling 的零件当各自的字段读（`perf_index_max`、`below_bar`、`ceiling_basis`），一份 lane 只要从对象里抽掉 `basis` 而留下数字，读者就拿到一个没有出处的上限，没有任何臂会响",
+   "rel": "lane 文件的 ceiling（映射）-> 同时带 perf_index_max（数）、below_bar（布尔）、basis（非空文字）",
+   "title": "23 份 lane 记的天花板三件都在：0 破",
+   "why": "读天花板的臂读的都是它摊在顶层的那几个零件，没有一条读 `ceiling` 这个对象：`_a_lane_states_its_upper_bound_as_a_number_unbound` 读顶层的 `perf_index_upper_bound`、`_a_lane_states_the_basis_of_its_ceiling_unbound` 读顶层的 `ceiling_basis`、`_a_lane_file_states_below_bar_as_a_boolean_unbound` 读顶层的 `below_bar`；对象里三件是否齐全，没有臂读过。"
+  }
+ ]
+}

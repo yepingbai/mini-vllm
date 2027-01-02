@@ -1,0 +1,37 @@
+{
+  "run_id": "081305",
+  "cycle": "081305",
+  "branch": "bench-dev-improved-081305-agent1",
+  "base_sha": "8e037f597f1c8c35fd31384a1b4794c77b0062bc",
+  "filed": [
+    "081305-p1",
+    "081305-p2",
+    "081305-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "081305-p1",
+    "title": "行的 G2_accuracy 方格必须是它精度记录的判词",
+    "landed": {
+      "commit": "31b3c759",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_accuracy_flag.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "081305-p2",
+      "reason": "7 处是中间插了几轮、上一行 clock 那轮并非真正基线（065835/071611 等都停在别的基线），关系方向对但取数口径不对"
+    },
+    {
+      "id": "081305-p3",
+      "reason": "48 处早期轮次把回执写在别的批次里、changed_files 里不列自己那份回执，历史形状缺口太大"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:081305-p1",
+  "decided_at": "2026-12-23T08:17:21+08:00"
+}

@@ -1,0 +1,61 @@
+{
+  "cycle": "201005",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-201005-agent1",
+  "base_sha": "8f44e4b09a2f49ce0044d9fd3cdae4ed356d10e3",
+  "approved_proposal": "docs-201005",
+  "supplement_proposal": "tool-201005",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 71.2455,
+  "b8_basis": "unchanged; last measured b8 (run 192001). No timed path touched.",
+  "one_variable": "evidence integrity: every claim the repo makes about its own record must be true and checkable",
+  "changed_files": [
+    "README.md",
+    "scripts/gate_registry.py",
+    "scripts/check_evidence.py",
+    "scripts/evidence_baseline.json",
+    "tests/test_check_evidence.py",
+    "tests/test_kv_mirror_budget.py",
+    "docs/SCHEDULED_CYCLE_PROMPT.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/192001/no_gate.json",
+    "benchmarks/results/gates/192001/pytest.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "no file under mini_vllm/ is modified this cycle; the diff touches docs, scripts/tooling, tests and one historical gate dir"
+  ],
+  "reason": "three statements the repo made about its own record were false, and the machinery to stop the next one is now in place. (1) The documented fallback command `python scripts/gate_registry.py` exited 1 with TypeError: data must be str, not dict, because main() wrote the whole payload dict to a text file; the same command is quoted by GATE_REGISTRY.md, the module docstring, --check's own stale hint, CLOSED_DOORS.md and RELEASE_STANDARD.md, so fixing the code was cheaper than re-educating six documents. One line: payload -> payload['gate_registry.json']. Verified the regenerated registry and GATE_REGISTRY.md are byte-identical to the committed ones, so nothing downstream moved. (2) README claimed 465 tests at two places; the suite is 504 at this base, so both are now 504. (3) Run 192001's own fields contradicted its prose: ceiling_measurements.ratios still carried the withdrawn first-order 1.037/1.022, perf_index_range still said [1.019, 1.026] while the reason said 1.017-1.030, and test_suite.result said 468 passed while pytest.json beside it said 472. That is the third audit in a row to find this file lying about itself, so it is corrected here and the two facts are now consistent. Gate-inert: no file under mini_vllm/ changes, so perf_index is the 1.0 sentinel and no gate time was spent.",
+  "discovery_note": "the validator was written before the fix and flagged exactly the two 192001 findings recorded above; because they are fixed in the same cycle its grandfather baseline ships empty, which is the point -- a baseline that starts non-empty is a baseline that starts hiding things.",
+  "capability_added": {
+    "script": "scripts/check_evidence.py",
+    "size": "200 lines, stdlib only, read-only",
+    "checks": "A required keys and identity; B decision vs passed vs the 1.03 bar; C prose perf_index/range vs fields; D prose dispatch counts vs delta/per_step; E test_suite.result and pytest.json.summary vs pytest.json.passed; G advisory prose ratios",
+    "scope": "43 evidence dirs scanned; cycles before 180002 are schema-exempt so no history is rewritten",
+    "result_on_this_tree": "0 errors, 4 warnings (three pre-202001 dirs record pytest.passed as true instead of a count), exit 0",
+    "mutation": "restoring d10c6ce's '14/392' prose makes it exit 1 with D1-delta and D1-per_step",
+    "wired_into": "docs/SCHEDULED_CYCLE_PROMPT.md step 9 and docs/CYCLE_RUNBOOK.md, so the check runs before the commit rather than after the audit"
+  },
+  "correctness_evidence": {
+    "validator_tests": "8 tests in tests/test_check_evidence.py, tmp_path only, no subprocess, no network",
+    "mirror_pin": "tests/test_kv_mirror_budget.py adds 6 tests pinning the KV mirror budget at its exact b8 boundary: 300 MiB and stride 160 give 8 rows of 36,700,160 B, 280 MiB is exactly 8 rows, 279 MiB is one MiB short and gives 7, and 8 sequences on 7 rows must produce no mirror plan at all. Mutants (300->279, stride 160->144, per_token/2, and a partial-truncate bail) are each killed by 1, 5, 4 and 1 failures respectively.",
+    "mirror_pin_honesty": "it has zero historical preventive value -- git log -S shows the constant, formula and bail were written once and never edited. It guards a plausible future edit, not a past defect."
+  },
+  "tooling_friction": "mid-cycle a concurrent actor outside this cycle stashed this worktree's uncommitted changes and checked the clone out to main/882232a, which removed scripts/ and benchmarks/ from the tree for several minutes. Work was recovered from the stash and no commit was lost, but two lanes had to re-verify against a git archive of 8f44e4b, and the cycle ran well past its time box. Not a code defect; recorded because the lock protects the branch, not the worktree.",
+  "test_suite": {
+    "passed": 518,
+    "baseline": 504,
+    "added": 14,
+    "result": "518 passed, 1 warning in 14.80s",
+    "baseline_note": "504 at 8f44e4b; 14 added = 8 validator tests + 6 mirror budget pins"
+  },
+  "follow_ups": [
+    "corr-201005: version-row click leaves the artifact panel on v008 (make_live_dashboard.py:539-552 in the reviewed patch). Fix is written and verified, including a node-vm DOM shim that fails the current page and passes the patched one; deferred only because it is its own variable and touches a file under active editing.",
+    "perf: lever set empty, no open change reaches b1*b8 >= 1.0926; row #14's dispatch merge remains 0.10% short.",
+    "mth: 2.112x is a chain of eight same-run gate ratios, not an end-to-end speed-up; one base<->tip A/B (4 rounds, ~235 s) would put a real bound on it.",
+    "gov: reopen rule 2's normalizer is ambiguous; same-run wording is drafted and verified verdict-preserving.",
+    "docs: docs/TEAM_PROTOCOL.md:220 still shows 'tests: 465 passed' inside a sample PM report block."
+  ]
+}

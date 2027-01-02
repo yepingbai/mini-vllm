@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 606,
+  "passed": 9383
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope165336.txt)",
+ "cycle": "165336",
+ "failed": 0,
+ "files": 607,
+ "new_tests": 18,
+ "passed": 9401,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "276bf3be536683755a784ceb97e9b4c0fc8bbc4a",
+  "final_tree": "891ea94587de4bbb1262411b429ba51220a10075",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-165336-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T17:07:44+08:00",
+ "scope": "the 606 files round 163028 ran plus tests/test_check_release_state_landed_cites_own_gate_dir.py, which round 165336 added; this round changed no source or test file",
+ "suite_size": 9401
+}

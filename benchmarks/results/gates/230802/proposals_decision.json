@@ -1,0 +1,58 @@
+{
+ "run_id": "230802",
+ "cycle": "230802",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-230802-agent1",
+ "base_sha": "2ca4763cebb53c3ef8ced1256005d7442bfbd1b9",
+ "decided_at": "23:17:48",
+ "approved": {
+  "id": "230802-lane8-finalize-stop-shadow",
+  "lane": "lane8",
+  "title": "finalize(): search the stop cut at/after len(emitted) instead of vetoing the whole cut on an already-streamed leftmost match",
+  "one_variable": "`IncrementalDetokenizer.finalize()` 的 stop 搜索起点：`_first_stop(text, floor)` → `_first_stop(text, max(floor, len(self.emitted)))`，否决条件 `if index >= 0 and index >= len(self.emitted):` 收回成 `if index >= 0:`；`_floor` / `_safe_prefix` / `_holdback` / `_commit` / `_emit` / `update()` 一律不动，`finished_by_stop` 只在切点确实落在 stop 串上时置位。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量。TL 亲验：补丁前 3 条新用例红（泄漏本身就是失败信息：`finalize returned 'abcz'` / `'abcdxyz'` / `finished_by_stop is False`）、1 条反向护栏绿；补丁后 21 passed（3 文件）、家族 64 passed、相邻 88 passed。两条反例的文本与 finish_reason 都按预期变化：'abcz'→'abc'、'abcdxyz'→'abcdxy'，finished_by_stop False→True（切点确实落在 stop 串上）。对门禁逐位 no-op：门禁/golden 的 SamplingParams 不带 stop、min_tokens 默认 0，整个 `if self.stop` 块不执行，且 finalize 只在 generate() 里被调用。",
+  "approval_conditions": [
+   "exactly one search-offset changes: in finalize()'s `if self.stop:` block, `index = self._first_stop(text, floor)` -> `index = self._first_stop(text, max(floor, len(self.emitted)))`, and the veto `if index >= 0 and index >= len(self.emitted):` collapses to `if index >= 0:` — nothing else in detokenizer.py changes (_floor, _safe_prefix, _holdback, _commit, update() untouched)",
+   "the stop-cut candidate set becomes 'the leftmost match at or after max(floor, len(emitted))': an already-streamed match is passed over exactly as tests/test_detokenizer_min_tokens_stop_string.py:59 pins for update(), never used to veto a legal later match",
+   "RED first: a new tests/test_detokenizer_finalize_stop_shadow.py asserting both counterexamples (C1 stop=['ab','z'] min_tokens=5 finalize->'abc'; C2 stop=['abcd','z'] min_tokens=10 finalize->'abcdxy') must fail on the unpatched file before the condition is touched",
+   "the 223042 no-retraction invariant is preserved: `\"\".join(deltas) == detok.emitted` stays true in every trial, and the text may never get shorter than what the caller already received",
+   "all 17 tests in tests/test_detokenizer_finalize_no_retraction.py + tests/test_detokenizer_min_tokens_stop_string.py stay green, including test_engine_reports_a_length_finish_that_streamed_past_a_stop_string (a length finish with no legal later stop still reports 'length' and keeps the text)",
+   "no change to any timed path: bench_gate.py's SamplingParams carries no stop strings, so the whole `if self.stop:` block is not executed on the gate host; no run_gate.py this round",
+   "if any detokenizer pin outside the named files turns red, the approval is withdrawn rather than the pin rewritten"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "23:13:45",
+  "lane2": "23:11:57",
+  "lane3": "23:11:46",
+  "lane4": "23:16:31",
+  "lane5": "23:16:46",
+  "lane6": "23:13:39",
+  "lane7": "23:14:38",
+  "lane8": "23:14:08"
+ },
+ "late_filed": [],
+ "verdicts": {
+  "lane1": "deferred (real gap: `_sdpa`/`_naive_decode` silently ignore a non-default scale, prefill applies it — but the fix is a 10-site signature/threading patch plus a test spy rewrite at tests/test_attention_ragged_decode.py:107-110 and the default path is already bit-equal, so it buys no correctness on any shipped call and needs ~30 min; goes back on the queue as the top item)",
+  "lane2": "no proposal (panel view is read-only, (weight, plan) ref pins storage, no in-place/dtype-reinterpret ops in mini_vllm/, single engine thread; only gap is the already-deferred dtype-reinterpretation guardrail)",
+  "lane3": "deferred (genuinely wrong width under `taskset`: platform.py:100 uses os.cpu_count() instead of len(os.sched_getaffinity(0)); but the seam tests/test_prefill_threads.py:71-78 monkeypatch os.cpu_count, so patch+test must land as a pair, and the gate host's real affinity equals cpu_count so the gate is untouched — a good second choice, not this round)",
+  "lane4": "no proposal (all three scheduler angles closed by file:line: head starvation impossible because the prefill pass runs first, length_limit==0 unreachable through the engine, allocation is exact bookkeeping; 5800 randomized runs, 0 problems)",
+  "lane5": "no proposal (576-case plus 1500-case greedy invariant sweep over stops/min_tokens/stop_token_ids/ignore_eos: 0 violations; the two flags were intended pinned behaviour)",
+  "lane6": "no proposal (graph setter still latent because enforce_eager=True at model_runner.py:76 means graph_bs is never captured; KV accounting probes green)",
+  "lane7": "deferred (ci_local.sh is not the archive pytest.json writer; adding a claim touches 1090 claim-less archived files — an archive-level decision, goes to §K, not a round)",
+  "lane8": "approved"
+ },
+ "census": {
+  "proposals_filed": 8,
+  "approved": 1,
+  "deferred": 2,
+  "declined": 5,
+  "mini_vllm_files_changed": 1,
+  "hunks_changed": 1,
+  "lines_added_in_engine": 7,
+  "lines_removed_in_engine": 2,
+  "tests_added": 4,
+  "leaked_stop_cases_fixed": 2
+ }
+}

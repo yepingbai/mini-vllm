@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "KV 池容量边界的九条记录：（1）下界是构造期校验，Config 用 ceil(max_model_len/block_size) 拒 num_kvcache_blocks=2/3，消息点名三个量并给出两条出路；max_model_len=0 / max_num_seqs=0 / blocks=-2 各有独立消息；（2）两个哨兵语义不同：0 = 按 max_num_seqs × ceil(max_model_len/block_size) 精确开池（16/4/2 下是 8 块，不是 4），-1 = 按可用内存估算，二者都在 ModelRunner.__init__ 解析、Config 原样保留；（3）合法范围内装不下是等待不是错误：4 块池被 16 token 占满后，10 token 新到者留在 waiting、blocks=0、schedule 只返回 decode 那条、num_preemptions 仍 0；（4）前缀复用省整块且末块永不共享：8-token 孪生共享 1 块（cached 4、再排 4、共 2 块、free 2），9-token 对 8-token 前缀共享 2 块（cached 8、再排 1、共 3 块、free 1）；（5）运行时 RuntimeError('KV cache is too small …') 只有校验后篡改池才可达，抛前池未动（free 2/2、usage 0），请求留在 waiting；（6）num_kvcache_blocks=0 引擎能把池用到最后一格：10 token prompt + max_tokens=6 = 16 = max_model_len，length 结束后 8 块全归还（0/0/8、preemptions 0）；同批两条满长恰 4+4 不抢占；（7）5 块池装同一对请求仍逐字正确，但记 1 次抢占——容量不足退化为抢占/延后，不是失败；（8）scheduler-only 探针的隐形陷阱：Sequence.__init__ 从类属性抄 block_size（默认 256），只有 LLMEngine/ModelRunner 发布真实值，忘了发布就会 num_blocks=1（应为 3）、哈希时 block_manager.py:217 IndexError；（9）在正确几何下重跑 §7.248 requeue 与 §7.249 abort 臂，结论逐项不变（倒序 [9,8]、free 2、preemptions 0；abort 归还块、残留 num_scheduled_tokens/is_prefill、重复 abort no-op、等待者 abort 不动池）。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "KV 池容量边界的拒绝/等待/抢占语义与两个自动定容哨兵（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "kv-pool-capacity-boundary"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

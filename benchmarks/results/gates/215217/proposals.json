@@ -1,0 +1,21 @@
+{
+ "run_id": "215217",
+ "filed": [
+  "p-215217-lane-a-greedy-dead-samplemeta",
+  "p-215217-lane-b-kv-read-path-exhausted",
+  "p-215217-lane-c-panel-copy-ceiling",
+  "p-215217-lane-d-kv-scatter-fuse",
+  "p-215217-lane-e-greedy-argmax-scalar-reduce",
+  "p-215217-lane-f-no-judgeable-candidate",
+  "p-215217-lane-g-zero-token-prompt-admit",
+  "p-215217-lane-h-g4-rounds-not-consistent"
+ ],
+ "required": 8,
+ "approved": "p-215217-lane-h-g4-rounds-not-consistent",
+ "approved_build": "p-215217-lane-h-g4-rounds-not-consistent",
+ "approval_withdrawn": true,
+ "withdrawn_at": "2026-12-13T22:09:08+0800",
+ "withdrawn_at_kind": "restore_clock",
+ "proposal_dir": "/data/home/lucasbai/dsh_output/215217",
+ "note": "All eight proposals are archived verbatim under dsh_output/215217/lane{A..H}/proposal.json; the ids above are the top-level filed ids. The per-lane mtimes are transcription clocks (22:03:42-22:04:53), not arrival clocks -- see the note in .orchestrator/tl/215217.json (decided_at_kind: upper_bound_first_edit). The approved id above is recorded as approved because it was; `approval_withdrawn: true` says that nothing of it landed -- the tree is byte-identical to base_sha and the built change is archived in dsh_output/215217/withdrawn/."
+}

@@ -1,0 +1,9 @@
+{
+ "approved": {
+  "cycle": "102003",
+  "id": "accuracy-artifact-census",
+  "note": "TL 复核：只归档核对"
+ },
+ "record": ".orchestrator/proposals/102003/proposals.json",
+ "reviewed": 8
+}

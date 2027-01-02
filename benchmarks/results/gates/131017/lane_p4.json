@@ -1,0 +1,41 @@
+{
+ "id": "131017-c4",
+ "lane": 4,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "候选假设：CPU block allocator / prefix cache 在 free_block_ids、used_block_ids、Block.ref_count、hash_to_block_id 与 seq.block_table 五者之间存在可证明的记账缺陷（重复释放、分配未登记、eviction 后 refcount 不归零、index 行悬垂、abort/超长 prompt 泄漏）。审计结论：在 prefix cache 开启/关闭、共享前缀、释放-再分配、cached-but-free 复用等全部可达状态迁移下，这五者被 block_manager.py:114-138 的三个原语（_allocate_block / _deallocate_block / allocate 的 cached 分支）维护成一致分区，未发现可被测试证明的缺陷。本仓没有 last_used 记账字段（grep 全包 0 命中），prefix cache 的淘汰是「free 队列 FIFO + hash_to_block_id 单行 + _handoff_hash/_retract_hash 移交」，不存在「永不淘汰/提前淘汰」的独立时钟可记账。",
+ "single_variable": "n/a（无提案）：若立案唯一变量应是『某一处记账不变量被违反』本身，而非任何性能或布局改动",
+ "files": [
+  "mini_vllm/engine/block_manager.py:49-231（全文件：_handoff_hash:77-98、_retract_hash:100-112、_allocate_block:114-121、_deallocate_block:123-138、can_allocate:141-161、allocate:163-180、deallocate:182-189、_needs_new_block:191-198、can_append:210-211、may_append:213-215、hash_blocks:217-231）",
+  "mini_vllm/engine/scheduler.py:79-89（abort）、:135-160（prefill 准入与 chunk 头）、:176-211（decode/抢占）、:213-241（_requeue_unaccounted）、:243-260（preempt）、:276-303（postprocess 记账与 deallocate）",
+  "tests/test_block_manager.py（23 条，全绿）",
+  "tests/test_prefix_cache_surviving_owner.py、tests/test_prefix_cache_free_path_handoff.py、tests/test_prefix_index_ownership.py（同批 23 passed in 0.38s）",
+  "mini_vllm/engine/sequence.py:62（num_cached_tokens 唯一定义）"
+ ],
+ "expected_effect": "n/a（无代码改动）",
+ "risk": "n/a；本轮不落地任何 patch。残余风险是本次 fuzz 未覆盖 chunked prefill 与抢占交错（那部分已由 scheduler 侧 lane 的 9 族不变量扫描覆盖，本轮不重复）。",
+ "test_plan": "已执行（只读、<60s）：(1) 4 个既有 allocator/prefix-cache 测试文件 `pytest -q` → `23 passed in 0.38s`；(2) 自写 200 seed × 60 op 的记账 fuzz（/data/home/lucasbai/dsh_output/l4-131017/probe.py），混合 can_allocate/allocate/deallocate，每步断言 5 条不变量：free∪used==all 且互斥、free 无重复 id、(ref_count>0)⟺(id∈used)、全部释放后 free==total、全部 ref_count==0 → `violations: 0`。若将来立案，红/绿判据就是这 5 条断言中的一条。",
+ "ceiling_estimate": "n/a: 本轮 verdict 是 NO-PROPOSAL，无收益可估；内存通路的天花板已被登记为 index 1.000424，不在本 lane 重开",
+ "measurements": {
+  "existing_tests": "tests/test_block_manager.py + 3 个 prefix-cache 测试文件：23 passed in 0.38s",
+  "fuzz": "200 seeds x 60 ops = 12,000 次状态迁移，5 条不变量，violations=0",
+  "invariants_checked": [
+   "len(free_block_ids) + len(used_block_ids) == num_total_blocks",
+   "set(free) & set(used) == empty",
+   "len(set(free_block_ids)) == len(free_block_ids)（无重复 free id）",
+   "for every block: (ref_count > 0) == (block_id in used_block_ids)",
+   "全部 deallocate 后 free == total 且所有 ref_count == 0（无泄漏）"
+  ],
+  "last_used_grep": "grep -rn 'last_used' --include=*.py mini_vllm/ → 0 命中（本仓无 LRU 时钟字段）",
+  "closed_doors_respected": "未重提 memory lane 性能收益(91.8us/step, 1.000424)、block-table-extent 泄漏、_can_rebuild_mirror_row、write-once KV、paged-scatter 删除、b1 分配槽(54.3us/125.14ms)"
+ },
+ "evidence": [
+  "mini_vllm/engine/block_manager.py:114-138：唯一的两个出入池原语；_allocate_block 先 assert ref_count==0 再 _retract_hash→reset→入 used；_deallocate_block 先 assert ref_count==0 再 _handoff_hash→出 used→入 free，两侧对称，故重复释放会在 assert 处直接炸而不是静默双入 free",
+  "mini_vllm/engine/block_manager.py:157,171-176：can_allocate 只对 used 中的 cached 块折价（num_new_blocks-=1），allocate 对『free 但命中的 cached 块』走 free_block_ids.remove + ref_count=1 + 入 used，两条分支互补，预算与实际扣块一一对应（否则会 ValueError，200 seed fuzz 未出现）",
+  "mini_vllm/engine/scheduler.py:86-89,235,297：abort / _requeue_unaccounted / postprocess 三条退役路径都在 block_table 非空时调 deallocate，deallocate 末尾 num_cached_tokens=0、block_table.clear()，故 abort 与超长 prompt（_finish_reason 的 length 分支）不泄漏块",
+  "probe: /data/home/lucasbai/dsh_output/l4-131017/probe.py 输出 `violations: 0`",
+  "docs/CYCLE_RUNBOOK.md §7.487 已把『永久容量损失』归因到 async 退役路径而非 allocator 本身（那处已修）；本轮 fuzz 在 allocator 边界内 0 违反，与该结论一致"
+ ],
+ "patch_sketch": "n/a（无 patch）。若下轮有人要从这里立案，唯一站得住的形状是：给 BlockManager 加一个只读的 assert_consistent() 并在 deallocate/_allocate_block 之后调用，作为不变量钉（属纯测试/卫生项，不是性能项）；本轮不提交。",
+ "red_first": "n/a（NO-PROPOSAL）。已尝试的红先路径：fuzz 的 5 条断言在 HEAD 上全绿（violations=0），即『红』不存在，故不构造 patch；对既有测试我逐条确认了它们断言的是什么（见 evidence 与 measurements），而不是假设覆盖。",
+ "transcribed": false
+}

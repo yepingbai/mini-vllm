@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "191001-r4-pytest-collected-closure",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "549a78a7",
+ "branch": "bench-dev-improved-191001-r4-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_pytest_collected_closure.py",
+  "README.md",
+  ".orchestrator/proposals/191001-r4/",
+  "benchmarks/results/gates/191001-r4/no_gate.json",
+  "benchmarks/results/gates/191001-r4/proposals_decision.json",
+  "benchmarks/results/gates/191001-r4/pytest.json",
+  "benchmarks/ledger/191001-r4.json"
+ ],
+ "cycle": "191001-r4",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "every gate files a pytest.json whose collected count sits beside the parts; no arm in check_evidence.py ever reconciled the two. 30 files carry the count, 26 close today, 0 drift, 4 too thin to close.",
+ "one_variable": "one variable: no shipped pytest.json may publish a collected count its own parts do not produce. A231 closes the file's delta and A59/A122 compare the row's copy, so the total pytest collected was the one number in the file no arm re-derived; a file could publish a denominator no part produced while every other arm stayed green. A234 reads 30 shipped files: 26 close (passed + failed + the skipped/errors they record) and 0 drift, 4 record only a boolean passed and are counted apart, and a run whose command stops early (-x / --maxfail) is excused because a collected count may legitimately exceed the tests that ran. No threshold, no golden byte and no measurement path changed. Chosen over row gate_duration_s (A233, landed last cycle), accepted-row tree state (A232), shipped pytest delta (A231), rounds perf_index closure (A230), proposals_received vs filed (35 rows record no filed list), failed_tests vs failed (all 18 lists empty), elapsed_s vs the cycle wall (no second side) and sequential_passed/batched_passed (one witness each).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "191001-r4-pytest-collected-closure",
+  "filed": [
+   "191001-r4-pytest-collected-closure"
+  ],
+  "record": "benchmarks/results/gates/191001-r4/proposals_decision.json"
+ },
+ "reason": "no shipped pytest.json may publish a collected count its own parts do not produce. pytest prints a total and its parts as two claims about one run; A231 closes the artifact's delta against passed minus baseline and A59/A122 compare the row's copy of the counts, but collected was named nowhere in check_evidence.py, so a file could carry a denominator no part produces and every ratio a reader computes from it would be against a total the run never had. A234 reads 30 shipped files that carry the count: 26 close against the parts they record and 0 drift, 4 record only a boolean passed and are counted apart. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/191001-r4/pytest.json",
+  "baseline": 3366,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A234 (a shipped pytest.json's collected count must close against its own parts); the rest of the archive is unchanged.",
+  "passed": 3380,
+  "raw": "3380 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

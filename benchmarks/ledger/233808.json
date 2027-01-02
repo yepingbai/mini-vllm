@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "233808",
+  "created_at": "2026-12-18T00:24:37+0800",
+  "branch": "bench-dev-improved-233808-agent1",
+  "proposal_id": "233808-p8",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:233808-p8",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "The TL approved 233808-p8 and rejected the other seven: whether the ``unfrozen_bundles()`` refusal -- an older accepted cycle that never got its immutable versions/vNNN bundle -- is evaluated before 0g stamps this run's gate record and before step 1 spends a version. One predicate, one file (scripts/prelease_publish.py), plus a new test module; no timed bytecode.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/233808/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

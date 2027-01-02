@@ -1,0 +1,20 @@
+{
+  "lane": "q4three",
+  "admissible": false,
+  "question": "Is there any single admissible mechanism, or admissible sum of mechanisms, that reaches perf_index 1.03 from this HEAD?",
+  "can_any_single_mechanism_reach_1_03": false,
+  "best_single_admissible_mechanism_index": 1.0226,
+  "sum_of_doors_index": 1.03466,
+  "sum_admissible": false,
+  "sum_inadmissible_because": "TEAM_PROTOCOL's one-variable rule and runbook 7.522.6: two subsystems with separately measurable effects are two variables. A bundle may not be filed even when its arithmetic product clears 1.03.",
+  "why_1_0226_cannot_be_certified": "It is below the measured minimum detectable effect of the one-shot gate (MDE 1.0423) and below the 1.03 bar; spending the gate on it is P(pass) well under 0.5 by construction.",
+  "per_case_requirement": {
+    "decode_b8": "needs r_b8 >= 1.0927 alone if the other two terms are pinned at 1.0, i.e. 8.6 ms off a 96.97 ms step; 7.522.2 and lane q1clock both close this by byte/FLOP arithmetic -- the GEMM window alone is 67.6-70.3 ms at 141.1 GFLOP/s against a 139.2 GFLOP/s ceiling",
+    "decode_b1": "needs r_b1 >= 1.0927 = 5.02 ms off 58.4 ms; the re-audited addressable pool is 0.95 ms (lane q2b1sum), a factor of 5.3 short",
+    "prefill_512": "at the GEMM roof with 2-5% residual (lane q3pre)"
+  },
+  "closure": "The three cases are each individually closed, and the product form means a lever that helps only one case must clear 9.27% on that case alone. No such lever exists in the tree or in the archive as a single variable.",
+  "confidence": "high",
+  "notes": "Read-only lane. This is the arithmetic closure that later lanes (q5arch, q1clock, q2b1sum) were asked to falsify and did not.",
+  "run_id": "065557"
+}

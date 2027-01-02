@@ -1,0 +1,52 @@
+{
+ "kind": "no_gate",
+ "cycle": "194703",
+ "run_id": "194703",
+ "branch": "bench-dev-improved-194703-agent1",
+ "base_sha": "bad65f4bd285ffff7e3552efecfa743322d947b7",
+ "approved_proposal": "pytest-command-scope-agreement-194703",
+ "decision": "rejected",
+ "passed": false,
+ "main_touched": false,
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a sixty-sixth reader arm: a pytest record's command must expand the same scope file the record cites. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_pytest_command_scope_agreement.py",
+  "benchmarks/results/gates/194703/proposals.json",
+  "benchmarks/results/gates/194703/proposals_decision.json",
+  "benchmarks/results/gates/194703/no_gate.json",
+  "benchmarks/results/gates/194703/pytest.json",
+  "benchmarks/ledger/194703.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/194703/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope194703.txt)",
+  "result": "2012 passed",
+  "passed": 2012,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1996,
+  "delta": 16
+ },
+ "cases": {},
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "candidates_measured_and_refused": [
+  "cross-artifact count agreement (106 of 1184 pairs differ, legacy booleans and zeros)",
+  "ledger test_suite.artifact spelling (5 of 69 rows use the short form)",
+  "predicted >= passed (only one record carries both, and it fails that direction)"
+ ]
+}

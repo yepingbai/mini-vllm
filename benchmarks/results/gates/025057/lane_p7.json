@@ -1,0 +1,24 @@
+{
+ "id": "025057-p7",
+ "lane": "correctness/audit-integrity",
+ "agent": "q7-audit",
+ "hypothesis": "The queued A43 claim is half stale: emitting A43-metrics-identity-drift is ALREADY implemented at :30471, so 'proposed fix: emit instead of skip' was already done for the label/unit/note drift path. What is still real is narrower: the unknown-case / missing-column path at :30454-30457 increments csvid_counts[3] and continues with NO finding, and that cell is consumed only by a stdout summary line (:32471-32473), never by a finding or the exit code -- so a one-character case drift drops a frozen bundle out of the audit silently. Also corrected: A43 is not the only zero-test ERROR arm (A13-unscanned is the second; 66 ids total are zero-referenced, 64 WARN).",
+ "single_variable": "scripts/check_evidence.py:30454-30457: report the unreadable bundle under the arm id it already owns instead of silently continuing -- same id A43-metrics-identity-drift, same severity ERROR, same counter cell",
+ "files": [
+  "scripts/check_evidence.py:30454-30457 (skip),:30469-30473 (emit site),:30405 (def, zero test refs),:5760 (A43_CASES),:32471-32473 (only consumer of csvid_counts[3])",
+  "tests/test_check_evidence_metrics_identity.py:63 (naming trap: tests A165, not A43)"
+ ],
+ "expected_effect": "byte-for-byte identical audit output on this tree (0 drift across 11 bundles, counts [11,99,99,0]); on drift, 1 ERROR finding instead of 0",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "audit-only lane, no timed path; 1.0 is the release-safety sentinel",
+ "measurements": [
+  "real archive call: findings 0, csvid_counts [11,99,99,0]",
+  "one-character case drift probe (decode_b1 -> decode-b1): findings 0, counts [0,0,0,1] -- bundle dropped, nothing reported",
+  "AST inventory: 267 add() sites, 188 unique ids, 35 ERROR ids, 2 of them zero-test-referenced (A43, A13)",
+  "A273 replicated: [307,307,1], the single finding the known A17 double-occupancy (declared A16 at :1958, emitted at :2043, owned by check_ledger_approval :2052)"
+ ],
+ "risk": "an ERROR on a future drifted bundle fails publish where it used to pass (intended fail-closed direction); zero noise today because csvid_counts[3]==0 over all 11 bundles",
+ "test_plan": "red-first, 4 cases in a new tests/test_check_evidence_version_metrics_case_identity.py: clean control, case typo, missing column, label drift; expected 2 failed/2 passed on HEAD and 4 passed after",
+ "transcribed": false
+}

@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "045010",
+ "created_at": "2026-12-03T04:58:00+0800",
+ "branch": "bench-dev-improved-045010-agent1",
+ "proposal_id": "release-engineering",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "Read-only instrument round with one measured refusal and one retraction. Refusal: decode thread widen was measured on the gate's own decode_b8 case -- 16 threads is 1.2% worse than the shipped 8 (best-of 78.13 vs 79.06 tok/s), so it is closed without a build. Retraction: LLM.generate is a different and 2.5x slower path than the gate's engine.step() (b8 251.6 vs 101.5 ms/step, same tree, same loadavg), which unsupports 043003's 'the 26% b1 residual is co-tenant load' -- bench_gate --serve reproduces the gate's b1 level (13.5-14.9 tok/s, 64.7-73.8 ms/step) with no gate running, so that residual is open again.",
+ "notes": "Evidence: benchmarks/results/gates/045010/harness_gap.json plus serve_probe.sh and both probe scripts. Instrument rule landed: pre-gate probes must use bench_gate --serve, never LLM.generate. Pre-registered next: quiet-host serve-mode decode_b1 series to separate load from engine cost. No gate, no version, no merge; main untouched.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/045010/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

@@ -1,0 +1,27 @@
+{
+ "run_id": "132226",
+ "scope_file": "/tmp/scope132226.txt",
+ "files": 199,
+ "command": "python -m pytest $(cat /tmp/scope132226.txt) -q",
+ "baseline": {
+  "passed": 2977
+ },
+ "predicted": {
+  "passed": 2998
+ },
+ "passed": 2998,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (198 files, 2977) plus the new module (+21).",
+ "published": {
+  "final_head": "dd4012fab66b5f295c5d1ec2a69ebac3b919f455",
+  "final_tree": "4ee5f876b6b0dbad387a0c961ea9afad66727396",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-132226-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

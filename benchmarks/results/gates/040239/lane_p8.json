@@ -1,0 +1,32 @@
+{
+ "schema_version": 1,
+ "id": "040239-l8",
+ "lane": "weight-stream-kernel",
+ "agent": "specialist-l8",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "the missing bandwidth is the small-M batched sgemm micro-kernel itself, not layout, panels, threads or streams",
+ "hypothesis": "The 2.3842 GB of weights could be streamed at the 62.4 GB/s a pure read achieves if the M=8 batched mm were rearranged.",
+ "measurements": {
+  "per_layer_matrices_ms": 51.55,
+  "per_layer_gb_s": "33.1-38.4",
+  "rows8_over_four_matrices_gb_s": 34.2,
+  "pure_read_same_strided_view_gb_s": 62.4,
+  "pure_read_ms_for_same_bytes": 28.23,
+  "panel_sweep": "flat P=8..32",
+  "transposed_copy_delta_ms_b8": "+5.92",
+  "transposed_copy_delta_ms_b1": -7.8,
+  "transposed_copy_bit_equal_rows1": false,
+  "interleaved_and_two_stream": "all worse",
+  "m8_sgemm_microkernel_gb_s": 24.63
+ },
+ "why": "All four per-layer matrices ride the 8-panel batched mm at 33.1-38.4 GB/s (51.55 ms per step over 1.762 GB), while a pure read of the same strided view reaches 62.4 GB/s (28.23 ms) -- a 23.3 ms gap that would be r_b8 1.30 if it could be captured. None of the arrangements captures it: the panel sweep is flat from P=8 to P=32, transposing to materialised panel copies gains 5.92 ms at b8 but loses 7.80 ms at b1 and is not bit-equal at rows=1, and every interleaved/two-stream variant is slower. The isolated M=8 sgemm micro-kernel holds 24.63 GB/s, so the 33-38 GB/s is already the micro-kernel beating its own isolated shape by panel reuse; the deficit is inside the kernel, out of reach of any single-variable repo change.",
+ "files": [],
+ "expected_effect": "none reproducible; +5.92 ms b8 costs -7.80 ms b1 and breaks bit-equality",
+ "risk": "transposed copies double the resident weight footprint and regress b1",
+ "test_plan": "bit-exactness at rows=1 is the gate for any such variant",
+ "edits": 0
+}

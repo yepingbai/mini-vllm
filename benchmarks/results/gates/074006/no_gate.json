@@ -1,0 +1,119 @@
+{
+ "cycle": "074006",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-074006-agent1",
+ "base_sha": "f4b4f46",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == f4b4f46372310aa09640c6989258144fd1e1de59, so the 073003 stale-ref incident did not recur. That exact equality is what the approved guard now enforces in code instead of by hand.",
+ "approved_proposal": "074006-prefill-sched-base-ref-equality-gate",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether the cycle may start at all when the local prerelease ref does not EQUAL origin/prerelease. cmd_start had only an existence check on prerelease and then recorded `git rev-parse HEAD` as base_sha, so a lagging local ref silently cut the cycle one merge behind the published tip and that stale sha was later published as baseline_sha inside an immutable version bundle. The patch adds base_ref_refusal() as the first statement of cmd_start: exact-sha equality between refs/heads/prerelease and refs/remotes/origin/prerelease, refusal with a non-zero exit before acquire(), no threshold, no override, no fetch, and a fail-closed refusal when either ref is unreadable. No other variable: no fetch, no lock semantics, no branch naming, no ledger or publish change.",
+ "changed_files": [
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_base_ref.py",
+  "benchmarks/results/gates/074006/no_gate.json",
+  "benchmarks/results/gates/074006/pytest.json",
+  "benchmarks/ledger/074006.json",
+  "benchmarks/results/dashboard.html",
+  "benchmarks/results/RESULTS.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff f4b4f46 -- mini_vllm/ benchmarks/ is empty (0 lines), so no source file, no gemm/attention/sampler path, no benchmark harness and no golden data changed: the only edited file is scripts/cycle_guard.py and the only added file is a test module",
+  "cycles/cycle_guard.py runs once per cycle as a shell-invoked process before any model is constructed or any benchmark runs; it is not imported by the engine, the server, or the gate, and it never touches the timed loop",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked this cycle: no timing was burned, so perf_index is recorded 1.0 because nothing was measured, and b8_tok_s is the carried accepted level 79.23574815981877",
+  "git diff shows 77 added lines and 10 removed in scripts/cycle_guard.py; the 10 removed lines are the old `git rev-parse --verify prerelease` existence check folded into the new preflight, so every legacy behaviour on an equal, present, readable ref pair is byte-identical (pinned by test_equal_refs_start_the_cycle: same acquired payload, same branch name, same base_sha)"
+ ],
+ "reason": "A stale local prerelease ref used to start a cycle one merge behind the published tip with no warning, and the stale sha was then published as baseline_sha in a version bundle that is immutable by contract. This is not hypothetical: cycle 073003 itself started at c684538 while origin/prerelease was b78bbc7 and had to be repaired by hand. I re-ran the decisive repro as a two-repo A/B in /tmp (identical synthetic repos, local prerelease 2 commits behind origin/prerelease, real `python scripts/cycle_guard.py start --agent agent1`): the unpatched guard printed {\"acquired\": true, \"run_id\": \"074508\", \"branch\": \"bench-dev-improved-074508-agent1\", \"base_sha\": \"7ffb0574521aa6f12436ae3f756605fdd17ed0f5\"} with rc 0, took the lock and created the branch on the stale base, while the patched guard printed {\"acquired\": false, \"reason\": \"prerelease_stale\", \"local_sha\": \"8f6d060...\", \"origin_sha\": \"02edcf3...\", \"behind_by\": 2, \"ahead_by\": 0} with rc 1, left the lock absent, created zero bench-dev-improved-* branches and left HEAD on prerelease. Advancing only the local ref then made the patched guard acquire with base_sha == the published tip (02edcf3), so the guard does not over-refuse. On the same broken pair `git merge-base --is-ancestor 8f6d060 02edcf3` exits 0: the ancestry predicate that looks natural here answers 'fine' for exactly the broken state, which is why the fix compares for equality and why the negative-control test pins that ancestry-based implementations fail this suite.",
+ "defect_provenance": [
+  "scripts/cycle_guard.py cmd_start (f4b4f46, ~line 219): `git(\"rev-parse\", \"--verify\", \"prerelease\")` only proved the ref EXISTED; no comparison against refs/remotes/origin/prerelease anywhere in the file",
+  "scripts/cycle_guard.py ensure_branch (~line 242): `base_sha = git(\"rev-parse\", \"HEAD\")` -- whatever the stale ref pointed at was recorded as the cycle base",
+  "scripts/version_snapshot.py:381-382 publishes owner.json's base_sha as `baseline_sha` inside the version bundle, which docs/RELEASE_STANDARD.md treats as immutable, so the wrong base becomes permanent evidence",
+  "cycle 073003 (real incident): 072002 pushed HEAD:prerelease without fast-forwarding the local ref; the next cycle cut at c684538 while origin was b78bbc7 (2 commits behind) and every artifact of that cycle had to be re-attributed by hand"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic and end-to-end at the CLI, not just at the unit level. Two synthetic repos differ only in whether the guard is patched; each has local prerelease = HEAD~2 and origin/prerelease = HEAD. Unpatched: rc 0, lock PRESENT, branch bench-dev-improved-074508-agent1 created, base_sha = the stale sha. Patched: rc 1, JSON reason prerelease_stale with behind_by 2, lock absent, branch list empty, HEAD still prerelease. With the refs equal, patched prints acquired true with base_sha == origin tip and the release command succeeds.",
+  "before_after": "before: a stale base is undetectable at start, the cycle works on the wrong tree, and the stale sha is published as baseline_sha in an immutable bundle. after: the start refuses with rc 1 and an actionable payload naming both shas, how far behind, and the exact repair command, and takes no lock and creates no branch.",
+  "no_false_refusal": "The positive control (test_equal_refs_start_the_cycle) is part of the same module: an in-sync pair still acquires, still names bench-dev-improved-074006-agent1, still records base_sha equal to the tip and still writes owner.json. The two existing cycle_guard suites (heartbeat ownership, release) stay green: 20 passed together with the new module. Missing-origin-ref and absent-local-branch refuse rather than proceed, which is the fail-closed direction and is stated as a deliberate trade-off in the proposal.",
+  "negative_control": "tests/test_cycle_guard_base_ref.py against the f4b4f46 scripts/cycle_guard.py in a pristine worktree (/tmp/repro-ps-074006): 5 failed / 1 passed. The single survivor is the positive control (equal refs), so the module is not vacuous and cannot pass on an unpatched tree. The dedicated negative control test_negative_control_ancestry_cannot_detect_a_behind_ref asserts `git merge-base --is-ancestor <local> <origin>` exits 0 on the broken pair while base_ref_refusal() returns non-None, so an implementation that used ancestry instead of equality is caught.",
+  "suite": "python -m pytest -q -> 826 passed, 1 warning in 21.57s (baseline 820 at f4b4f46, delta +6)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "826 passed, 1 warning in 21.57s",
+  "passed": 826,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 820,
+  "delta": 6
+ },
+ "proposals": [
+  {
+   "id": "074006-prefill-sched-base-ref-equality-gate",
+   "lane": "prefill-sched",
+   "verdict": "approved",
+   "gist": "cmd_start refuses (rc 1, no lock, no branch) unless local prerelease EQUALS origin/prerelease, checked before acquire(). Reproduced as a two-repo CLI A/B: unpatched acquired on a 2-commit-stale base with base_sha 7ffb057; patched refused with behind_by 2; equal refs still acquire at the published tip. 5 failed / 1 passed unpatched, 6 passed patched, 20 with the existing guard suites, suite 820 -> 826."
+  },
+  {
+   "id": "074006-verification-figs-single-writer",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "make_dashboard.py and make_trend.py both own figs/perf_abs.svg + figs/perf_trend.svg (52015->7080, 22679->9673 bytes) and prelease --check neither renders the trend nor lists those paths as stale, so the proposer's unpatched control wrote `x` into perf_trend.svg and --check still exited 0. NEXT-CYCLE DEFAULT: recoverable by one re-render from the ledger."
+  },
+  {
+   "id": "074006-gemm-linear-loader-conformance",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "Per-path shape/dtype REFUSE in the phase-2 loader loop: packed shards may be smaller, module weight_loaders may be larger, default_weight_loader must be exact. Rewritten from the stale /tmp/wg-055436 patch (which collided with 072002); 4 failed / 2 passed unpatched, 6 passed patched, 9/9 test_models.py still load. Needs a hand-broken checkpoint to bite."
+  },
+  {
+   "id": "memory-capacity-074006",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "Config refuses an explicit positive num_kvcache_blocks whose KV bytes exceed available memory: 10**9 x 131072 B = 122070.3 GiB against 51.8 GiB, refused with the largest affordable count; -1/0 stay auto. 3 failed / 1 passed unpatched, 4 passed patched, 75 neighbour tests green. Loud terminal OOM rather than silent damage."
+  },
+  {
+   "id": "074006-decode-sampling-nan-logits-fallback",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "Degenerate (all-NaN) probability row falls back to a uniform draw instead of raising 'invalid multinomial distribution' and killing the step; healthy path bit-identical. 9 failed / 5 passed unpatched, 14 passed patched, 110 green across the sampling/engine suites. The sampler-side half of the 073003 class."
+  },
+  {
+   "id": "074006-runtime-threads-positive-int-args",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "argparse positive_int on --max-num-batched-tokens, --kvcache-block-size, --tensor-parallel-size, --max-tokens, --reps: exit 2 instead of silently measuring nothing or having the budget rewritten. 11 failed / 1 passed / 2 deselected unpatched, 14 passed patched, tests/test_benchmarks.py 44 passed."
+  },
+  {
+   "id": "api-server-074006",
+   "lane": "api-server",
+   "verdict": "deferred",
+   "gist": "Zero-token prompt with stream=true returns 200 + SSE engine_error + [DONE] where non-streaming already returns 400; one pre-stream predicate shared with the chat endpoint. 5 failed / 8 passed unpatched (assert 200 == 400), 13 passed patched, test_api_server.py 35 passed."
+  },
+  {
+   "id": "attn-kv-074006",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "Block table never checked against the context it must address: _cache_view read 4 blocks out of a 2-block table and _gather_cached truncated history silently. Validates once per sequence in prepare_prefill/prepare_decode (0.216 us/call). 4 failed / 3 passed unpatched, 7 passed patched; needs an internal or hand-built caller."
+  }
+ ],
+ "deferred_findings": [
+  "verification (NEXT CYCLE DEFAULT): make_trend.py and make_dashboard.py both own figs/perf_abs.svg + figs/perf_trend.svg; a fresh render rewrites the committed files 52015 -> 7144 bytes (perf_trend) and 22679 -> 9673 (perf_abs), and prelease_publish.py --check skips make_trend (:432-433), renders the dashboard with --no-figs (:197) and omits PERF_TREND.md/figs from stale_derived_paths() (:261-263). Ready patch: /tmp/vf-074006/figs-single-writer.patch (6 files), which adds stale_trend_paths/FIG_FILES and turns 'x' into rc 1.",
+  "gemm-linear: the loader writes whatever arrives into the parameter slot (broadcast [1,8] into [16,8], NaN into [1]) with no shape/dtype comparison; ready patch /tmp/gl-074006/conformance.patch. Restrict to the phase-2 loop -- the packed/loader/default split is the whole proposal and the naive exact-shape version false-refused a legal gate shard.",
+  "memory-capacity: explicit num_kvcache_blocks upper bound, ready patch /tmp/mc-074006/kvcache-bound.patch; keep the zero-byte margin and the test that monkeypatches the available-memory helper so it cannot flap with host RAM.",
+  "api-server: streaming zero-token 200 + engine_error + [DONE] vs non-streaming 400 -- ready patch /tmp/as-074006/stream-empty-400.patch; prompt=[] must keep its existing 'prompt must not be empty' message.",
+  "decode-sampling: sampler degenerate-row uniform fallback, ready patch /tmp/ds-074006/nan-logits-fallback.patch; do not merge it in the same round as any parameter-boundary guard.",
+  "runtime-threads: argparse positive ints, ready patch /tmp/rt-074006/positive-int-args.patch; --max-num-batched-tokens must be fixed in argparse because config.py clamps rather than rejects it.",
+  "attn-kv: block-table coverage at the prepare boundary, ready patch /tmp/ak-074006/block-table-coverage.patch; two existing fixtures encode the over-read and must be corrected with it.",
+  "verification (8th cycle default): the four hardcoded 'measured' recommendation sentences in benchmarks/make_report.py (~840/849/856/866) still apply cleanly (/tmp/qv-062055/verification-062055.patch, 2 files +253/-12, RESULTS.md and figs byte-identical) and are currently dormant because the committed RESULTS.md happens to match. Same unconditional-prose pattern also at :775-785.",
+  "attn-kv/tests-only: 11 derived write sites are still non-atomic (/tmp/qa-062055/attn-kv-062055.patch).",
+  "prefill-sched: the cycle-lock TTL is still stealable via a backdated lock mtime and 4/130 ledger cycles ran longer than 1800 s.",
+  "residual: `prerelease` is compared against the tracking ref, not the remote, so a stale *tracking* ref is still trusted; that is deliberate (no network call on the start path) and the repair path is a single fetch.",
+  "residual: a damaged versions/index.json is still only caught indirectly via live.html and is written with a plain write_text after the bundles land."
+ ],
+ "main_touched": false
+}

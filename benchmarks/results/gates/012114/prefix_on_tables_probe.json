@@ -1,0 +1,570 @@
+{
+ "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+ "prompt_tokens": 128,
+ "rows": [
+  {
+   "run": 1,
+   "calls": 420,
+   "hits": 420,
+   "misses": 0,
+   "tables": [
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 129,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 130,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 131,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 132,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 133,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 134,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 135,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 136,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 137,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 138,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 139,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 140,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 141,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 142,
+     "hits": 28,
+     "misses": 0
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "length": 143,
+     "hits": 28,
+     "misses": 0
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "calls": 420,
+   "hits": 0,
+   "misses": 420,
+   "tables": [
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 129,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 130,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 131,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 132,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 133,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 134,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 135,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 136,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 137,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 138,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 139,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 140,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 141,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 142,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      5,
+      6
+     ],
+     "length": 143,
+     "hits": 0,
+     "misses": 28
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "calls": 420,
+   "hits": 0,
+   "misses": 420,
+   "tables": [
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 129,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 130,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 131,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 132,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 133,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 134,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 135,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 136,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 137,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 138,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 139,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 140,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 141,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 142,
+     "hits": 0,
+     "misses": 28
+    },
+    {
+     "block_ids": [
+      0,
+      1,
+      2,
+      7,
+      8
+     ],
+     "length": 143,
+     "hits": 0,
+     "misses": 28
+    }
+   ]
+  }
+ ]
+}

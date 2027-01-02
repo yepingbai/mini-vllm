@@ -1,0 +1,53 @@
+{
+  "run_id": "101637",
+  "agent": "agent1",
+  "base_sha": "6883d8f60b62729e490cc2dd69271f0bf3bc2118",
+  "proposals": [
+    {
+      "id": "runbook-sequence-101637",
+      "lane": "read-only-checker",
+      "claim": "the runbook numbers its own sections in the order it lists them: no number heads two sections and none steps backwards",
+      "measured": {
+        "numbered_headings": 105,
+        "first_heading": "7.522",
+        "last_heading": "7.628",
+        "one_gap": "7.524 -> 7.527",
+        "duplicate_numbers": 0,
+        "backwards_steps": 0,
+        "contradictions": 0
+      },
+      "outcome": "approved",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_sequence.py"
+      ],
+      "note": "no timed file is read or written; the arm reads docs/CYCLE_RUNBOOK.md only"
+    },
+    {
+      "id": "runbook-sequence-gap-free",
+      "lane": "read-only-checker",
+      "claim": "the heading numbers are consecutive, with no gaps",
+      "measured": {
+        "gap": "7.524 -> 7.527"
+      },
+      "outcome": "rejected",
+      "note": "the archive really does skip 525-526, so a gap-free rule would call the shipped runbook wrong; only order and uniqueness are claims the file makes"
+    },
+    {
+      "id": "runbook-sequence-title-run",
+      "lane": "read-only-checker",
+      "claim": "each heading's cycle id is the run whose gate directory the section documents",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "already bound: the existing section-to-run arm reads the run id each section names against its gate directory"
+    },
+    {
+      "id": "runbook-sequence-count",
+      "lane": "read-only-checker",
+      "claim": "the number of numbered sections equals the number of ledger rows that carry a runbook section",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "the ledger does not store a runbook field, so the second side would have to be invented from the same file"
+    }
+  ]
+}

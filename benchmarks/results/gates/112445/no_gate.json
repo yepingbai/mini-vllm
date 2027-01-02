@@ -1,0 +1,25 @@
+{
+  "kind": "no_gate",
+  "run_id": "112445",
+  "decision": "rejected",
+  "perf_index": null,
+  "reason": "record-fix round: the previous round's archived suite count is corrected through the ledger's errata channel; no code, test or timed file changes and no perf claim is made",
+  "one_variable": "the errata entry correcting round 110539's stored suite count from 1620 to 1621. No file in the timed path is read or written.",
+  "timed_path_untouched": true,
+  "cases": {},
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "candidates_measured_and_refused": [
+    "each gate dir's pytest.json.baseline.passed against the previous dir's passed (1381 comparisons, 16 real mismatches from a column that changes meaning)",
+    "a row's changed_files listing the row's own ledger file (20 of 127 predate the convention)",
+    "a row claiming timed_path_untouched listing no timed file (2 real contradictions: 155631, 233002)"
+  ]
+}

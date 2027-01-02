@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-033233-agent1",
+ "cycle": "033233",
+ "filed_at": "2027-01-02T03:33:10+08:00",
+ "proposals": [
+  {
+   "binds": 152,
+   "breaks": 0,
+   "detail": "本轮落地：`benchmarks/results/gates/<轮>/no_gate.json` 的 `gist` 最后那个全角括号里若点了六位轮次号，那个号必须是包着它的门目录的那一轮（带 `-rN` 撞号后缀的轮由它撞上的号点名）。机械扫描：152 份回执以点了轮次号的括号收尾，152 份都点着自己那一轮，0 条破。",
+   "filed_at": "2027-01-02T03:33:10+08:00",
+   "filed_clock": "03:33:10",
+   "id": "033233-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "回执 gist 收尾括号里点的轮次号就是它所在的轮",
+   "title": "回执的一行摘要收尾点名自己那一轮",
+   "why": "看板与 runbook 引用这一行，号错了读者就把别轮的说法当成本轮的。"
+  }
+ ],
+ "run_id": "033233"
+}

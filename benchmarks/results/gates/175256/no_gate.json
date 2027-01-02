@@ -1,0 +1,56 @@
+{
+  "base_sha": "0fe038ed979dd48ac01df43ded05c02a2d9f892e",
+  "branch": "bench-dev-improved-175256-agent1",
+  "changed_files": [
+    "benchmarks/ledger/175256.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/175256/no_gate.json",
+    "benchmarks/results/gates/175256/proposals.json",
+    "benchmarks/results/gates/175256/proposals_decision.json",
+    "benchmarks/results/gates/175256/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_schema_version.py"
+  ],
+  "cycle": "175256",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "schema_version: every ledger row that states a version states the known one (1)",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "175256-p5",
+    "filed": [
+      "175256-p1",
+      "175256-p2",
+      "175256-p3",
+      "175256-p4",
+      "175256-p5"
+    ],
+    "record": "benchmarks/results/gates/175256/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a ledger row that states schema_version must state the integer 1; 1809 rows, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/175256/pytest.json",
+    "failed": 0,
+    "files": 454,
+    "passed": 7085
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "gist": "schema_version 只读臂：写了版本号的行必须写这个读者认识的 1"
+}

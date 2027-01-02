@@ -1,0 +1,347 @@
+{
+  "id": "153245-c8",
+  "lane": 8,
+  "verdict": "PROPOSED",
+  "hypothesis": "The immutable bundle layer (benchmarks/results/versions/v001..v011) is only partly guarded. Four of the five intra-bundle relations hold on all 11 bundles today (cited run_id is an accepted ledger row; recorded candidate_sha equals the ledger row's candidate.sha; perf_index and the three per-case baseline/candidate pairs equal the ledger row; cumulative equals the running product), and the one that fails on 3/11 bundles (README chain length vs index.json rank) is already covered by arm A321 as an advisory WARN. But a sixth relation -- each vNNN/dashboard.html '生成于 <b>TS</b>' badge against that bundle's own manifest.json snapshot_at -- is checked by no arm at all (grep -c '生成于' scripts/check_evidence.py == 0) and fails today on 7 of 11 bundles: v001..v007 were re-rendered by commit 3386e453 (--refresh-dashboards, 2026-11-30 10:00:12) which stamped the wall clock 2026-11-30T09:59:54+0800 over the frozen 2026-11-30T09:56:25+0800, while the sibling README.md in the same bundle still prints the frozen stamp next to '内容不可回改'. The writer was fixed twelve days later by 87209129 (2026-12-12, pins generated_at to manifest['snapshot_at'], adds only a writer-side test tests/test_version_snapshot_refresh_clock.py and touches 0 files under versions/), so the archive was never repaired and no reader-side check can ever notice it. A single new advisory arm that compares the badge with snapshot_at makes those 7 latent contradictions visible without mutating the frozen bundles.",
+  "single_variable": "One new arm in scripts/check_evidence.py -- A324-bundle-dashboard-stamp, function check_bundle_dashboard_stamp(rep, paths, bstamp_counts), invoked from main() next to the other bundle arms -- asserting exactly one relation: for every benchmarks/results/versions/vNNN/ directory, the '生成于 <b>...</b>' timestamp rendered in vNNN/dashboard.html must be byte-equal to that same bundle's manifest.json 'snapshot_at'. Nothing else changes: no existing arm is edited or re-registered, no severity is raised, no bundle file is touched.",
+  "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_bundle_dashboard_stamp.py"
+  ],
+  "expected_effect": 7,
+  "risk": "Low, and bounded on three sides. (1) Read-only: the arm opens vNNN/dashboard.html and vNNN/manifest.json with read_text() and appends findings; check_evidence.py contains no write call anywhere, so the frozen bundles keep their bytes and their hashes (working tree stays clean; git status --porcelain benchmarks/results/versions/ is empty today and remains so). (2) Severity WARN, not ERROR: the bundles are declared immutable ('内容不可回改'), so an ERROR would turn a historical, unrepairable-by-design defect into a permanently red gate -- the same reasoning already applied to A321, A98 and A235. WARN never changes RESULT: PASS, so the gate's 0-failure property is preserved and the finding stays advisory. (3) No false positives on new work: the writer now pins generated_at to snapshot_at (87209129), and the four bundles frozen after that refresh (v008..v011) already agree byte-for-byte, so a freshly built bundle can only mismatched if the pin regresses -- which is precisely what the arm should catch. Residual risk: if a future bundle drops the 生成于 marker or omits snapshot_at, the arm must skip rather than fire (plan below makes absence a skip, not a finding), and if the badge is ever localised the regex must tolerate a different label -- acceptable, because A98/A125 already hard-code Chinese dashboard literals the same way.",
+  "test_plan": "1) New test tests/test_check_evidence_bundle_dashboard_stamp.py, modelled on tests/test_check_evidence_accuracy_case_coverage.py: build a tmp repo under tmp_path with benchmarks/results/versions/v001/{manifest.json,dashboard.html}, call ce.check_bundle_dashboard_stamp(rep, [str(repo/'benchmarks'/'ledger')], counts) and assert on messages and counts, not on exit codes. Cases: (a) badge == snapshot_at -> no finding, compared==1, mismatched==0; (b) badge != snapshot_at (the real v001 shapes: 09:59:54 vs 09:56:25) -> exactly 1 finding naming both timestamps and the bundle path; (c) dashboard.html without the 生成于 marker -> skipped, compared==0, no finding; (d) manifest.json without snapshot_at -> skipped, no finding; (e) two bundles mixed (one agree, one mismatch, one unmarked) -> compared==2, mismatched==1. 2) Regression on the real archive: python3 scripts/check_evidence.py must still print RESULT: PASS and its total finding count must rise by exactly 7 (579 -> 586), all 7 tagged A324-bundle-dashboard-stamp, one per v001..v007, none for v008..v011. 3) No-collateral check: diff the arm's new finding lines against a pre-change run and confirm the other 579 lines are unchanged, i.e. the only delta is the 7 new A324 lines. 4) Immutability check: git status --porcelain benchmarks/results/versions/ still empty after the run. 5) Cross-check the 7 against git: git show --stat 3386e453 shows exactly v001..v007/dashboard.html rewritten (21 lines each, +13/-8) at 2026-11-30 10:00:12, and its diff shows 生成于 09:56:25 -> 09:59:54, so the 7 findings are attributable to a single named commit rather than to random drift.",
+  "ceiling_estimate": "This arm is a detector, not a repair: the ceiling of what it can achieve is making a class of silent archive corruption observable, and that ceiling is fully reached by the proposal, because (a) all 7 true positives are stable, attributable to one commit, and enumerable today, and (b) there is no way for the relation to fire spuriously on a correctly built bundle once generated_at is pinned. It cannot restore the frozen bytes -- the archive is declared 内容不可回改, and rewriting v001..v007/dashboard.html would itself be the post-freeze edit the bundles forbid (and would move every bundle hash), so the honest terminal state is 'documented + permanently visible', not 'fixed'. The remaining unverifiable layer is deliberately out of scope: the byte-identity relation 'bundle file == the commit the bundle names' has no arm and cannot get a honest one, because no bundle records the commit it was frozen at (recoverable only by git log --diff-filter=A), so scoring that would need a new manifest field, i.e. a writer change and a new bundle, not a check_evidence arm. That is why this lane proposes the badge relation -- it is the strongest relation in this space that no arm covers AND that is currently failing with concrete values.",
+  "measurements": {
+    "baseline_gate": {
+      "command": "python3 scripts/check_evidence.py (read-only; scripts/run_gate.py and scripts/prelease_publish.py were NOT run)",
+      "exit_code": 0,
+      "result": "RESULT: PASS",
+      "total_findings": 579,
+      "versions_related_findings": 3,
+      "versions_related_detail": "3x A321-readme-chain-length (WARN) for v009/v010/v011 only"
+    },
+    "q1_relation_matrix_over_11_bundles": {
+      "R1_index_rank_vs_readme_chain_length": {
+        "covered_by": "A321-readme-chain-length (check_evidence.py:12316, registered :32139, WARN)",
+        "result": "v001..v008 n/a (no chain marker in README); v009 FAIL 8 vs 9; v010 FAIL 8 vs 10; v011 FAIL 8 vs 11",
+        "mismatches": 3,
+        "status": "already covered -> not re-filed"
+      },
+      "R2_cited_run_id_is_accepted_ledger_row": {
+        "covered_by": "A13 (check_evidence.py:1402 area)",
+        "result": "11/11 PASS",
+        "detail": "run_ids in index.json order: 20261130-004831, 20261130-011820, 20261130-031005, 20261130-040006, 20261130-042006, 20261130-044012, 20261130-081008, 20261130-172002, 20261202-082254, 20261202-091641, 20261203-033005 -- each ledger row decision == accepted",
+        "mismatches": 0
+      },
+      "R3_recorded_code_commit_vs_ledger_candidate_sha": {
+        "covered_by": "A13",
+        "result": "11/11 PASS (manifest.candidate_sha and README recorded commit both prefix-match the ledger row candidate.sha)",
+        "mismatches": 0
+      },
+      "R4_perf_numbers_vs_ledger_row": {
+        "covered_by": "A13 (perf_index + 3 case pairs) and A126 (cumulative == running product)",
+        "result": "11/11 PASS",
+        "detail": "perf_index 1.412/1.398/... match the row to 4dp; each case baseline/candidate pair matches to 2dp; cumulative equals the running product for every rank",
+        "mismatches": 0
+      },
+      "R5_dashboard_generated_badge_vs_manifest_snapshot_at": {
+        "covered_by": "NONE -- grep -c '生成于' scripts/check_evidence.py == 0",
+        "result": "v001..v007 FAIL, v008..v011 PASS",
+        "mismatches": 7,
+        "table": [
+          {
+            "bundle": "v001",
+            "badge": "2026-11-30T09:59:54+0800",
+            "snapshot_at": "2026-11-30T09:56:25+0800",
+            "delta_s": 209,
+            "verdict": "MISMATCH"
+          },
+          {
+            "bundle": "v002",
+            "badge": "2026-11-30T09:59:54+0800",
+            "snapshot_at": "2026-11-30T09:56:25+0800",
+            "delta_s": 209,
+            "verdict": "MISMATCH"
+          },
+          {
+            "bundle": "v003",
+            "badge": "2026-11-30T09:59:54+0800",
+            "snapshot_at": "2026-11-30T09:56:25+0800",
+            "delta_s": 209,
+            "verdict": "MISMATCH"
+          },
+          {
+            "bundle": "v004",
+            "badge": "2026-11-30T09:59:54+0800",
+            "snapshot_at": "2026-11-30T09:56:25+0800",
+            "delta_s": 209,
+            "verdict": "MISMATCH"
+          },
+          {
+            "bundle": "v005",
+            "badge": "2026-11-30T09:59:54+0800",
+            "snapshot_at": "2026-11-30T09:56:25+0800",
+            "delta_s": 209,
+            "verdict": "MISMATCH"
+          },
+          {
+            "bundle": "v006",
+            "badge": "2026-11-30T09:59:54+0800",
+            "snapshot_at": "2026-11-30T09:56:25+0800",
+            "delta_s": 209,
+            "verdict": "MISMATCH"
+          },
+          {
+            "bundle": "v007",
+            "badge": "2026-11-30T09:59:54+0800",
+            "snapshot_at": "2026-11-30T09:56:25+0800",
+            "delta_s": 209,
+            "verdict": "MISMATCH"
+          },
+          {
+            "bundle": "v008",
+            "badge": "2026-11-30T17:26:56+0800",
+            "snapshot_at": "2026-11-30T17:26:56+0800",
+            "delta_s": 0,
+            "verdict": "AGREE"
+          },
+          {
+            "bundle": "v009",
+            "badge": "2026-12-02T08:57:32+0800",
+            "snapshot_at": "2026-12-02T08:57:32+0800",
+            "delta_s": 0,
+            "verdict": "AGREE"
+          },
+          {
+            "bundle": "v010",
+            "badge": "2026-12-02T09:58:33+0800",
+            "snapshot_at": "2026-12-02T09:58:33+0800",
+            "delta_s": 0,
+            "verdict": "AGREE"
+          },
+          {
+            "bundle": "v011",
+            "badge": "2026-12-03T03:37:08+0800",
+            "snapshot_at": "2026-12-03T03:37:08+0800",
+            "delta_s": 0,
+            "verdict": "AGREE"
+          }
+        ]
+      },
+      "R6_bundle_file_bytes_vs_first_add_commit": {
+        "covered_by": "NONE (A317 at check_evidence.py:20174-20188 only excludes benchmarks/results/versions/ from changed-files coverage; A323 at :19974 only checks a ledger row's commit exists/is reachable -- neither reads bundle bytes against a commit)",
+        "result": "FAIL for v001..v007 (dashboard.html bytes != bytes at its first-add commit); v008..v011 all six files identical to their commits",
+        "note": "not chosen as the arm: a bundle records no freeze commit, so the relation is unverifiable in general (only git log --diff-filter=A recovers it); cited as provenance evidence for R5 instead"
+      }
+    },
+    "q2_arms_reading_benchmarks_results_versions": [
+      {
+        "arm": "A13",
+        "line": 1402,
+        "enforces": "bundle dashboard/csv/trend/README vs manifest: header badge run_id+perf_index+cycle, version card numbers, per-case numbers, ledger.jsonl bytes vs ledger row"
+      },
+      {
+        "arm": "A40",
+        "line": 5377,
+        "enforces": "README vs manifest (A41_BADGE / header badge run, perf_index, cycle count)"
+      },
+      {
+        "arm": "A41",
+        "line": 5472,
+        "enforces": "dashboard rows and cumulative KPI vs manifest/index"
+      },
+      {
+        "arm": "A98",
+        "line": 30031,
+        "enforces": "check_bundle_dashboard: <title> version, page contains run_id, perf_index 4dp/2dp, each case candidate 2dp -- does NOT read 生成于"
+      },
+      {
+        "arm": "A125/A126",
+        "line": null,
+        "enforces": "ratio and cumulative chain arithmetic"
+      },
+      {
+        "arm": "A204/A205",
+        "line": null,
+        "enforces": "bundle auxiliary claims"
+      },
+      {
+        "arm": "A235",
+        "line": 26033,
+        "enforces": "check_manifest_snapshot_order: snapshot_at >= ledger created_at only ('no arm ever read snapshot_at' per its own message); does not compare snapshot_at with the rendered badge"
+      },
+      {
+        "arm": "A317",
+        "line": 20174,
+        "enforces": "PUBLICATION_PROJECTION_PREFIXES excludes derived artifacts from changed-files coverage -- no byte identity"
+      },
+      {
+        "arm": "A321",
+        "line": 12316,
+        "enforces": "README chain length vs index.json rank (regex 累计...—— N 版); registered :32139"
+      },
+      {
+        "arm": "A323",
+        "line": 19974,
+        "enforces": "ledger row commit existence/reachability only"
+      }
+    ],
+    "q3_bundle_set_vs_accepted_rows": {
+      "bundles": 11,
+      "accepted_ledger_rows": 11,
+      "set_equal": true,
+      "order_equal": true,
+      "order_key": "(created_at, run_id)",
+      "duplicate_accepted_row": null,
+      "skipped_rank": null,
+      "result": "11/11 -- the v001..v011 sequence is exactly the accepted-row set in acceptance order, no duplicate accepted row, no skipped rank",
+      "rank_map": [
+        {
+          "rank": 1,
+          "cycle": 1,
+          "run_id": "20261130-004831"
+        },
+        {
+          "rank": 2,
+          "cycle": 3,
+          "run_id": "20261130-011820"
+        },
+        {
+          "rank": 3,
+          "cycle": 8,
+          "run_id": "20261130-031005"
+        },
+        {
+          "rank": 4,
+          "cycle": 11,
+          "run_id": "20261130-040006"
+        },
+        {
+          "rank": 5,
+          "cycle": 12,
+          "run_id": "20261130-042006"
+        },
+        {
+          "rank": 6,
+          "cycle": 13,
+          "run_id": "20261130-044012"
+        },
+        {
+          "rank": 7,
+          "cycle": 29,
+          "run_id": "20261130-081008"
+        },
+        {
+          "rank": 8,
+          "cycle": 76,
+          "run_id": "20261130-172002"
+        },
+        {
+          "rank": 9,
+          "cycle": 216,
+          "run_id": "20261202-082254"
+        },
+        {
+          "rank": 10,
+          "cycle": 218,
+          "run_id": "20261202-091641"
+        },
+        {
+          "rank": 11,
+          "cycle": 316,
+          "run_id": "20261203-033005"
+        }
+      ],
+      "ledger_decision_histogram": {
+        "accepted": 11,
+        "rejected": 1277,
+        "timeout": 27,
+        "inconclusive": 9
+      }
+    },
+    "provenance_of_the_7_mismatches": {
+      "commit": "3386e453",
+      "date": "2026-11-30 10:00:12 +0800",
+      "subject": "bench(dashboard): 版本页显示该版本自己的 commit，支持 --refresh-dashboards",
+      "scope": "rewrote exactly benchmarks/results/versions/v001..v007/dashboard.html (21 lines each, +13/-8) plus index.json, dashboard/dashboard.json, dashboard/index.html",
+      "diff_witness": "生成于 09:56:25 -> 09:59:54 and KPI 当前 prerelease 92163193 -> d99e4405",
+      "why_only_7": "v008..v011 were frozen later (17:26:56 on 2026-11-30 and 2026-12-02/03), i.e. after this refresh, so their build-time clock already equals snapshot_at"
+    },
+    "writer_side_fix": {
+      "commit": "87209129",
+      "date": "2026-12-12 08:50:12 +0800",
+      "subject": "fix(version_snapshot): pin a frozen board's badge to the bundle clock",
+      "stat": "scripts/version_snapshot.py +13, tests/test_version_snapshot_refresh_clock.py +123, 0 files under benchmarks/results/versions/",
+      "meaning": "the pin fixed future renders only; the archive was never regenerated, so v001..v007 keep the stale badge, and the only covering test asserts on freshly built bundles, never on the shipped archive"
+    }
+  },
+  "evidence": [
+    {
+      "file": "benchmarks/results/versions/v001/dashboard.html",
+      "line": 156,
+      "quote": "<span class=\"badge\">生成于 <b>2026-11-30T09:59:54+0800</b></span>",
+      "shows": "the stale refresh-time badge"
+    },
+    {
+      "file": "benchmarks/results/versions/v001/manifest.json",
+      "line": 6,
+      "quote": "\"snapshot_at\": \"2026-11-30T09:56:25+0800\"",
+      "shows": "the frozen clock the bundle carries (209 s earlier)"
+    },
+    {
+      "file": "benchmarks/results/versions/v001/README.md",
+      "line": 27,
+      "quote": "生成于 2026-11-30T09:56:25+0800，内容不可回改",
+      "shows": "a sibling file in the same immutable bundle still prints the frozen stamp -- the bundle contradicts itself, and the README is the one that is right"
+    },
+    {
+      "file": "scripts/check_evidence.py",
+      "line": 30031,
+      "shows": "A98 check_bundle_dashboard -- the only arm that inspects dashboard.html text closely; it checks title/run/perf/case numbers and never the 生成于 badge"
+    },
+    {
+      "file": "scripts/check_evidence.py",
+      "line": 12316,
+      "shows": "A321 check_readme_chain_length -- the closest analogue: same bundle-immutability dilemma, same advisory-WARN resolution, registered at :32139"
+    },
+    {
+      "file": "scripts/check_evidence.py",
+      "line": 26033,
+      "shows": "A235 check_manifest_snapshot_order -- reads snapshot_at but only asserts snapshot_at >= created_at; its own docstring notes that no arm ever read snapshot_at for anything else"
+    },
+    {
+      "file": "scripts/version_snapshot.py",
+      "line": 548,
+      "shows": "the pin model['generated_at'] = manifest['snapshot_at'] added by 87209129, with the long comment at lines 536-548 describing exactly this post-freeze drift"
+    },
+    {
+      "file": "scripts/version_snapshot.py",
+      "line": 479,
+      "shows": "_readme(manifest, chain_versions) renders ——N 版逐轮同轮 ABBA -- the README writer that kept the correct frozen clock"
+    },
+    {
+      "file": "benchmarks/results/versions/index.json",
+      "line": null,
+      "shows": "count:11, latest:v011, v001..v011 with run_id/cycle/perf_index/cumulative/candidate_sha -- the 11/11 set and order for Q3"
+    },
+    {
+      "file": "benchmarks/ledger/",
+      "line": null,
+      "shows": "1324 rows; 11 accepted / 1277 rejected / 27 timeout / 9 inconclusive, matching the 11 bundles one-to-one in created_at order"
+    },
+    {
+      "file": "commit 3386e453",
+      "line": null,
+      "shows": "the refresh that stamped 09:59:54 over the frozen 09:56:25 and rewrote exactly v001..v007/dashboard.html"
+    },
+    {
+      "file": "commit 87209129",
+      "line": null,
+      "shows": "the writer-side pin, 12 days later, touching 0 files under benchmarks/results/versions/ -- proof the archive was left unrepaired"
+    }
+  ],
+  "patch_sketch": "Five additive edits in scripts/check_evidence.py, none touching an existing arm.\n(1) Module constant next to A235 (:26033):  BSTAMP_BADGE = re.compile(r'生成于\\s*<b>([^<]+)</b>')\n(2) New function after check_manifest_snapshot_order, copying its skeleton and helpers (ledger_root(paths), os.path.dirname twice, os.listdir, loc()):\n  def check_bundle_dashboard_stamp(rep, paths, bstamp_counts=None):\n      \"\"\"A324: a frozen bundle's board must stamp the clock the bundle carries.\n      A98 re-reads dashboard.html's title, run, perf_index and case numbers; A235 reads\n      manifest snapshot_at for ordering only; nothing compares the page's own\n      '生成于 <b>...' badge with manifest['snapshot_at']. A --refresh-dashboards run\n      (3386e453) re-rendered v001..v007 from the wall clock, so those boards state\n      09:59:54 while their manifest and README still state 09:56:25.\n      bstamp_counts is [bundle(s) scanned, board(s) stating a stamp, disagreeing with it].\"\"\"\n      bstamp_counts = bstamp_counts if bstamp_counts is not None else []\n      bstamp_counts[:] = [0, 0, 0]\n      root = ledger_root(paths)\n      if root is None:\n          return\n      versions = os.path.join(os.path.dirname(os.path.dirname(root)),\n                              'benchmarks', 'results', 'versions')\n      if not os.path.isdir(versions):\n          return\n      try:\n          names = sorted(os.listdir(versions))\n      except OSError:\n          return\n      for name in names:\n          board = os.path.join(versions, name, 'dashboard.html')\n          manifest = os.path.join(versions, name, 'manifest.json')\n          if not (os.path.isfile(board) and os.path.isfile(manifest)):\n              continue                      # a missing file is another arm's finding\n          try:\n              with open(manifest, encoding='utf-8') as f:\n                  data = json.load(f)\n              with open(board, encoding='utf-8') as f:\n                  text = f.read()\n          except (OSError, ValueError):\n              continue\n          if not isinstance(data, dict):\n              continue\n          bstamp_counts[0] += 1\n          snap, m = data.get('snapshot_at'), BSTAMP_BADGE.search(text)\n          if not isinstance(snap, str) or m is None:\n              continue                      # no stamp claimed -> skip, not a finding\n          bstamp_counts[1] += 1\n          stamped = m.group(1).strip()\n          if stamped == snap:\n              continue\n          bstamp_counts[2] += 1\n          add(rep, data.get('run_id') or name, 'WARN', 'A324-bundle-dashboard-stamp',\n              f'benchmarks/results/versions/{name}/dashboard.html stamps 生成于 '\n              f'{stamped!r} but the same frozen bundle records snapshot_at={snap!r}; the '\n              'README beside it still prints the frozen stamp and says 内容不可回改, so the '\n              'bundle contradicts its own clock -- no arm reads this badge, and the manifest '\n              'is frozen, so the contradiction stays advisory', board, loc(board, '生成于'))\n(3) Add bstamp_counts=None to the big arm-runner signature beside msnap_counts=None (:31452).\n(4) bstamp_counts = [] beside msnap_counts = [] (:32288) and pass it in the call block at :32709.\n(5) Print a counter line beside the A235 one (:33332):\n  print(f\"bundle-dashboard-stamp: {bstamp_counts[0]} bundle(s) scanned, \"\n        f\"{bstamp_counts[1]} stating a stamp, {bstamp_counts[2]} disagreeing with the manifest\")\nSeverity stays WARN: the bundles are 内容不可回改, so an ERROR would be a permanently unfixable red gate -- the resolution A321/A98/A235 already use for frozen-artifact defects. New test tests/test_check_evidence_bundle_dashboard_stamp.py follows tests/test_check_evidence_accuracy_case_coverage.py (tmp_path repo, direct call, assert messages + counts, never exit codes) and covers agree / mismatch / unmarked page / unstamped manifest / mixed.",
+  "red_first": "cd /data/home/lucasbai/code/mini-vllm && python3 scripts/check_evidence.py | grep -c 'A324-bundle-dashboard-stamp'   # prints 0 on HEAD 52ce3ece today; prints 7 after the arm lands (one per v001..v007, none for v008..v011)",
+  "transcribed": false
+}

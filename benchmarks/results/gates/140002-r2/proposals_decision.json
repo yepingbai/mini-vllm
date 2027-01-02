@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "140002-r2",
+  "id": "merge-commit-census-and-hidden-merges",
+  "note": "release-safety 记录：merge 提交普查，无性能变量"
+ },
+ "filed": 8,
+ "record": "benchmarks/results/gates/140002-r2/proposals.json",
+ "refuted": 7
+}

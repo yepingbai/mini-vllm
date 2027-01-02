@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "202840-p1",
+  "title": "第 635 条臂：线程放置探针的 pin 标记就是它所属 run 声明的那个（202840，只读）"
+ },
+ "approved_proposal": "202840-p1",
+ "base_sha": "798256ef273759c7f8a5b2f2c275b4885d61c33a",
+ "branch": "bench-dev-improved-202840-agent1",
+ "cycle": "202840",
+ "decided_at": "2026-12-30T20:45:10+08:00",
+ "filed": [
+  "202840-p1"
+ ],
+ "landed": {
+  "commit": "4b043fa2f",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_pin_run.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

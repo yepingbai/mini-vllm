@@ -1,0 +1,57 @@
+{
+ "cycle": "130444",
+ "tl_approval": "APPROVED:p4risk",
+ "approved": {
+  "id": "p4risk",
+  "what": "the G5 receipt must be re-derived on the release path: an accepted row's tl_signoff must be SIGNED:<its own proposal_id>, judged by replaying the writer's own rule",
+  "files": [
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_signoff_binding.py"
+  ]
+ },
+ "approval": "APPROVED:p4risk -- one proposal, one variable: the one gate on the release path that no reader re-derives gets a reader. The bar for a tooling round is the defect, never throughput.",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_signoff_binding.py"
+ ],
+ "approval_reason": "p4risk is the only lane whose proposal is (i) demonstrated rather than argued -- its A/B repro shows a fabricated receipt leaving the release verdict byte-identical, with a negative control (flipping G2 raises the count 1 -> 16) proving the tool does look at that row and its gates; (ii) single-variable and one file plus its tests; (iii) green on the live tree by construction, because 7/11 accepted rows already carry SIGNED:<own id> and the other 4 are the pre-contract rows record_ledger.signoff_format_error's own docstring names. p3meas is the more consequential finding and is deferred on purpose: re-basing the headline statistic invalidates every historical perf_index and requires re-deriving the drift floor / MDE / P(pass|1.030) before any gate is trusted, which is a governance change, not a patch. p1mine and p2hot both filed worth_a_gate=false and are recorded as the honest state of the perf route.",
+ "rejected": [
+  {
+   "id": "p3meas-statistic-switch",
+   "why": "it changes what the bar-bearing number is, so every archived perf_index becomes non-comparable, the drift floor 1.0321 / MDE 1.0423 / P(pass|1.030)=0.501 must be re-derived from replayed A/A runs, and its own author measures the gain as 1.0423 -> 1.0390 MDE, still above the 3% bar. Deferred with its numbers, not discarded"
+  },
+  {
+   "id": "p2hot-step-memo-kv-staging",
+   "why": "the one remaining >=5% lever, but b8-only: ~4-5 ms of a 101.3 ms step is ~1.014-1.018 on the cube-root index against a 1.0423 MDE, and a stale memo would read another sequence's K/V. It is the right next perf attempt if the instrument is ever fixed (see p3meas), not a gate today"
+  },
+  {
+   "id": "p1mine-transB-sgemm",
+   "why": "filed worth_a_gate=false and falsifies the attribution the linear lane was working from; the implementable part is ~2-3%, and the >=8% version needs a hand-written AVX2 sgemm kernel that cannot be built and bit-exactly validated in a cycle"
+  }
+ ],
+ "one_variable": "the G5 receipt is re-derived on the release path: an accepted row's tl_signoff must be SIGNED:<its own proposal_id>, judged by replaying the writer's own signoff_format_error; no threshold, no golden case, no gate semantic, no benchmark load",
+ "gate": null,
+ "gate_reason": "no perf claim: a diagnostic script and its unit tests only; both shipped files are outside GATE_TIMED_ROOTS (check_evidence.py:24962-24963)",
+ "self_test": {
+  "red": "the seventh case (non-string receipt) failed first: signoff_format_error calls .strip(), so a hand-edited numeric receipt crashed the diagnostic instead of being reported -- fixed by judging the type before replaying the writer's rule",
+  "green": "7 passed in tests/test_check_release_state_signoff_binding.py; live tree python scripts/check_release_state.py --ref HEAD -> problems: [], 11 accepted",
+  "ab_blindness": "in a /tmp copy of the archive: tl_signoff='yes' vs 'SIGNED:P-0002' -> identical problem count and ok=False; adding gates.G2_accuracy=false -> 1 -> 16 problems",
+  "grandfather": "SIGNOFF_GRANDFATHERED == the four run_ids named in record_ledger.signoff_format_error's docstring (033005, 082254, 091641, 172002); 0 of the 7 modern accepted rows need it"
+ },
+ "scope_extension": {
+  "file": "tests/test_release_state.py",
+  "why": "the approved change makes a canonically accepted row's receipt load-bearing, and this pre-existing module's ACCEPTED fixture was the one row in the suite shaped like a row the writer (record_ledger.py:976/:1008) cannot produce -- proposal_id but no tl_signoff. Two cases reded on the new rule (test_consistent_cycle_passes_from_a_bench_branch, test_stamp_beside_the_cited_artifact_wins_over_the_convention).",
+  "change": "ACCEPTED gained tl_signoff='SIGNED:P-0810' (its own proposal_id) with a comment; no assertion, no expectation and no test count changed -- the module is 32 passed before and after.",
+  "not_done": "no test was weakened: the rule is still fail-closed on a missing receipt, which is exactly why a fixture row without one had to stop existing."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/130444/pytest.json",
+  "command_summary": "python -m pytest -q -p no:cacheprovider <35 files: 124402's record_ledger scope + the 5 check_release_state modules>",
+  "passed": 463,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 456,
+  "raw": "463 passed in 132.20s (0:02:12)"
+ }
+}

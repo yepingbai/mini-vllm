@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/server/cli.py（139 行）契约二十二条（只读探针：build_parser 直接解析 + 记录型 _serve/_generate + 桩 LLM/引擎/分词器/uvicorn，46 个观测点）：（1）所有用法错误统一 exit 2：无子命令（required: command）、非法子命令（invalid choice 'bogus'）、serve 缺 --model、serve --nope、generate 缺 --prompt、--port abc（invalid int value）；只有 --version 是 exit 0 且打印 'mini-vllm 0.1.0'；（2）serve 默认：host 0.0.0.0、port 8000、served_model_name None、api_key None、default_max_tokens 256、log_level info；（3）generate 默认：--prompt 为 append（三次得 [a,b,c]）、max_tokens 128、temperature 0.6、top_p 1.0、top_k -1、repetition_penalty 1.0、ignore_eos False、无 --log-level；（4）引擎组两子命令共用：max_model_len None、max_num_seqs 512、max_num_batched_tokens 16384、gpu_memory_utilization 0.9、tensor_parallel_size 1、enforce_eager False、device auto、dtype auto、kvcache_block_size 256、num_kvcache_blocks -1、no_prefix_caching False、seed 0；（5）_engine_kwargs 输出 12 个键：device/dtype/enable_prefix_caching/enforce_eager/gpu_memory_utilization/kvcache_block_size/max_model_len/max_num_batched_tokens/max_num_seqs/num_kvcache_blocks/seed/tensor_parallel_size；（6）--no-prefix-caching 是唯一取反键，翻成 enable_prefix_caching=False；其余同名直传；（7）--max-model-len 0 原样透传（CLI 不做范围校验）；num_kvcache_blocks -1 是「按内存推导」哨兵；（8）同参数下 serve 与 generate 的 _engine_kwargs 完全相同（共用 _add_engine_args）；（9）main 透传子命令返回值：serve 0、generate 7 都不被改写；分派顺序 [serve, generate]，else 一律走 generate；（10）日志级别：--log-level debug → 10(DEBUG)、非法值 verbose → 回退 20(INFO)、generate 无该参数靠 getattr 兜底 20(INFO)；format 含 asctime/levelname/name；（11）_generate：llm = LLM(model, **12 引擎键)，SamplingParams 的 temperature/top_p/top_k/repetition_penalty/ignore_eos/max_tokens 逐项原样映射；（12）批量调用 generate(prompts, params, use_tqdm=False)；（13）输出块固定三行加空行：'### prompt: 'p1''、文本、'--- finish_reason=stop tokens=2'；（14）输出少于 prompt 时 zip 静默截断（2 prompt/1 output 只打印 1 块）且退出码仍 0；输出为空则零打印、exit 0、仍调 llm.exit()；（15）--temperature -1 由 argparse 接受，SamplingParams 抛 ValueError: temperature must be >= 0（CLI 层零校验）；（16）_serve：AsyncLLMEngine(model, **12 引擎键)，另建 AutoTokenizer.from_pretrained(model, use_fast=True)；（17）服务名三级来源：命令行 > engine.config.served_model_name（观测 from-config / alias 覆盖）；（18）create_app 位置参 (engine, tokenizer)、关键字 served_model_name/api_key/default_max_tokens，五参齐备；（19）default_max_tokens 默认 256 透传、显式 7 透传；api_key 默认 None、显式 k 透传；（20）uvicorn.run(app=create_app 返回值, host, port, log_level) 原样：127.0.0.1/9001/warning 与 0.0.0.0/8000/info；（21）create_app 拿到的引擎对象就是 _serve 构造的那个（is 同一对象）；分词器与引擎同路径；（22）_serve 返回 0；--default-max-tokens 帮助文本自陈「OpenAI 默认 16」是有意分歧。（23）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "cli.py 的 argparse 拒绝面与默认值表、_engine_kwargs 的 12 键翻译与取反/哨兵、main 的返回值透传与日志级别兜底、两条命令体的构造参数与输出格式（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "cli-argparse-defaults-engine-kwargs-dispatch"
+  },
+  {
+    "agent": "w2",
+    "claim": "CLI 的 max_num_seqs 应跟随门禁的 16",
+    "measured": false,
+    "variable": "CLI 默认值",
+    "verdict": "refuted",
+    "id": "cli-default-max-num-seqs-16-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "CLI 应在 argparse 层就校验 temperature/top_p 范围",
+    "measured": false,
+    "variable": "校验分层",
+    "verdict": "refuted",
+    "id": "cli-validate-sampling-range-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "应改成 --prefix-caching 肯定式开关避免取反",
+    "measured": false,
+    "variable": "开关翻译",
+    "verdict": "refuted",
+    "id": "cli-prefix-caching-positive-flag-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "用法错误应返回 exit 1 而不是 argparse 的 2",
+    "measured": false,
+    "variable": "退出码",
+    "verdict": "refuted",
+    "id": "cli-error-exit-code-1-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "serve 应复用引擎自带分词器省一次加载",
+    "measured": false,
+    "variable": "分词器归属",
+    "verdict": "refuted",
+    "id": "cli-generate-reuse-engine-tokenizer-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "输出条数与 prompt 不等时应报错而非静默截断",
+    "measured": false,
+    "variable": "输出配对",
+    "verdict": "refuted",
+    "id": "cli-zip-mismatch-should-error-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "非法 --log-level 应直接报错而不是回退 INFO",
+    "measured": false,
+    "variable": "日志级别兜底",
+    "verdict": "refuted",
+    "id": "cli-log-level-strict-k7"
+  }
+]

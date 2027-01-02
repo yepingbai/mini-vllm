@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-021856-agent1",
+ "cycle": "021856",
+ "filed_at": "2026-12-31T02:38:42+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「placement 取值对 affinity 的包含」的机械扫描挖放置探针（只读 2 份 `b1_step_placement_unpinned.json`），量到 32 条探针同时写了这两个字段、32 条都把线程放在声明集合之内（affinity 各 32 个 cpu）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖与自去重与顺序、`affinity` 的自去重、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属、`step.at_t_s` 对落点探针 `t_s` 的相等、两侧均值各自平均自己那一侧的探针、两侧均值的高低已在臂 610-639 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23，全 0 破），二十一句话不同。加第 640 条臂 `_a_placement_probe_places_its_threads_inside_the_affinity_it_declares_unbound`：`placement` 的每个值必须落在 `affinity` 里；同时按 AST 重生成臂索引 639→640 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T02:38:42+08:00",
+   "filed_clock": "02:38:42",
+   "id": "021856-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "探针 `placement` 的取值 -> `affinity` 声明的 cpu 集合（包含）",
+   "title": "第 640 条臂：线程放置探针把线程放在它声明的 affinity 之内（021856，只读）",
+   "why": "线程落在声明集合之外的 cpu 上，就是报一台 run 自己说不能用的机器，读者会把数据来源算进一台不存在的机器。"
+  }
+ ],
+ "run_id": "021856"
+}

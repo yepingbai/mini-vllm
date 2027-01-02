@@ -1,0 +1,38 @@
+{
+ "run_id": "001654",
+ "cycle": "001654",
+ "branch": "bench-dev-improved-001654-agent1",
+ "proposals": [
+  {
+   "id": "001654-reader-gate-candidate-branch-denotes-its-run",
+   "lane": "lane1-readonly-reader",
+   "title": "arm the reader that a gate's candidate branch denotes its own round",
+   "why": "74 archived gates name a candidate branch. Every one but a single grandfathered round names the round it was measured in; a gate that measured some other round's branch, or the destination branch, is filed as evidence of a comparison it did not make. The reader checks the branch against the round the folder names, and every archived gate but the grandfathered one already agrees.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_candidate_branch_denotes_its_run.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "001654-perf-decode-b8",
+   "lane": "lane2-perf",
+   "title": "raise decode B8 by widening the fused attention tile",
+   "why": "decode_b8 is the largest term of the perf index. Widening the attention tile to the full 8-row batch is the one change with a plausible gain left in the timed path.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "001654-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "record first-token latency per repetition in the gate artifact",
+   "why": "ttft_values is already archived; summing it into a p50 throws away the per-repetition reading the gate already pays to take.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

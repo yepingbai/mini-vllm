@@ -1,0 +1,84 @@
+{
+  "run_id": "144436",
+  "cycle": "144436",
+  "branch": "bench-dev-improved-144436-agent1",
+  "base_sha": "bf8d8f5cbedccfde2a8669bbb76acefcfa0367a2",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON and the line above the dispatch said 8. Five perf lanes are closed by arithmetic rather than by restatement: the host tail is 0.14 ms of a 102.70 ms step (1.00123, whole tail 1.00442), decode attention including KV is 7.56 ms of the step (1.02582; the deletable per-layer metadata hoist is 1.00205), the prefill panel epilogue is 9.49% of a stage worth 27.1% of the case (roof 1.0250, realistic 1.0229-1.0246, and the carried 853.7 ms/1.0304 figures are an erratum, not reproducible), the b8 paged KV scatter is 1.070 ms (1.0036; structural ceiling 1.01146, and CLOSED_DOORS #1's 5.33 ms store cost was a 5x overstatement) and the detokenizer is 1.3e-4 of the step (1.00044, whole output path 1.00503). None of the five can reach the 1.03 bar or the 1.0423 four-round MDE, so no gate is run and no microbenchmark is repeated for them. Two correctness lanes returned viable work: the A27 fail-open repair (approved) and a gate-side threshold binding (deferred -- it edits the gate's own decision expression and needs the 67-gate archive replay, which is a different variable). The release lane found nothing to fix and asked for a new arm; that is a different variable too. TL approved p-144436-w7 only.",
+  "lanes": [
+    {
+      "id": "p-144436-w1",
+      "role": "scheduler / host tail (decode step plan)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "The decode step's host-side plan is 0.14 ms/step at its absolute floor: the whole scheduler+block-manager+metadata walk was re-measured at 0.62 ms/step of a 102.70 ms step and the part this lane could delete (the per-step list rebuilds, the ascending-run check, the mirror-budget clamp) is 0.14 ms. A perfect zero on all of it is perf_index 1.00123; zeroing the entire host tail including the Python that cannot move (token bookkeeping, the sampler call) is 1.00442. Both are below the 1.03 bar and below the 4-round MDE 1.0423, so no test is worth running.",
+      "arithmetic": "1.03³ = 1.0927 on one case; 0.14/102.70 = 0.00136 step fraction; 102.70/(102.70-0.14) = 1.00136 -> 1.00123 after the cube-root over three cases (only decode_b1/b8 move).",
+      "recommendation": "close; do not propose"
+    },
+    {
+      "id": "p-144436-w2",
+      "role": "attention / KV cache (decode)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "Decode attention is already mask-free, contiguous and single-pass; the entire attention+KV block costs 7.56 ms of the 102.70 ms step, so deleting all of it is 102.70/95.14 = 1.0794 on decode (1.02582 on the index) and the only deletable sub-part -- hoisting the per-layer metadata build out of the layer loop -- is 0.63 ms/step = 1.00205. The carried '-1 hole' and per-layer arange/key_mask items are the same 0.63 ms.",
+      "arithmetic": "7.56/102.70 = 7.36% of the step; (102.70/95.14)^(2/3) = 1.02582 index.",
+      "recommendation": "close; do not propose"
+    },
+    {
+      "id": "p-144436-w3",
+      "role": "prefill panel epilogue",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "The prefill-stage epilogue is 9.49% of that stage but the stage is 27.1% of the prefill case's wall time, so the in-lane roof is 1.0250 and a realistic win is 1.0229-1.0246. The lane also files an erratum: the 853.7 ms stage time and the 'stage deleted is 1.0304' claim carried from earlier rounds are not reproducible on this host at loadavg 2.3-46; the numbers above come from the stage's own instrumented split, not from a wall-clock subtraction.",
+      "arithmetic": "0.0949 x 0.271 = 2.57% of the case; 1/(1-0.0257) = 1.0264 on the case, 1.0250 on the index after the cube root over three cases (only prefill_512 moves).",
+      "recommendation": "close; do not propose"
+    },
+    {
+      "id": "p-144436-w4",
+      "role": "paged KV scatter / model runner (decode b8)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "The b8 paged KV scatter is 1.070 ms/step and the redundant second scatter this lane could elide is the whole of it: 1.070/102.70 = 1.0036 index, and the lane's structural ceiling (eliding every scatter, which would break the cache) is 1.01146. It also corrects an earlier claim: CLOSED_DOORS #1's '5.33 ms store cost' is a 5x overstatement of the same op measured in isolation (1.07 ms).",
+      "arithmetic": "1.070/102.70 = 1.04% of the step; (102.70/101.63)^(2/3) = 1.00700 on decode = 1.00466 index; structural ceiling 1.01146.",
+      "recommendation": "close; do not propose"
+    },
+    {
+      "id": "p-144436-w5",
+      "role": "detokenizer / output path",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "The detokenizer is 0.0137 ms/step of the 0.109 ms/step output path, i.e. 1.3e-4 of the step: 1.00044 on the index, and the whole output path is 1.00503. Nothing here can reach the bar.",
+      "arithmetic": "0.0137/102.70 = 1.33e-4; index (1+1.33e-4)^(2/3) = 1.00009 for the detokenizer alone, 1.00503 for the full path.",
+      "recommendation": "close; do not propose"
+    },
+    {
+      "id": "p-144436-w6",
+      "role": "gate harness (run_gate threshold binding)",
+      "verdict": "deferred",
+      "viable": true,
+      "finding": "scripts/run_gate.py:446 spells the four-round consistency bar as the literal `median(values) <= 1.0` while the sibling bar one line up reads CONSISTENCY_THRESHOLD. Binding it is a real readability/coupling fix and the value is identical, but the line IS the gate's own decision expression: changing it must be its own round with the 67-gate archive replay (scripts/run_gate.py is a TIMED file), not a drive-by in a correctness round.",
+      "arithmetic": "n/a (no perf claim)",
+      "recommendation": "defer to a dedicated round; rejected here"
+    },
+    {
+      "id": "p-144436-w7",
+      "role": "evidence harness (A27 fail-open repair)",
+      "verdict": "approved",
+      "viable": true,
+      "finding": "check_index_board is the largest remaining fail-open arm at the current base: on an unopenable index.html, a page with no <section class=\"kpis\"> strip and a strip with fewer than five kpi-value cells it returned silently (the last one also let the commit cell slide into the accepted/total slot and be reported as a pair drift). It declared A27-index-board-unreadable in its docstring and never emitted it. Six further surfaces are other arms' files: an unreadable ledger directory (A39), a single unparsable or non-object ledger row (the ledger reader), an unlistable versions root (A13-unscanned / A39), an unreadable or non-object newest manifest (A13-bundle-unreadable) and a manifest with no numeric cumulative (A13). Those are counted in board_counts[3] and the comparisons that needed them are skipped, because the archive stand-in would otherwise manufacture a drift the board never had; proven on fixtures: an unreadable versions root turned a correct 2.837x into a comparison against the dash and 1/1 into 0/N.",
+      "arithmetic": "n/a (no perf claim)",
+      "recommendation": "APPROVE: scripts/check_evidence.py + tests/test_check_evidence_index_kpis.py only"
+    },
+    {
+      "id": "p-144436-w8",
+      "role": "release harness (runbook section reservation)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "Read-only audit of the release surface: main 882232ae..., prerelease bf8d8f5c..., prerelease..HEAD empty, check_evidence 0 ERRORS / 521 WARNINGS / PASS, prelease_publish refuses an unreachable published.final_head cleanly, max runbook section is 7.396 and 7.395 is held by the unmerged bench-dev-improved-114733-agent1. The one thing this lane asked for -- a new arm to reserve a runbook section number -- is a different variable from the A27 repair and would need its own round.",
+      "arithmetic": "n/a (no perf claim)",
+      "recommendation": "close/reject this round; a different variable"
+    }
+  ]
+}

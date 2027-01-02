@@ -1,0 +1,59 @@
+{
+ "run_id": "200049",
+ "agent": "agent1",
+ "base_sha": "81a484b802799f65577ace2bb3549fe5462925dd",
+ "proposals": [
+  {
+   "id": "pytest-run-id-identity-200049",
+   "lane": "read-only-checker",
+   "claim": "a pytest record states the run id of the directory that holds it",
+   "measured": {
+    "pytest_records_with_run_id": 208,
+    "agreeing_with_directory": 208
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_run_id_identity.py"
+   ],
+   "note": "no timed file is written; the arm compares the record's own id with its path"
+  },
+  {
+   "id": "run-id-identity-all-documents-200049",
+   "lane": "read-only-checker",
+   "claim": "every JSON document in a gate directory states that directory's id",
+   "measured": {
+    "documents_with_an_id": 3277,
+    "agreeing": 3227,
+    "differing": 50
+   },
+   "outcome": "rejected",
+   "why": "50 documents disagree by design: comparison.json files carry timestamp stamps like 20261203-005207, so the arm reads only pytest.json",
+   "files": []
+  },
+  {
+   "id": "published-refs-name-prerelease-200049",
+   "lane": "read-only-checker",
+   "claim": "a published stamp lists prerelease among the refs containing its tree",
+   "measured": {
+    "records_with_a_published_stamp": 320,
+    "naming_prerelease": 93
+   },
+   "outcome": "rejected",
+   "why": "227 of 320 stamps do not name prerelease; most predate the field's current meaning, and the run-tree-sha arm already anchors the commit itself",
+   "files": []
+  },
+  {
+   "id": "pytest-files-are-python-200049",
+   "lane": "read-only-checker",
+   "claim": "every cited pytest scope entry is a .py file",
+   "measured": {
+    "entries": 3456,
+    "not_python": 0
+   },
+   "outcome": "rejected",
+   "why": "3456 of 3456 already end in .py, so the arm is a no-op today; the existence arm already forces every entry to resolve to a file",
+   "files": []
+  }
+ ]
+}

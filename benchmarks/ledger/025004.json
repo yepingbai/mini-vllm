@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "025004",
+  "created_at": "2026-12-05T02:50:48+0800",
+  "branch": "bench-dev-improved-025004-agent1",
+  "proposal_id": "025004-row-case-coverage",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:025004-row-case-coverage",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety lane: A142 binds a ledger row's metrics case set to the three cases perf_index divides, so a row that dropped a case can no longer be judged against the subset it kept. No perf variable, no gate run, 88 rows and 148 case lists compared, 0 drifted.",
+  "notes": "A81 reads the row's own declared cases, so a row that lost a case everywhere passed; A142 compares the set with decode_b1/decode_b8/prefill_512. 8 new tests, suite 2360.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/025004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

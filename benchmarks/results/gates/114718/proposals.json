@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "IncrementalDetokenizer 流式契约的九条记录（只读探针，真实 Qwen3 tokenizer + 两个 fake tokenizer）：（1）无 stop 时每一步 emitted == decode(ids[:i])（3/3），delta 串接即全文；（2）4 字节字符 𠀀 跨 3 token 被切成 [172,63219,222]，delta 为 ['','','𠀀']，任何一步都不出现 U+FFFD（_commit 见尾部 FFFD 连 _committed 都不推进，整窗重试）；（3）特殊 token：skip=True 时 eos 的 delta 是空串、skip=False 时原样输出 <|im_end|>，两种都等于整体解码；（4）stop 的 holdback 是最长 stop 的 len-1，切点落在 stop 之前；stop 比全文长时整段压到 finalize；空串 stop 被 if s 过滤，['', '。'] 等价于 ['。']；（5）min_tokens 是永久丢弃而不是延后：文本 。a。、stop 。、min_tokens=1/2 都在第三个 token 停在 index 2（第一个 。 再也不会被考虑），min_tokens=3 时两个 。 都在窗口内、请求根本不停止（finished_by_stop=False）；（6）stop_token_ids 只在 reason=='stop' 时裁剪：update 阶段扣住尾 token（emitted 'ab'），finalize reason=stop→'ab'、length/abort→'ab!'（保留）、None→'ab'；（7）尾部连续两个 stop id [a b ! !] + reason=length → 'ab!!'（暂扣只作用于最后一个 token）；（8）holdback 作用在剥掉尾部 FFFD 之后的末端：半个 UTF-8 字符两步都发空串，字符完整时一次发 'ab'（holdback 留住 中），finalize 补 '中'，整条流 'ab中' 无 FFFD 无丢字；（9）重写型 tokenizer（decode(['a',' '])='a '、decode(['a',' ','.'])='a.'）的 delta 是 ['a',' ','.']，拼起来 'a .' ≠ emitted 'a.'，_emit 的 resync 撤不回已发出的空格；finalize 幂等、冻结后 update 返回空串。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "增量 detokenizer 的流式 delta 契约（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "detokenizer-stream-contract-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

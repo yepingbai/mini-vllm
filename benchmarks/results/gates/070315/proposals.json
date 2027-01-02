@@ -1,0 +1,45 @@
+{
+  "run_id": "070315",
+  "cycle": "070315",
+  "branch": "bench-dev-improved-070315-agent1",
+  "filed_at": "2026-12-23T07:04:16+08:00",
+  "proposals": [
+    {
+      "id": "070315-p1",
+      "lane": "correctness",
+      "title": "回执归档的提案必须是这一轮写下的提案",
+      "relation": "gates/<run>/{no_gate,gate}.json.proposals.filed == gates/<run>/proposals.json ids",
+      "measured": {
+        "binds": 82,
+        "breaks": 2
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T07:04:16+08:00"
+    },
+    {
+      "id": "070315-p2",
+      "lane": "correctness",
+      "title": "一轮的 baseline.passed 必须等于上一轮的 passed",
+      "relation": "pytest.json.baseline.passed == 上一轮 clock 的 pytest.json.passed",
+      "measured": {
+        "binds": 224,
+        "breaks": 7
+      },
+      "read_only": true,
+      "filed_at": "2026-12-23T07:04:16+08:00"
+    },
+    {
+      "id": "070315-p3",
+      "lane": "tooling",
+      "title": "回执必须列在自己的 changed_files 里",
+      "relation": "row.gate_artifact ∈ row.changed_files",
+      "measured": {
+        "binds": 321,
+        "breaks": 48
+      },
+      "read_only": true,
+      "filed_at": "2026-12-23T07:04:16+08:00"
+    }
+  ]
+}

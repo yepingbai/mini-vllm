@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "173004-metric-case-set",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "67f1b7e9",
+ "branch": "bench-dev-improved-173004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_metric_case_set.py",
+  "README.md",
+  "benchmarks/results/gates/173004/no_gate.json",
+  "benchmarks/results/gates/173004/proposals_decision.json",
+  "benchmarks/results/gates/173004/pytest.json",
+  ".orchestrator/proposals/173004/",
+  "benchmarks/ledger/173004.json"
+ ],
+ "cycle": "173004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each ratio inside a row's metrics block was re-read, but the case set itself was never compared with the golden's. 88 rows read, 3 golden cases, 88 rows whose case set matches, 0 that do not.",
+ "one_variable": "one variable: a row's metrics block must cover exactly the perf cases benchmarks/golden/golden.json defines. The golden names the three cases every gate measures (decode_b1, decode_b8, prefill_512) and a row records that measurement in metrics. A204 recomputes each ratio inside the block, A214 binds the version manifest's cases and A225 closes the headline over whatever three ratios it finds, but nothing compared the case set itself with the golden's: a row could measure a case the golden does not define, or skip one it does, and every arm above would still pass on the subset it found while the headline combined a different workload than the gate says it ran. A226 reads the golden's perf_cases keys and requires each row that records a non-empty metrics block to publish exactly that set, skipping rows that record no measurement. Measured on 88 rows / 3 golden cases / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over pytest-baseline-chain, new-tests-count, docstring-arm, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id and loadavg-drift, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "173004-metric-case-set",
+  "filed": [
+   "173004-metric-case-set"
+  ],
+  "record": "benchmarks/results/gates/173004/proposals_decision.json"
+ },
+ "reason": "one variable: a row's metrics block must cover exactly the perf cases benchmarks/golden/golden.json defines. The golden names the three cases every gate measures (decode_b1, decode_b8, prefill_512) and a row records that measurement in metrics. A204 recomputes each ratio inside the block, A214 binds the version manifest's cases and A225 closes the headline over whatever three ratios it finds, but nothing compared the case set itself with the golden's: a row could measure a case the golden does not define, or skip one it does, and every arm above would still pass on the subset it found while the headline combined a different workload than the gate says it ran. A226 reads the golden's perf_cases keys and requires each row that records a non-empty metrics block to publish exactly that set, skipping rows that record no measurement. Measured on 88 rows / 3 golden cases / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over pytest-baseline-chain, new-tests-count, docstring-arm, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id and loadavg-drift, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/173004/pytest.json",
+  "baseline": 3255,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A226 (a row's metrics must cover the golden's perf cases); the rest of the archive is unchanged.",
+  "passed": 3268,
+  "raw": "3268 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_metric_case_set.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

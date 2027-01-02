@@ -1,0 +1,15 @@
+{
+  "passed": 85,
+  "failed": 0,
+  "raw": "85 passed in 4.05s",
+  "summary": "85 passed in 4.05s",
+  "suite": [
+    "tests/test_record_ledger_changed_files.py"
+  ],
+  "red_first": {
+    "base": "f3b3b13bce4547dbb8787215363edeb8b1662a5c",
+    "run": "A `git worktree` at the base commit with the new test file copied in: `4 failed in 0.44s`, every one an AttributeError because `changed_files_gaps` did not exist in the pre-change writer. The shipped tree runs the four cases plus the seven existing recorder / gate-registry / A119 files: `85 passed in 4.05s`.",
+    "why_it_mattered": "The list is written before the artifacts commit exists, so nothing in the writer ever asked whether the list covered the round; A317 asked, one immutable cycle later."
+  },
+  "note": "`PYTHONDONTWRITEBYTECODE=1`, `-p no:cacheprovider`. The 85 covers the new file plus test_record_ledger_{approval_receipt,atomic,comparison_guard,proposal_binding,provenance_marker}, test_gate_registry and test_check_evidence_readme_test_count."
+}

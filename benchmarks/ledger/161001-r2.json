@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "161001-r2",
+  "created_at": "2026-12-05T16:12:18+0800",
+  "branch": "bench-dev-improved-161001-r2-agent1",
+  "proposal_id": "161001-r2-readme-identity",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:161001-r2-readme-identity",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the identity a snapshot README prints must be the identity it was cut from. Besides its numbers, each versions/vNNN/README.md names the release it describes -- the proposal that was approved, the agent that filed it, the ref the baseline was taken from and the minute the release was cut. A215 re-derives the README's numbers (run, commit prefixes, perf_index, cumulative, accuracy, CV, case table) but these four fields were never re-read, so a page could credit another cycle's proposal, name an agent the row does not carry, or place the release in a minute the bundle was not written, and read exactly like a correct one. A218 re-derives each field from the bundle's own manifest.json -- proposal_id, agent as recorded (an empty agent is printed as the em dash the writer uses for it), baseline_ref and created_at -- and requires the README to print exactly that. Measured on 11 bundles / 44 fields with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, footer-contract-line and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/161001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,26 @@
+{
+ "filed": [
+  "laneA-094529-stats-prefill-head",
+  "laneB-094529-b1-prefix-reuse-view-closed",
+  "laneC-094529-linear-panel-rows-pin",
+  "laneD-094529-rope-cache-device-key",
+  "laneE-094529-sampler-tail-door-closed",
+  "laneF-094529-a121-accepted-level-grammar",
+  "laneG-094529-a306-created-at-line",
+  "laneH-094529-audit-085743"
+ ],
+ "required": 8,
+ "approved": "laneF-094529-a121-accepted-level-grammar",
+ "lane_verdicts": {
+  "laneA-094529-stats-prefill-head": "REJECTED_QUEUED",
+  "laneB-094529-b1-prefix-reuse-view-closed": "REJECTED_CLOSED",
+  "laneC-094529-linear-panel-rows-pin": "REJECTED_QUEUED",
+  "laneD-094529-rope-cache-device-key": "REJECTED_QUEUED",
+  "laneE-094529-sampler-tail-door-closed": "REJECTED_CLOSED",
+  "laneF-094529-a121-accepted-level-grammar": "APPROVED",
+  "laneG-094529-a306-created-at-line": "REJECTED_QUEUED",
+  "laneH-094529-audit-085743": "AUDIT"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/094529",
+ "note": "八份提案原文各自保留在 dsh_output/094529/lane{A..H}/（proposal.json 或 audit.json），filed 列的是 id；verdicts 按 id 记。"
+}

@@ -1,0 +1,61 @@
+{
+  "base_sha": "6676919d31a4ed802cded27748c455f727cb9905",
+  "branch": "bench-dev-improved-052530-agent1",
+  "changed_files": [
+    "benchmarks/ledger/052530.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/052530/no_gate.json",
+    "benchmarks/results/gates/052530/proposals.json",
+    "benchmarks/results/gates/052530/proposals_decision.json",
+    "benchmarks/results/gates/052530/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_untouched_intersection.py"
+  ],
+  "cycle": "052530",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "提案时序路径只读臂：说没动就不许在路径上点名文件",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "timed_path_untouched: a proof that claims the timed path was untouched names nothing on it, and a proof that claims otherwise names at least one file",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "052530-p5",
+    "filed": [
+      "052530-p1",
+      "052530-p2",
+      "052530-p3",
+      "052530-p4",
+      "052530-p5"
+    ],
+    "record": "benchmarks/results/gates/052530/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a timed-path proof that claims timed_path_untouched must name nothing on the path, and a proof that claims otherwise must name at least one file -- 84 proofs state both fields and none of them contradicts itself, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "提案说时序路径没动的证明，就不许在路径上点名任何文件：主张与清单对得上（84 份 0 破）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/052530/pytest.json",
+    "failed": 0,
+    "files": 476,
+    "passed": 7369
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

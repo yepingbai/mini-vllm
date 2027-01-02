@@ -1,0 +1,76 @@
+{
+  "run_id": "070923",
+  "cycle": "070923",
+  "base_sha": "c1b51059ee11b388a6cead2ee3259a2acc36586d",
+  "branch": "bench-dev-improved-070923-agent1",
+  "dispatched": 8,
+  "submitted": 8,
+  "read_only": true,
+  "lanes": [
+    {
+      "id": "070923-m1kv",
+      "agent": "m1kv",
+      "kind": "measurement",
+      "artifact": "benchmarks/results/gates/070923/lane_m1kv.json",
+      "filed": false,
+      "summary": "fused KV store: b8 B/A 0.9695 (3.05% step win) against a 1.4-1.8% A/A null, bit-exact 18/18, but implied index 0.9897 and b1 cannot use it at all (mirror skipped for len(seqs)<2)"
+    },
+    {
+      "id": "070923-m2ops",
+      "agent": "m2ops",
+      "kind": "measurement",
+      "artifact": "benchmarks/results/gates/070923/lane_m2ops.json",
+      "filed": false,
+      "summary": "both levers bit-exact; qk-norm fusion is real and beats its forecast -- b1 0.9678 / b8 0.9941 = speedup index ~1.0130 (a3price had priced 1.0029-1.0058); sampler copy removal is free but unmeasurable (b1 ratio identical to the A/A null, b8 0.9 ms slower). Nothing filed: 1.0130 is 1.7 pp short of the bar."
+    },
+    {
+      "id": "070923-a3price",
+      "agent": "a3price",
+      "kind": "arithmetic",
+      "artifact": "benchmarks/results/gates/070923/lane_a3price.json",
+      "filed": false,
+      "summary": "every residual priced against its case bar: i KV index 1.0045-1.0122, ii qk-norm 1.0029-1.0058, iii sampler 1.0001-1.0014; illegal optimistic sum 1.026292 (P 0.399)"
+    },
+    {
+      "id": "070923-a4docs",
+      "agent": "a4docs",
+      "kind": "docs-audit",
+      "artifact": "benchmarks/results/gates/070923/lane_a4docs.json",
+      "filed": false,
+      "summary": "14 findings against runbook 7.524 (4 false, 5 stale, 5 inconsistent); D1-D5 are carried into 7.525"
+    },
+    {
+      "id": "070923-a5evid",
+      "agent": "a5evid",
+      "kind": "evidence-tooling-audit",
+      "artifact": "benchmarks/results/gates/070923/lane_a5evid.json",
+      "filed": false,
+      "summary": "7 defects in the evidence pipeline; F1 (a green gate can be filed as a failure, unbound) and F5 (a NaN threshold deletes its own failure reason and writes invalid JSON) are the two worth landing first"
+    },
+    {
+      "id": "070923-a6power",
+      "agent": "a6power",
+      "kind": "methodology",
+      "artifact": "benchmarks/results/gates/070923/lane_a6power.json",
+      "filed": false,
+      "summary": "the shipped gate's power at a true 1.03 is 0.199, not 0.50: the 12-cell CV veto clears only 6/15 same-sha draws and caps power at 0.398"
+    },
+    {
+      "id": "070923-a7packet",
+      "agent": "a7packet",
+      "kind": "governance",
+      "artifact": "benchmarks/results/gates/070923/lane_a7packet.json",
+      "filed": false,
+      "summary": "no non-perf landing channel is open; the ratification packet and its 10 open questions are delivered at /tmp/a7packet/RATIFICATION_PACKET.md, and C1-C6 (including retro-relabelling and 050019) are explicitly cut"
+    },
+    {
+      "id": "070923-a8guard",
+      "agent": "a8guard",
+      "kind": "rails",
+      "artifact": "benchmarks/results/gates/070923/lane_a8guard.json",
+      "filed": false,
+      "summary": "all five rails verified; 52 cross-checks documented; suite 5367 tests / 525 files does not fit the 1250 s G1 ceiling"
+    }
+  ],
+  "filed": []
+}

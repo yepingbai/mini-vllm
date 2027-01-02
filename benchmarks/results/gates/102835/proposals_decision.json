@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "cycle": "102835",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:102835-y7",
+ "approved": {
+  "id": "102835-y7",
+  "approval": "APPROVED:102835-y7",
+  "why": "Two independent lanes (y1 scheduler, y7 correctness) measured the same defect and filed the same single variable: `add` is the only one of the four queue-mutating methods in `Scheduler` that does not detach or check before it inserts (`scheduler.py:61-70` against `abort` :52-57, `_requeue_unaccounted` :201-208 and `preempt` :216-226, whose detach guard already landed as 49a6abe7 with the same 'no-op at the engine call sites, repairs the public method' argument). y7 is the narrower filing of the two -- the waiting/running predicate only -- so it is the one approved, and the FINISHED-status predicate that y1 also measured stays a separate variable for a later round. The red is behavioural, not an import error: on the base the same test file fails at `assert list(scheduler.waiting) == []` with the re-added resident sequence in `waiting`, and after one more schedule the same object sits twice in `running`, one step appends two tokens for one sequence while one KV row per position is written, and `num_cached_tokens` ends behind `num_tokens`. Blast radius is priced: one production caller (`llm_engine.py:127`, always a fresh Sequence), the async engine only through `add_request`, and eight test call sites; the guard is a no-op at all of them, and the internal re-queue paths never go through `add`. Verification is mechanical: 69 related cases green, the new file 2/2 green on the patched tree and 2/2 red at the base commit.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/scheduler.py",
+    "tests/test_scheduler_add_admission.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "102835-y1",
+   "why": "same variable as the approved y7, filed wider: its guard also refuses a FINISHED sequence, which is the status predicate and a second variable. Its measurements are what makes the approval auditable -- two batch rows for one seq_id, one distinct KV slot for two rows, two tokens appended in one step, an aborted sequence resurrected with a block re-allocated, and `_requeue_unaccounted` producing the same object twice in `waiting`. The waiting/running half lands through y7; the FINISHED half is deferred."
+  },
+  {
+   "id": "102835-y2",
+   "why": "filed, not this round: the shortfall it demonstrably produces (768 rows gathered for a declared 1024, bit-identical to SDPA over those rows) is a shape that no shipped path reaches -- the allocator lane measured 0 short tables in 104 gathers across 9 workloads, and `may_append` derives the requirement from the table itself, so the deficit self-heals."
+  },
+  {
+   "id": "102835-y3",
+   "why": "filed, not this round: the default-dtype/default-device write at `model_runner.py:112-113` sits above the `try` whose `finally` restores them, so a raise there leaks the engine's dtype into process-global state (measured float32 -> bfloat16 after a bogus device). One variable, but it is the same subsystem the previous cycle just changed, and the trigger is an exception path that already refuses the request."
+  },
+  {
+   "id": "102835-y4",
+   "why": "NO-PROPOSAL: measured, and it refutes the block-table lead rather than proposing a change."
+  },
+  {
+   "id": "102835-y5",
+   "why": "NO-PROPOSAL: measured, and it refutes the declared-eos lead rather than proposing a change."
+  },
+  {
+   "id": "102835-y6",
+   "why": "filed, not this round: A119 reads one README count where the page states three, and the unpoliced second copy has drifted to 509 modules / 5,253 cases against 514 / 5,298. This round already touches README for the collected count, so landing the second reader in the same round would be a second variable."
+  },
+  {
+   "id": "102835-y8",
+   "why": "filed, not this round: 58 of the 61 full-sha records A56 blesses are not ancestors of origin/prerelease, but the proposed conjunct only flags them (58 new warnings, 0 rounds blocked, 0 records repaired), so it needs a scoping decision together with the writer-side stamp."
+  }
+ ],
+ "one_variable": "whether `Scheduler.add()` refuses a Sequence the scheduler already owns (waiting or running) -- one queue slot per sequence -- or keeps appending it (today), with the refusal kept to that one predicate so the FINISHED-status half of the same method stays a separate variable.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. The approved construction is an admission invariant, not a lever."
+}

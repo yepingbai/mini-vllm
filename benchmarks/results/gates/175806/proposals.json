@@ -1,0 +1,42 @@
+{
+  "run_id": "175806",
+  "round": "a run may quote the neighbour's suite and nobody reads the path",
+  "proposals": [
+    {
+      "id": "suite-citation-binding",
+      "kind": "construction",
+      "title": "bound an artifact's suite citation to its own run directory",
+      "claim": "Each artifact names the suite that licensed it in test_suite.artifact, and the ledger row's pointer to the same suite is already bounded to the archive -- the artifact's was bounded to nothing, so a run could cite benchmarks/results/gates/<neighbour>/pytest.json and pass a green row off against someone else's tests. Measured: 1082 artifacts cite one, all relative, all resolve inside their own run directory, so the rule is free today.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_suite_citation.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "require-citation",
+      "kind": "construction",
+      "title": "require every artifact to cite a suite",
+      "claim": "A round without a cited suite has no evidence, so absence should be an error.",
+      "status": "rejected",
+      "reason": "measured: ten artifacts keep test_suite as a prose string (080544, 082432, 084632, 091052, 092238, 093152, 094311, 095547, 050019, 231304) and four cite an empty string (001245, 002002-r2, 003002, 004003); demanding a citation reds 14 records that predate the field and were published that way."
+    },
+    {
+      "id": "absolute-only",
+      "kind": "construction",
+      "title": "accept only absolute citations",
+      "claim": "A path that does not start at the repo root is ambiguous.",
+      "status": "rejected",
+      "reason": "all 1082 citations in the archive are relative; an absolute-only rule reds the entire population to make the reader's life easier, and resolving beside the artifact is exactly the layout the writers used."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

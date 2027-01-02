@@ -1,0 +1,24 @@
+{
+ "passed": 40,
+ "summary": "40 passed in 25.28s",
+ "suite": [
+  "tests/test_prelease_refusal_before_commit.py",
+  "tests/test_prelease_check.py"
+ ],
+ "red_first": {
+  "base": "ebf7bb42",
+  "run": "2 failed, 6 passed in 2.14s before the source patch: both new tests observed the fake git recorder receive [add, commit, push] under --check (test_check_mode_never_commits_even_when_asked_to) and the summary print 'commit    : 已提交' for a run that wrote nothing (test_check_mode_does_not_claim_a_commit_in_its_summary)",
+  "after": "8 passed in 2.11s (the file), 40 passed in 25.28s (with tests/test_prelease_check.py)",
+  "note": "the two red cases are exactly the two halves of the single variable -- the irreversible write and the false claim about it -- so the green run proves both. The third assertion set is the regression control: test_a_clean_run_still_commits_and_pushes pins that a real --commit still emits [add, commit, push], and the four refusal tests pin that a blocked or stale tree still writes nothing and still exits non-zero. One existing test had to be re-anchored: tests/test_prelease_refusal_before_commit.py:144 pinned the literal `if args.commit:`, i.e. the guard this round changes, so it now pins `if args.commit and not args.check:` (the whole predicate, not its first statement)."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-033711/pytest.log",
+ "scope_note": "scripts/prelease_publish.py is the release publisher; tests/test_prelease_check.py is the existing suite for --check mode and tests/test_prelease_refusal_before_commit.py is the existing suite for the refusal ordering, so a change to the git guard is exercised against every branch that reaches it: clean publish, blocked publish, stale publish, non-derived dirty path, and both check-mode shapes.",
+ "published": {
+  "final_head": "6c7b34f3970b791f508b56fb30ea67bb9cf3b2b1",
+  "final_tree": "83d340641af517745b76ba1e37e81fd117b9a91b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-033711-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

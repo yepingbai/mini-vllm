@@ -1,0 +1,23 @@
+{
+ "id": "143347-r7",
+ "lane": "bit-exact-adjudication",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "yes",
+ "measurements": {
+  "chunk_n_equal": true,
+  "mm_vs_f_linear_equal": true,
+  "transposed_mm_equal": false,
+  "transposed_max_abs_diff": 6.1e-05,
+  "norm_rope_equal": true,
+  "residual_norm_equal": true
+ },
+ "bound": "Adjudicated against docs/RELEASE_STANDARD.md:103-108 (12/12 token agreement is the acceptance rule; a golden hash is not required): chunk_N is equal and is already the shipped dispatch at linear.py:99-120, mm(x, W.t()) is equal to F.linear, transposed_mm is NOT equal (max|diff| 6.10e-05) and is refused, and both candidate fusions are equal but priced to nothing by r3. The rule therefore admits r2's and r3's alternatives and refuses none of them for correctness - they lose on time alone.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Recorded so the next round does not re-litigate equality: the transposed layout is the one transformation the archive keeps re-proposing and it is measurably not bit-exact at M=8, while every equal transformation has already been timed and lost.",
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:103",
+  "mini_vllm/layers/linear.py:99",
+  "mini_vllm/layers/layernorm.py:44"
+ ]
+}

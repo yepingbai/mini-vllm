@@ -1,0 +1,29 @@
+{
+ "approved": {
+  "id": "002453-p1",
+  "title": "一轮把回执里最后两条关系量到卷末：runbook 标题已被 21 处臂读着，套件引用写没写进 changed_files 在 1406 份里 15 份不成立，按 timeout 记（只读）"
+ },
+ "approved_proposal": "002453-p1",
+ "base_sha": "c6614153faac73400bb5cd1991cc22cad44a1bdc",
+ "branch": "bench-dev-improved-002453-agent1",
+ "cycle": "002453",
+ "decided_at": "2026-12-30T00:25:14+08:00",
+ "filed": [
+  "002453-p1",
+  "002453-p2",
+  "002453-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "002453-p2",
+   "reason": "1406 份里 15 份不成立，是 grandfather 集合不是契约"
+  },
+  {
+   "id": "002453-p3",
+   "reason": "已有臂界定引用落点，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

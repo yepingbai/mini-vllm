@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "101846-inconclusive-verb",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "559423d5",
+ "branch": "bench-dev-improved-101846-agent1",
+ "changed_files": [
+  "docs/TEAM_PROTOCOL.md",
+  "benchmarks/ledger/101846.json",
+  "benchmarks/results/gates/101846/no_gate.json",
+  "benchmarks/results/gates/101846/pytest.json",
+  "benchmarks/results/gates/101846/proposals_decision.json",
+  ".orchestrator/proposals/101846/"
+ ],
+ "cycle": "101846",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the decision value §6 tells the TL to file a noisy round under). TEAM_PROTOCOL §6 said gate noise is the human decision `inconclusive`; artifacts are parsed only for `passed|rejected` (`check_evidence.py:269-270`, `B1-verdict` at `:279`), so the word is an ERROR in an artifact and a permanent A52 advisory in a ledger row (the three rows RELEASE_STANDARD §6.1 documents). The cell now keeps `decision: rejected` and puts the noise in `reason`/`failure_reasons`, says what each misplacement costs, and notes that `record_ledger.py:326` only accepts the word so history can be restated. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "inconclusive-verb",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/101846/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. TEAM_PROTOCOL §6's failure table is what the TL reads when a round dies of noise, and its row said the round is filed as the human decision `inconclusive`. Both validators disagree with that: the artifact side parses only `passed|rejected` (`scripts/check_evidence.py:269-270`) and raises `B1-verdict` at `:279` for anything else, and the ledger side is compared verbatim against that artifact by `A52-ledger-artifact-decision`, whose three historical `inconclusive` rows RELEASE_STANDARD §6.1 documents as a permanent advisory. The advice is only plausible because `scripts/record_ledger.py:326` still lists `inconclusive` among its choices, which exists so old rows can be restated, not so new ones can be filed under it. The cell now says the round's decision stays `rejected`, with the noise written into `reason`/`failure_reasons`; it names what writing `inconclusive` into the artifact costs (an ERROR) versus into the row (a permanent advisory), cites the parse and the error, points at §6.1's three rows as the precedent, and explains why the CLI still accepts the word. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/101846/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 559423d5..HEAD lists docs/TEAM_PROTOCOL.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

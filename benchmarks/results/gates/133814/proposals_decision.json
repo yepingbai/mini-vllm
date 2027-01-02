@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "133814-p1",
+  "title": "第 621 条臂：线程放置探针报的解码速率大于零（133814，只读）"
+ },
+ "approved_proposal": "133814-p1",
+ "base_sha": "2b53f6a13bc05508201f6f0cae27a2fdd2eee87c",
+ "branch": "bench-dev-improved-133814-agent1",
+ "cycle": "133814",
+ "decided_at": "2026-12-30T13:57:03+08:00",
+ "filed": [
+  "133814-p1"
+ ],
+ "landed": {
+  "commit": "2bc4373eb",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_decode_rate.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

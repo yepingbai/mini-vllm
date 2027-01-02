@@ -1,0 +1,42 @@
+{
+  "run_id": "220338",
+  "round": "a verdict could run under an approval its own decision never gave",
+  "proposals": [
+    {
+      "id": "approval-agreement",
+      "kind": "construction",
+      "title": "a verdict must record the approval its own decision gave",
+      "claim": "the verdict and proposals_decision.json sit in one directory and both stamp tl_approval; nothing read them together, so a verdict could name a different approval than the decision that authorized it and each file would still read fine alone. Measured: 63 directories state the field on both sides and every pair names the same approval.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_approval_agreement.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "branch-names-its-round",
+      "kind": "construction",
+      "title": "require every stated branch to name the round it ran in",
+      "claim": "A record should say which run's branch it came from.",
+      "status": "rejected",
+      "reason": "measured 2152 artifacts state a branch and 8 do not name their own run: 023003 and 102101 are the two rounds whose branch name was already grandfathered elsewhere (bench-dev-improved--agent1, and a branch carrying 100430), 143001-r2 ran on the first attempt's branch, and 113627 pytest.json states 'prerelease' because it measured the released tree. Grandfathering real exceptions is a lie, and the field's population is still growing."
+    },
+    {
+      "id": "proposal-status-names-decision",
+      "kind": "construction",
+      "title": "hold proposals.json status to the decision's classification",
+      "claim": "The file's own status should agree with the decision beside it.",
+      "status": "rejected",
+      "reason": "measured 72 directories carry both files and every entry marked approved is the id the decision approves and no rejected id is marked approved -- clean, but the population is the smallest of the three and it is a strict subset of what the decision reader already binds by id."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

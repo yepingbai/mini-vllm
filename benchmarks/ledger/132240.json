@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "132240",
+  "created_at": "2026-12-02T13:30:07+0800",
+  "branch": "bench-dev-improved-132240-agent1",
+  "proposal_id": "corr-132240-a12-artifact-verdict-unbound",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:corr-132240-a12-artifact-verdict-unbound",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "A12 compares every labelled row field to the cited comparison record except its top-level passed, so an accepted row citing a gate whose own verdict is False stayed green; 2-line binding, zero blast radius, off the timed path.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/132240/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

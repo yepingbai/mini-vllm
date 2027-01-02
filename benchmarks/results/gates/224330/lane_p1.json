@@ -1,0 +1,31 @@
+{
+ "id": "224330-c1",
+ "lane": "Scheduler / batching",
+ "verdict": "no_lever",
+ "hypothesis": "The host-side step path (scheduler admission, sequence bookkeeping, per-step python in step()/generate()'s inner loop) is where a pure-CPU engine still wastes time nobody priced this cycle. Lane 202905-c1 measured 0.0305/0.0461 ms of it per step on b1/b8 from the archived per-step traces; this lane re-derived the same tail on the current base with a model-free probe and asked what deleting ALL of it would be worth, which is the only honest ceiling for a lane that proposes deleting host work.",
+ "single_variable": "Whether the host-side tail of one decode step can be removed or made cheaper for the timed path -- one variable, no change to what is admitted or to any timed kernel.",
+ "files": [],
+ "expected_effect": "None measurable. The ceiling is an index of 1.0081 (b1) / 1.0044 (b8) for deleting 100% of the host tail, i.e. 0.79%/0.50% of the step; the one-case bar is 1.0927 and the two-case decode route still needs 4.53% on each of two cases.",
+ "risk": "n/a -- no patch proposed. The lane's value is the ceiling it establishes: it closes the last open question in the batching lane for this base instead of re-opening it.",
+ "test_plan": "Model-free probe on the base tree (no repo file written): time the host-only region of one step with the model call replaced by a sleep-free stub, 400 steps, median and p95; then convert the measured ms/step into an index against the frozen per-case step times (b1 63.4455 ms, b8 101.57 ms) both individually and as the geometric product the gate uses.",
+ "ceiling_estimate": "1.0081 (b1, 0.504/63.4455 ms) and 1.0044 (b8, 0.504/101.57 ms); product cbrt(1.0081*1.0044*1.0)=1.0042. Against a 1.0927 single-case and 1.03 product bar this is 8-20x short of the budget, so no implementable fraction of it can pass.",
+ "measurements": {
+  "host_tail_ms_per_step": 0.504,
+  "host_tail_share_b1": "0.504 / 63.4455 = 0.79%",
+  "host_tail_share_b8": "0.504 / 101.57 = 0.50%",
+  "all_delete_ceiling_index_b1": 1.0081,
+  "all_delete_ceiling_index_b8": 1.0044,
+  "all_delete_product_with_prefill_unchanged": 1.0042,
+  "bar_single_case": 1.0927,
+  "bar_product": 1.03,
+  "probe": "model-free stub of the host region, 400 steps, median of 5 reps; repo untouched, probe at /data/home/lucasbai/dsh_output/224330/"
+ },
+ "evidence": [
+  "benchmarks/results/gates/202905/lane_p1.json - the same lane's archived per-step trace reading (0.0305 ms b1 / 0.0461 ms b8 of host path) that this lane re-derived independently on the new base",
+  "benchmarks/results/gates/224330/proposals_decision.json - the TL's rejection records the ceiling rather than a hypothesis",
+  "docs/RELEASE_STANDARD.md - the 1.03 product bar this lane cannot approach even by deleting its entire subject"
+ ],
+ "patch_sketch": "none -- a lane that proposes no patch and states why",
+ "red_first": "n/a: no code change proposed, so there is nothing to prove red first. The probe is read-only and its numbers are the deliverable.",
+ "transcribed": false
+}

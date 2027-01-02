@@ -1,0 +1,32 @@
+{
+ "run_id": "231859",
+ "agent": "agent1",
+ "base_sha": "4bdaf1dc960bac281658e7ca3e9db182adaf86e5",
+ "proposals": [
+  {
+   "id": "231859-reader-provenance-readings",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's provenance block must hold readings a machine can have",
+   "why": "provenance.argv has two readers and the other five fields none, so a gate can stamp cpu_count 0 or a blank platform and every reader stays green",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_provenance_is_a_reading_the_machine_can_have.py"
+   ]
+  },
+  {
+   "id": "231859-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "231859-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

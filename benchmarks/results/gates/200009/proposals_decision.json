@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "200009",
+  "id": "sparkline-legend",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/200009/no_gate.json",
+ "base_sha": "a068f8cd",
+ "branch": "bench-dev-improved-200009-agent1",
+ "cycle": "200009",
+ "decision": "rejected",
+ "filed": [
+  "sparkline-legend",
+  "sparkline-legend-w2",
+  "sparkline-legend-w3",
+  "sparkline-legend-w4",
+  "sparkline-legend-w5",
+  "sparkline-legend-w6",
+  "sparkline-legend-w7",
+  "sparkline-legend-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/200009/proposals.json",
+ "run_id": "200009"
+}

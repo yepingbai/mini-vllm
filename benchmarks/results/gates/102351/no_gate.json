@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "102351",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-102351-agent1",
+  "base_sha": "897b06c56d555beee538ff4f1f849413fd249a4b",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:layer-numerics-shape-contract-ledger",
+  "tl_signoff": "SIGNED:102351",
+  "tl_approved": true,
+  "tl_proposal_id": "layer-numerics-shape-contract-ledger",
+  "approved_proposal": "layer-numerics-shape-contract-ledger",
+  "one_variable": "文档记录：逐层数值与形状契约——norm 权重永远 fp32、上溢静默归零、SwiGLU 不查偶数宽度、面板 bmm 与 F.linear 逐位相同、空序列借最后一行",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/102351/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/102351/no_gate.json",
+    "benchmarks/results/gates/102351/proposals.json",
+    "benchmarks/results/gates/102351/proposals_decision.json",
+    "benchmarks/results/gates/102351/timed_path_proof.json",
+    "benchmarks/results/gates/102351/pytest.json",
+    "benchmarks/ledger/102351.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/102351/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1062.96s (0:17:42)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.266",
+  "runbook_heading": "逐层数值与形状契约实测：norm 权重永远是 fp32（fp16 输入被提升回 fp32）、1e19 输入整行静默变 0、chunk 不检查偶数宽度、面板 bmm 与 F.linear 逐位相同、空序列在词表头里静默借用最后一行",
+  "probe_dir": "/data/home/lucasbai/dsh_output/102351/layers",
+  "note": "release-safety record: no perf lane is open; runbook §7.266 added（逐层数值与形状契约）。（1）RMSNorm [4,1024] fp32 vs fp64：abs 4.96e-7、rel 6.78e-8；全 1 行首元素 0.4370798767 = w[0]/sqrt(1+eps)（w[0]=0.4370800853）；全零行全 0；输出 rms 1.1240 只由权重决定。（2）eps 绝对下限：c=7.5/1000 差 4.29e-6，c=0.001 差 2.28；rms=1e-8 的行被放大到 max 3.05e-5。（3）上溢静默：x=1e19 首元素 0.0、x=1e20 整行 0，全 finite（x²→inf、rsqrt(inf)=0）。（4）add_rms_forward 残差 == x+residual 逐位、归一化 == norm(和) 逐位、残差未归一化；链式 res3=y2+res2 成立（abs max 10.33）。（5）dtype：nn.Parameter(torch.ones) 固定 fp32，copy_ 不改 dtype → fp16/bf16 输入输出 fp32（vs 纯 fp32 差 2.25e-3 / 1.76e-2），残差仍 fp16 且等于 (x+x).half()。（6）SiluAndMul 与 silu(前半)*后半 逐位相同、与反向差 6.92；[2,3] 输入静默输出 [2,2]（chunk→(2,1) 广播）。（7）_linear 面板 bmm：rows 1/2/3/8 vs F.linear 全 0.0；列序 8 个 128 列块各自全 1；rows=9、1004 行、非连续、带 bias 全回退且差 0.0（带 bias rows=1 走 padding 差 1.14e-5）。（8）面板计划：LM head 155582464 元素→4 面板视图 [4,1024,37984]；gate_up/qkv/down→8；阈值 64000000 元素；64000000×1 细高权重也 4 面板；缓存 1→1→2（重绑加一项）。（9）ParallelLMHead：prefill [0,3,7]→[2,100] 取行 2、6；decode→[7,100]；cu [0,0,7] 不报错，第 0 行 == packed 最后一行。（10）embedding 101/99 行均 ValueError 带行数；ColumnParallelLinear(64,127) tp=1 不报错（[127,64]），divide 只查 tp 整除。探针落 /data/home/lucasbai/dsh_output/102351/layers/{layers_probe.py,layers_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1062.96s (0:17:42), EXIT=0。"
+}

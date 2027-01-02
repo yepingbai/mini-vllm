@@ -1,0 +1,52 @@
+{
+ "kind": "no_gate",
+ "cycle": "183819",
+ "run_id": "183819",
+ "branch": "bench-dev-improved-183819-agent1",
+ "base_sha": "c00e0f513a863a36bd7a8edfe286216678840e79",
+ "approved_proposal": "pytest-scope-files-183819",
+ "decision": "rejected",
+ "passed": false,
+ "main_touched": false,
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a sixty-second reader arm: every path a pytest.json cites as its scope must name a file the tree still has, once. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_pytest_scope_files.py",
+  "benchmarks/results/gates/183819/proposals.json",
+  "benchmarks/results/gates/183819/proposals_decision.json",
+  "benchmarks/results/gates/183819/no_gate.json",
+  "benchmarks/results/gates/183819/pytest.json",
+  "benchmarks/ledger/183819.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "test_suite": {
+  "artifact": "pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope183819.txt)",
+  "result": "1948 passed",
+  "passed": 1948,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1933,
+  "delta": 15
+ },
+ "cases": {},
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "candidates_measured_and_refused": [
+  "requiring every pytest.json to ship a files list (1382 of 1404 predate the field)",
+  "a sorted files list (17 of 22 are unsorted, and the order counts nothing wrongly)",
+  "a scope confined to tests/ (2761 of 2761 entries already are, so the claim holds by uniformity)"
+ ]
+}

@@ -1,0 +1,28 @@
+{
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "new_tests": [
+    "tests/test_sampling_params_stop_types.py::test_non_str_stop_element_is_rejected_at_construction[bytes]",
+    "tests/test_sampling_params_stop_types.py::test_non_str_stop_element_is_rejected_at_construction[bool]",
+    "tests/test_sampling_params_stop_types.py::test_non_str_stop_element_is_rejected_at_construction[float]",
+    "tests/test_sampling_params_stop_types.py::test_non_str_stop_element_is_rejected_at_construction[mixed]",
+    "tests/test_sampling_params_stop_types.py::test_non_str_stop_element_is_rejected_at_construction[blank-then-int]",
+    "tests/test_sampling_params_stop_types.py::test_non_int_stop_token_id_is_rejected_at_construction[bad0]",
+    "tests/test_sampling_params_stop_types.py::test_non_int_stop_token_id_is_rejected_at_construction[bad1]",
+    "tests/test_sampling_params_stop_types.py::test_non_int_stop_token_id_is_rejected_at_construction[bad2]",
+    "tests/test_sampling_params_stop_types.py::test_non_int_stop_token_id_is_rejected_at_construction[bad3]",
+    "tests/test_sampling_params_stop_types.py::test_valid_stop_list_unchanged",
+    "tests/test_sampling_params_stop_types.py::test_falsy_entries_still_dropped_silently",
+    "tests/test_sampling_params_stop_types.py::test_valid_stop_token_ids_unchanged_and_in_range_semantics"
+  ],
+  "note": "989 on base 6afeead (inherited from 062041's fresh detached-worktree measurement of c55dab5; tests/ and mini_vllm/ are byte-identical between c55dab5 and 6afeead, verified with git diff --name-only c55dab5 6afeead -- tests/ mini_vllm/ -> empty) -> 1001. Twelve new tests in tests/test_sampling_params_stop_types.py, nine of them red before the hunk: with the test file added and mini_vllm/sampling_params.py left at 6afeead the file read '9 failed, 3 passed in 0.12s' (the three value-preservation cases are green before and after by design). With the hunk applied the same file reads '12 passed in 0.06s'. No pre-existing test changed behaviour: the full suite is 1001 passed, 1 warning in 34.55s.",
+  "passed": 1001,
+  "result": "1001 passed, 1 warning in 34.55s",
+  "red_green": {
+    "command": "python -m pytest tests/test_sampling_params_stop_types.py -q -p no:cacheprovider",
+    "after": "12 passed in 0.06s",
+    "before": "9 failed, 3 passed in 0.12s"
+  }
+}

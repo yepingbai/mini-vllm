@@ -1,0 +1,59 @@
+{
+  "run_id": "040751",
+  "branch": "bench-dev-improved-040751-agent1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-agreement-ratio",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "approved": {
+    "id": "proposal-agreement-ratio",
+    "landed": {
+      "commit": "a7bdd1b1",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_agreement_ratio.py",
+        "benchmarks/results/gates/040751/proposals.json",
+        "benchmarks/results/gates/040751/proposals_decision.json",
+        "benchmarks/results/gates/040751/no_gate.json",
+        "benchmarks/results/gates/040751/pytest.json",
+        "benchmarks/ledger/040751.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "v1",
+      "measured": {
+        "pairs": 124,
+        "disagree": 0,
+        "why": "already true everywhere, and it restates the passing side the existing arm already binds"
+      }
+    },
+    {
+      "id": "v2",
+      "measured": {
+        "rows_with_total": 129,
+        "total_12": 129,
+        "disagree": 0,
+        "why": "binds a constant rather than the row's own record; a count of the golden set is not the round's arithmetic"
+      }
+    },
+    {
+      "id": "v3",
+      "measured": {
+        "pairs": 65,
+        "disagree": 0,
+        "rows_carrying_only_one": 11,
+        "why": "already true where both are written, and the two fields are filled by different steps, so requiring both would judge coverage rather than arithmetic"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ],
+  "one_variable": "a sixteenth reader arm: a row's token_agreement must equal the ratio of the exact and total counts it states. No timed file is read or written."
+}

@@ -1,0 +1,47 @@
+{
+  "cycle": "134032",
+  "run_id": "134032",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-134032-agent1",
+  "base_sha": "4b8281c921ae96b3c0883f9ef82227f690db2955",
+  "approved_proposal": "g0spec -- approved as the round's single main proposal (APPROVED:g0spec)",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_basis": "not measured this cycle. Only a diagnostic module and its tests changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "the release verifier replays a row's tl_approval against that row's own proposal_id via record_ledger.approval_format_error; no threshold, no golden case, no gate semantic, no benchmark load",
+  "reason": "tooling, zero tok/s. G0_scope is stored as bool(tl_approval), so any non-empty token -- 'yes', 'NONE', 'APPROVED:<a sibling proposal>' -- freezes G0_scope=true into a row that can never be rewritten, and until this round nothing downstream re-read the field: grep -n tl_approval scripts/*.py found only the writer (record_ledger.py:551, :587) and check_release_state.py:44, which tests key presence and not shape. The three preceding rounds each gave one claim a reader (G1_tests from the row's pytest.json, G5_review by replaying signoff_format_error, timed_path_untouched against changed_files); this is the last gate bit on the release path that could be true without evidence. The writer already implements the rule (record_ledger.approval_format_error, APPROVAL_FORM = 'APPROVED:<proposal_id>'), so the reader replays that function rather than restating the contract. Census: 11 accepted rows, 8 satisfy it, exactly 3 fail -- 033005 ('APPROVED_ONE'), 082254 and 172002 (bare proposal id) -- and those are precisely the pre-contract rows the writer's own docstring names, so they are grandfathered by run_id. The approval set is NOT the signoff set: 091641 passes approval while its signoff is prose, and 033005 fails approval while its signoff is prose too, so {033005,082254,172002} is a strict subset of SIGNOFF_GRANDFATHERED (a test pins the inequality, because reusing one set for two contracts is exactly how the second contract silently stops being enforced). Non-string receipts are reported rather than crashing the diagnostic. Live tree stays green (problems: []). One scope extension: the shared ACCEPTED fixture in tests/test_release_state.py had to grow tl_approval='APPROVED:P-0810', because it was a row the writer would refuse (proposal_id and tl_signoff but no tl_approval) and two stamp cases reded on the new rule before the rule itself was even exercised; the approved module gained a 14th case that imports that fixture and pins it against the writer's own approval_format_error, so the next reader that makes a field load-bearing fails there instead of in a case about stamps.",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_binding.py",
+    "tests/test_release_state.py",
+    "benchmarks/ledger/134032.json",
+    "benchmarks/results/gates/134032/no_gate.json",
+    "benchmarks/results/gates/134032/proposals.json",
+    "benchmarks/results/gates/134032/proposals_decision.json",
+    "benchmarks/results/gates/134032/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; both shipped files are outside all four roots and no benchmark was run.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/134032/pytest.json",
+    "passed": 485,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 471
+  },
+  "notes": "tooling round, no gate. Construction commit 8aaf6d82 at 13:41:07, inside the box (start 13:40:31, T+6 13:46:31). This closes the series opened in 130444: every gate bit on the release path now has a reader that re-derives it from evidence rather than from the row's own assertion. No perf gate attempted, and deliberately: 132552 measured the last >=5% decode block dead and the only archived >=5% lever is gate 200739 at 1.02736, against a 1.0423 four-round MDE.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

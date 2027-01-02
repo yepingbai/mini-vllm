@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "082853-format-percent",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "6551aca3",
+ "branch": "bench-dev-improved-082853-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_format_percent.py",
+  "benchmarks/ledger/082853.json",
+  "benchmarks/results/gates/082853/no_gate.json",
+  "benchmarks/results/gates/082853/proposals_decision.json",
+  "benchmarks/results/gates/082853/pytest.json"
+ ],
+ "cycle": "082853",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A301, which binds a %-format literal to the values beside it -- specifier count against a tuple literal, named specifier against a dict literal key -- so a specifier that outlives its value can no longer drop a value silently or raise while reporting the problem; 341 %-formats cover their specifiers today and no timed path is touched",
+ "one_variable": "format-percent",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/082853/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/082853/pytest.json",
+  "baseline": 4307,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A301",
+  "passed": true,
+  "raw": "4321 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 6551aca3..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

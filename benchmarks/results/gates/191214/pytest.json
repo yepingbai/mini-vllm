@@ -1,0 +1,26 @@
+{
+ "run_id": "191214",
+ "scope_file": "/tmp/scope191214.txt",
+ "files": 357,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope191214.txt)",
+ "baseline": {
+  "files": 356,
+  "passed": 5664
+ },
+ "predicted": 5681,
+ "passed": 5681,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "suite_size": 5681,
+ "new_tests": 17,
+ "note": "356 + 1 = 357 files; 5664 + 17 = 5683; the new module is the 357th file",
+ "published": {
+  "final_head": "865845cb65083ee62960bfab59960e83fcca76d5",
+  "final_tree": "5354efbd34353d7b30c5e99229bc956d6ba3f168",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

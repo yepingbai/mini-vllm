@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/platform.py（267 行）的启动期四类决策十八条（只读探针：假 cgroup v2 树 + MINI_VLLM_CGROUP_ROOT + monkeypatch 进程 cgroup 路径，32 个观测点）：（1）resolve_device：auto → cpu（本机无 CUDA）、显式 cuda:3 原样、AUTO 大小写不敏感、MINI_VLLM_DEVICE=meta 生效、显式实参压过 env；（2）is_cuda：None→False、cuda:1→True、cpu→False（纯前缀判断）；（3）attention_backend：auto+cpu → naive，MINI_VLLM_ATTN=FLASH 也直接给 flash（不再查可用性），非法值 → ValueError unknown MINI_VLLM_ATTN='weird'；（4）prefill_threads：本机 32 逻辑/16 物理 → wide 24 = min(24,32,16*3//2)、narrow 16 = min(16,16)；（5）configured 0/-3 → 1；MINI_VLLM_PREFILL_THREADS=5 只改 wide（narrow 仍 16）；env=0 钳到 1；env=abc → ValueError；（6）compile_enabled：CPU 默认 False，1/TRUE/on/yes → True，0/maybe → False；maybe_compile 关闭时对 fn 与装饰器形式都返回原对象；（7）cgroup 头寸：单层 max 1000/current 400 → 600；祖先更紧（自身 4900 vs 根 500）→ 500；（8）max=\"max\" 时 high 800 当 ceiling（current 300 → 500）；（9）high 已超且该层无硬限 → 跳过该层 → None；（10）current 不可读 → 0（fail closed）、current 超限 → 0（钳位）、max=\"garbage\" → 忽略该层、非 v2 → None；（11）available_memory_bytes = min(MemAvailable, headroom)，无 cgroup 限额时等于 MemAvailable（本轮 42,073,915,392 B）；（12）cuda_device_count=0 且带 lru_cache(maxsize=1)。（13）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "platform.py 的显式>env>探测优先级、wide/narrow 线程对与 env 只覆盖 wide、compile 开关的真值集合、cgroup v2 祖先走查与 high/current 的 fail-closed 语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "platform-device-threads-cgroup-headroom"
+  },
+  {
+    "agent": "w2",
+    "claim": "resolve_device 应先校验设备可用性再返回",
+    "measured": false,
+    "variable": "设备解析",
+    "verdict": "refuted",
+    "id": "device-availability-check-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "环境变量应让位于硬件探测结果",
+    "measured": false,
+    "variable": "优先级",
+    "verdict": "refuted",
+    "id": "env-loses-to-detection-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "MINI_VLLM_PREFILL_THREADS 应同时作用于 narrow 计数",
+    "measured": false,
+    "variable": "线程对",
+    "verdict": "refuted",
+    "id": "narrow-follows-env-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "显式 flash 必须先检查 flash_attn 是否可用",
+    "measured": false,
+    "variable": "后端选择",
+    "verdict": "refuted",
+    "id": "attn-availability-check-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "内存预算只看 MemAvailable 就够",
+    "measured": false,
+    "variable": "内存口径",
+    "verdict": "refuted",
+    "id": "meminfo-only-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "memory.high 已超就应报 0 头寸",
+    "measured": false,
+    "variable": "high 语义",
+    "verdict": "refuted",
+    "id": "high-exceeded-is-zero-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "读不到 memory.current 就当作 0 用量",
+    "measured": false,
+    "variable": "fail-closed",
+    "verdict": "refuted",
+    "id": "missing-current-as-zero-k7"
+  }
+]

@@ -1,0 +1,38 @@
+{
+ "run_id": "212248",
+ "cycle": "212248",
+ "branch": "bench-dev-improved-212248-agent1",
+ "base_sha": "226d0e1a4a06635a0f2afab9f02f0b3eff50a66c",
+ "filed": [
+  "212248-p1",
+  "212248-p2",
+  "212248-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "212248-p1",
+  "title": "每条请求记录的停止原因，必须是它自己的 token 数说的那个",
+  "landed": {
+   "commit": "a2026f18",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_finish_reasons.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "212248-p2",
+   "reason": "96 对分位数全部满足，但它与已落地的「一个数必须能从它概括的输入重算」/排序类臂是同一读法（尾部统计与中位数同源，p99<p50 只在列搬错时出现，而那已被 summary.csv 恒等式臂覆盖）；同类不重复占名额"
+  },
+  {
+   "id": "212248-p3",
+   "reason": "读法与已落地的 191214 臂相同（页面/文档说重复几次，归档就得有几份）；自 204040 起连续第三轮因此被拒，仍只记录在案"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:212248-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T21:24:52+08:00"
+}

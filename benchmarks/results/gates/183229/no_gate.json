@@ -1,0 +1,51 @@
+{
+  "cycle": "183229",
+  "run_id": "183229",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-183229-agent1",
+  "base_sha": "079cdf6a",
+  "approved_proposal": "decision-membership",
+  "tl_approval": "APPROVED:decision-membership",
+  "tl_signoff": "SIGNED:183229",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_membership.py",
+    "benchmarks/ledger/183229.json",
+    "benchmarks/results/gates/183229/proposals.json",
+    "benchmarks/results/gates/183229/proposals_decision.json",
+    "benchmarks/results/gates/183229/no_gate.json",
+    "benchmarks/results/gates/183229/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/183229/pytest.json",
+    "command": "python -m pytest -q <51 files>",
+    "passed": 688,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 676
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "a decision's named proposals are held to the ids its own proposals file lists: 65 run directories give their proposals ids and every approved/rejected id is a member, zero exceptions; 144 prose-schema proposal files stay unjudged",
+  "reason": "tooling, zero tok/s. A decision names the proposals it approved and rejected and its own proposals file lists what was proposed; no arm read the two together, so an approval no lane ever proposed would have stood unread.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 688 = 676 (182001-r4 post-publish, after its fix-up) + 12 new cases; timed roots untouched."
+}

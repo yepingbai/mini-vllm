@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "085003",
+  "created_at": "2026-12-03T08:50:49+0800",
+  "branch": "bench-dev-improved-085003-agent1",
+  "proposal_id": "",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "58 次门禁档案（116 条臂序列/case）复核：b1 样本 sd 4.39% -> 两样本一组 4.19%（只降 5%），b8 17%、prefill 34% => b1 方差在 round 级坐实（n=116）。但 b1 lag-1 仅 +0.10、lag-2 -0.585、长低跑仅 13.8%（低于 b8 37.1%/prefill 36.2%），故探针的『16 s 发作期』是单进程现象，不外推到门禁；『median-of-4 压不住发作期』作废（BC1-E8）。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/085003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

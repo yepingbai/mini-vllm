@@ -1,0 +1,27 @@
+{
+ "filed": [
+  "sched-152355-no-gate-visible-lever",
+  "attn-152355-b1-mirror-on-fragmented-table",
+  "linear-152355-no-candidate",
+  "memory-152355-slot-dtype-hoist",
+  "decode-sampling-152355-greedy-path-no-candidate-top-p-correctness",
+  "evidence-152355-a243-recompute-intersection",
+  "correctness-152355-ban-row-attribution-is-a-test-gap-not-a-live-defect",
+  "release-152355-run-tree-final-tree-unverified"
+ ],
+ "required": 8,
+ "approved": "decode-sampling-152355-greedy-path-no-candidate-top-p-correctness",
+ "approved_build": "decode-sampling-152355-top-p-mixed-batch-noop",
+ "lane_verdicts": {
+  "sched-152355-no-gate-visible-lever": "REJECTED_QUEUED",
+  "attn-152355-b1-mirror-on-fragmented-table": "REJECTED_QUEUED",
+  "linear-152355-no-candidate": "REJECTED_QUEUED",
+  "memory-152355-slot-dtype-hoist": "REJECTED_QUEUED",
+  "decode-sampling-152355-greedy-path-no-candidate-top-p-correctness": "APPROVED",
+  "evidence-152355-a243-recompute-intersection": "REJECTED_QUEUED",
+  "correctness-152355-ban-row-attribution-is-a-test-gap-not-a-live-defect": "REJECTED_QUEUED",
+  "release-152355-run-tree-final-tree-unverified": "REJECTED_QUEUED"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/152355",
+ "note": "八份提案原文各自保留在 `dsh_output/152355/lane{A..H}/proposal.json`（八份全到），filed 列的是顶层 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（见 `proposals_decision.json` 的 `rejection_reasons` 与各 lane 的 proposal.json）。"
+}

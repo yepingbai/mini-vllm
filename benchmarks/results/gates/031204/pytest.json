@@ -1,0 +1,19 @@
+{
+  "baseline": 5366,
+  "command": "python -m pytest -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "new_tests": [],
+  "note": "5366 on ae69af9f -> 5366: this change adds no test file (mini_vllm/engine/model_runner.py + mini_vllm/layers/attention.py only), so the collected count is unchanged by construction. The suite was run to completion on the code commit 79294b0e on bench-dev-improved-031204-agent1: 5366 passed, 1 xfailed, 1 warning, 0 failed, 0 errors in 1467.31 s (24:27). Log kept at /tmp/pytest_031204.log for the cycle; the targeted 15-file subset covering attention/model_runner/decode ran first (109 passed in 4.38 s).",
+  "passed": 5366,
+  "result": "5366 passed, 1 xfailed, 1 warning in 1467.31s (0:24:27)",
+  "skipped": 0,
+  "published": {
+    "final_head": "79294b0e52a778aedb3a5c9f40f710451efd89a7",
+    "final_tree": "677feca3f77d361aa36d7321a0f68687fbb57bf0",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-031204-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

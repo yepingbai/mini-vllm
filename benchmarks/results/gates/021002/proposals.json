@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "SiluAndMul 的实现在性能与数值上都已被验证过",
+  "id": "activation-inplace-audit",
+  "measured": "现役 3 行分配式；未合入 5da0d2eb 的原位版 bit-exact 且 9.65ms vs 0.91ms（16 线程），单线程差消失",
+  "variable": "mini_vllm/layers/activation.py:17-19",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "@maybe_compile 在本机真的编译了 forward",
+  "id": "activation-inplace-audit-w2",
+  "measured": "CUDA 不可用且未设 MINI_VLLM_COMPILE，装饰器原样返回，forward 无 __wrapped__",
+  "variable": "mini_vllm/platform.py:116-121",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "SiluAndMul 有测试覆盖",
+  "id": "activation-inplace-audit-w3",
+  "measured": "当前树 0 个测试文件提到 SiluAndMul/silu；唯一的 128 行测试随未合入提交消失",
+  "variable": "tests/",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "末维可以为奇数（按文档串的切片语义）",
+  "id": "activation-inplace-audit-w4",
+  "measured": "奇数末维 chunk 切成 4+3 直接 RuntimeError，代码无 assert",
+  "variable": "mini_vllm/layers/activation.py:18",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "数值与手写参照有 1e-7 级误差",
+  "id": "activation-inplace-audit-w5",
+  "measured": "fp32/fp64 × 4 形状共 8 组 torch.equal 全真，maxdiff 0.0",
+  "variable": "mini_vllm/layers/activation.py:19",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "模块级别名不影响 monkeypatch",
+  "id": "activation-inplace-audit-w6",
+  "measured": "换掉 F.silu 后输出仍是 0.7311；换掉 torch.chunk 后 forward 照跑",
+  "variable": "mini_vllm/layers/activation.py:9-10",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "原位优化已进 prerelease",
+  "id": "activation-inplace-audit-w7",
+  "measured": "merge-base --is-ancestor 返回 NO，只在 bench-dev-improved-210135-agent1 上",
+  "variable": "无（假设错）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "12,256 次缺页是算术本身的代价",
+  "id": "activation-inplace-audit-w8",
+  "measured": "单线程下两边 minor fault 都是 0、时间 11.25 vs 9.94 ms，缺页代价来自多线程分配路径",
+  "variable": "mini_vllm/layers/activation.py:17-19",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

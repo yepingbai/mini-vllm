@@ -1,0 +1,37 @@
+{
+  "run_id": "023919",
+  "cycle": "023919",
+  "branch": "bench-dev-improved-023919-agent1",
+  "base_sha": "fa94379bea4eb3640c19179138cba8a3349ed108",
+  "filed": [
+    "023919-p1",
+    "023919-p2",
+    "023919-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "023919-p1",
+    "title": "一轮声明的基线必须是档案里真跑出过的切片",
+    "landed": {
+      "commit": "fa94379bea4eb3640c19179138cba8a3349ed108",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_baseline_recorded.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "023919-p2",
+      "reason": "7 处是早期批准时把标题改写成结论式措辞，样本仅 71 轮，且属文风而非读数"
+    },
+    {
+      "id": "023919-p3",
+      "reason": "158 轮零破例，但与本轮之前刚落的决策-提案分支臂是同一族的第三份，一轮只加一个变量，留待以后"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:023919-p1",
+  "decided_at": "2026-12-23T02:40:57+08:00"
+}

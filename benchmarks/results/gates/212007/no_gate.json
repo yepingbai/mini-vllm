@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "results-md-is-frozen-snapshot",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5badeca4",
+ "baseline": null,
+ "branch": "bench-dev-improved-212007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/212007.json",
+  "benchmarks/results/gates/212007/no_gate.json",
+  "benchmarks/results/gates/212007/pytest.json",
+  "benchmarks/results/gates/212007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "212007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "RESULTS.md/summary.csv are a frozen 2026-11-29 scenario table, not today's throughput: the report says so in its own line 21 ('非 git 工作副本 @ 2026-11-29T21:42:55+0800'), last committed as 6f6b900a on 2026-12-01, and summary.csv holds 20 S1-S3 8-thread rows whose first entry is out_tok_s 5.52 -- the whole-wall metric -- against the dashboard/trend's decode_b8 decode_tok_s 78.76, so the two tables differ by a metric and a month, not by a regression. Nothing requires it to track the ledger: A88 (check_evidence.py:9195) only re-renders the report from the tree's own summary.csv/hw.json/env.json and compares line for line, so a table stuck at 11-29 still renders green. RELEASE_STANDARD.md:156 warns only against comparing today's candidate with its baseline. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.12",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "results-md-is-frozen-snapshot",
+  "filed": [
+   "results-md-is-frozen-snapshot",
+   "results-md-is-frozen-snapshot-w2",
+   "results-md-is-frozen-snapshot-w3",
+   "results-md-is-frozen-snapshot-w4",
+   "results-md-is-frozen-snapshot-w5",
+   "results-md-is-frozen-snapshot-w6",
+   "results-md-is-frozen-snapshot-w7",
+   "results-md-is-frozen-snapshot-w8"
+  ],
+  "record": "benchmarks/results/gates/212007/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: RESULTS.md/summary.csv are a frozen 2026-11-29 scenario table, not today's throughput: the report says so in its own line 21 ('非 git 工作副本 @ 2026-11-29T21:42:55+0800'), last committed as 6f6b900a on 2026-12-01, and summary.csv holds 20 S1-S3 8-thread rows whose first entry is out_tok_s 5.52 -- the whole-wall metric -- against the dashboard/trend's decode_b8 decode_tok_s 78.76, so the two tables differ by a metric and a month, not by a regression. Nothing requires it to track the ledger: A88 (check_evidence.py:9195) only re-renders the report from the tree's own summary.csv/hw.json/env.json and compares line for line, so a table stuck at 11-29 still renders green. RELEASE_STANDARD.md:156 warns only against comparing today's candidate with its baseline. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/212007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 5badeca4..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:results-md-is-frozen-snapshot",
+ "tl_approved": true,
+ "tl_proposal_id": "results-md-is-frozen-snapshot",
+ "tl_signoff": "SIGNED:results-md-is-frozen-snapshot"
+}

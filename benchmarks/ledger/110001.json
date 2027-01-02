@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "110001",
+  "created_at": "2026-12-05T11:00:59+0800",
+  "branch": "bench-dev-improved-110001-agent1",
+  "proposal_id": "110001-timeline-request-closure",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:110001-timeline-request-closure",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a trace's step timeline must be the run its requests report (A188, 32 traces / 46 claims, 0 mismatched); release-safety only, no gate run",
+  "notes": "advisory arm A188; 12 new tests; suite 2817->2829",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/110001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-140235-agent1",
+ "cycle": "140235",
+ "filed_at": "2026-12-28T14:25:00+08:00",
+ "proposals": [
+  {
+   "binds": 29,
+   "breaks": 29,
+   "detail": "本轮实测 29 份 pytest.json 带 doc_reading_tests 块，29 份的 files 都不是文档路径：写的是 tests/test_check_evidence_docs_commands.py 这类测试模块（或去掉 .py 与 tests/ 的词干），按\"读文档的记录该点名它读了哪几份文档\"判会判破 29 份",
+   "filed_at": "2026-12-28T14:25:00+08:00",
+   "filed_clock": "14:25:00",
+   "id": "140235-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "29 份带 doc_reading_tests 的 pytest.json，29 份的 files 写的是测试模块而不是文档，按\"读文档的记录该点名读了哪几份文档\"判会判破 29 份",
+   "rel": "pytest.json doc_reading_tests.files -> 文档路径",
+   "title": "读文档的记录该点名读了哪几份文档",
+   "why": "这个字段记的是\"哪些测试读了文档\"，files 是执行者而不是被读的对象。"
+  },
+  {
+   "binds": 64,
+   "breaks": 38,
+   "detail": "本轮实测 64 份 pytest.json 带 flake 块且写了 runs_this_cycle，其中 38 份的理由键与跑数对不上：跑了一次却带 why_two_runs，或跑了两次却只写 why_one_run，或两键都没有——理由是按形状补的，不是按跑数写的",
+   "filed_at": "2026-12-28T14:25:00+08:00",
+   "filed_clock": "14:25:00",
+   "id": "140235-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "64 份带 flake.runs_this_cycle 的 pytest.json 里 38 份的 why_one_run / why_two_runs 与跑数对不上，按\"一次就写为什么一次、两次就写为什么两次\"判会判破 38 份",
+   "rel": "pytest.json flake.runs_this_cycle -> why_one_run / why_two_runs 的键名",
+   "title": "跑几次就写为什么几次",
+   "why": "早期的 flake 块只留 result 与 runs_this_cycle，理由键是后来按叙述补的，补的时候没跟跑数对齐。"
+  },
+  {
+   "binds": 631,
+   "breaks": 10,
+   "detail": "本轮实测 631 份 proposals_decision.json 带整数 lane_count，其中 10 份是 0——那几轮一条提案都没有；其余 621 份在 1 到 8 之间（8 有 194 份、3 有 188 份、1 有 113 份）",
+   "filed_at": "2026-12-28T14:25:00+08:00",
+   "filed_clock": "14:25:00",
+   "id": "140235-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "631 份带 lane_count 的 proposals_decision.json 里 10 份是 0，按\"一份裁决至少要有一条提案\"判会判破 10 份",
+   "rel": "proposals_decision.json lane_count -> 至少 1",
+   "title": "一份裁决至少要有一条提案",
+   "why": "那几轮是空轮，裁决文件照样写了，lane_count 记 0 说的就是没有提案。"
+  },
+  {
+   "binds": 29,
+   "breaks": 0,
+   "detail": "本轮实测 29 份 pytest.json 带 doc_reading_tests 块、合计 174 个模块名，174 个全都答得上一个测试模块（tests/xxx.py 的路径，或去掉 tests/ 与 .py 的词干 test_xxx），0 破；这些记录也都写了 result，0 破；其余 1818 份没有这个块，不判",
+   "filed_at": "2026-12-28T14:25:00+08:00",
+   "filed_clock": "14:25:00",
+   "id": "140235-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "29 份带 doc_reading_tests 的 pytest.json 里 174 个模块名全都答得上 tests/ 下的一个测试模块、且都写了读回来的结果：判套件的臂只读它数了什么（files / passed / failed / new_tests / suite_size / baseline / red_first / flake），没有一个读这份记录点名了哪些模块，于是一份记录可以把 files 写成一份文档路径、一条 shell 命令或干脆写成空串，而\"文档是被哪个测试读的\"这件事没有人看",
+   "rel": "pytest.json doc_reading_tests.files -> 每个名字都是 tests/ 下的测试模块，且记录写了 result",
+   "title": "29 份 pytest.json 里的读文档记录必须点名读了哪些测试模块（140235，只读）",
+   "why": "`doc_reading_tests` 这个键在本文件里 0 次出现：套件的读数被读过 `files`、`passed`、`failed`、`new_tests`、`suite_size`、`baseline`、`red_first`、`flake`，唯独没有一处问过这份记录点名的是哪个测试模块；于是 files 可以写成 `docs/CYCLE_RUNBOOK.md`、`python3 -m pytest tests/` 或 `\"   \"`，而板子上照样引用这条读文档的证据。"
+  }
+ ],
+ "run_id": "140235"
+}

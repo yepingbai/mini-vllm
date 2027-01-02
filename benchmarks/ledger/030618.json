@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-030618-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T03:24:23+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/030618/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：proposals.json 的封面 filed_at 就是它每条车道 filed_at 的那个时间戳（1019 条 0 破，034305 三条在案；相邻臂只读排序、从没比过是否同一时刻）；同轮否掉决定不晚于套件记录（128 份 0 破，已有臂）、套件记录不晚于台账行（132 份 49 破）、回执不晚于台账行（79 份 17 破）、提案 id 编号（2409 条 1201 破）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "030618-p1",
+ "proposals_record": "benchmarks/results/gates/030618/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a proposals cover states the stamp its lanes filed under: 1019 lane stamps judged, 3 grandfathered in 034305, 0 breaks) plus 17 tests, green at 03:07:22 and committed at 03:07:24, inside the T+6 box from the 03:06:18 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "030618",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:030618-p1",
+ "tl_signoff": "REJECTED"
+}

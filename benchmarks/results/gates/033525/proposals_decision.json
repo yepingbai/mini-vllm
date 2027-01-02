@@ -1,0 +1,58 @@
+{
+  "run_id": "033525",
+  "branch": "bench-dev-improved-033525-agent1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-perf-ratios",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "approved": {
+    "id": "proposal-perf-ratios",
+    "landed": {
+      "commit": "4a078c28",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_perf_ratios.py",
+        "benchmarks/results/gates/033525/proposals.json",
+        "benchmarks/results/gates/033525/proposals_decision.json",
+        "benchmarks/results/gates/033525/no_gate.json",
+        "benchmarks/results/gates/033525/pytest.json",
+        "benchmarks/ledger/033525.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "v1",
+      "measured": {
+        "blocks": 279,
+        "carrying_ratio_tok_s": 186,
+        "rows_with_all_three": 0,
+        "why": "no row stores all three ratio fields, so the comparison cannot be evaluated on any row"
+      }
+    },
+    {
+      "id": "v2",
+      "measured": {
+        "rows": 93,
+        "disagree": 87,
+        "why": "the archive measures all three cases as throughput; the inverted reading puts 87 of 93 rows outside one per mille of the published headline"
+      }
+    },
+    {
+      "id": "v3",
+      "measured": {
+        "rows": 93,
+        "disagree": 29,
+        "why": "the published index is a geometric mean, so an arithmetic reading passes only where the three ratios happen to sit close together"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ],
+  "one_variable": "a fourteenth reader arm: a row's headline perf_index must follow from the three case ratios stored beside it in metrics, to within 1e-3 relative. No timed file is read or written."
+}

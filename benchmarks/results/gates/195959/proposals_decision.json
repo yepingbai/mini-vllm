@@ -1,0 +1,24 @@
+{
+ "run_id": "195959",
+ "tl": "agent1",
+ "approved": {
+  "id": "195959-reader-gate-ttft-median",
+  "landed": {
+   "commit": "06794dba",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_ttft_median_is_the_rows_median.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "195959-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "195959-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "202533-p1",
+  "landed": {
+   "commit": "9b9a92ee2",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_filing_branch.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "登记用的分支必须落在本轮名下"
+ },
+ "base_sha": "c1eea201de057e6301f37638b933dd28b96ace63",
+ "branch": "bench-dev-improved-202533-agent1",
+ "cycle": "202533",
+ "decided_at": "2026-12-24T20:26:08+08:00",
+ "filed": [
+  "202533-p1",
+  "202533-p2",
+  "202533-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "202533-p2",
+   "reason": "与既有 run_id/cycle 回声臂同形"
+  },
+  {
+   "id": "202533-p3",
+   "reason": "034305 的时间各不相同，不是约定"
+  }
+ ],
+ "run_id": "202533",
+ "tl_approval": "APPROVED:202533-p1",
+ "tl_signoff": "APPROVED"
+}

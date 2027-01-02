@@ -1,0 +1,38 @@
+{
+ "run_id": "160722",
+ "cycle": "160722",
+ "branch": "bench-dev-improved-160722-agent1",
+ "base_sha": "ff7967b5e7b00404524ae03195fb32106d5b9ebf",
+ "filed": [
+  "160722-p1",
+  "160722-p2",
+  "160722-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "160722-p1",
+  "title": "页面上的硬件探针数字，必须是探针自己记下的那几个数",
+  "landed": {
+   "commit": "6d1bf516",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_probe_numbers.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "160722-p2",
+   "reason": "32 条绑定 0 破例，但它读的正是已有臂 `_results_row_is_a_run_the_raw_archive_holds_unbound` 已建立的那条「行 ↔ raw 文件」对应，只是换读计数，属于同一张面的第二种读法，一轮只做一个变量，留作后续候选"
+  },
+  {
+   "id": "160722-p3",
+   "reason": "48 格都成立、0 破例，但和上一轮批准的 S2 表臂是同一页同一张 CSV 的同一种读法（只是换了另一张表），重复同一变量，不作为本轮唯一改动"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:160722-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T16:09:50+08:00"
+}

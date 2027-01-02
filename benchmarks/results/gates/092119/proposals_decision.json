@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "092119-p1",
+  "title": "决策只能否掉本轮真交过的提案"
+ },
+ "approved_proposal": "092119-p1",
+ "base_sha": "a7ce80177996e0786a0ec473b329e23788ce319b",
+ "branch": "bench-dev-improved-092119-agent1",
+ "cycle": "092119",
+ "decided_at": "2027-01-02T09:23:08+08:00",
+ "filed": [
+  "092119-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

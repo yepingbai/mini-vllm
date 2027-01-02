@@ -1,0 +1,37 @@
+{
+ "note": "Artifact of a read-only profiling probe, not a gate measurement. Two attempts; the second is the one reported. Both wrap mini_vllm.layers.linear._linear with a wall-clock timer and use the engine's own trace hook for step_ms.",
+ "attempt_1": {
+  "inclusive": true,
+  "bs": 1,
+  "step_ms_median": 63.3,
+  "per_step": {
+   "head": 0.0,
+   "other_linear": 151.16,
+   "attention": 78.95
+  },
+  "defect": "the attention timer is INCLUSIVE of the qkv/o_proj linear calls it makes, so the components sum past the step time and the residual is negative; the numbers cannot be split."
+ },
+ "attempt_2_leaf_only": {
+  "bs": 1,
+  "decode_steps": 15,
+  "step_ms_median": 51.69,
+  "tok_s": 19.35,
+  "leaf_linear_ms_claimed": 155.41,
+  "breakdown": {
+   "linear_1024": {
+    "ms_per_step": 102.59,
+    "calls": 59.7
+   },
+   "linear_2048": {
+    "ms_per_step": 21.6,
+    "calls": 29.9
+   },
+   "linear_3072": {
+    "ms_per_step": 31.22,
+    "calls": 29.9
+   }
+  },
+  "defect": "also unusable: the leaf sum is 3x the step time (155.4 ms vs 51.7 ms) and the call count is 119.5 per step against 4 projections x 28 layers = 112, so the wrapper is being re-entered (the panel path is not the only caller) and the head is not captured at all (no 151936-row weight appears). Do not use these numbers for anything but the negative result: an external timer around _linear cannot resolve this step."
+ },
+ "the_lead": "The one number that survives both attempts is the step time itself: a warmed, in-process batch-1 decode step measures 51.7 ms (19.35 tok/s) here, while the gate's decode_b1 case reports 15.4-15.9 tok/s (63-65 ms/step). That is a 26% gap between the same engine on the same host at the same thread count, and the gate case is the one that enters perf_index. Either the gate's step carries ~13 ms the warm single-request loop does not (server loop, per-step request bookkeeping, ban/penalty preparation, sampling setup over 16 steps), or the gate's shorter/warmer history changes the picture -- but the size of the gap is the largest unexplained item left anywhere in this engine, and it is on the case with the highest leverage per ms (a 13 ms step reduction is +25% on decode_b1 = ~1.08 on perf_index)."
+}

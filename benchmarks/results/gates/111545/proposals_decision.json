@@ -1,0 +1,126 @@
+{
+ "run_id": "111545",
+ "cycle": "111545",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-111545-agent1",
+ "base_sha": "63cde04061a5841a6c6851e6c19bc2ed827ffd73",
+ "decided_at": "2026-12-12T11:37:17",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json mtimes are 11:21:17–11:36:43, the decision file is 2026-12-12T11:37:17, B1 is 11:39:34: the filing came first this cycle, and the three clocks above are the evidence (asserted, not narrated)",
+ "decision_precedes_b1_note": "the decision file was written (2026-12-12T11:37:17) before B1 (11:39:34), and the approval conditions were written from the plan, which is why they are checkable against the diff one by one in §7.345.D",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "no for the bytes B1 carries: the decision file predates B1 by 2 minutes, and the conditions are the six things the diff had to satisfy",
+ "approved": {
+  "id": "111545-lane8-atomic-frozen-dashboard-write",
+  "lane": "lane8",
+  "one_variable": "`--refresh-dashboards` 重写一个**已冻结** bundle 的 `versions/vNNN/dashboard.html` 时，是继续用`Path.write_text`（以 `\"w\"` 打开，**先截断再写**）还是先写同目录临时文件、flush + `os.fsync`、`os.chmod` 保留原 mode、再 `os.replace` 到最终名。修前：`open` 与最后一次 flush 之间的任何中断（ENOSPC、SIGKILL/OOM、掉电）都会把看板留成新页面的一段前缀——RED 里 31043 字节的冻结看板变成 64 字节，`git add -A` 会把这段前缀提交，而没有任何路径会重建它（`prelease_publish.py:1336` 跑 `--latest` 时不带 `--refresh-dashboards`；唯一比对看板与 manifest 的 `check_evidence` A98 只给 WARN）。修后：模块级 helper `_write_text_atomic()`（`scripts/version_snapshot.py:85`）在临时文件里写完整个页面、fsync 之后才 `os.replace`，失败时先 unlink 临时文件再抛出；`:775` 那一处调用改为该 helper。成功路径逐位不变：真实 11 个 bundle 在修复前后两个形状下刷新出**完全相同**的 11 个看板 sha256。改动只有 `scripts/version_snapshot.py`（+47/−1，其中 helper 43 行）与一个新测试文件（+232，3 条用例）；没有构建任何性能变量。",
+  "reason": "scripts/version_snapshot.py:729 是仓库里最后一处对**已冻结**产物做原地重写的地方：`(versions_dir / manifest['_dir'] / 'dashboard.html').write_text(html)`。`Path.write_text` 以 'w' 打开，先截断再写，所以 open 与最后一次 flush 之间的任何中断（ENOSPC、SIGKILL/OOM、掉电）都会把 versions/vNNN/dashboard.html 留成新页面的一段前缀。bundle 是冻结证据（README 自己写「内容不可回改」），benchmarks/results/versions 下 67 个文件都在 git 里，`git add -A` 会把截断的看板一起提交；而没有任何路径会修它：prelease_publish.py:1336 跑 --latest 时**不带** --refresh-dashboards，该 flag 在脚本与 CI 里都没有调用者；check_evidence A98 是唯一比对看板与 manifest 的读侧，却只给 WARN，main() 只在 ERROR 上非零退出——所以 64 字节的看板照样 RESULT: PASS。仓库里其它不可回改写点（record_ledger.py:41、prelease_publish.py:545、build_bundle 的 staging+os.rename）都已经拒绝这种形状，729 是漏掉的一处。",
+  "approval_conditions": [
+   "只改 scripts/version_snapshot.py（新增 import tempfile、一个模块级 _write_text_atomic helper + 第 729 行一处调用）和新增的 tests/test_version_snapshot_atomic_refresh.py；不新建 scripts/atomic_io.py、不动 :670 的 index.json 写点、不扩大 :694 的 stale-temp 清扫。",
+   "helper 复制而不是 import：prelease_publish.py:62 已经 `from scripts import ... version_snapshot`，反向 import 是循环依赖。",
+   "RED 必须先红：注入一个写 N 个字符后抛 OSError(ENOSPC) 的 io.open 代理，今天冻结看板 31019 字节被截成 64 字节且不再逐位相同；修复后 31019 字节逐位不变，且 versions/vNNN 下唯一的可写打开是 .dashboard.html.*.tmp 形式的临时名而不是 dashboard.html 本身。",
+   "成功路径必须逐位不变：refreshed=1、30982 字节、mode 0644、第二次刷新 byte-identical —— 修复前后两个形状都要量到同样的数。",
+   "必须自证不在时间路径上（scripts/ 不在被计时的 tuple 里），台账写清「本轮无量测」、timed_path_untouched=false 时如实登记交集为空。",
+   "不许为了过门禁改任何阈值、golden、线程数或负载；本轮不跑门禁（没有可跑的性能变量）。"
+  ],
+  "required_tests": [
+   "tests/test_version_snapshot_atomic_refresh.py",
+   "tests/test_version_snapshot_refresh_clock.py",
+   "tests/test_version_snapshot_bundle_atomic.py",
+   "tests/test_version_snapshot_immutable.py",
+   "全量 pytest"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "11:27:49",
+  "lane2": "11:36:43",
+  "lane3": "11:27:32",
+  "lane4": "11:23:33",
+  "lane5": "11:26:49",
+  "lane6": "11:30:34",
+  "lane7": "11:23:12",
+  "lane8": "11:21:17"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "11:39:34",
+ "verdicts": [
+  {
+   "id": "111545-lane1-scheduler-abort-midstep",
+   "verdict": "deferred",
+   "reason": "被证伪：400 次随机调度（max_num_seqs 1-4、token 预算 4-32、block size 2/4、pool 6/8/12/32、前缀缓存开关、10% abort、chunked prefill + preemption）+ 200 次 KV 影子回放，0 次不变式违规。唯一可复现的崩溃需要 abort 落在 schedule() 与 postprocess() 之间（seq 留下 num_scheduled_tokens=4 而 block_table 已被 deallocate 清空 → hash_blocks 在 block_manager.py:217 IndexError），但 8 个 in-tree abort 站点全都在步与步之间，今天不可达；没有能今天失败的 RED。附带更正：config.py:94-95 的 `0 = 按 max_model_len 精确分配` 注释仍然是假的（0 与 -1 在 model_runner.py:233/253 上都是 <= 0 的精确别名），但这是 2 行注释勘误，不该占用本轮的单变量。"
+  },
+  {
+   "id": "111545-lane2-kv-blocktable-read-write-parity-audit",
+   "verdict": "deferred",
+   "reason": "lane2 今天拿不出 RED：10 个配置的 probe + 160 个 fuzz 配置（含 157 次 preemption、51 个 mirror 行步、wave 到达、前缀缓存开关、blocks 8/12/16/24）全部 TOTAL_PROBLEMS 0。两个静态候选都不可发货：(a) _gather_cached(attention.py:184) 会把 -1 静默压紧而不是报错，但上游表长永远等于 ceil(num_tokens/block_size)、只有尾部会被 padding，短表/洞表不可达；(b) plan_kv_mirror 在 store_kvcache 之前就提交 _mirror_filled=end，看似会读到陈旧行，但 filled != start 一律强制 _rebuild_mirror_row，而 num_cached_tokens 的唯一写者是完成 forward 之后的 postprocess，所以 filled == start 蕴含 store 已跑——用故障注入去红一个不存在的 bug 不算 RED。"
+  },
+  {
+   "id": "111545-lane3-packed-loader-extent-defer",
+   "verdict": "deferred",
+   "reason": "候选是真的（MergedColumnParallelLinear.weight_loader:196-202 与 QKVParallelLinear.weight_loader:228-238 没有 103610 给 narrow 那一对加的上界校验，tp=2 且源行数=2 时两个 rank 都**静默算错**；tp=2 源行数=17 时 rank1 静默取错切片），但它**不可达**：CPU 上 ModelRunner.__init__ 在 init_parallel_state 之前就为 world_size>1 抛 NotImplementedError（model_runner.py:81-83），而唯一调用者 load_model 没有跳过 phase-1 判定的开关；30 例敌意 checkpoint fuzz（真实 Qwen3ForCausalLM、参数全 NaN）0 次静默加载。worker 自己的建议就是 defer，并已把四行补丁与 RED 测试写好待唤醒——同意，留作防御性纵深。"
+  },
+  {
+   "id": "111545-lane4-kvcache-explicit-pool-upper-bound",
+   "verdict": "deferred",
+   "reason": "真缺口且修复很小（显式 num_kvcache_blocks 只校验下界，config.py:93-107，而 model_runner.py:233 只把 <=0 挡在 sizer 外，所以 10000000 这样的计数能直接走到 torch.empty：承诺 273437.5 GiB vs 可用 41.62 GiB，ratio 6569.75），但它要求的输入是「显式传一个荒谬的块数」，最坏后果是一句可诊断的 OOM 而不是错的 token；相比之下 lane8 破坏的是已冻结证据且无重建路径。另外本轮 8 个 lane 里已经有 5 个自荐 build，单变量只能选一个——lane4 留作下一轮正确性轮的首选（补丁与 RED 已写好）。"
+  },
+  {
+   "id": "111545-lane5-sampler-vocab-hole-mask",
+   "verdict": "deferred",
+   "reason": "这是本轮**最严重的**真缺陷（151669-151935 的 267 个不可解码 id 可被四条独立路径抽出：贪心 argmax、T=5 的 600 行种子采样命中 4 个、repetition_penalty=1e-40 的退化行命中 3 个、全 -inf 的 :186 均匀兜底命中 3 个；真实权重下洞的质量占比最高 0.252%，最好的洞列在全宽里排 90,466），但它的修复同时改 mini_vllm/layers/sampler.py 与 mini_vllm/engine/llm_engine.py —— **两个文件都在计时 tuple 里**，而 103610 已经确定 A243 对这种行只认 timed_path_untouched=true 的见证；本轮没有可跑的性能变量，拿不到 perf_index 余量去换一次带掩码的每步成本（0.0175/0.0336/0.0987 ms @ B=1/8/32）。这是一个必须配门禁的非性能轮，留作队列首位。"
+  },
+  {
+   "id": "111545-lane6-a103-direction-glyph",
+   "verdict": "deferred",
+   "reason": "RED 已证（把 docs/RELEASE_STANDARD.md:258 的 ≥0.95 改成 ≤0.95、:259 的 ≤0.08 改成 ≥0.08，`check_evidence.py --since 000000` 仍然 RESULT: PASS / ERRORS: 0 / exit 0，A103 只捕获数字丢掉 ≥≤ 字形），修复也干净（2 文件、不碰任何阈值），但它是**检查器覆盖面**问题而不是推理引擎的一轮，且一次验证要跑整套证据链（本轮已有一份 481 条 WARN 的基线要维持）。另有两点必须记录：队列里的 `run_gate.py:446 median <= 1.0 → <= 0.99` 条目**已过时**——今天改它会 1 failed（test_gate_finite_guard.py:370 的 rounds 0.99/1.0/1.01/1.0 → median 1.0）；以及再次确认 A315 不存在（最高 A314）。留下轮首位。"
+  },
+  {
+   "id": "111545-lane7-live-dashboard-prefill-direction-tautology",
+   "verdict": "deferred",
+   "reason": "真缺陷但只是测试自身：AST 扫 463 个测试文件只有 1 处不可能失败的断言（tests/test_live_dashboard.py:191 `assert 'lower_is_better' not in html or True`），且它从建文件那次提交起就是死的；两行重写能把两个今天仍然绿的回归变红（M1 删掉 make_live_dashboard.py:533 的方向归一说明、M2 把 lower_is_better 泄进 CASES）。价值真实、代价极小，但它是文案守卫，不改变任何运行时行为，不该占用本轮唯一的单变量——同意 worker 自己量出的「只删 or True 不够」这个结论，留下轮。"
+  }
+ ],
+ "verdict_field_note": "计数取 `verdict`（TL 的裁决）。本轮 `decisions[]` 列 7 条非批准车道：全部 DEFER，0 DROP、0 REJECT——8 条提案都是真缺陷或真缺口，区别只在「本轮只允许一个变量」。其中 lane4、lane5、lane6、lane7 自荐 `build` 而 TL 判 DEFER：lane5 是更严重的真缺陷但动两个计时文件、本轮没有可跑的性能变量去付每步的掩码成本；lane4 需要荒谬输入；lane6/lane7 是工具与测试自身。本轮提案 schema 没有 `honest_empty` 键，空提案的判据改成「文件里有没有 hypothesis / recommendation」。",
+ "queue_carried": [
+  "lane5 采样器不掩 151669-151935 的 267 个词表空洞（四条路径全部证实，真实权重下洞质量占比最高 0.252%）——队列首位，需配门禁的非性能轮",
+  "lane6 A103 只绑数字不绑方向（check_evidence.py:10158 捕获 [≥≤] 却只取数字、:10173 解包 (label, number)、:10247-10254 只比 abs(diff)<=1e-9）；同时更正：run_gate.py:446 的 0.99 条目已过时、A315 不存在（最高 A314）",
+  "lane4 显式 num_kvcache_blocks 无上界（config.py:93-107 + model_runner.py:233/271）——补丁与 RED 已写好",
+  "lane7 tests/test_live_dashboard.py:191 的空转断言（`... or True`），两行重写已量出充分且必要",
+  "lane3 Merged/QKV 打包加载器缺 extent 校验（今天不可达：CPU tp_size 恒为 1 且 load_model 拒绝所有错配）——防御性纵深，四行补丁已写好",
+  "lane2 _gather_cached 对洞表静默压紧 / plan_kv_mirror 提前提交 _mirror_filled（均证为不可达或可自愈）——与任何 model_runner.py 轮次合并",
+  "lane1 abort 落在步中会留下 num_scheduled_tokens 与空 block_table 不一致 → hash_blocks IndexError（今天 8 个 abort 站点全在步间，不可达）",
+  "更早队列遗留：config.py:94-95 的 `0 = 按 max_model_len 精确分配` 注释假契约（0 与 -1 是精确别名，README.md:17 已自相矛盾）——2 行注释勘误"
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "lanes_recommending_build": 5,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "dropped": 0,
+  "honest_empty": 0,
+  "honest_empty_schema": "this round's proposal schema has no honest_empty key; an empty proposal would be one without a hypothesis, and none of the eight is",
+  "real_archive_bundles_refreshed": 11,
+  "real_archive_boards_byte_identical_across_shapes": 11,
+  "real_archive_boards_changed_by_refresh": 8,
+  "timed_path_modules_imported_at_runtime": 0,
+  "source_lines_changed": {
+   "added": 279,
+   "removed": 1
+  },
+  "files_changed": 1,
+  "tests_added": 1,
+  "tests_passing": 3,
+  "adjacent_regression_tests_passing": 101,
+  "adjacent_regression_seconds": 1.7,
+  "archived_bundles_rewritten": 0,
+  "timed_path_files_touched": 0,
+  "gate_measured_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false
+ }
+}

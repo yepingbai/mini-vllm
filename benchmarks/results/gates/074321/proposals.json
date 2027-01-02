@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-074321-agent1",
+ "cycle": "074321",
+ "filed_at": "2026-12-27T07:58:58+08:00",
+ "proposals": [
+  {
+   "binds": 556,
+   "breaks": 57,
+   "detail": "本轮实测 556 份 pytest 的 published.refs_containing，57 份没有列自己这一轮的分支，立不住",
+   "filed_at": "2026-12-27T07:58:58+08:00",
+   "filed_clock": "07:58:58",
+   "id": "074321-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "556 份里 57 份只列了 prerelease，合并后的分支不在表里",
+   "rel": "pytest.json 的 published.refs_containing -> 本轮 branch",
+   "title": "公布的表里列着自己这一轮的分支",
+   "why": "这一轮的提交只能落在它自己的分支上。"
+  },
+  {
+   "binds": 587,
+   "breaks": 439,
+   "detail": "本轮实测 587 份决策的 approved.landed.files 与 no_gate 的 changed_files，439 份两个集合不同，立不住",
+   "filed_at": "2026-12-27T07:58:58+08:00",
+   "filed_clock": "07:58:58",
+   "id": "074321-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "587 份里 439 份落地清单比 changed_files 窄，后者还含 publish 刷新的看板",
+   "rel": "proposals_decision.json 的 approved.landed.files -> no_gate.json 的 changed_files",
+   "title": "落地文件就是这一轮改动的文件",
+   "why": "批准的就是这一轮全部落地的东西。"
+  },
+  {
+   "binds": 97,
+   "breaks": 73,
+   "detail": "本轮实测 97 份决策的 approved.title 与 no_gate 的 runbook_heading，73 份不同，立不住",
+   "filed_at": "2026-12-27T07:58:58+08:00",
+   "filed_clock": "07:58:58",
+   "id": "074321-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "97 份里 73 份的标题与手册标题不是同一句，标题可以后来重写",
+   "rel": "proposals_decision.json 的 approved.title -> no_gate.json 的 runbook_heading",
+   "title": "批准的标题就是手册那一节的标题",
+   "why": "同一件事写两遍就该是同一句。"
+  },
+  {
+   "binds": 1680,
+   "breaks": 0,
+   "detail": "本轮实测 1680 对同序号两侧样本的 out_tokens，全对，但 15040 行的臂已把同一用例名的输出长度在全部记录间对齐",
+   "filed_at": "2026-12-27T07:58:58+08:00",
+   "filed_clock": "07:58:58",
+   "id": "074321-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1680 对全对，但同一用例名的输出长度已有臂（15040 行）在全部记录间对齐，立不住",
+   "rel": "raw.json 的 baseline[i].out_tokens -> candidate[i].out_tokens",
+   "title": "两侧同序号的重复产出一样多的 token",
+   "why": "贪心解码对同一个 prompt 出同一串 token。"
+  },
+  {
+   "binds": 3360,
+   "breaks": 0,
+   "detail": "本轮实测 3360 个带 wall_s 的轨迹样本，时钟都是正的，0 破",
+   "filed_at": "2026-12-27T07:58:58+08:00",
+   "filed_clock": "07:58:58",
+   "id": "074321-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "3360 个样本时钟全为正，0 破",
+   "rel": "raw.json 的 wall_s -> 大于零",
+   "title": "3360 个轨迹样本的时钟都为正：0 破",
+   "why": "发过 token 的请求一定花了时间。"
+  }
+ ]
+}

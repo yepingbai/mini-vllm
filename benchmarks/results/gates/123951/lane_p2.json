@@ -1,0 +1,20 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 2,
+ "role": "attention-kv",
+ "verdict": "NO_ADMISSIBLE",
+ "perf_index_upper_bound": 1.02,
+ "hypothesis": "Decode attention reads the KV mirror every step; a mirror-layout or block-size arm could cut the read volume.",
+ "title": "Attention/KV: lane-2 hot surface is 10.5% of wall, bound ~1.02",
+ "evidence": "In-process profile on this base: the lane-2 hot surface (attention + KV mirror gather) is 10.5% of the b8 step wall, and the dominant single frame is `_naive_decode` at 8.9 ms/step reading 294 MB of KV per step (~33 GB/s effective). The mirror is live as documented (MIRROR_MAX_LEN_DEFAULT = 160).",
+ "why": "Not proposed: the measured read already runs at roughly the bandwidth this host delivers for the access pattern, the arm's honest ceiling is ~1.02, and the only lever (mirror length default) is a documented behaviour anchor, not a free variable.",
+ "files": [
+  "mini_vllm/attention.py",
+  "mini_vllm/kv_cache.py"
+ ],
+ "tl_decision": "rejected",
+ "proposal_id": "123951-r2"
+}

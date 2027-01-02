@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "205928-p1",
+  "title": "超时轮：九个候选关系都已被既有臂读过或过噪"
+ },
+ "approved_proposal": "205928-p1",
+ "base_sha": "292d02c7b387a5bcf4fdec0099609c30dbfdbeaf",
+ "branch": "bench-dev-improved-205928-agent1",
+ "cycle": "205928",
+ "decided_at": "2027-01-02T21:00:06+08:00",
+ "filed": [
+  "205928-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

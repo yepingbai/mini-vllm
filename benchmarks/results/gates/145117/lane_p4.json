@@ -1,0 +1,89 @@
+{
+ "id": "145117-g4",
+ "lane": "packed-weight-layout",
+ "kind": "no_admissible",
+ "hypothesis": "Packing the fp32 weight into oneDNN's blocked (mkldnn) layout lets a blocked GEMM stream the 622 MB lm_head faster than the shipped 4-panel bmm at M=8 while leaving every output bit identical.",
+ "single_variable": "Weight memory layout/packing only, with the shipped 4-panel bmm held fixed as the control (single bmm inside the loop is 147.3 ms, so only a load-time pack could ever work)",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py"
+ ],
+ "expected_effect": "The only candidate that beat control is mkldnn prepacked outside the loop: 16.708 ms vs 18.821 ms min on the lm_head (37.25 vs 33.07 GB/s, -11.2%), but not bit-equal.",
+ "risk": "Any blocked layout reorders accumulation (max|diff| 4.5e-06..9.3e-06), so exact-logit determinism is lost for a margin that does not survive medians; a second 622 MB copy raises RSS by ~622 MB and its opaque tensor defeats the narrow-based weight loader and the data_ptr-keyed plan cache.",
+ "test_plan": "(1) build a K-blocked copy whose per-element reduction order is provably identical and assert torch.equal on all five real shapes at M=1/2/8; (2) interleaved min-of-pairs against control at 8 threads on a quiet box; (3) require >=10% min on the head with no regression on the four body shapes plus an explicit RSS budget; (4) a load-time pack hook keyed on storage identity; (5) full gate.",
+ "measurements": {
+  "torch_version": "2.15.0+cpu",
+  "mkldnn_linear_exists": true,
+  "f_linear_on_mkldnn_weight": "NotImplementedError aten::mm.out / MkldnnCPU",
+  "lm_head": {
+   "shape": [
+    151936,
+    1024
+   ],
+   "dense_bytes": 622217472,
+   "packed_gib": 0.5797,
+   "pack_ms_outside": 72.531,
+   "control_bmm_shipped": {
+    "ms": 18.821,
+    "ms_median": 33.067,
+    "gb_per_s": 33.07,
+    "equal": true,
+    "max_abs_diff": 0.0
+   },
+   "mkldnn_prepacked_outside": {
+    "ms": 16.708,
+    "ms_median": 36.212,
+    "gb_per_s": 37.25,
+    "equal": false,
+    "max_abs_diff": 6.67572021484375e-06
+   },
+   "mkldnn_pack_inside_loop": {
+    "ms": 147.313,
+    "gb_per_s": 4.22,
+    "equal": false
+   },
+   "f_linear_dense": {
+    "ms": 57.791,
+    "equal": true
+   },
+   "f_linear_kmajor_copy_ms": 47.557,
+   "bmm_panels2_ms": 17.456,
+   "bmm_panels8_ms": 33.411,
+   "bmm_panels16_ms": 36.623
+  },
+  "body_shapes_min_ms": {
+   "qkv": {
+    "control": 0.86,
+    "mkldnn": 0.963
+   },
+   "gate_up": {
+    "control": 1.095,
+    "mkldnn": 1.121
+   },
+   "down": {
+    "control": 0.424,
+    "mkldnn": 0.55
+   },
+   "o_proj": {
+    "control": 0.444,
+    "mkldnn": 0.489
+   }
+  },
+  "box_load": "loadavg 12-15 on 32 vCPU (five peers)"
+ },
+ "bound": "Measured on the real Qwen3-0.6B checkpoint loaded exactly as the engine loads it (bf16 safetensors cast into fp32 params; the tied [151936,1024] head is 622,217,472 B fp32), 8 intra-op threads, 15 interleaved round-robin rounds per shape. Two results decide the lane. Positively, the only path that beat the shipped control on the head does so by 11.2% at the min (16.708 vs 18.821 ms = 37.25 vs 33.07 GB/s) and costs no extra bytes (0.5797 GiB packed vs 0.5796 GiB dense), so the packed layout is a real streaming effect rather than a smaller working set. Negatively, that path is not bit-equal - max|diff| 6.68e-06 at the head and 4.5e-06..9.3e-06 across the body shapes - and it is slower than control on all four body shapes (qkv 0.963 vs 0.860, gate_up 1.121 vs 1.095, down 0.550 vs 0.424, o_proj 0.489 vs 0.444 ms). Its margin is also not defensible: second-best 18.37 vs 21.32 ms and median 36.21 vs 33.07 ms under this load, while view-only alternatives that stay bit-identical produce no margin at all (panels2 17.46 min but 37.29 median, panels8 33.41, panels16 36.62, F.linear 57.79, K-major copy 47.56). Packing inside the timed loop is 147.3 ms on the head - 72.5 ms of pack plus the GEMM, ~8x control - so only a load-time pack could ever work, and the opaque MkldnnCPU tensor cannot be narrowed by the weight loader (linear.py:174-183, 245-257) nor seen by the data_ptr-keyed plan cache (linear.py:109-113).",
+ "verdict": "no_admissible",
+ "note": "The lane's hypothesis is half-confirmed and still unfilable: blocked packing does buy ~11% on the byte-carrying head, but it costs bit-identity and regresses every body shape, so the net would be a partial win on 20 of 106 ms paid for with a non-exact GEMM. Note that the shipped 4-panel bmm is bit-identical to plain F.linear (max|diff| exactly 0.0) - the panel view is value-preserving and the mkldnn difference comes from the blocked accumulation order. This is the round's strongest remaining lead and it is written up as such, not as a proposal: what would be needed is a K-blocked packing whose per-element sum order is provably identical, which this lane found no evidence for in this build.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:99-120",
+  "mini_vllm/layers/linear.py:109-113",
+  "mini_vllm/layers/linear.py:174-183",
+  "mini_vllm/layers/embed_head.py:64-72",
+  "mini_vllm/config.py:127-137",
+  "mini_vllm/engine/model_runner.py:120-131"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}

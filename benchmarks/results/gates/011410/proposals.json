@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-011410-agent1",
+ "cycle": "011410",
+ "filed_at": "2026-12-25T01:14:50+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T01:14:50+08:00",
+   "id": "011410-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 1790,
+    "breaks": 0,
+    "detail": "1790 条 cycle 的 stamp 逐条等于自身 created_at 的分钟渲染；live 臂只读 run_id/decision/数字，从不读 stamp"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "dashboard/live-cycles-data.js cycles[].stamp -> cycles[].created_at 的 %m-%d %H:%M 渲染",
+   "title": "看板 live 数据里每条 cycle 的 stamp 必须是它自己 created_at 的那一分钟"
+  },
+  {
+   "filed_at": "2026-12-25T01:14:50+08:00",
+   "id": "011410-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 1790,
+    "breaks": 0,
+    "detail": "1790/1790 成立，但这是同一份记录的布尔投影、全档案同形，判读价值不足，留作后续"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cycles[].accepted -> cycles[].decision",
+   "title": "accepted 必须是 decision=='accepted' 的布尔投影"
+  },
+  {
+   "filed_at": "2026-12-25T01:14:50+08:00",
+   "id": "011410-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1790,
+    "breaks": 0,
+    "detail": "与既有 _dashboard_point_sequence_is_numbered_and_unique_unbound 同族（编号+唯一），重复，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "cycles[].n -> 按 created_at 排序的名次",
+   "title": "cycle 的 n 必须等于台账 created_at 的次序"
+  }
+ ]
+}

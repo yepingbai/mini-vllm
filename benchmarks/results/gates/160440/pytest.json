@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 604,
+  "passed": 9347
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope160440.txt)",
+ "cycle": "160440",
+ "failed": 0,
+ "files": 605,
+ "new_tests": 18,
+ "passed": 9365,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "1709e91626685aa40a83caab771d9a056ddea811",
+  "final_tree": "4a83400ab1649f03d4151750802127a0f2606e93",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-160440-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T16:23:18+08:00",
+ "scope": "the 604 files round 154006 ran plus tests/test_check_release_state_suite_names_test_modules.py, which round 160440 added; this round changed no source or test file",
+ "suite_size": 9365
+}

@@ -1,0 +1,7 @@
+{
+ "passed": 1309,
+ "failed": 0,
+ "raw": "1309 passed, 1 warning in 45.00s",
+ "baseline": 1291,
+ "note": "Full suite on branch bench-dev-improved-210135-agent1 at commit 5da0d2e (in-place SiLU gate), run alone on the host: python -m pytest -q -> 1309 passed, 1 warning in 45.00s. baseline 1291 is the previous cycle's published tree (3ad1df7, fp8 refusal landed in 205315); the delta is exactly the 18 new cases in tests/test_activation_inplace_silu.py, so no existing test was weakened or removed. Transient note, recorded because it happened: a first suite run made while benchmarks/results/gates/210135/ existed with comparison.json but without gate.json failed 9 archive-consistency tests (test_check_evidence*.py, test_check_evidence_scan_scope.py) because check_evidence A0 requires every gate directory to carry gate.json or no_gate.json; that run is not the recorded one. The recorded run was made with the artifact directory moved aside (1309 passed), and the archive tests were re-confirmed green after the artifacts and this ledger row were in place. Red-first, for the record: against the base activation.py the new test file reports 2 failed / 16 passed in 299.88s (the storage-alias pin and the page-fault churn pin), and both pass on the candidate."
+}

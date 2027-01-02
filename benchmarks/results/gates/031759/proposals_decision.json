@@ -1,0 +1,38 @@
+{
+ "run_id": "031759",
+ "cycle": "031759",
+ "branch": "bench-dev-improved-031759-agent1",
+ "base_sha": "0d1d46776f32c5cebf365973bb0ea6b4c62f2dea",
+ "filed": [
+  "031759-p1",
+  "031759-p2",
+  "031759-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "031759-p1",
+  "title": "作废登记号 DD<n>-E<m> 必须真的登记过，正文才能按号引用",
+  "landed": {
+   "commit": "c1c69967",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_retraction_citations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "031759-p2",
+   "reason": "读法被自己的测量否掉：53 处 CLOSED_DOORS.md:<行号> 引用全部落在 415 行以内（0 处越界），所以「行号在页内」这条关系绑到的是一个恒真的范围，没有任何约束力；要绑到被引内容就得给 53 个行号定语义锚点，一行可有多义、误报面远大于收益，不占名额"
+  },
+  {
+   "id": "031759-p3",
+   "reason": "读法被自己的测量否掉：全站只有 1 条作废登记（DD1-E1），「DD 序号 1..N 连续」在 N=1 时恒真，没有可绑的量；等有第二条登记再提"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:031759-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T03:34:00+08:00"
+}

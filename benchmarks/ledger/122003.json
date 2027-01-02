@@ -1,0 +1,408 @@
+{
+  "schema_version": 1,
+  "run_id": "122003",
+  "created_at": "2026-12-02T12:32:07+0800",
+  "branch": "bench-dev-improved-122003-agent1",
+  "proposal_id": "meth-122003-low-load-null",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:meth-122003-low-load-null",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "A/A null measurement round, not a candidate: no diff exists (both sides e88e3a9, candidate dirty=false). perf_index 1.0037 against truth 1.000, so bias is +0.37pp and the draw is rejected by the 1.03 bar and by the decode_b1 ttft CV guard (0.085>0.08). Purpose was to test whether dispersion is host-contention or estimator-intrinsic: it is estimator-intrinsic.",
+  "notes": "LOW-LOAD NULL, THE ONLY ONE IN THE ARCHIVE. Start loadavg 1.29 (1.29/1.26/1.53) versus >=6.2 for all 11 prior draws; measured at 12:26-12:29 on e88e3a9 with an idle box. Result: removing ~5x of host load did NOT tighten the estimator. Within-run CV (baseline/candidate): b8 1.45/1.15%, b1 4.33/4.46%, prefill_512 4.16/5.40% - equal to or worse than the loaded medians (b8 1.60/1.50, b1 4.37/4.09, prefill 2.04/1.78). Prefill CV roughly doubled. Round perf_index 1.0394/1.0005/0.9747/1.0112 spans 6.5pp at zero true difference, and round 1 alone (1.0394) would have cleared the 1.03 bar on a same-sha pair. This falsifies the hypothesis that a load-tagged or quiet-time gate could recover the false-accept margin: the 1.5-4.4% CV and the ~1.6pp null sd are properties of the harness (8-sample ABBA pooling, process-per-pass, per-pass burn-in), not of the box. Corollary measured here: loadavg during a gate run is ~9.8 because the gate itself runs two servers x 8 threads, so 'quiet box' can only ever describe the pre-run minutes - 113627's 0.90 start / 10.14 end is the same artefact, and its 'loadavg<1' claim in .orchestrator/tl/113627 describes only minute one. Second finding, provenance: the post_freeze_same_sha block did NOT exist at e88e3a9 despite that commit's message ('perf(archive): post_freeze_same_sha block + ledger #231') and despite gates/121236/pytest.json:note asserting it landed; e88e3a9 touched 12 files and benchmarks/results/gates/aa_calibration/summary.json was not among them. The block is re-created in this cycle with this draw appended as #4 (n=4, mean 1.0126117, sample_sd 0.0121392, all_inside_frozen_bounds true, envelope{} untouched), and both false statements are corrected by the errata field here. No performance variable was approved: all 8 lanes returned no_proposal or a non-timed-path tooling patch, every priced ceiling staying below the 1.0376 de-biased threshold.",
+  "kind": "gate_comparison",
+  "config": {
+    "threads": 8,
+    "reps": 1,
+    "rounds": 4,
+    "order": "warm engines, ABBA x rounds, two passes with opposite start order",
+    "prefix_cache": false,
+    "cases": [
+      "decode_b8",
+      "decode_b1",
+      "prefill_512"
+    ],
+    "min_perf_index": 1.03,
+    "min_samples": 2,
+    "max_cv": 0.08,
+    "sentinel_min_ratio": 0.9,
+    "sentinel_max_cv": 0.2,
+    "floors": {
+      "decode_b1": 0.98,
+      "decode_b8": 0.98,
+      "prefill_512": 0.95
+    },
+    "consistency": {
+      "enforced": true,
+      "enabled": true,
+      "rule": "median",
+      "threshold": 1.0
+    },
+    "burn_in": 1,
+    "cooldown": 2.0,
+    "golden": "/data/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json",
+    "accuracy": false,
+    "sentinel_cases": []
+  },
+  "provenance": {
+    "argv": [
+      "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+      "--baseline-ref",
+      "prerelease",
+      "--candidate-repo",
+      ".",
+      "--model",
+      "/data/home/lucasbai/models/Qwen3-0.6B",
+      "--reps",
+      "1",
+      "--rounds",
+      "4",
+      "--out",
+      "/tmp/aa10_122003",
+      "--run-id",
+      "aa10_122003"
+    ],
+    "gate_script_sha256": "d1bd91a131c264bfabb28953c7f8eeff34d48a9bca6041e72687aa9b68bf10ea",
+    "python_version": "3.11.6",
+    "torch_version": "2.15.0+cpu",
+    "platform": "Linux-6.6.119-49.27.tl4.x86_64-x86_64-with-glibc2.38",
+    "cpu_count": 32
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 1.04349300545108,
+      "decode_b1": 1.050993290007141,
+      "prefill_512": 1.023968705265469,
+      "perf_index": 1.0394223633258002
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0084812202036169,
+      "decode_b1": 1.026665345581088,
+      "prefill_512": 0.9671649198196702,
+      "perf_index": 1.0004585144522995
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 1.005615726429056,
+      "decode_b1": 0.9643782923907357,
+      "prefill_512": 0.95474594926628,
+      "perf_index": 0.9746658934012541
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9862708785958118,
+      "decode_b1": 0.99604394953596,
+      "prefill_512": 1.0523820041689176,
+      "perf_index": 1.0111510602189275
+    }
+  ],
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/122003/comparison.json",
+  "perf_index": 1.0037112836897006,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "e88e3a92e0b61c5c9909fa8eae52fc95705e306a",
+    "branch": "bench-dev-improved-122003-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "e88e3a92e0b61c5c9909fa8eae52fc95705e306a",
+    "worktree": "/tmp/mini-vllm-baseline-okaxf888/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 37.51899468575316,
+        "decode_tok_s": 81.67378405671744,
+        "primary_tok_s": 81.67378405671744,
+        "primary_tok_s_values": [
+          78.82176478108431,
+          80.80931975957722,
+          81.79633072768931,
+          82.27603936204069,
+          80.70731014611674,
+          81.55123738574558,
+          82.7411983343151,
+          82.34997166602544
+        ],
+        "primary_tok_s_cv": 0.014488371582253055,
+        "ttft_p50_ms": 1930.8124911040068,
+        "ttft_values": [
+          1919.5369500666857,
+          1933.2867711782455,
+          1947.6114083081484,
+          1911.8209406733513,
+          1921.6755721718073,
+          1929.4308088719845,
+          2077.9205169528723,
+          1932.194173336029
+        ],
+        "ttft_cv": 0.025996675259304738,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 37.54295134974805,
+        "decode_tok_s": 82.48251493451235,
+        "primary_tok_s": 82.48251493451235,
+        "primary_tok_s_values": [
+          83.2294696013387,
+          83.34445056941162,
+          82.51073509338407,
+          82.95316889640624,
+          81.63764944935699,
+          81.53209769622023,
+          80.37031850900576,
+          82.45429477564062
+        ],
+        "primary_tok_s_cv": 0.011521381162584757,
+        "ttft_p50_ms": 1931.8562438711524,
+        "ttft_values": [
+          1921.5480238199234,
+          2237.759083509445,
+          1907.5522180646658,
+          1981.4638271927834,
+          1942.1644639223814,
+          1912.250915542245,
+          1918.3089546859264,
+          1952.0951006561518
+        ],
+        "ttft_cv": 0.05232753849509342,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0099019641018874
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 12.606911057839593,
+        "decode_tok_s": 16.393907600086965,
+        "primary_tok_s": 16.393907600086965,
+        "primary_tok_s_values": [
+          16.679319375815883,
+          16.943206654181925,
+          15.733262229631482,
+          16.108495824358048,
+          17.045655059735573,
+          17.767084184401302,
+          15.72567875026299,
+          15.720171433116525
+        ],
+        "primary_tok_s_cv": 0.04332509904858981,
+        "ttft_p50_ms": 346.84270713478327,
+        "ttft_values": [
+          362.4846488237381,
+          391.25501178205013,
+          349.21261854469776,
+          326.62178575992584,
+          344.4727957248688,
+          413.7817267328501,
+          331.80347084999084,
+          322.9583501815796
+        ],
+        "ttft_cv": 0.08524276776707648,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 12.741820922175227,
+        "decode_tok_s": 16.455125212609218,
+        "primary_tok_s": 16.455125212609218,
+        "primary_tok_s_values": [
+          17.56797508033091,
+          17.769074170287222,
+          16.33663956606009,
+          16.35418997034846,
+          16.55606045486998,
+          17.016589570834693,
+          15.752475988261168,
+          15.568972824908254
+        ],
+        "primary_tok_s_cv": 0.044576139074805204,
+        "ttft_p50_ms": 332.9426823183894,
+        "ttft_values": [
+          407.9071320593357,
+          316.14035554230213,
+          331.5179031342268,
+          329.5621331781149,
+          364.92336355149746,
+          346.343457698822,
+          327.9604855924845,
+          334.36746150255203
+        ],
+        "ttft_cv": 0.07949766538041644,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0037341684493775
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 1.1164664190515188,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1164664190515188,
+        "primary_tok_s_values": [
+          1.0928766537965477,
+          1.1375702008789146,
+          1.1600413183772966,
+          1.1836979691384864,
+          1.1554047279127637,
+          1.095362637224123,
+          1.0341325792929155,
+          1.0827890986317121
+        ],
+        "primary_tok_s_cv": 0.04158327550226332,
+        "ttft_p50_ms": 895.9992146119475,
+        "ttft_values": [
+          915.0124061852694,
+          879.0626991540194,
+          862.0339427143335,
+          844.8059037327766,
+          865.4930349439383,
+          912.9357300698757,
+          966.9887125492096,
+          923.53680357337
+        ],
+        "ttft_cv": 0.04218919644582699,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 1.113449382253663,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.113449382253663,
+        "primary_tok_s_values": [
+          1.0883383391906096,
+          1.2001103365535364,
+          1.093312580570114,
+          1.176271470242672,
+          0.9956986917054779,
+          1.1649411854987877,
+          1.1012976163227246,
+          1.1256011481846016
+        ],
+        "primary_tok_s_cv": 0.053959259590521946,
+        "ttft_p50_ms": 898.2125828042626,
+        "ttft_values": [
+          918.8274554908276,
+          833.2525603473186,
+          914.6469701081514,
+          850.1397911459208,
+          1004.3157506734133,
+          858.408847823739,
+          908.0153051763773,
+          888.409860432148
+        ],
+        "ttft_cv": 0.056086515048027176,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 0.9975358080762965
+    }
+  },
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "decode_b1.baseline.ttft_cv=0.085>0.08",
+    "perf_index=1.004<1.03"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": false,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 177.47438927181065,
+  "cycle": "122003",
+  "changed_files": [
+    "benchmarks/results/gates/aa_calibration/summary.json",
+    "benchmarks/results/gates/122003/comparison.json",
+    "benchmarks/results/gates/122003/raw.json",
+    "benchmarks/results/gates/122003/pytest.json",
+    "benchmarks/ledger/122003.json"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "passed": 1028,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "duration_s": 37.05,
+    "result": "1028 passed, 1 warning in 37.05s",
+    "baseline": 1028,
+    "artifact": "benchmarks/results/gates/122003/pytest.json"
+  },
+  "changed_files_note": "No source file changed and no timed path touched: both gate sides are e88e3a9 (candidate.dirty=false), so this is a measurement row. The only tree changes are archive bookkeeping (the re-created post_freeze_same_sha block, +82/-0) and this cycle's gate/ledger artifacts.",
+  "loadavg": {
+    "at_start": "1.29/1.26/1.53 at 12:26 (the archive's lowest-load draw; all 11 prior draws started >=6.2)",
+    "at_gate_end": "9.80/5.33/3.07 recorded inside comparison.json - the gate itself runs two servers x 8 threads, so end-load is not a host measure"
+  },
+  "aa_sample": {
+    "n_index": 12,
+    "is_null": true,
+    "truth": 1.0,
+    "observed": 1.0037112836897006,
+    "bias_pp": 0.3711,
+    "round_perf_index": [
+      1.0394223633258002,
+      1.0004585144522995,
+      0.9746658934012541,
+      1.0111510602189275
+    ],
+    "round_spread_pp": 6.4757,
+    "within_run_cv": {
+      "decode_b8": [
+        0.0145,
+        0.0115
+      ],
+      "decode_b1": [
+        0.0433,
+        0.0446
+      ],
+      "prefill_512": [
+        0.0416,
+        0.054
+      ],
+      "note": "baseline/candidate; loaded medians were b8 1.60/1.50, b1 4.37/4.09, prefill 2.04/1.78"
+    },
+    "hypothesis_tested": "that the 1.5-4.4% within-run CV and the ~1.6pp null sd are host contention",
+    "verdict": "FALSIFIED - dispersion is estimator-intrinsic; 5x less host load did not tighten CV and prefill roughly doubled"
+  },
+  "errata": [
+    {
+      "target": "commit e88e3a92e0b61c5c9909fa8eae52fc95705e306a",
+      "claim": "commit subject 'perf(archive): post_freeze_same_sha block + ledger #231 (121236)'",
+      "defect": "the commit did not touch benchmarks/results/gates/aa_calibration/summary.json (12 files changed, that path absent); `git show HEAD:...summary.json | grep -c post_freeze` == 0. The block existed only in dsh_output/cycle-120335/meth/inserted_block.json.",
+      "correction": "re-created in this cycle with the 122003 draw appended as #4; see benchmarks/results/gates/aa_calibration/summary.json post_freeze_same_sha",
+      "supersedes_not_rewrites": "the historical commit is left intact; this field records the discrepancy rather than rewriting it"
+    },
+    {
+      "target": "benchmarks/results/gates/121236/pytest.json",
+      "claim": "note asserts the post_freeze_same_sha block was added (+12/-0) and it 'was validated instead by re-running check_evidence.py'",
+      "defect": "the block was not in the tree at that time either, so both the line count and the validation claim are false",
+      "correction": "gates/122003/pytest.json carries the true account and points here"
+    }
+  ]
+}

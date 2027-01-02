@@ -1,0 +1,59 @@
+{
+  "base_sha": "3dbf63c766f0bd9f839469269b0668b698c7af17",
+  "branch": "bench-dev-improved-194631-agent1",
+  "changed_files": [
+    "benchmarks/ledger/194631.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/194631/no_gate.json",
+    "benchmarks/results/gates/194631/proposals.json",
+    "benchmarks/results/gates/194631/proposals_decision.json",
+    "benchmarks/results/gates/194631/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_hypothesis.py"
+  ],
+  "cycle": "194631",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "hypothesis: a lane's hypothesis is its own non-empty claim and no two lanes in one round state the same sentence",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "194631-p5",
+    "filed": [
+      "194631-p1",
+      "194631-p2",
+      "194631-p3",
+      "194631-p4",
+      "194631-p5"
+    ],
+    "record": "benchmarks/results/gates/194631/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a lane's hypothesis must be a claim of its own -- 529 records state one and all of them say something, and the 66 rounds filing two or more state no sentence twice) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/194631/pytest.json",
+    "failed": 0,
+    "files": 458,
+    "passed": 7134
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "gist": "lane hypothesis 只读臂：每条 hypothesis 必须是自己的非空断言，同一轮内不重复"
+}

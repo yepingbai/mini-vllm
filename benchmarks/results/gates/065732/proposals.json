@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "工作线程崩溃路径的八条记录（max_model_len=16、block=4、0 哨兵 → 16 块、greedy、prompt 'w1 … w10'、进程内 monkeypatch LLMEngine.step 抛 RuntimeError('boom-step')）：（1）崩溃不会变成永远 await：在飞 1 个、在飞 2 个、两个都还在队列三种臂都立刻收到异常，无一挂死；（2）异常被包成 RuntimeError('engine is in a fatal state: boom-step')，根因留在 __cause__，原始类型被抹掉（except KeyError 抓不到），fatal_error 属性返回根因对象；（3）fatal 优先于 closed：崩溃 + shutdown 之后 generate 抛的仍是 fatal 错误，abort 在 fatal 后也抛（而干净 shutdown 之后 abort 静默成功）；（4）fatal 之后 shutdown 仍干净：0.001s 返回、不抛、is_fatal 保持 True；（5）缺陷类行为：_fail 不回收序列——active_requests=0 但 running=1（并发臂 waiting=1）、kv_cache_usage=0.1875、只剩 13 空闲块、prompt/generation_tokens=0，因为 _fail 没有 abort_request 而 _fail_with 有，LLMEngine.exit() 也不 deallocate；（6）单请求失败路径 _fail_with 仍不可达（要求 detokenizer is None，而 _submit 把两者同一次绑定）；（7）崩溃请求同样不进 token 总量（requests 计 1/2、token 全 0），与 abort/断连同一口径；（8）stats() 在 fatal 后不抛，读的是最后一次成功刷新的缓存 + 最新计数，两半来自不同时刻。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "异步门面工作线程崩溃路径的异常形状、拒客行为与 KV/计数残留（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "async-fatal-worker-path-and-kv-accounting"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

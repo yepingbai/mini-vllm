@@ -1,0 +1,29 @@
+{
+ "cycle": "124402",
+ "dispatched": 3,
+ "submitted": 3,
+ "note": "Three read-only lanes on the one half 122547 left: record_ledger's writer. Scratch /tmp/r124402{spec,test,alt}/; no lane edited the repo. Perf route stays exhausted (two rounds of archive evidence), so this is a tooling round with no gate.",
+ "lanes": [
+  {
+   "lane": "r1spec",
+   "question": "who can write failure_reasons, what shapes reach :929 and :1025, and should the writer refuse or coerce",
+   "filed": true,
+   "proposal_id": "r1spec",
+   "finding": "One producer, always list[str]: run_gate.py:667 initialises [], :736/:764-765/:790/:792 only append/extend, and sample_failure_reasons(...) -> list[str]. The writer is the only other author: :929 rewrites the field when accuracy_identity_mismatches is non-empty, :1025 copies whatever is left into the row. Reading: refuse, do not coerce. The row is append-only, so a shape written here is permanent, while the two readers already treat a non-list as 'nothing'. Coerce-at-write would make a malformed value shape-valid for all five downstream readers, which is the dead end; refusing at write is recoverable, because the operator still has the comparison file."
+  },
+  {
+   "lane": "r2test",
+   "question": "which shapes reach a row, and what exactly does each one record",
+   "filed": true,
+   "proposal_id": "r2test",
+   "finding": "14-row measured matrix on pristine 790ca485 through the real CLI, with unbound = an accuracy identity mismatch (candidate.sha=a*40 vs accuracy.git_commit=b*40). Healthy list -> ['accuracy_failed','accuracy_unbound:git_commit'], G2 False. Bare string -> 16 entries, 15 single characters. Dict -> keys only, values lost. int/bool -> TypeError, exit 1, no row. With unbound empty nothing rewrites, and the raw string/dict/int/bool is copied verbatim at :1025. Every unreadable shape is either shredded or copied; none is readable back."
+  },
+  {
+   "lane": "r3alt",
+   "question": "is this the right next variable, or should the writer wait",
+   "filed": true,
+   "proposal_id": "r3alt",
+   "finding": "Against taking the writer this round. Ranks (b) the `gates: []` / `gates: 'x'` coercion first (it can flip `accepted`), (a) a field-shape contract inside load_comparison:520-551 second, this writer (c) last, as the least consequential of the three. Concedes two points that decided the round: refusing is not a publish dead-end (the operator keeps the comparison and can fix it), and coerce-at-write *is* a dead end (it silently blesses the wrong shape). Its ranking is carried into the runbook as the next slot's ordering, not discarded."
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "run_id": "191227",
+ "agent": "agent1",
+ "base_sha": "d5a99dc953a114888356cb30f0e94cbfb5ccfc13",
+ "proposals": [
+  {
+   "id": "191227-reader-gate-row-throughput",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the throughput a ledger row files must be the one its gate measured",
+   "why": "the gate's out_tok_s is checked against its own archived repetitions and the row's summaries against its own series, but the two copies were never put against each other, so the boards can plot a rate the gate never measured",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_throughput_is_the_rows_throughput.py"
+   ]
+  },
+  {
+   "id": "191227-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "191227-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

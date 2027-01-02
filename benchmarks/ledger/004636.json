@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "004636",
+ "cycle": "004636",
+ "created_at": "2026-12-24T00:47:41+08:00",
+ "branch": "bench-dev-improved-004636-agent1",
+ "proposal_id": "004636-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:004636-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm reading the run's filed ceilings back against the traces it served; no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_filed_limits_cover_every_trace_unbound`: first arm to read env.json's ceilings against the archive -- every raw summary's prompt_len+output_len must fit max_model_len (2304; largest seen 2080) and its batch must fit max_num_seqs (32; largest seen 32), 64 checks over 32 traces, 0 breaks. A trace outside a filed limit could not have run under the config the archive says it ran under, so every ratio built from the pair inherits the mismatch. Two alternatives measured and rejected this round: max_num_batched_tokens (4096) does not cover batch*(prompt+output) on the two S8 traces (4352 and 17408) because that budget is per scheduling step, not per batch, and env.extra.reps is not the per-cell trace count (4 cells hold 1 trace, one holds 6, one 10, one 12, because S1 cells share (batch,prompt,output) across thread counts and S8/S9 ran once). scope 370 -> 371 files; 5919 + 19 = 5938; runbook sections 8.156 (arm) and 8.157 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/004636/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "7e6f472e1d03850652528f2deb8dc0e8dcbab98f",
+ "changed_files": [
+  "benchmarks/ledger/004636.json",
+  "benchmarks/results/gates/004636/no_gate.json",
+  "benchmarks/results/gates/004636/proposals.json",
+  "benchmarks/results/gates/004636/proposals_decision.json",
+  "benchmarks/results/gates/004636/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_filed_limits.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "004636-p1",
+  "filed": [
+   "004636-p1",
+   "004636-p2",
+   "004636-p3"
+  ],
+  "record": "benchmarks/results/gates/004636/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 371,
+  "passed": 5938,
+  "failed": 0
+ }
+}

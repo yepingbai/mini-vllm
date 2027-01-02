@@ -1,0 +1,26 @@
+{
+ "filed": [
+  "laneA-114026-scheduler-stats-prefilling",
+  "laneB-114026-profiler-module-classifier",
+  "laneC-114026-exact-rows-234-atol-4e4",
+  "laneD-114026-rope-cache-device-key",
+  "laneE-114026-greedy-doc-threshold",
+  "laneF-114026-a306-created-at-line-pointer",
+  "laneG-114026-mirror-budget-ignores-cgroup-headroom",
+  "laneH-114026-stamp-run-head"
+ ],
+ "required": 8,
+ "approved": "laneF-114026-a306-created-at-line-pointer",
+ "lane_verdicts": {
+  "laneA-114026-scheduler-stats-prefilling": "REJECTED_QUEUED",
+  "laneB-114026-profiler-module-classifier": "REJECTED_QUEUED",
+  "laneC-114026-exact-rows-234-atol-4e4": "REJECTED_QUEUED",
+  "laneD-114026-rope-cache-device-key": "REJECTED_QUEUED",
+  "laneE-114026-greedy-doc-threshold": "REJECTED_QUEUED",
+  "laneF-114026-a306-created-at-line-pointer": "APPROVED",
+  "laneG-114026-mirror-budget-ignores-cgroup-headroom": "REJECTED_QUEUED",
+  "laneH-114026-stamp-run-head": "REJECTED_QUEUED"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/114026",
+ "note": "八份提案原文各自保留在 dsh_output/114026/lane{A..H}/proposal.json，filed 列的是 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（TIMED 需 build-time 证明 / 需迁移历史脚本 / 与上一轮同变量已排队 / 需先定 1148 个历史目录的豁免口径），不是一句「下轮再说」。"
+}

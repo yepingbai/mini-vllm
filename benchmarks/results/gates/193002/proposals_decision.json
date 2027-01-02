@@ -1,0 +1,51 @@
+{
+ "cycle": "193002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-193002-agent1",
+ "base_sha": "6243b80",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "every remaining docs/*.md command must still be runnable",
+ "one_variable": "whether every command the remaining docs/*.md files spell out -- the release standard's bench_cpu/run_gate/prelease_publish lines and every other doc A100/A101 do not read -- still names an existing script and flags its argparse accepts: the arm walks docs/*.md minus the three documents A100/A101 cover, reads fences and inline spans alike, and checks each --flag against that script's add_argument('--flag') calls; the union of the three arms now re-reads every documented invocation in docs/; 63 documented script references, 12 flags, 0 drift; 8 tests; no measurement",
+ "reason": "whether every command the remaining docs/*.md files spell out -- the release standard's bench_cpu/run_gate/prelease_publish lines and every other doc A100/A101 do not read -- still names an existing script and flags its argparse accepts: the arm walks docs/*.md minus the three documents A100/A101 cover, reads fences and inline spans alike, and checks each --flag against that script's add_argument('--flag') calls; the union of the three arms now re-reads every documented invocation in docs/; 63 documented script references, 12 flags, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "193002-docs-commands"
+  ],
+  "approved": "193002-docs-commands",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "docs/RELEASE_STANDARD.md's stated gate numbers (perf_index>=1.03, b1/b8>=0.98, sentinel 0.90, max_cv 0.08, rounds 4) vs the code defaults that enforce them: unmeasured candidate for a later cycle, so this round changes exactly one variable (the doc command surface).",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "root README.md's '504 tests' vs the 2041-test suite: real drift, but the count moves every cycle the suite grows, so the arm would fire by design."
+  ],
+  "record": "benchmarks/results/gates/193002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_docs_commands.py",
+  "benchmarks/results/gates/193002/proposals_decision.json",
+  "benchmarks/results/gates/193002/pytest.json",
+  "benchmarks/results/gates/193002/no_gate.json",
+  ".orchestrator/proposals/193002/",
+  "benchmarks/ledger/193002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/193002/pytest.json",
+  "baseline": 2033,
+  "passed": 2041,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2041 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-193002-agent1 with the docs-commands arm in place (2041 = 2033 baseline, which already carries A77-A101, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. docs/*.md and the scripts they name were read, never written by the arm.",
+ "note": "release-safety lane: A100/A101/A102 now re-read every documented script invocation in docs/ -- 63 references, 12 flags, 0 drift; the three arms' counts are unchanged from measurement (5/13, 12/18, 63/12)."
+}

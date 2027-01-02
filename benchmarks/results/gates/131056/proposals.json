@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-131056-agent1",
+  "cycle": "131056",
+  "filed_at": "2026-12-25T13:12:10+08:00",
+  "proposals": [
+    {
+      "id": "131056-p1",
+      "lane": "probe",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T13:12:10+08:00",
+      "title": "同一轮里两条提案不得共用同一个标题",
+      "relation": "gates/<id>/proposals.json 的 proposals[].title -> 同轮内是否互不相同",
+      "measured": {
+        "binds": 384,
+        "breaks": 0,
+        "detail": "384 个每个提案都写了非空 title 的轮次里，同一轮内没有两条提案共用同一个标题，0 破；而 title 这个键在 scripts/check_release_state.py 里从未被读过（既有臂只读 id、lane_count、measured 计数与决定里的 approved id），所以两条 lane 可以交同一份提案而没人发现"
+      }
+    },
+    {
+      "id": "131056-p2",
+      "lane": "probe",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T13:12:10+08:00",
+      "title": "同一轮里两条提案不得共用同一个关系",
+      "relation": "gates/<id>/proposals.json 的 proposals[].relation -> 同轮内是否互不相同",
+      "measured": {
+        "binds": 141,
+        "breaks": 0,
+        "detail": "141 个每个提案都写了非空 relation 的轮次里，同一轮内没有两条提案关系相同，0 破；但 relation 与 title 是同一份提案的两个字段，一轮只改一个变量，故本轮只arm title"
+      }
+    },
+    {
+      "id": "131056-p3",
+      "lane": "approval",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T13:12:10+08:00",
+      "title": "产物里的批准令牌必须是决定里记的那一枚",
+      "relation": "no_gate.json 的 approval.approval -> proposals_decision.json 的 tl_approval",
+      "measured": {
+        "binds": 140,
+        "breaks": 7,
+        "detail": "140 个同时写了 no_gate.approval.approval 与 proposals_decision.tl_approval 的轮次里 7 对不同（034305、041321、043634、045943、052055、054713、060929 都抄了 APPROVED:032156-p1），历史抄写错误不可追改，令牌相等不成不变式"
+      }
+    },
+    {
+      "id": "131056-p4",
+      "lane": "probe",
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-25T13:12:10+08:00",
+      "title": "lane_count 必须数它自己 filed 的提案数",
+      "relation": "proposals_decision.json 的 lane_count -> filed 长度",
+      "measured": {
+        "binds": 498,
+        "breaks": 0,
+        "detail": "498 对 lane_count / filed 长度全部相等，0 破，但已由 _decision_lane_count_counts_its_filed_ids_unbound（14074 行）读着"
+      }
+    }
+  ]
+}

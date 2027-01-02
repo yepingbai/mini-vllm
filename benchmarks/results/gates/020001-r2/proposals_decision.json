@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "020001-r2",
+  "id": "the-ledger-has-no-passed-field",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/020001-r2/no_gate.json",
+ "base_sha": "16db047b",
+ "branch": "bench-dev-improved-020001-r2-agent1",
+ "cycle": "020001-r2",
+ "decision": "rejected",
+ "filed": [
+  "the-ledger-has-no-passed-field",
+  "the-ledger-has-no-passed-field-w2",
+  "the-ledger-has-no-passed-field-w3",
+  "the-ledger-has-no-passed-field-w4",
+  "the-ledger-has-no-passed-field-w5",
+  "the-ledger-has-no-passed-field-w6",
+  "the-ledger-has-no-passed-field-w7",
+  "the-ledger-has-no-passed-field-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/020001-r2/proposals.json",
+ "run_id": "020001-r2"
+}

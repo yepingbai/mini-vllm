@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "111903",
+    "id": "platform-policy-matrix-ledger",
+    "note": "文档记录：platform.py 的四个环境变量对空串反应不一致；设备字符串不校验、拒绝推迟到 torch.set_default_device；ATTN=flash 不做可用性检查；每个 prefill 都会加宽到 16/24；cgroup headroom 对 usage 失败关闭、对 limit 失败打开"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

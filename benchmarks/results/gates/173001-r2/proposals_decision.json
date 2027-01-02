@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "173001-cvmax",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "all 11 frozen bundles' cv_max matches the re-derived value; check_evidence RESULT: PASS",
+      "commit": "8796d98",
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_cv_max.py"
+      ],
+      "predicate": "A13 re-derives the frozen cv_max from the row's own cases and reports a rewritten, dropped or invented ceiling at the writer's 2dp resolution",
+      "tests_added": 5
+    },
+    "single_variable": "does A13 re-read the bundle's ninth copied scalar (the CV ceiling the gate was judged on), or is cv_max the one frozen number no checker ever opens",
+    "tl_approval": "approved as the cycle's single construction; the lane showed cv_max had no witness in the archive, that all 11 bundles match the re-derivation exactly, and that the 126 check_evidence tests stay green.",
+    "why": "The last two cycles hardened what the writer refuses to freeze; this one hardens what the checker refuses to believe. A release bundle whose dispersion can be rewritten while every verdict stands is the same defect as an approval nobody can bind, seen from the reader's side."
+  },
+  "base_sha": "88d9db6",
+  "branch": "bench-dev-improved-173001-r2-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the approval sweep still reports through publish; its durable home is a check_evidence id with a legacy/modern split and a count contract over 398 rows.",
+    "full-candidate-sha": "load_cycles truncates the sha to 8 chars for display and the bundle inherits the truncation; storing the full sha needs a schema era for the 11 frozen v1 bundles.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "record-ledger-blank-proposal": "the writer still defaults --proposal-id to \"\"; the freeze refuses an accepted row with one, so the 46 blank rows cannot grow into a release.",
+    "unchecked-manifest-fields": "reason, baseline_ref, contract, gate and files are copied into the manifest with no reader; only cv_max was judgeable from the row, so the rest stay carried rather than guessed."
+  },
+  "cycle": "173001-r2",
+  "filed": [
+    "173001-cvmax"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "173001-r2",
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,111 @@
+{
+ "run_id": "152002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-152002-agent1",
+ "base_sha": "affec7ef70e50f108121c2ce6d6ea729aafe075b",
+ "generated_at": "2026-11-30T15:30:47+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-inert correctness landing, no gate burned)",
+ "reason": "Eight read-only lanes reported. perf-152002 found no admissible single perf variable for the thirteenth consecutive round (best measured ceiling anywhere is 1.0278 against a 1.0927 single-case requirement) and the box was at loadavg 4.43/32 cores, above the <3 quiet window, so no gate could have produced a trustworthy reading even if a lever existed. The cycle therefore lands the highest-value user-visible correctness defect: min_tokens was enforced only post-hoc, after the eos/stop token had already been appended, so a request with min_tokens=3 and eos as argmax returned completion [1,1,1]. Seven of eight lanes reported before the lock deadline; corr-152002 did not return, and its subject (the client-disconnect abort leak) is already fully specified in gates/151152/no_gate.json and independently reconfirmed as still open by sched-152002.",
+ "approved": "samp-152002-min-tokens-pre-draw-ban",
+ "supplement": "test-152002 (TEAM_PROTOCOL:139 pure-test supplement; zero source change)",
+ "gate_inert_proof": {
+  "claim": "The min_tokens ban cannot move any of the three gate cases.",
+  "argument": [
+   "The ban is entered only when params.min_tokens > 0: prepare_bans short-circuits on `seq.num_completion_tokens + 1 >= params.min_tokens` for the default min_tokens=0 (0 + 1 >= 0 is always true), so it returns (None, None) and Sampler.forward takes the exact pre-change path.",
+   "benchmarks/bench_gate.py constructs every gate request without min_tokens (the field defaults to 0 at mini_vllm/sampling_params.py:17), and the gate sampler is greedy with repetition_penalty=1, which returns before the changed region.",
+   "With ban_ids=None the added statement is a single `is not None` test on the hot sampling path, executed once per generated token (16 tokens x 8 seqs = 128 times per b8 case), i.e. nanoseconds against a 110.88 ms step.",
+   "The new code path is out-of-place (logits.index_put returns a new tensor), so it cannot alias the CUDA-graph input buffer and cannot perturb later steps."
+  ],
+  "measured_cost": "0 additional kernels on the default path; one Python identity test per sampled token."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/scheduler.py:152 (_finish_reason) + :180-181 (append then check)",
+  "what": "min_tokens is declared at mini_vllm/sampling_params.py:17, validated at :42-43, forwarded by mini_vllm/server/api_server.py:119 and documented at :19/:62, but the only enforcement was a post-hoc length comparison in Scheduler._finish_reason. postprocess appends the drawn token at scheduler.py:180 and the min_tokens check at :181 then merely declines to finish, leaving the eos/stop token inside the completion. Measured: min_tokens=3 with eos as the argmax at every step produces completion_tokens [1,1,1].",
+  "fix": "Sampler.forward gained keyword-only ban_ids/ban_rows and, between _apply_repetition_penalty and the greedy split, applies an out-of-place `logits.index_put((ban_rows, ban_ids), -inf)`. ModelRunner.prepare_bans(seqs) builds the per-row ban set: rows whose num_completion_tokens + 1 >= min_tokens are skipped, the set is stop_token_ids always plus eos when ignore_eos is False, ids outside [0, vocab_size) are dropped (so eos=-1 sentinels are harmless), an empty set or a set covering the whole vocab skips the row instead of emitting an all -inf logits row, and the (ids, rows) tensors travel through _to_device as int64. prepare_sample's 6-tuple is deliberately NOT widened because tests/test_repetition_penalty_below_one.py:95,:107 unpack it positionally.",
+  "rejected_alternative": "Enforcing min_tokens inside _finish_reason only (i.e. forcing finish=False) is what the engine already does and is precisely the bug; masking in postprocess would be too late because the token is already in the sequence and would have to be rewritten, which corrupts the KV/block bookkeeping for the appended token."
+ },
+ "bite": {
+  "method": "git stash push mini_vllm/layers/sampler.py mini_vllm/engine/model_runner.py (keep the new tests), run them, restore; and separately mutate block_manager.py:138 `if block.ref_count == 0:` -> `if True:` for the supplement test.",
+  "result": "min_tokens: reverted source -> AttributeError: type object 'ModelRunner' has no attribute 'prepare_bans' (all 12 fail), restored -> 12 passed. block_manager: mutated -> 1 failed at block_manager.py:88, restored -> 12 passed."
+ },
+ "proposal_lanes": {
+  "samp-152002": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "ban stop/eos ids at the logit level while num_completion_tokens + 1 < min_tokens",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Full recipe with a 49/49 equivalence-cell confirmation that the default path is bit-identical; flagged that eos=-1 sentinels and out-of-vocab ids must be filtered and that an all-vocab ban set must skip the row instead of emitting all -inf."
+  },
+  "test-152002": {
+   "verdict": "approve (supplement, TEAM_PROTOCOL:139 pure-test slot)",
+   "one_variable": "pin BlockManager.deallocate() on a prefix-cache-shared block: ref_count must decrement without freeing",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Zero source change. Verified against four mutants; measured free-block trail 6 -> 5 -> 6 -> 8 with ref_count 2 -> 1 -> 0. Landed as written (slot 2 of 2, no third proposal admitted)."
+  },
+  "perf-152002": {
+   "verdict": "reject (no lever; also corrects a prior arithmetic error)",
+   "one_variable": "none admissible",
+   "effort": "0",
+   "plausible_index": 1.0278,
+   "note": "Best measured ceiling anywhere is the dense-contiguous KV mirror at index 1.0278 (case ratio 1.0901, needs 1.0971), i.e. 0.65 ms of a 110.88 ms b8 step short; every mechanism named for those 0.65 ms is measured out (fused store 063006 = 0.997 because the block is bandwidth-bound at 55 GB/s, F.rms_norm -0.9 ms/step = 1.0027, panel interleave 0.53% = 1.0018). Corrects the 151152 'closed by arithmetic' line: 1.0892 is an index and 1.0927 is a case ratio, so 100% deletion of the b8 non-GEMM block would actually pass; the family is closed by implementability and measurement, not arithmetic. Also: the only class whose arithmetic clears is the governed bf16 precision change (~1.45), which needs its own bar/accuracy proposal. Box loadavg 4.43 at the time of the audit, above the <3 quiet window."
+  },
+  "meth-152002": {
+   "verdict": "reject (one-line gate-inert fix deferred behind a live defect; governance item recorded)",
+   "one_variable": "persist comparison['provenance'] in the ledger entry and fix the stale comment",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "0 of 63 ledger entries and 0 of 12 archived comparisons carry provenance, although run_gate.py:466-475 computes it and record_ledger.py:131-134 already claims it is persisted. Weakest admissible landing of the round (audit metadata only). The real finding is a governance item: a None CV is skipped by decide() (run_gate.py:206) while collect() still feeds the single-sample median into the geometric index, so a synthetic one-sample b8 ratio of 1.0928 yields perf_index 1.030023 with no failure reason and record_ledger then writes decision=accepted with G4_reproducibility=false. Latent only (no archived raw.json has <2 samples/case/side). Proposal text G4-FLOOR-1 recorded for a cycle where governance is the point."
+  },
+  "rel-152002": {
+   "verdict": "reject (premise false; the invariant it was meant to enforce has zero enforcement)",
+   "one_variable": "check_release_state.py should check dashboard git.head_sha ancestry",
+   "effort": "S-M",
+   "gate_inert": true,
+   "note": "Falsified the prior finding that the script already encodes the ancestry invariant: grep -n 'head_sha|merge-base|is-ancestor|disambiguate' scripts/check_release_state.py has zero hits, so there is nothing to 'make correct'. The script is also invoked by nothing (grep -rn check_release_state docs/ README.md .github/ -> 0 hits) and is post-push by construction while docs/SCHEDULED_CYCLE_PROMPT.md:27 makes the push non-blocking, so wiring it into the cycle would be a publish-contract change. Fail-open traps recorded: 'git rev-parse --disambiguate=<unknown>' exits 0 with empty stdout and 'merge-base --is-ancestor' exits 128 (not 1) for an unknown rev. Precedent: cafb9fb published a board naming 377fa8ae, which is not an ancestor of origin/prerelease; all v001-v007 candidate_sha are ancestors, so the damage is confined to the rolling board in history."
+  },
+  "doc-152002": {
+   "verdict": "reject (deferred; one ad-hoc count update applied)",
+   "one_variable": "README:17 config-stage KV validation claim",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Confirmed false: config.py:76-83 only rejects an explicitly positive num_kvcache_blocks below the floor, the default -1 (and 0) is exempt, and the re-check happens in model_runner.py:195-203 after load_model/warmup_model. Both routes still fail inside LLM.__init__ with a remedy naming the right knob, so no user is sent to a wrong parameter. Also flagged that no doc defines the gate-inert landing path that the last three cycles used (7fd94db/2cb469b/1268106 all landed with ledger decision=rejected and no signoff) -- a TL policy call, recorded, not edited unilaterally. Only the test-count references were updated this cycle."
+  },
+  "sched-152002": {
+   "verdict": "reject (abstain; no defect found)",
+   "one_variable": "none proposed",
+   "effort": "0",
+   "gate_inert": true,
+   "note": "Post-151152 state-machine audit: 7 hypotheses falsified with arithmetic plus 9152 model-free fuzz runs (0 invariant violations, 0 duplicate sequences in a batch). The one fatal path that looked wrong -- scheduler.py:121-134 'KV cache is too small to run a single sequence' after self-preemption -- is provably correct: a self-preempted head is always exactly one block short of re-prefill (P=31x4 blocks, A at L=125 holds all 31, re-prefill needs ceil(125/4)=32), so raising is the only sound outcome and a 'retry' patch would loop forever. Confirms the two deferred items from 151152: samp is CLOSED by this cycle's commit, corr (async_engine._requests pop before _abort_request) remains OPEN and is LLMEngine request-lifetime, not scheduler. One latent hazard recorded, not patched: a zero-token Sequence would enter running with an empty block_table and crash prepare_decode, but sequence.py:33-34 and llm_engine.py:78-80 make it unreachable."
+  },
+  "corr-152002": {
+   "verdict": "not returned within the cycle time box (deferred, already recorded)",
+   "one_variable": "abort a client-disconnect request so its Sequence stops decoding and releases KV blocks",
+   "effort": "S-M",
+   "gate_inert": true,
+   "note": "Lane did not report before the 30-min lock deadline. The defect is already fully specified in benchmarks/results/gates/151152/no_gate.json (corr-151152): generate()'s finally pops _requests[request_id] after queueing ('abort', request_id), so _abort_request early-returns, the Sequence decodes to max_tokens holding KV blocks and _seq_to_request leaks; fix = cancelled flag on _ActiveRequest, delete the loop-thread pop, widen _submit's guard, reverse-scan _abort_request. sched-152002 independently reconfirmed at HEAD that llm_engine.py is untouched, so it is still open. This is the strongest remaining candidate for the next correctness slot."
+  }
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs); every other registered single-variable ceiling is <= 1.0193.",
+  "errata_vs_151152": "The 151152 no_gate.json 'ceilings.conclusion' said the b8 attention family is 'closed by arithmetic' because '100% deletion of gather+store+SDPA+residual = case ratio 1.2924 = cube root 1.0892 < 1.0927'. That comparison is dimensionally wrong: 1.0892 is a perf_index and 1.0927 is a case ratio. Deleting 100% of that block would in fact yield perf_index 1.0892 > 1.03 and would pass. The family is closed by implementability and measurement (delivered 8.27% of the 8.85% of step required; ceiling 1.0278), not by arithmetic. Recorded here rather than rewritten in the 151152 evidence, which is immutable.",
+  "conclusion": "No admissible bit-exact single variable clears the bar; the only class whose arithmetic clears is the governed precision change (bf16 weights, index ~1.45), which redefines accuracy and must travel as its own bar proposal."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 392 -> 405.",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 405 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 151152 时点整套 392 条 -> 152002 时点整套 405 条."
+  ],
+  "deferred": "README.md:17 config-stage KV validation claim (doc-152002 reconfirmed false at this tip), docs/CLOSED_DOORS.md:80/82/84/116 and docs/TEAM_PROTOCOL.md:157 stale file:line refs, and the undefined 'gate-inert landing path' in TEAM_PROTOCOL:171 / prompt step 8 -- all recorded in the lane table."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/152002/pytest.json (405 passed, 8.95 s, 13 new tests, baseline 392, both bites fail on reverted/mutated source)",
+  "benchmarks/results/gates/152002/no_gate.json (this file)",
+  "benchmarks/ledger/152002.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

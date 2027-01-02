@@ -1,0 +1,19 @@
+{
+ "id": "010934-p6",
+ "role": "p6 benchmark-methodology/evidence",
+ "hypothesis": "G3_performance in record_ledger.py:577 is bound to the run-wide `passed` flag instead of to the performance reasons, so a row can carry G3=true while its perf reasons say the gate failed, and vice versa.",
+ "single_variable": "Bind G3_performance to the performance gate reasons rather than to the run-wide passed flag in record_ledger.py.",
+ "files": [
+  "scripts/record_ledger.py:577"
+ ],
+ "expected_effect": "No perf_index change (1.0 by construction): 17 archived rows are mis-charged today, e.g. 015313 records perf_index 1.0935 with G3 false because its CV lines, not its perf, failed the gate.",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "Bookkeeping arm: it cannot move a single millisecond of the inference path."
+ },
+ "risk": "Touches the ledger writer, i.e. the tool that produces the append-only history; a wrong binding would mis-charge future rows, so it needs a red-first test over the archived rows it claims to be wrong about.",
+ "test_plan": "Red-first on one archived row (015313): the new binding must report G3 true for a row whose perf reasons are clean, and must leave the 17 rows' count reproducible.",
+ "transcribed": true,
+ "transcription_note": "TL digest of the filed lane."
+}

@@ -1,0 +1,29 @@
+{
+ "run_id": "221544",
+ "agent": "agent1",
+ "base_sha": "4bc8cd1ed13588f3d0a38a3bbe802f58409f08ed",
+ "proposals": [
+  {
+   "id": "221544-reader-unread-variable-census",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "reader-lane census of unread gate and ledger variables",
+   "why": "the lane proposes an arm only for a variable no existing reader touches; this round both candidates turned out to be read already, so it proposes no edit and asks for rejection",
+   "files": []
+  },
+  {
+   "id": "221544-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "221544-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

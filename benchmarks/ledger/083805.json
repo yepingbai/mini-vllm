@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "083805",
+  "cycle": "083805",
+  "created_at": "2026-12-23T08:41:04+08:00",
+  "branch": "bench-dev-improved-083805-agent1",
+  "proposal_id": "083805-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:083805-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "read-only reporting surface only: one more reader arm on the archive (a pytest record's suite size must be the counts it reports); no runtime or scheduling change, so no perf claim and no version bump",
+  "notes": "arm `_pytest_suite_size_is_the_counts_it_reports_unbound`: 386 records state suite_size, every size is the sum of the parts the record writes; scope 333 -> 334 files; 5273 + 17 = 5290; runbook sections 8.082 (arm) and 8.083 (result) added this round",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/083805/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "612e01c2dcdc39989c22103c154ef6d11dd5e927",
+  "changed_files": [
+    "benchmarks/ledger/083805.json",
+    "benchmarks/results/gates/083805/no_gate.json",
+    "benchmarks/results/gates/083805/proposals.json",
+    "benchmarks/results/gates/083805/proposals_decision.json",
+    "benchmarks/results/gates/083805/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_size.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "083805-p1",
+    "filed": [
+      "083805-p1",
+      "083805-p2",
+      "083805-p3"
+    ],
+    "record": "benchmarks/results/gates/083805/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 334,
+    "passed": 5290,
+    "failed": 0
+  }
+}

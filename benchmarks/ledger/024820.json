@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-024820-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T02:48:20+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/024820/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a census the reader is told to recompute must still match the recomputation). RELEASE_STANDARD.md §6.1 said 15 verdict mismatches and listed 12 timeouts. Ledger now has 13 timeout rows whose artifact states `rejected` (200137 missing from the doc), so the total is 16 -- equal to the A52 WARN count printed by check_evidence today (grep -c = 16). Updated the total, added 200137 and printed the recount command. 040005's artifact still lacks failure_reasons; the 3 inconclusive rows unchanged. No ledger row or artifact edited. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+  "perf_index": 1.0,
+  "proposal_id": "024820-a52-warn-coverage",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §6.1 counts the ledger/artifact verdict mismatches: '这条失配在归档里不是五行，而是十五行', then lists 12 timeout rows plus the 3 inconclusive rows whose artifact states `rejected`. The census has moved: enumerating benchmarks/ledger gives 13 rows filing `timeout` whose no_gate.json states `rejected` -- 015003, 025204, 040005, 092522, 100430, 102101, 121100, 122004-r2, 123004, 130001-r2, 164622, 200137, 212002-r2 -- and 200137 (created 2026-12-06T20:00:41) is the one the doc omits. 13 + 3 = 16, which is exactly the number of A52 WARN lines the current report prints (`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` = 16). The paragraph now says 16, lists 13 rows including 200137, and prints the recount command so the reader can redo it; the 040005 parenthetical was checked and is still right (gates/040005/no_gate.json has no failure_reasons key at all), and the 3 inconclusive rows are unchanged. Rows and artifacts are append-only, so nothing in the archive is edited. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "024820",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:024820-a52-warn-coverage",
+  "tl_signoff": "agent1 (TL)"
+}

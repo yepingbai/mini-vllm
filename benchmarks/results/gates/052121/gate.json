@@ -1,0 +1,124 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "052121",
+ "run_id": "052121",
+ "base_sha": "9637800",
+ "branch": "bench-dev-improved-052121-agent1",
+ "commit": "9a0a5f2",
+ "approved_proposal": "sched-052121",
+ "decision": "rejected",
+ "perf_index": 1.0032172898475764,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=1.003<1.03"
+ ],
+ "reason": "The gate rejected a one-predicate bookkeeping change, as arithmetic requires: _finish_reason is not on the timed path, so it cannot move a timed byte. perf_index 1.0032 is a clean A/A null (rounds 1.0159/1.0188/0.9890/0.9938, median 1.0049, all inside the archived envelope 0.9695-1.0290) and every case is within its floor (b8 1.0085, b1 0.9983, prefill 1.0029). Round consistency passed under the gate's median rule, so perf_index is the only failure reason.",
+ "one_variable": "the precedence of the length cap against the stop conditions in Scheduler._finish_reason: stop_token_ids and EOS are evaluated inside the unchanged min_tokens window before at_length/at_model_len, so a stop token that coincides with a cap reports 'stop' instead of 'length'. One predicate reorder, no allocation, no new objects.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "git diff 9637800..9a0a5f2 --stat -- mini_vllm/ is one hunk in mini_vllm/engine/scheduler.py:147-172, inside _finish_reason, which runs once per finished sequence after the step's tokens have been accounted for; benchmarks/bench_gate.py imports LLMEngine only and never calls _finish_reason; the change adds two local booleans and reorders three branches, with no allocation, no I/O and no change to sampler, attention, linear or the weight stream.",
+ "perf": {
+  "decode_b8": {
+   "baseline_tok_s": 80.5989,
+   "candidate_tok_s": 81.2799,
+   "ratio": 1.00845,
+   "baseline_cv": 0.00923,
+   "candidate_cv": 0.02218
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.3359,
+   "candidate_tok_s": 16.3079,
+   "ratio": 0.998291,
+   "baseline_cv": 0.04774,
+   "candidate_cv": 0.05078
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1315.08,
+   "candidate_ttft_p50_ms": 1311.23,
+   "ratio": 1.002937,
+   "baseline_cv": 0.02347,
+   "candidate_cv": 0.00715
+  },
+  "rounds_perf_index": [
+   1.015853,
+   1.018809,
+   0.989009,
+   0.993833
+  ],
+  "host_loadavg_during_run": [
+   6.93212890625,
+   5.2900390625,
+   4.720703125
+  ],
+  "null_note": "Two rounds above 1.0 and two below, median 1.0049: the textbook null for a change with no timed-path content, and inside the A/A band measured on this host (0.9695-1.0290 over 8 archived controls, mean 1.0080, sd 1.75 pp). The host carried 6.9 of 32 cores at start, so this is also an A/A measurement taken under load."
+ },
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "artifact": "benchmarks/results/gates/052121/accuracy.json"
+ },
+ "pytest": {
+  "passed": 995,
+  "failed": 0,
+  "baseline": 989,
+  "artifact": "benchmarks/results/gates/052121/pytest.json",
+  "note": "989 on base 9637800 -> 995. New file, 6 tests. Red-first measured on this tree: with mini_vllm/engine/scheduler.py checked back out to 9637800 and the new tests left in place, 2 failed / 4 passed in 0.10 s -- exactly the two defect cases (EOS at the cap and stop_token_ids at the cap, both (3, 'length') instead of (3, 'stop')); the four over-reach guards were green before and after. With the hunk: 6 passed, full suite 995 passed, 0 failed. tests/test_engine_e2e.py::test_max_tokens_is_respected stays green for a measured reason, not an assumed one: the tiny fixture's eos is 1 and its greedy continuation is [15, 50, 21], so the cap is reached without an EOS. Measured on the code commit 9a0a5f2, i.e. before this cycle's evidence artifacts were regenerated. tests/test_prelease_check.py's six provenance-sensitive cases compare the committed dashboard against a live re-render, so on the feature branch they report benchmarks/results/dashboard/index.html stale once the artifacts there are regenerated with a feature-branch provenance header; after the republish on prerelease they are green again (989 passed there, which is prerelease's baseline count, since the code and its 6 tests stay on the branch). That is a property of the publishing order, not of this change, and the 6 new tests plus the 995 count are measured on the code commit where the suite is fully green."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/052121/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 995,
+  "result": "995 passed, 1 warning in 33.97s",
+  "skipped": 0
+ },
+ "changed_files": [
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_finish_reason_precedence.py",
+  "benchmarks/ledger/052121.json",
+  "benchmarks/results/gates/052121/gate.json",
+  "benchmarks/results/gates/052121/comparison.json",
+  "benchmarks/results/gates/052121/accuracy.json",
+  "benchmarks/results/gates/052121/pytest.json"
+ ],
+ "defect_provenance": [
+  "mini_vllm/engine/scheduler.py:148-158 (base) the length-cap branch returns 'length' before the stop_token_ids/EOS branches are reached",
+  "mini_vllm/engine/scheduler.py:173-174 (base) postprocess appends the sampled token *before* calling _finish_reason, so on the last allowed token num_completion_tokens already equals length_limit and the coincidence is systematic, not rare"
+ ],
+ "defect_evidence": {
+  "before_after": "before (measured model-free on 9637800): EOS drawn on the 3rd of max_tokens=3 -> (3 tokens, 'length'); stop_token_ids=[7] drawn on the 3rd -> (3 tokens, 'length'); min_tokens==max_tokens==3 with EOS at the cap -> (3, 'length'). after: the first two report (3, 'stop'), the third also 'stop' because the cap coincides with a real EOS; the other 9 rows of a 12-case differential are byte-identical.",
+  "bite": "An OpenAI-compatible client reads finish_reason='length' as 'the answer was truncated, retry with a larger max_tokens' and duplicates a generation the model had already finished. The cap is still visible to a client that wants it: usage.completion_tokens == max_tokens.",
+  "cost": "none on the timed path: two local booleans and a branch reorder, once per finished sequence.",
+  "positive_control": "The change is one-directional -- it can only turn 'length' into 'stop', never the reverse -- because the stop block is evaluated first and its min_tokens gate is the same condition that gated it before, while both hard caps are still tested unconditionally after it. Four guard tests pin the opposite direction: min_tokens suppression, a plain cap with no stop token, ignore_eos, and an unsatisfied min_tokens window inside the max_model_len cap.",
+  "red_first": "2 failed / 4 passed with scheduler.py checked back out to 9637800; 6 passed with the hunk."
+ },
+ "proposals": {
+  "sched-052121": "approved and built: the two booleans at_length/at_model_len are computed once, the stop block (stop_token_ids, then eos) runs inside the unchanged min_tokens window, and both caps are tested after it; 6 tests in tests/test_scheduler_finish_reason_precedence.py; suite 989 -> 995.",
+  "api-052121": "deferred, verified paste-ready on 9637800: presence_penalty/frequency_penalty are accepted by both doors and never read (_build_sampling_params at api_server.py:148-171 ignores them; the only mention in the tree is the comment at protocol.py:8), and output is byte-identical with the knobs at 2.0. Collides with the stranded 050157 logprobs hunk at the same CompletionRequest anchor; one _reject_unsupported_options(body) helper at both handler entries can carry all five fields.",
+  "mem-052121": "deferred, 5 hunks byte-exact on 9637800: the KV-block bound uses a pre-load, host-wide MemAvailable (inert here, memory.max is 'max' on every ancestor) and 1.0x where the auto-sizer uses 0.5x; the tiny-model block is 512*bs = 16384 B at bs=32, not 131072 B.",
+  "rel-052121": "deferred: the published headline is a rejected gate run by construction; 8492869 (2-loop latest_measured + 2 archival tests) reviewed sound and is the only option that removes the recurrence, priced as an artifact-only change.",
+  "ver-052121": "deferred: A15 aux-bundle drift (+51 lines) re-validated byte-exact on 9637800 and warning-neutral on the 203-row archive (ERRORS 0, WARNINGS 16); A3 only requires the top-level test_suite key, so a same-number edit to test_suite.result is undetectable -- the binding check is E3-test-count.",
+  "gem-052121": "no_lever: body+head = 596.0 M params read once per step; a perfect 64 MiB cache covers 2.815% of the stream and buys index 1.0059 at best; no prefetch/NT control exists in MKL 2024.2/oneDNN 3.13.3, and MKL does not repack an fp32 B operand.",
+  "attn-052121": "no_lever: partial prefix sharing is bit-identical to a full recompute (max|dK| = 0.000e+00 across all layers and positions, greedy output == HF), and the redundant _rebuild_mirror_row cannot name a freed block (a table-naming block has ref_count >= 1; preemption clears block_table and zeroes num_cached_tokens).",
+  "samp-052121": "no_lever: the 'temperature=0 with top_k' coverage gap does not exist -- tests/test_sampling.py:15 pins temperature=0.0 with top_k=1 and top_p=0.01 (tensors passed positionally, which the earlier grep missed), plus int32-max top_k and mixed greedy/sampling batches. sampler.py:134-136 returns argmax before top_k/top_p are consulted, so those parameters are dead at temperature 0."
+ },
+ "deferred_findings": [
+  "Nine approved correctness fixes are now stranded on branches because none can produce a perf_index: api 035026, smp 010139, smp 044045, rel 042613, rel 035026, api 045005, api 050157, rel 051250, sched 052121. This cycle's code lives only on bench-dev-improved-052121-agent1; only the evidence is on prerelease. The loop approves work it structurally cannot ship, and the binding constraint is the merge rule, not the supply of fixes.",
+  "Every rejected cycle re-breaks the published headline: record_ledger writes a metrics block for a rejected row and make_dashboard's latest_measured re-picks it. 8492869 fixes the reader; the alternative is for the ledger to stop emitting candidate metrics for rejected rows (schema change).",
+  "api-052121 and 050157 are the same class of lie (an accepted, ignored OpenAI parameter returning text from the unmodified distribution) and should ship together, which needs the merge policy answered first.",
+  "mem-052121's guard is pre-load and cannot see the weights: on a 4 GiB container the gap is 55% of the budget, so the message's promise of safety is what is wrong, not the check's existence.",
+  "sched-052121 leaves one test fragile in principle: tests/test_engine_e2e.py::test_max_tokens_is_respected asserts 'length' at the cap on a random checkpoint; adding ignore_eos=True there would make it structural (test-only, deliberately not smuggled into this hunk)."
+ ],
+ "repo_state": {
+  "prerelease_before": "9637800",
+  "main_sha": "882232a",
+  "main_touched": false,
+  "ahead_of_main": 348,
+  "ledger_cycles_before": 203
+ }
+}

@@ -1,0 +1,314 @@
+{
+ "id": "153501-l5",
+ "lane": "b8-attention-in-situ",
+ "kind": "no_admissible",
+ "hypothesis": "The archive's b8 attention line (234,881,024 B at ~3.96 GB/s, 59.275 min / 75.178 median ms) is large enough to contain the 8.990741 ms the b8 bar needs, so replacing the 28 shipped per-layer SDPA calls with one bit-exact construction (a single SDPA over the layer axis) could remove it.",
+ "single_variable": "In Attention._naive_decode's batch>1 branch, the 28 per-layer _sdpa calls (attention.py:355-361) replaced by one scaled_dot_product_attention over a leading layer axis (28xB), reading the same k/v; nothing else changed.",
+ "files": [
+  "mini_vllm/layers/attention.py (168-171 enable_gqa, 319-346 mirror branch, 355-361 uniform vs ragged mask, 401-412 forward)",
+  "mini_vllm/engine/model_runner.py (MIRROR_MAX_LEN_DEFAULT=160, MIRROR_BUDGET_MB_DEFAULT=300, _kv_mirror_plan/allocate_kv_mirror 311-372, plan_kv_mirror 460-560)",
+  "benchmarks/bench_gate.py (gate config)",
+  "benchmarks/golden/golden.json (decode_b8 = 8 distinct 128-token prompts)"
+ ],
+ "expected_effect": {
+  "prior_synthetic_ms": [
+   59.275,
+   75.178
+  ],
+  "in_situ_attn_ms_of_frozen_step": [
+   13.649,
+   16.656
+  ],
+  "in_situ_attn_share": [
+   0.1288,
+   0.1572
+  ],
+  "best_bit_exact_saving_ms": 0.0,
+  "bar_ms": 8.990741,
+  "candidates": [
+   {
+    "id": "C1",
+    "desc": "one batched SDPA over all 28 layers (zero-copy 5D strided mirror view)",
+    "bit_exact": false,
+    "max_abs_diff": 3.4332275390625e-05,
+    "delta_frozen_equiv_ms": 11.0,
+    "verdict": "regression and non-exact"
+   },
+   {
+    "id": "C1-stacked",
+    "desc": "same but materialise a contiguous 28-layer k/v stack first",
+    "bit_exact": false,
+    "max_abs_diff": 3.4332275390625e-05,
+    "delta_frozen_equiv_ms": 36.4,
+    "verdict": "much worse"
+   },
+   {
+    "id": "C2",
+    "desc": "mirror relayout so per-layer k/v are contiguous (head-major)",
+    "bit_exact": true,
+    "max_abs_diff": 0.0,
+    "delta_frozen_equiv_ms": 36.4,
+    "verdict": "bit-exact but 3.5x slower"
+   },
+   {
+    "id": "C3",
+    "desc": "delete the ragged key_mask build (attention.py:358-360)",
+    "bit_exact": true,
+    "delta_frozen_equiv_ms": 0.0,
+    "verdict": "never fires: memo['uniform'] is True on all 15 decode steps"
+   },
+   {
+    "id": "C4",
+    "desc": "hoist/remove enable_gqa (attention.py:168-171)",
+    "delta_frozen_equiv_ms": 0.0,
+    "verdict": "nothing to remove: torch 2.15 handles q=16 vs kv=8 natively; the repeat_interleave fallback is torch<2.5 only"
+   },
+   {
+    "id": "C5",
+    "desc": "delete the k_mirror and go back to the paged gather",
+    "bit_exact": true,
+    "verdict": "regression: gather costs 100.0-135.3 ms loaded at L=257 versus 9.7-15.9 ms of mirror store at L=129-143"
+   },
+   {
+    "id": "C6-counterfactual",
+    "desc": "delete the entire attention segment (not a construction)",
+    "delta_frozen_equiv_ms_range": [
+     13.649,
+     16.656
+    ],
+    "resulting_index_range": [
+     1.148,
+     1.187
+    ],
+    "verdict": "upper bound only; no bit-exact construction exists to realise any of it"
+   }
+  ]
+ },
+ "risk": "Measurement only; no repo writes, no git ops, no network. The box was shared (loadavg 40-72 from five sibling lanes using ~28 cores), so every absolute ms is an upper bound; the structural claims rest on same-process A/B ratios and on which code path the engine actually takes, both load-independent.",
+ "test_plan": "Reproduce: (1) LLMEngine(model, device=cpu, dtype=float32, max_model_len=2304, max_num_seqs=16, max_num_batched_tokens=2304, kvcache_block_size=32, num_kvcache_blocks=128, enforce_eager=True, enable_prefix_caching=True), torch.set_num_threads(8)/interop 1; (2) wrap Attention.forward and attention._sdpa with perf_counter, run the golden decode_b8 prompts greedily for 16 tokens and record per-step lens/mirror_index/mask; (3) in one decode step capture the 28 (q, output) pairs, rebuild the mirror strided views and compare torch.equal/max|abs diff| for the batched call on the same tensors; (4) repeat the per-layer replay with contiguous k/v to price a mirror relayout. Admissibility for any future filing: token-identical greedy output on the golden b8 prompts AND >= 8.990741 ms removed in an ABBA gate at the frozen 8-thread config.",
+ "measurements": {
+  "engine_b8_gate_shape": {
+   "config": "b8, golden 128-token prompts, greedy, enforce_eager, max_model_len=2304, num_kvcache_blocks=128 (4096 tokens), prefix caching on, mirror stride 160 / 8 rows / 280.0 MB",
+   "context_lengths_reached": "129..143 (16 tokens), entirely inside the mirror window",
+   "runs": [
+    {
+     "loadavg": 44.16,
+     "step_ms": 877.019,
+     "attn_ms": 128.6,
+     "sdpa_ms": 114.097,
+     "store_ms": 9.476,
+     "attn_share": 0.1466,
+     "frozen_equiv_attn_ms": 15.534
+    },
+    {
+     "loadavg": 72.02,
+     "step_ms": 2019.731,
+     "attn_ms": 270.352,
+     "sdpa_ms": 246.552,
+     "store_ms": 12.772,
+     "attn_share": 0.1339,
+     "frozen_equiv_attn_ms": 14.185
+    },
+    {
+     "loadavg": 40.09,
+     "step_ms": 344.908,
+     "attn_ms": 44.436,
+     "sdpa_ms": 35.754,
+     "store_ms": 6.795,
+     "attn_share": 0.129,
+     "frozen_equiv_attn_ms": 13.649
+    },
+    {
+     "loadavg": 42.9,
+     "step_ms": 2249.677,
+     "attn_ms": 353.628,
+     "sdpa_ms": 337.097,
+     "store_ms": 15.9,
+     "attn_share": 0.157,
+     "frozen_equiv_attn_ms": 16.656
+    }
+   ],
+   "frozen_equiv_range_ms": [
+    13.649,
+    16.656
+   ],
+   "mirror_all_steps": true,
+   "masked_any": false
+  },
+  "engine_b8_L256_gather": {
+   "why": "the mirror window ends at 160, so L>160 decodes take the paged gather - the path the previous synthetic actually measured",
+   "runs": [
+    {
+     "step_ms": 440.775,
+     "attn_ms": 145.814,
+     "sdpa_ms": 43.899,
+     "store_ms": 9.686,
+     "attn_share": 0.3308,
+     "frozen_equiv_attn_ms": 35.05
+    },
+    {
+     "step_ms": 323.944,
+     "attn_ms": 103.454,
+     "sdpa_ms": 29.856,
+     "store_ms": 9.776,
+     "attn_share": 0.319,
+     "frozen_equiv_attn_ms": 33.84
+    }
+   ],
+   "note": "gather (not store, not SDPA) is 100.0-135.3 ms of the 103.5-145.8 ms attention total"
+  },
+  "in_module_b8_L512_L1024": {
+   "why": "the frozen 128-block pool holds 4096 tokens; b8 at L=512 needs 4224 and at L=1024 needs 8320, so the engine cannot run these shapes - measured the shipped Attention.forward/_naive_decode over real paged caches in-module",
+   "L512": {
+    "attn_total_28_ms": [
+     506.36,
+     643.118,
+     552.989
+    ],
+    "gather_ms": [
+     416.084,
+     481.731,
+     201.781
+    ],
+    "batched_with_stack_ms": [
+     1910.706,
+     2148.266
+    ],
+    "bytes_sdpa_read": 939524096,
+    "torch_equal_all_layers": false,
+    "max_abs_diff": 2.421438694000244e-08
+   },
+   "L1024": {
+    "attn_total_28_ms": [
+     2074.103,
+     1822.455,
+     1403.471
+    ],
+    "gather_ms": [
+     762.255,
+     751.006,
+     843.166
+    ],
+    "batched_with_stack_ms": null,
+    "bytes_sdpa_read": 1879048192
+   },
+   "L256": {
+    "attn_total_28_ms": [
+     654.579,
+     208.403,
+     201.006
+    ],
+    "gather_ms": [
+     135.267,
+     100.015,
+     116.171
+    ],
+    "batched_with_stack_ms": [
+     1448.056,
+     986.794
+    ],
+    "torch_equal_all_layers": false,
+    "max_abs_diff": 3.91155481338501e-08
+   }
+  },
+  "batched_comparison": {
+   "where": "in-engine, one b8 decode step at L=131; same captured q and mirror tensors, same process; 5 reps",
+   "per_layer_replay_ms": [
+    190.306,
+    240.834,
+    261.246,
+    327.925,
+    347.814
+   ],
+   "batched_strided_5d_ms": [
+    648.383,
+    823.026,
+    454.028,
+    494.281,
+    273.06
+   ],
+   "stacked_contiguous_ms": [
+    806.667,
+    1025.769,
+    1062.752
+   ],
+   "perlayer_contiguous_relayout_ms": [
+    1311.971,
+    924.634,
+    1034.387
+   ],
+   "torch_equal_batched_vs_shipped": false,
+   "max_abs_diff_batched_vs_shipped": 3.4332275390625e-05,
+   "n_unequal_layers_batched": 28,
+   "torch_equal_perlayer_replay_vs_shipped": true,
+   "max_abs_diff_perlayer_replay": 0.0,
+   "torch_equal_contiguous_relayout_vs_shipped": true,
+   "one_thread_control": {
+    "perlayer_ms": [
+     128.397,
+     118.751,
+     124.126
+    ],
+    "batched_ms": [
+     922.734,
+     610.115,
+     870.899
+    ]
+   },
+   "second_independent_micro_L132": {
+    "perlayer_ms": [
+     535.316,
+     299.976,
+     313.297,
+     377.855,
+     369.887
+    ],
+    "batched_strided_ms": [
+     615.533,
+     591.471,
+     617.152,
+     527.211,
+     463.542
+    ],
+    "max_abs_diff": 7.152557373046875e-07
+   },
+   "verdict": "one SDPA over the layer axis is slower than the 28 shipped calls in every measurement (1.6-7.7x) and never bit-exact"
+  },
+  "bytes_per_step": {
+   "formula": "SDPA read = 2(K,V) x 28 layers x B=8 x L x 8 kv_heads x 128 dim x 4 B = 1,835,008 x L bytes; mirror store = 1,835,008 B",
+   "measured_sdpa_read": {
+    "L129": 236716032,
+    "L143": 262406144,
+    "L257": 471597056,
+    "L1024": 1879048192
+   },
+   "gate_shape_range": "234,881,024 B (L=128) to 262,406,144 B (L=143) read per step, plus 1,835,008 B written to the mirror",
+   "gather_path_adds": "read + write of 1,835,008 x L bytes, i.e. 1,414,791,168 B total per step at L=257 - NOT paid at the gate shape because the mirror is active up to L=160"
+  },
+  "controls": {
+   "read_256mb_ms": [
+    7.18,
+    26.87
+   ],
+   "copy_256mb_ms": [
+    16.4,
+    68.33
+   ]
+  }
+ },
+ "bound": "Attention at the gate's b8 shape is 12.9-15.7% of the in-situ step across four independent runs (44.4/128.6/270.4/353.6 ms over 344.9/877.0/2019.7/2249.7 ms at loadavg 40-72), i.e. 13.65-16.66 ms when each run's own step ratio is applied to the frozen 105.95 ms denominator. The bar's 8.990741 ms is therefore 54-66% of ALL attention at the gate shape, and the only construction that touches all 28 calls at once is 1.9x slower on the same tensors (median 494.3 vs 261.2 ms) and unequal in 28/28 layers (max|diff| 3.43e-5; 7.15e-7 in a second micro), while the bit-exact contiguous-relayout variant is 3.5x slower (1034.4 ms). The maximum bit-exact saving any measured construction offers is 0.0 ms, and the full-deletion counterfactual ceiling of 1.148-1.187 is not a construction. The previous round's premise is refuted: 234,881,024 B is the SDPA read at L=128, but the gate's b8 decode reads it from the zero-copy mirror, never through the paged gather whose 3.96 GB/s and 2x traffic produced the 59-75 ms synthetic.",
+ "verdict": "no_admissible",
+ "note": "Capacity finding: the frozen num_kvcache_blocks=128 pool holds 4096 tokens, so b8 at L=512 (needs 4224) and L=1024 (needs 8320) cannot be run in the engine at all; L=128/256 are real-engine, L=512/1024 are the same shipped code driven over real paged caches in-module and are labelled as such. Absolute ms are upper bounds: five sibling lanes held loadavg 40-72 throughout and the same process's 256 MB read control drifted 7.18-26.87 ms (36-9.5 GB/s). Two corrections to the archive: (a) the b8 attention cost is 13.65-16.66 ms of the frozen step, not 59-75 ms; (b) the mirror is what keeps it that low - at L>160 the gather adds 100-135 ms loaded (24-33 ms frozen-equivalent) of pure copy, and the gate's 16-token decode never crosses that boundary.",
+ "evidence": [
+  "benchmarks/bench_gate.py case_specs + benchmarks/golden/golden.json perf_cases.decode_b8 (8 prompts, all length 128, distinct; max_tokens 16)",
+  "/tmp/r153501/l5/out1c.json engine_L128.mirror=[True x15], .masked=[False x15]",
+  "/tmp/r153501/l5/out1.json, out1b.json, out1c.json, out3.json (per-layer perf_counter around Attention.forward, per-call around _sdpa)",
+  "/tmp/r153501/l5/probe3.py (batched_L131, perlayer_contiguous_relayout, max_abs_diff)",
+  "mini_vllm/layers/attention.py:319-346,355-361,401-412",
+  "mini_vllm/engine/model_runner.py:311-372,460-560"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}

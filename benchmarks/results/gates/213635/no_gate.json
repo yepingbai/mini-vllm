@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "213635",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-213635-agent1",
+  "base_sha": "b0c03aed2b13ce4f70cc7295f1d4c02da01188ff",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:api-server-normalize-sse-auth-error-contract",
+  "tl_signoff": "SIGNED:213635",
+  "tl_approved": true,
+  "tl_proposal_id": "api-server-normalize-sse-auth-error-contract",
+  "approved_proposal": "api-server-normalize-sse-auth-error-contract",
+  "one_variable": "文档记录：api_server.py 的 prompt 归一化与形状歧义、SSE 帧序与三种错误中断方式、鉴权与 api_key 启动校验矩阵、prompt/词表/采样参数校验边界、异常 400/500 映射、lifespan 关停",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/213635/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/213635/no_gate.json",
+    "benchmarks/results/gates/213635/proposals.json",
+    "benchmarks/results/gates/213635/proposals_decision.json",
+    "benchmarks/results/gates/213635/timed_path_proof.json",
+    "benchmarks/results/gates/213635/pytest.json",
+    "benchmarks/ledger/213635.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/213635/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1063.46s (0:17:43)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.290",
+  "runbook_heading": "server/api_server.py：请求归一化与校验边界、SSE 帧序、错误面与鉴权矩阵",
+  "probe_dir": "/data/home/lucasbai/dsh_output/213635/api",
+  "note": "release-safety record: no perf lane is open; runbook §7.290 added（api_server.py 请求归一化与错误面）。（1）裸 int 列表是一段已分词 prompt，[[..],[..]] 才是批；非法类型在归一化即 400。（2）_sse 对字符串不再 json 编码（[DONE]），ensure_ascii=False 让中文原样上线。（3）鉴权：scheme 大小写不敏感 + credential trim；因此带空白的 api_key 在 create_app 即 ValueError。（4）/health 是唯一公开路径；配 key 后 /docs 与 /openapi.json 一起 401，401 带 WWW-Authenticate: Bearer。（5）/health fatal → 503 + detail；非流式 completions 在 fatal 下仍 200。（6）/v1/models/{id} 接受 served-name/default/model_path；/metrics 固定 6 条 # TYPE 18 行。（7）tokenize 回包形状跟请求层级走（单元素列表回嵌套），count 跨批累加。（8）index = prompt_index*n + candidate；usage.prompt_tokens 按 prompt 计一次（2×2 是 {6,8,14}）。（9）seed 对 n 个候选做 seed+j；溢出在采样参数层 400。（10）词表校验 fail-closed（未知大小 → 500），上界取 min(表行数, tokenizer 命名数)。（11）流式：delta→[DONE]；include_usage 多一个 choices=[] 块；可恢复异常仍补 [DONE]，fatal 不补。（12）chat：模板文本 add_special_tokens=False 重编码；无模板退回 transcript；max_completion_tokens 优先。（13）ValueError→400 带原文，其它异常→500 只回 internal server error。探针落 /data/home/lucasbai/dsh_output/213635/api/{api_server_probe.py,api_server_probe.json}（71 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1063.46s (0:17:43), EXIT=0。"
+}

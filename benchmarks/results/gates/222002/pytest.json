@@ -1,0 +1,6 @@
+{
+  "passed": 569,
+  "raw": "569 passed, 1 warning in 17.10s",
+  "baseline": 565,
+  "note": "565 before this cycle + 4 new tests in tests/test_ledger_g4_structural.py"
+}

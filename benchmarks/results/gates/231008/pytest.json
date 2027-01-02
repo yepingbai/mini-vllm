@@ -1,0 +1,11 @@
+{
+ "passed": 1291,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1291 passed, 1 warning in 45.68s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [],
+ "note": "The cycle branch carries no changes (candidate_changed_files is empty), so this is the published v010 suite run verbatim on the same tree. Equal to baseline by construction; certified to prove the publishing tree is green. Run at 773b1825 with git status --porcelain empty."
+}

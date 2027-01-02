@@ -1,0 +1,37 @@
+{
+ "id": "122917-c6",
+ "lane": 6,
+ "verdict": "PROPOSED",
+ "hypothesis": "docs/RELEASE_STANDARD.md:211 的 1.000（A/A）行把 8 轮那一列的 P(pass) 抄进了 4 轮列，并在 8 轮列写了一个归档里不存在的 0.000；产生它的是 benchmarks/results/gates/065005/gate_resolution.json 的 monte_carlo.rows[true_effect=1.0]，其中 p_pass_4_rounds=0.0186、p_pass_8_rounds=0.003。也就是说这不是口径差异（sd vs mean、秒 vs 比例），而是同一量同一口径下的列错位加一次凭空补零：文档的 0.003 恰好逐字等于归档的 8 轮值，文档的 0.000 在两份归档目录里都查不到来源。",
+ "single_variable": "只改 docs/RELEASE_STANDARD.md:211 两个单元格的数字字符（1.000 行的 4 轮列 0.003→0.019、8 轮列 0.000→0.003），不改表结构、不改任何代码、不改门禁阈值、不重跑蒙特卡洛。",
+ "files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/results/gates/065005/gate_resolution.json",
+  "benchmarks/results/gates/065005/gate_resolution.py",
+  "docs/CLOSED_DOORS.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "0 tok/s。文档读数与归档一致：4 轮零效应通过率从被低报的 0.003 恢复为 0.019（约 6.2 倍），8 轮列从虚构的 0.000 恢复为归档的 0.003。只影响读者对「A/A 空跑也可能被门禁认证」的风险感知，不动任何判决路径。",
+ "risk": "低。纯 docs 单行改动，不接触 mini_vllm/、不接触 scripts/run_gate.py；唯一副作用是 0.019 相比 0.0186 有 0.4% 的舍入压缩（若想零损失可按 A183 允许的形式写成 0.0186，与 CLOSED_DOORS.md:337 的既有写法一致）。切勿顺手改 1.010 及以下各行——它们与归档逐格相符（0.083/0.033、0.244/0.179、0.501/0.498、0.754/0.818、0.913/0.965、0.978/0.997）。也不要顺手把本表扩到 12 行（归档有 1.005/1.014/1.025/1.054/1.08 五档文档未印），那是第二个变量。",
+ "test_plan": "1) 重算校验（≤5s）：python3 读 benchmarks/results/gates/065005/gate_resolution.json，断言 rows[0].p_pass_4_rounds==0.0186 且 rows[0].p_pass_8_rounds==0.003，并与修好后的 211 行逐格比对（0.019 在 0.0186±0.0005 内、0.003 精确相等）。2) 目标测试（<10s）：python3 scripts/check_evidence.py --only A183（或在允许时跑 A183 单测），确认 docs/RELEASE_STANDARD.md 的 A183-doc-quoted-decimal 计数修复前后都未新增告警。3) git diff --stat 只应出现 1 file changed, 1 insertion(+), 1 deletion(-)。禁止跑 run_gate.py 与整套 pytest。",
+ "ceiling_estimate": "无性能天花板可言（0 tok/s，文档更正）。信息层面的收益是修掉一格被低报 6 倍的零假设通过率与一格虚构值；对下一轮决策的影响是「A/A 空跑通过率不是千分之三而是约 1.9%」这个量级判断，仍远低于 1.03 阈值下的 50%，故不改变任何关门/开门结论。",
+ "measurements": "归档复算：gate_resolution.json monte_carlo.draws_per_cell=200000，noise_model.pooled_log_sd=0.0259（2.63%/轮），decision_rule=median(round)>1.0 AND perf_index>=1.03。rows[0] true_effect=1.0 → p_pass_4_rounds=0.0186（1.86%）、p_pass_8_rounds=0.003。文档 211 行现值 0.003/0.000。偏差：4 轮列 0.003 vs 0.0186 = 低报 6.2 倍（0.0186/0.003=6.2）；8 轮列 0.000 vs 0.003 = 凭空归零。生成器 gate_resolution.py:38-39 明确 round(...,4)，故归档 4 位小数是原始精度，0.019（3 位）与 0.0186（4 位）都合规。本轮只读复核（≤2s，7 行 14 格逐格比对）：仅 line211 FAIL，line212-217 六行（1.010–1.060）全部 PASS（0.083/0.0327、0.2439/0.1792、0.5014/0.4981、0.7537/0.8183、0.9132/0.9647、0.9784/0.9965 均在半个末位内）→ 错误定位到 1 行 2 格，与 CYCLE_RUNBOOK.md:46289 的「14 格里 2 格」量化一致。",
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:211 — 表格行 `| 1.000（A/A） | 0.003 | 0.000 |`，即待修的 2 格",
+  "docs/RELEASE_STANDARD.md:209 — 表头 `| 真实效应 | P(pass)，4 轮 | P(pass)，8 轮 |`，锁定列语义（判决规则是 4 轮，故 4 轮列才是正文叙述所指）",
+  "docs/RELEASE_STANDARD.md:205-207 — 紧邻正文声明该表由三次 A/A 空跑（035008/113627/122003）的逐轮 perf_index 反推噪声后做 20 万抽蒙特卡洛，判据为 4 轮 median>1.0 且 perf_index>=1.03",
+  "benchmarks/results/gates/065005/gate_resolution.json:34-36 — rows[0]: true_effect=1.0, p_pass_4_rounds=0.0186, p_pass_8_rounds=0.003（权威来源）",
+  "benchmarks/results/gates/065005/gate_resolution.json:27-28 — draws_per_cell=200000，噪声 pooled_log_sd=0.0259，与正文 2.59%/轮一致，排除「口径不同」",
+  "benchmarks/results/gates/065005/gate_resolution.py:38-39 — 生成器对两列均 round(...,4)，证明 0.0186/0.003 是归档原始精度而非二次舍入",
+  "docs/CLOSED_DOORS.md:337 — 同一蒙特卡洛在另一页已按正确值书写：真实效应 1.000 时 P(pass)=0.0186，并明写「8 轮那一列才是 0.003」，构成既有正确先例",
+  "docs/CYCLE_RUNBOOK.md:46289 — 前轮已独立诊断同一处：「RELEASE_STANDARD.md:211 的功效表把 8 轮列抄进了两列……0.003 vs 0.0186、0.000 vs 0.003，4 轮空门禁通过率被低报 6 倍」，与本 lane 结论逐字一致",
+  "docs/CYCLE_RUNBOOK.md:46226 — 同轮记录该 17 格里 3 格错，其余两格属另外两份活文档，本 lane 不扩大范围",
+  "scripts/check_evidence.py:17028 — A183 规则体：文档小数须是归档携带的数",
+  "scripts/check_evidence.py:17126 — A183 的抽取正则 `(\\d+\\.\\d{6,})`，只扫小数点后 6 位以上的小数，故 0.003/0.000/0.019 这类 3 位小数完全不在 A183 视野内：修与不修都 PASS，A183 不可能自动发现此错",
+  "scripts/check_evidence.py:17046-17055 — A183 仅对 benchmarks/results 下的 json 建值集、命中后只发 WARN（advisory），且以「半个末位」容差匹配，进一步说明该检查不是本表的护栏"
+ ],
+ "patch_sketch": "docs/RELEASE_STANDARD.md 第 211 行，一处、两个单元格、共 8 个字符：\n- 旧：| 1.000（A/A） | 0.003 | 0.000 |\n- 新：| 1.000（A/A） | 0.019 | 0.003 |\n（若选择保留归档 4 位精度，则写 | 1.000（A/A） | 0.0186 | 0.003 |，改动 9 个字符，与 CLOSED_DOORS.md:337 写法对齐。二者都不触发 A183，因为 A183 只扫 >=6 位小数；3 位形式同时满足 runbook「小数不得超 3 位」的格式约定。）\n可选同步：docs/CYCLE_RUNBOOK.md 无需改——它没有这张表的副本（39984/39986 是另一张「烧/不烧」决策表），且 :46289 已把本处错误作为历史记录写清；docs/CLOSED_DOORS.md:337 已是正确值。故本次改动是单文件 1 行，不需要第二处同步。",
+ "red_first": "先红：在 HEAD 244b6851 上跑一个 ≤5s 的比对脚本，读 docs/RELEASE_STANDARD.md:211 的两个格与 benchmarks/results/gates/065005/gate_resolution.json:34-36 比对，断言 |doc_4 - 0.0186|<=0.0005 且 doc_8==0.003 → 当前 FAIL（0.003 vs 0.0186 差 0.0156；0.000 vs 0.003 差 0.003），红在 1.000 行、且只在 1.000 行（1.005 及以下未印的行不计，已印的 1.010–1.060 六行全 PASS，可作为「脚本本身没乱报」的对照）。再改 211 行 → 同一脚本全 PASS，且 A183 修复前后告警数不变（证明修复不靠 A183 兜底，是人工核对归档的结果）。",
+ "transcribed": false
+}

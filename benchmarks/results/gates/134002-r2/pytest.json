@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 735,
+  "passed": 11650
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope134002-r2.txt)",
+ "cycle": "134002-r2",
+ "failed": 0,
+ "files": 736,
+ "new_tests": 19,
+ "passed": 11669,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "d7e6d511e9190c9955da3866e17eed3ec8b12543",
+  "final_tree": "efccc7dd9c2e015e4ee0e725bff3399513ec88e5",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-134002-r2-agent1"
+  ]
+ },
+ "recorded_at": "2027-01-01T13:41:54+08:00",
+ "scope": "the same 735 files round 132909 ran, including tests/test_check_release_state_gate_verdict_reasons_beside_measurement.py, plus this round's tests/test_check_release_state_arm_index_numbers_its_rows.py: 736 files and 11669 cases, the 735/11650 standing counts plus this round's 19 cases",
+ "suite_size": 11669
+}

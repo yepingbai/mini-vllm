@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-195824-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T20:14:36+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/195824/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：索引页的行号是从一起连着的编号（578 行第一列的数字就是它所在的位置、无空号无重号、0 条偏差；前几轮只读了清单、行号、说明和行序，第一列没人读，删掉中间一行其余行号照旧，读者引用的“第几行”就不再是那个位置）；同轮否掉索引页清单/行号/说明/行序（已各有一条臂读着）、ledger 每份都留 notes（1988 份里 641 份空，不是不变式）、加用例必然加文件（291 份里 1 份只加用例不加文件）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "195824-p1",
+ "proposals_record": "benchmarks/results/gates/195824/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (the arm index numbers its rows from one without a gap: the 578 rows carry 1..578, 0 breaks) plus 18 tests, green at 19:58:57 and committed at 19:59:12, inside the T+6 box from the 19:58:24 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "195824",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module, the arm index page and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:195824-p1",
+ "tl_signoff": "REJECTED"
+}

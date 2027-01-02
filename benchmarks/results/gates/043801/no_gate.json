@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "043801",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-043801-agent1",
+  "base_sha": "7407181f31dc0353d5cb939ff6d9d12349f87665",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:input-budget-boundary",
+  "tl_signoff": "SIGNED:043801",
+  "tl_approved": true,
+  "tl_proposal_id": "input-budget-boundary",
+  "approved_proposal": "input-budget-boundary",
+  "one_variable": "文档记录：prompt 超长与空 prompt 是硬拒绝（16/16 的文案有歧义）；max_tokens 超剩余预算是静默截断；标量采样参数在门口校验、派生预算不在；未知 id 的 abort 是 no-op",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/043801/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/043801/no_gate.json",
+    "benchmarks/results/gates/043801/proposals.json",
+    "benchmarks/results/gates/043801/proposals_decision.json",
+    "benchmarks/results/gates/043801/timed_path_proof.json",
+    "benchmarks/results/gates/043801/pytest.json",
+    "benchmarks/ledger/043801.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/043801/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1035.99s (0:17:15)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.251",
+  "runbook_heading": "输入边界的三种处理并存：超长/空 prompt 被拒绝（但\"16 token / max_model_len 16\"的报错读起来像通过），max_tokens 超出剩余预算被静默截断（10+10 与 10+6 返回逐字相同），只有 15 token 那条才真正剩 1 个槽位",
+  "probe_dir": "/data/home/lucasbai/dsh_output/043801/input_bounds",
+  "note": "release-safety record: no perf lane is open; runbook §7.251 added（输入边界）。（1）part A prompt 长度（max_model_len=16）：prompt_17 → ValueError('prompt has 17 tokens, max_model_len is 16')；prompt_16_exact（正好 16）同样被拒（llm_engine.py:78 用 >=，所以必须留一个生成槽位），两条之后池账 0/0/8、下一条 'w102 w100 w96'；prompt_15_one_slot 通过、只要到 1 个 id w50、reason=length；空 prompt 落 Sequence.__init__ 抛 'prompt must contain at least one token'，之后同样自愈。（2）part B 预算：budget_overrun（prompt 10 + max_tokens=10，名义 20 > 16）与 budget_exact（10 + 6）都返回 6 个 id 'w100 w96 w5 w5 w5 w5'、reason=length——scheduler.py:176 的 min(params.max_tokens, max_model_len - num_prompt_tokens) 是静默截断，没有任何标记。（3）part C SamplingParams：max_tokens=0/-1 → 'max_tokens must be >= 1'；temperature=-1 → 'temperature must be >= 0'；top_p=1.5 → 'top_p must be in (0, 1]'；min_tokens=5/max_tokens=2 → 'min_tokens must be in [0, max_tokens]'；top_k=0 不报错且被归一成 -1（sampling_params.py:118-121 的既有意图）；min_tokens=0 通过。（4）part D abort_request(987654) 不抛异常（llm_engine.py:109-114 只扫两个队列），池账仍 0/0/8。HTTP 层两份同文案守卫（api_server.py:416-421、:569）只读代码、未起服务实测。探针落 /data/home/lucasbai/dsh_output/043801/input_bounds/{input_probe.py,input_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1035.99s (0:17:15), EXIT=0。"
+}

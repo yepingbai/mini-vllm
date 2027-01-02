@@ -1,0 +1,50 @@
+{
+ "id": "131017-c5",
+ "lane": 5,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The correctness defects this lane was chartered to find in the sampler / tokenizer / detokenizer path (UTF-8 and BPE-prefix boundary concatenation, stop-token handling, decode-after-EOS, skip_special_tokens口径 vs golden, non-greedy tie-break instability, non-finite logits) are already closed on branch bench-dev-improved-131017-agent1. Every candidate reduces to one of: (a) already guarded by an explicit predicate whose failing case has a dedicated regression test, (b) unreachable on any default or gate path because the value is validated before a Sequence exists, or (c) a deliberate, documented choice that is not a defect under RELEASE_STANDARD.md:108 and cannot be made red by a <=30-line test without changing semantics the standard forbids changing.",
+ "single_variable": "none — no patch proposed; the audit produced no variable that survives the red-first gate",
+ "files": [
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/utils/detokenizer.py",
+  "mini_vllm/sampling_params.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/llm_engine.py"
+ ],
+ "expected_effect": "0 on perf_index; 0 on the 12/12 gate (no code change). The lane's value is negative evidence: it closes the correctness half of the sampling/tokenizer surface for this cycle the same way the previous cycle closed the perf half (nan_to_num ceiling 1.00183).",
+ "risk": "none — read-only audit, no file in the repo was modified. Residual risk is a missed defect outside the six files read (e.g. tokenizer implementation itself lives in the HF tokenizers package, not in this tree).",
+ "test_plan": "No new test. Existing coverage mapped by candidate: (1) UTF-8 / multi-byte boundary: detokenizer._commit withholds a trailing U+FFFD while not final (detokenizer.py:207-212) and _safe_prefix strips trailing replacement chars before charging stop holdback (detokenizer.py:170-186) — tests/test_detokenizer.py (12), test_detokenizer_safe_prefix_holdback.py (5), test_detokenizer_floor_growth.py (3); (2) BPE prefix instability: _decode_pending returns None on a non-prefix-stable window and _commit falls back to a full re-decode while resetting _floor_len (detokenizer.py:188-220) — test_detokenizer_rewrite_resync.py (4), test_detokenizer_finalize_resync.py (4); (3) stop token id vs stop string parity and the length-finish case: detokenizer.finalize gates the trim on reason in (None,'stop') (detokenizer.py:252-258) — test_detokenizer_stop_token_ids.py (10), test_llm_engine_stop_token_id_bounds.py (5); (4) out-of-range / non-int stop ids and eos sentinel: SamplingParams.__post_init__ validates numbers.Integral and bounds stop ids against the tokenizer vocabulary before add_request (sampling_params.py:190-219, llm_engine.py prompt guard), prepare_bans filters 0 <= id < vocab_size and refuses an all-vocab ban (model_runner.py:745-752) — test_sampling_params_stop_token_ids.py (6), test_sampling_params_stop_types.py (7), test_llm_engine_stop_token_id_bounds.py; (5) min_tokens window: prepare_bans uses n+1 < min_tokens and _finish_reason tests num_completion_tokens < min_tokens after append, i.e. the same predicate on the same quantity — test_min_tokens_pre_draw_ban.py (7), test_detokenizer_min_tokens_stop_string.py (9); (6) decode after stop/EOS: update() withholds a trailing stop id provisionally and finalize re-commits the full list (detokenizer.py:236-251), llm_engine.generate aborts the sequence on finished_by_stop and returns detokenizer.emitted (llm_engine.py:269-282) — test_detokenizer_finalize_no_retraction.py (6), test_detokenizer_finalize_stop_shadow.py (4); (7) non-finite logits: one nan_to_num scrub covers both argmax sites, broken rows go through _first_admissible_token, and the temperature>0 branch fails closed inside its own finite support with an unbanned-vocabulary fallback (sampler.py:190-292) — test_sampler_greedy_nonfinite_logits.py (3), test_sampler_greedy_nonfinite_penalty.py (7), test_sampler_degenerate_row_fallback.py (11), test_sampler_greedy_degenerate_row_bans.py (4); (8) tie-break: greedy uses max(dim=-1) whose index selection is first-occurrence and deterministic, and _apply_top_k cuts by value then fills the tie group in ascending index order so the kept set is independent of the batch-wide max_k (sampler.py:47-88) — test_top_p_token_order.py (4), test_top_p_mixed_row_noop.py (4), test_sampling.py (23).",
+ "ceiling_estimate": "n/a — this is a correctness lane; the perf ceiling was already established as index 1.00183 for deleting the entire gate-path forward. Tokenizer/detokenizer code is outside the timed region (bench_gate.py drives LLMEngine.add_request/step; detokenization happens in the engine's generate loop and in the server, not in the three gate cases).",
+ "measurements": {
+  "files_read_loc": {
+   "sampler.py": 304,
+   "detokenizer.py": 285,
+   "sampling_params.py": 219,
+   "scheduler_finish_reason_block": 12,
+   "model_runner_prepare_bans_block": 45,
+   "llm_engine_generate_loop": 110
+  },
+  "neighborhood_tests": 175,
+  "neighborhood_test_files": 25,
+  "candidates_raised": 8,
+  "candidates_with_a_reachable_red": 0,
+  "repo_files_modified": 0,
+  "gate_runs": 0
+ },
+ "evidence": [
+  "mini_vllm/utils/detokenizer.py:188-220 — _decode_pending returns None whenever the context window is not prefix-stable and _commit then replaces _text with a full re-decode and resets _floor_len; this is the BPE/UTF-8 boundary fix, already present.",
+  "mini_vllm/utils/detokenizer.py:205-212 — a trailing U+FFFD is withheld while final=False, so a multi-byte character split across two tokens is emitted once complete; _safe_prefix (170-186) charges the stop holdback to the text end after stripping it, not to len(text).",
+  "mini_vllm/utils/detokenizer.py:236-251 — update() withholds the last token iff it is a configured stop id, and the withholding is described as provisional and self-healing on the next update/finalize; llm_engine.py:269-282 aborts on finished_by_stop and reports detokenizer.emitted.",
+  "mini_vllm/utils/detokenizer.py:252-258 — stop-id trimming is gated on reason in (None, 'stop') so a length finish that lands on a stop id keeps its text; test_detokenizer_stop_token_ids.py::test_a_length_finish_that_lands_on_a_stop_id_keeps_its_text is exactly that red.",
+  "mini_vllm/engine/scheduler.py:268-277 — _finish_reason orders length first, then min_tokens, then stop_token_ids, then eos with ignore_eos; the ordering is what finalize's reason gate mirrors, so the two halves agree by construction.",
+  "mini_vllm/engine/model_runner.py:737-752 — prepare_bans uses the same window predicate (num_completion_tokens + 1 >= min_tokens -> skip) as _finish_reason uses after the append, filters ids to 0 <= id < vocab_size instead of clamping, and skips a row whose ban would cover the whole vocabulary.",
+  "mini_vllm/layers/sampler.py:190-224 — a single nan_to_num(nan=-inf, posinf=+inf, neginf=-inf) covers both argmax sites (the all-greedy short-circuit and the mixed-batch re-selection), with +/-inf passed through explicitly so a -inf ban is not resurrected and +inf keeps its rank.",
+  "mini_vllm/layers/sampler.py:225-236 + 64-80 — max(dim=-1) exposes a wholly non-finite row via isneginf, and _first_admissible_token decides from the ban bookkeeping rather than the erased logits; the deterministic lowest-admissible-id rule is the stable tie-break on that path.",
+  "mini_vllm/layers/sampler.py:257-292 — the temperature>0 branch fails closed inside the row's own finite support (uniform over finite logits) and only a row with no finite logit and no unbanned id falls back to the whole vocabulary; the comment names the exact multinomial failure this prevents.",
+  "mini_vllm/sampling_params.py:180-219 — stop / stop_token_ids are type- and bound-validated (numbers.Integral, bool refused, _MAX_STOP_SEQUENCES=4, _MAX_STOP_TOKEN_IDS=128) before a Sequence or KV block exists; the docstrings cite the exact downstream failure each check prevents."
+ ],
+ "patch_sketch": "none — no patch. For the record, the two candidates that came closest and why each was rejected: (A) skip_special_tokens can make a stop string match across a special token that the decode dropped, e.g. stop='cd' on ids ['abc','<eos>','def'] truncates 'abcdef'; this is the same text-level matching vLLM performs, skip_special_tokens is a request field, and the golden gate compares token ids under greedy with ignore_eos=True, so it cannot be red-first proved against RELEASE_STANDARD.md:108 without changing matching semantics — it is a documented口径 choice, not a defect. (B) finalize() computes the stop floor with len(token_ids) >= min_tokens while update() computes it on the provisionally shortened list; the divergence is repaired because finalize recomputes from the full list and update's result is never the final one for a request that stops, so the only observable is a one-step delay that test_detokenizer_stop_token_ids.py::test_a_stop_id_before_the_min_tokens_floor_is_delayed_one_step_only already pins as intended.",
+ "red_first": "not applicable — no candidate produced a red on the current tree, and no candidate could be made red by a <=30-line test without either (a) asserting a behavior the existing 175-test neighborhood explicitly rejects as wrong (stop-id trim on length finish, no-retraction on finalize, holdback release), or (b) requiring the gate's own golden口径 to change. I did not run the suite (forbidden for this lane); the negative result is from reading each guard against its named test, not from a green run.",
+ "transcribed": false
+}

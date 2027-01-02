@@ -1,0 +1,21 @@
+{
+  "passed": 5122,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5119,
+  "raw": "5122 passed, 1 xfailed, 1 warning in 1303.90s",
+  "command": "python -m pytest -q",
+  "duration_s": 1303.9,
+  "new_tests": 3,
+  "note": "three full runs, all three logs kept. (1) pytest_full.log, the A6-ordered run with benchmarks/results/gates/060754 absent from the tree: 4 failed, 5116 passed, 2 errors - all six complaints are the six prelease staleness checks, red because benchmarks/results/ had just been re-baselined and the derived dashboard, GATE_REGISTRY.md, perf_trend.svg and perf_abs.svg had not been rebuilt; the publish that rebuilds them refuses to run without this ledger row. (2) pytest_final.log, after that publish: 9 failed, 5113 passed, all in tests/test_check_evidence.py / test_check_evidence_ledger.py / test_check_evidence_scan_scope.py, all one finding - A319 resolves its anchor through a commit (`_coverage_anchor`), so a measurement-only declaration is unverifiable until the directory it lives in is committed; the prompt's `check_evidence` step therefore cannot pass before the commit it is supposed to precede. (3) after that commit, the reading that ships: no failures, no errors. The three modules that had failed were first re-run alone (121 passed in 1153.44s) to pin the cause to that one anchor. Baseline 5119 (5115 plus the four 045851 added) + 3 new tests in tests/test_benchmarks.py (test_repetitions_are_independent_samples, test_median_row_averages_the_two_middle_samples, test_median_row_recomputes_rates_so_the_table_identity_closes).",
+  "published": {
+    "final_head": "7b388d4d79612a2a271f0fda8843f56578c70cb9",
+    "final_tree": "e01db7cc4bb23747a8f04856530dc7e55a690e60",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-060754-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

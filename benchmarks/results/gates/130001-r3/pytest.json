@@ -1,0 +1,11 @@
+{
+ "baseline": 2949,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 0,
+ "note": "timeout round: no test added; the tree is the one 125020 left green.",
+ "passed": 2949,
+ "raw": "2949 passed, 1 warning",
+ "skipped": 0
+}

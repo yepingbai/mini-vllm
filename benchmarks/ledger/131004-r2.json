@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "131004-r2",
+  "created_at": "2026-12-04T13:12:26+0800",
+  "branch": "bench-dev-improved-131004-r2-agent1",
+  "proposal_id": "131004-r2-standard-contract",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:131004-r2-standard-contract",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether the frozen benchmark docs/RELEASE_STANDARD.md 4.1 states (model, dtype, threads, three cases) is what every gate ran and every bundle declares; 69 comparisons + 11 bundles compared, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "release-safety lane: A63 added to scripts/check_evidence.py (6 tests); contract.dtype finally has a witness. No measurement taken; perf_index 1.0 by the no_gate path.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/131004-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

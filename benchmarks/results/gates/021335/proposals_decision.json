@@ -1,0 +1,40 @@
+{
+ "run_id": "021335",
+ "cycle": "021335",
+ "branch": "bench-dev-improved-021335-agent1",
+ "base_sha": "c0fae92",
+ "lane_count": 1,
+ "filed": [
+  "021335-ledger-perf-index"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "021335-ledger-perf-index",
+  "kind": "release-safety",
+  "single_variable": "whether the perf_index a ledger row records equals the perf_index in the gate artifact that row cites, with null and a number treated as different claims -- five tests covering agreement, a rounded value, a number beside an unmeasured artifact, a row citing nothing and a row whose artifact is gone, no measurement.",
+  "why": "perf_index is the archive's headline number: the trend lines, the version snapshots and the cumulative multiplier all read it off the ledger row, and the artifact is kept beside it for exactly this reason. A10 binds the citation to a file that exists, A13 to a bundle that owns it, A19 to the files the cycle declares -- none reads the number itself, so a row can record 1.0 beside an artifact that measured nothing and every arm stays green.",
+  "tl_approval": "approved as the cycle's single construction; the number every published table multiplies was the one field never compared with its source.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger_perf_index.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "for each ledger row citing a gate artifact that parses, the row's perf_index must equal the artifact's perf_index, where null and a number are different claims",
+   "archive": "389 rows resolved to an artifact, 389 headline values compared, 388 matched, 1 advisory disagreement (234625); check_evidence RESULT: PASS"
+  }
+ },
+ "carried": {
+  "timed-path-flag": "timed_path_untouched is still unread: its proofs argue case-by-case that the gate never enters the touched branch, so no path rule can bind it.",
+  "suite-artifact-declared": "5 artifacts name a test_suite.artifact they do not list in changed_files.",
+  "registry-status-classification": "A45 binds identity; the status column remains the registry writer's classifier.",
+  "evidence-file-content": "A49 binds the evidence a registry row names to presence, not content.",
+  "suite-cross-doc-advisory": "A48's passed-vs-pytest.json and delta comparisons stay WARN: four immutable rows contradict themselves.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "empty-reason-rows": "85 rows carry no reason at all."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

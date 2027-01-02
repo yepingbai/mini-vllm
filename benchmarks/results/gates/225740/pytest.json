@@ -1,0 +1,54 @@
+{
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+ "duration_s": 1250.15,
+ "errors": 0,
+ "exit_code": 0,
+ "exit_code_source": "FULL_SUITE_EXIT=0 appended by the launching shell after pytest returned; the summary line carries no failure and no error, so the two agree.",
+ "failed": 0,
+ "git_commit": "862bb22e141b9e5658ba8a971a44a627bbacfc07",
+ "git_dirty": false,
+ "git_dirty_note": "`git status --porcelain -uall` immediately before launch printed nothing: HEAD was 862bb22e141b9e5658ba8a971a44a627bbacfc07 (the WIP commit carrying the approved one-line guard plus its test module) and the tree was clean, 7d6157de040e20198f0559368b9922bc63352f2f. The gate directory did not exist yet and the log was written outside the repo, so this pass is on exactly the bytes it claims.",
+ "git_tree": "7d6157de040e20198f0559368b9922bc63352f2f",
+ "green": true,
+ "history": [
+  {
+   "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+   "duration_s": 999.17,
+   "errors": 0,
+   "exit_code": 1,
+   "failed": 9,
+   "git_commit": "184d9c677cce2114ae6143bd9a33fb10a322bf3e",
+   "git_dirty": true,
+   "git_tree": "c2833c413d056f7d38bddcd186c6cfea30654e35",
+   "green": false,
+   "log": "/data/home/lucasbai/dsh_output/225740/verify/pytest_full.log",
+   "note": "First pass. RED FOR A SELF-INFLICTED REASON, and kept that way: this run had the cycle's gate directory committed with only proposals.json and proposals_decision.json in it -- no verdict artifact yet, since the gate had not run. `scripts/check_evidence.py` therefore reported exactly one root finding, A0-no-evidence on benchmarks/results/gates/225740 (\"gate dir has neither no_gate.json nor gate.json\"), and the nine failures are that finding surfacing through the archive's own self-tests. Failure list, verbatim: tests/test_check_evidence.py::test_repo_gate_dirs_pass, tests/test_check_evidence.py::test_repo_gate_dirs_exit_zero, tests/test_check_evidence_ledger.py::test_the_real_ledger_resolves_every_in_archive_citation, tests/test_check_evidence_ledger.py::test_the_dispersion_half_is_advisory_on_the_real_archive, tests/test_check_evidence_ledger.py::test_the_real_archive_binds_its_one_cited_row, tests/test_check_evidence_ledger.py::test_the_bind_line_reports_the_real_archive, tests/test_check_evidence_ledger.py::test_the_bundle_line_reports_the_real_archive, tests/test_check_evidence_ledger.py::test_the_identity_line_reports_the_real_archive, tests/test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery. The cause was ordering, not tree damage: the fix was to hold the two decision files outside the repo and amend the WIP commit so the gate directory does not exist until its verdict artifact does. 184d9c677cce2114ae6143bd9a33fb10a322bf3e is the WIP commit as it then stood; it was amended to 862bb22e141b9e5658ba8a971a44a627bbacfc07 minutes later and is no longer on any branch (its tree c2833c413d056f7d38bddcd186c6cfea30654e35 is still resolvable, which is why both fields can be cited). Like 215217, the honest record of this ordering mistake is this row plus \u00a77.383 of docs/CYCLE_RUNBOOK.md, not a silent re-run.",
+   "passed": 4951,
+   "raw": "9 failed, 4951 passed, 1 xfailed, 1 warning in 999.17s (0:16:39)",
+   "skipped": 0,
+   "xfailed": 1
+  }
+ ],
+ "kind": "pytest",
+ "log": "/data/home/lucasbai/dsh_output/225740/verify/pytest_full_pass2.log",
+ "note": "Authoritative pass: 4960 passed, 1 xfailed, 1 warning, EXIT=0, on the clean tree 7d6157de040e20198f0559368b9922bc63352f2f of 862bb22e141b9e5658ba8a971a44a627bbacfc07. The count is the 4946-test baseline plus this cycle's 14 new tests in tests/test_sequence_bool_token_id.py (4946 + 14 = 4960), which is an arithmetic identity, not an inference. The red first pass is kept verbatim in `history` and was NOT rewritten as green.",
+ "passed": 4960,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "d1d62587cf8dc364c0ea899f08c4aebaeb1054d2",
+  "final_tree": "27d1e49c5e7273eabbdb02f0d0895e90026ca325",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-215217-agent1",
+   "refs/heads/bench-dev-improved-225740-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-215217-agent1",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "published_note": "`published` was stamped by scripts/prelease_publish.py from git at publish time, when HEAD was d1d62587 (prerelease's tip, this cycle's base_sha) -- NOT the tested commit. That difference is real and is the whole point of this round: the tests above ran on 862bb22e, the WIP commit on branch bench-dev-improved-225740-agent1, and the round was REJECTED, so that commit is deliberately not merged and never becomes a prerelease commit. The stamp therefore records the commit the publication was written against plus the refs that hold it (prerelease and both cycle branches); `git_commit` records the tree the suite actually ran on. Neither field is inferred.",
+ "raw": "4960 passed, 1 xfailed, 1 warning in 1250.15s (0:20:50)",
+ "run_id": "225740",
+ "schema_version": 1,
+ "skipped": 0,
+ "xfailed": 1
+}

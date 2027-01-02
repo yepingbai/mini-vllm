@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "run_id": "225002",
+ "created_at": "2026-12-02T22:56:44+0800",
+ "branch": "bench-dev-improved-225002-agent1",
+ "proposal_id": "h225002",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:h225002",
+ "tl_signoff": "APPROVED:h225002",
+ "decision": "rejected",
+ "reason": "",
+ "notes": "no_gate sentinel: gate-validity rule -- a round now fails when the two sides contribute different usable sample counts to the field the gate actually judges (ttft_values for prefill_512, primary_tok_s_values for decode). No timing claimed; gate deliberately not run because the diff is reason-list logic in scripts/run_gate.py (+35) plus one test file, and mini_vllm/, benchmarks/bench_gate.py, benchmarks/golden/ and every threshold are byte-identical to b860487. Suite 1297 passed (1291 at v010 + 6 new tests); accuracy 12/12 exact, token_agreement 1.0000, invalid 0. Construction 1e8e9aa at T+3:23, inside the rule-7 T+6min budget. PROVENANCE, recorded rather than dressed up: the mechanism came from cycle 224237's deferred h224237 finding, whose own remedy (reject a None judged sample) is pinned as by-design by tests/test_gate_min_samples.py:74,:105,:109; this round changed the framing to count asymmetry. Lane m250h was briefed on that framing and reported after the commit -- it could only red-test its own independent re-derivation in a copy (3 failed / 2 passed on parent b860487, 5 passed patched, 1296 passed in the copy's suite, 0 asymmetric case-rows across the archive) and filed ABSTAIN, confirming the landed rule is identical in shape to what it would have proposed. Findings of the round. a225002: no thread-count residue -- ABBA 16 vs 24 prefill threads gives steady-state decode steps 4-15 at ratio 0.993, and the first-step bursts appear in both arms at random indices under loadavg 6.7->13, i.e. host noise, so the 215701 c212-c215 anomaly still needs the decode_b8-only quiet-host A/B. b225002: non-forward host work is 0.038 ms/step at b1 and 0.051 at b8 (0.147/0.372 including inline detok+emit), one .tolist() of batch ids, no asyncio hop -- nothing to win there. c225002: KV cache is one eager contiguous 1.75 GiB torch.empty covered by warm(), block table 0.021 ms/step, mirror stride 160 with rows==8, so the mirror bypass only engages beyond context 160 or batch 8, both outside the gate geometry. d225002: no placement beats the current unpinned all-32 affinity by >=3%; the naive 'avoid SMT siblings' pin halves memory bandwidth (1.9x footgun), OMP_PROC_BIND is 40-51% worse, migrations do not correlate. DEFERRED PROPOSALS (construction-ready, unbuilt). e225002: body.model is accepted, echoed and never validated -- re-verified on b860487 that 3/3 unserved rows return 200 with the foreign name echoed including every SSE chunk while GET /v1/models/ghost returns 404; a check_model guard before both param builds makes 6/6 patched rows green, 81 api_server tests green, and the only non-default model name in tests/benchmarks is README.md:92 which equals the default served name. f225002: the loader accepts a checkpoint whose tensor-parallel span is neither 1 nor the world size -- measured C=2 in a W=4 world keeps ranks 0-1 at relerr 1.5972/1.5101 (Column) and 1.7303/1.3048 (Row) at exit 0 while ranks 2-3 raise, while C=1 stays bit-exact on all ranks (19/19 patched vs 17/19 on base, real Qwen3-0.6B clean at tp=1 and tp=4); fix is _require_tp_span from _require_exact_shape's shape-equal branch; lane caveat: assert relerr>0, not a fixed magnitude. g225002: check_evidence.py:226-240 A6 tests only that a cited path EXISTS (citing another cycle's pytest.json passes, a nonexistent path fails) and prelease_publish.py:532-533 only warns on a non-prerelease HEAD; not built because no provenance field exists yet to separate legitimate reuse from mis-citation. CARRY QUEUE is now four deep and every round is parked, not merged: e220932/222029/223004/224237 branches plus this one. MERGE-POLICY NOTE (unchanged): docs/RELEASE_STANDARD.md G3 requires perf_index >= 1.03 for any prerelease merge and the scheduled-cycle contract only merges a passing gate, so correctness rounds accumulate on branches. Historical no_gate merges exist (59f16db, a34b514, 4125a78, 1dca331, e428773), but 214206's ledger row claims 'Merged as evidence only' while its test file is absent from prerelease -- flagged here again for the TL, not unilaterally changed.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/225002/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": 0
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": true,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_sample_count.py",
+  "benchmarks/results/gates/225002/no_gate.json",
+  "benchmarks/results/gates/225002/accuracy.json",
+  "benchmarks/results/gates/225002/pytest.json",
+  "benchmarks/ledger/225002.json"
+ ]
+}

@@ -1,0 +1,162 @@
+{
+  "cycle": "140620",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-140620-agent1",
+  "base_sha": "8fbd3ba1abe11dd882115bf1d99fb0cb1e8225ef",
+  "head_sha": "5a78f4524e971daec7dbd8ab3822b6fc8ca0fc06",
+  "approved_proposal": "pfs-140620",
+  "tl_approval": "APPROVED:pfs-140620",
+  "tl_verdict": ".orchestrator/tl/140620.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.36798849153291,
+  "b8_basis": "unchanged; no timing was run this cycle. The reference is the last paired measurement that touched this code path, cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799), and the round cannot move it: the production diff is one hunk in the admission loop of LLMEngine.generate(), and `git diff 8fbd3ba -- mini_vllm/layers mini_vllm/engine/model_runner.py benchmarks/bench_gate.py benchmarks/check_accuracy.py scripts/run_gate.py` is empty.",
+  "one_variable": "Whether a batch admission is all-or-nothing. LLMEngine.generate() built its per-call `detokenizers` map and queued sequences in the same loop, but the Sequences outlive the call: when add_request() rejects one prompt of a multi-prompt batch (ValueError for tokens >= max_model_len, llm_engine.py:78-81), the sequences already admitted stay in scheduler.waiting with no owner. The next generate() -- any caller, any prompt -- steps the orphan and dies at the `detokenizers[seq.seq_id]` lookup (llm_engine.py:180), and because nothing ever dequeues it, every later call dies the same way. The patch wraps the admission loop in a transaction and rolls the admitted sequences back through the scheduler's existing Scheduler.abort() (scheduler.py:38-48) before re-raising. Rejecting the oversized request itself is unchanged: the whole batch still raises ValueError. No benchmark case is affected (all three gate cases admit one short, valid request), so no perf claim is made and no gate was burned.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat 8fbd3ba` is exactly two files: mini_vllm/engine/llm_engine.py (37 lines, one hunk in generate()'s admission loop) and the new tests/test_llm_engine_admission.py (152 lines).",
+    "`git diff 8fbd3ba -- mini_vllm/layers mini_vllm/engine/model_runner.py benchmarks/bench_gate.py benchmarks/check_accuracy.py scripts/run_gate.py | wc -l` -> 0. The step path (step/schedule/forward/postprocess, model_runner, sampler, kernels) has no added statement; the try/except closes before `results`/the step loop begins.",
+    "benchmarks/golden/**, every gate threshold and scripts/run_gate.py are byte-identical to 8fbd3ba, and no gate, bench_gate.py or check_accuracy.py invocation was run this cycle.",
+    "The rollback path cannot execute under measurement: each of decode_b1, decode_b8 and prefill_512 admits one short, valid request, so no admission raises and the `except` block is unreachable in all three cases.",
+    "The engine is left exactly as found after a rejection (proved by test: waiting == [], running == [], is_finished() true, num_free_kvcache_blocks unchanged), so the patch cannot alter steady-state scheduling either."
+  ],
+  "defect_provenance": {
+    "symptom": "One over-long prompt anywhere in a multi-prompt batch permanently wedges the engine: every subsequent generate() call, for every caller, raises KeyError instead of generating.",
+    "reproduction": "On the unpatched base 8fbd3ba (verified independently this cycle in a detached worktree at /tmp/rev140620): copy the new tests/test_llm_engine_admission.py onto the base tree and run `python -m pytest -q tests/test_llm_engine_admission.py` -> 3 failed, 2 passed in 0.34s, the first failure being `KeyError: 2` raised at mini_vllm/engine/llm_engine.py:180 from `detokenizer = detokenizers[seq.seq_id]`, reached by a plain generate([ok]) that follows a rejected generate([ok, over_long]). pfs-140620 measured 11 consecutive lost calls on the same shape before the patch.",
+    "cause": "generate() (llm_engine.py:151-160) admitted sequences and built its per-call detokenizer map in one unguarded loop. add_request() deliberately raises ValueError for prompts >= max_model_len, but nothing rolled back the requests already queued, and `detokenizers` is per call while the Sequence objects live in the scheduler. The orphan keeps the scheduler non-empty forever (is_finished() never becomes true for it), so it is stepped by every later call and never has a detokenizer.",
+    "laundering": "Nothing on the board detects it: the 920-test suite is green (no test ever rejects a batch and then calls generate again), check_evidence.py only reads evidence files, and the HTTP layer turns the KeyError into a per-request 500 -- which looks like the one bad request failing rather than a permanently dead engine. is_finished() staying False is not asserted anywhere either, so the engine can loop on tqdm forever with no progress while the process looks healthy.",
+    "why_it_outranks_the_other_7": "Severity rule (undetected + unrecoverable + self-propagating, then reachability on the ordinary path): undetected (no test, green suite), unrecoverable in-process (the caller never learns the orphan seq_id, so abort_request cannot reach it -- only a restart clears the scheduler), self-propagating (each lost call is the same permanent failure), reachable by ordinary input (a batch of [valid, over-long] is exactly the case the HTTP layer's own guard is written for), and live on disk today in the shipped engine."
+  },
+  "correctness_evidence": {
+    "causal_before_after": "Base 8fbd3ba, new test file only: 3 failed, 2 passed (reds: the KeyError wedge, two orphans still in scheduler.waiting, and no rollback attempt recorded). Patched 5a78f45: 5 passed in 0.23s. The two tests that must pass on both trees (single-prompt rejection unchanged; a 127-token prompt still generating) do pass on both.",
+    "new_tests": "tests/test_llm_engine_admission.py, 5 tests: (a) rejected batch does not wedge the next generate - asserts the following generate([ok]) returns the same token_ids AND text as a pre-recorded baseline, i.e. end-to-end usability rather than 'no exception'; (b) a rejected batch leaves no orphan (waiting == [], running == [], is_finished(), no KV leak); (c) rejection on request 0 admits nothing and the engine still serves; (d) single-prompt rejection is unchanged; (e) a rollback that itself raises does not mask the admission error (scheduler.abort monkeypatched to raise RuntimeError, caller must still see ValueError).",
+    "no_release_wedge": "The patch is additive to an error path only: the success path executes the identical sequence of statements, the full suite is green at 925 passed (920 at base + 5 new), and the timed path is byte-identical, so nothing about it can delay or fail a future gate."
+  },
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "result": "925 passed, 1 warning",
+    "passed": 925,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "green": true,
+    "detail": "benchmarks/results/gates/140620/pytest.json",
+    "new_tests": 5,
+    "pre_fix_control": "base 8fbd3ba: 920 collected, 920 passed; the new file alone is 3 failed / 2 passed on the unpatched tree and 5 passed patched."
+  },
+  "main_touched": false,
+  "proposals": [
+    {
+      "agent": "prefill-sched",
+      "proposal_id": "pfs-140620",
+      "rank": 1,
+      "verdict": "approved",
+      "note": "batch admission becomes all-or-nothing; reuses Scheduler.abort()"
+    },
+    {
+      "agent": "verification",
+      "proposal_id": "verification-140620",
+      "rank": 2,
+      "verdict": "deferred",
+      "note": "A11 replays each accepted row's own stored primary_tok_s_values/ttft_values, reproduces the recorded perf_index exactly on all 8 accepted rows, and flags the 3 whose bootstrap CI does not clear the recorded A/A envelope max 1.02902 (042006, 081008, 172002). Deferred for a dedicated round: larger patch, and its own honest limit is that the within-run bootstrap under-covers, so it must land advisory-first with the enforce cutover ratified separately."
+    },
+    {
+      "agent": "api-server",
+      "proposal_id": "as-140620",
+      "rank": 3,
+      "verdict": "rejected",
+      "note": "secondary defect (dead engine answers 200 + data: [DONE]); damage is client-detectable and recoverable, so it loses the severity tie-break. +12/-0 lines, carried forward."
+    },
+    {
+      "agent": "memory-capacity",
+      "proposal_id": "mc-140620",
+      "rank": 4,
+      "verdict": "rejected",
+      "note": "mirror budget clamp min(300, (avail-pool)//4): kills the shipped exit-137 death under MemoryMax=1G (patched peak 852 MiB), byte-identical no-op above ~1.2 GiB free. Real but conditional on a cgroup cap this host does not have. Carried forward."
+    },
+    {
+      "agent": "attn-kv",
+      "proposal_id": "attn-kv-140620",
+      "rank": 5,
+      "verdict": "rejected",
+      "note": "head-major mirror [row,H_kv,pos,D] hands SDPA contiguous [B,H,L,D] (gate shape 0.192 -> 0.148 ms/layer, torch.equal bit-exact) but the live mirror is capped at 160 positions, so attention is ~5.4 ms of a ~99.5 ms b8 step: ~+1.2% b8 = perf_index ~1.004. Honest stack-in; not a gate slot."
+    },
+    {
+      "agent": "gemm-linear",
+      "proposal_id": "gemm-linear-140620-panel-table",
+      "rank": 6,
+      "verdict": "rejected",
+      "note": "rows-aware panel table; the same pair was measured at ~1.032 in 084008 and its b8 half rejected twice in 090005. Expectation 1.02-1.03 with b8 carrying 96% of the index variance = a coin flip. Rejected as a lottery ticket."
+    },
+    {
+      "agent": "runtime-threads",
+      "proposal_id": "rt-20261201-142100",
+      "rank": 7,
+      "verdict": "rejected",
+      "note": "available_memory_bytes ignores cgroup v1/hybrid limits (platform.py:106-120 accepts only the v2 '0::' line) and platform.py:176 calls is_cuda() with no argument; both real, neither has a measured consequence on this host, and the scope overlaps mc-140620. Deferred so the same arithmetic is not fixed in two places."
+    },
+    {
+      "agent": "decode-sampling",
+      "proposal_id": "decode-sampling-20261201-140620",
+      "rank": 8,
+      "verdict": "rejected",
+      "note": "retirement memo, not a change: zeroing the entire non-run_model per-step budget (0.620 ms of b1 = 1.035%, 0.900 ms of b8 = 0.292%) caps perf_index at 1.004452, reproducing the measured 1.00443 ceiling to 2e-5. Lane retired; arithmetic recorded here so no future cycle re-proposes it."
+    }
+  ],
+  "deferred_findings": [
+    {
+      "item": "A11 accepted-row dispersion replay (verification-140620)",
+      "why_deferred": "larger patch, and its own measurement is that the within-run bootstrap under-covers (2/4 A/A runs cover 1.0), so the flag must land advisory-first; the 1.02902 enforce cutover needs explicit ratification. This is the highest-priority carry-over.",
+      "evidence": ".orchestrator/proposals/140620/ver.json"
+    },
+    {
+      "item": "dead-engine 200 + [DONE] on the streaming endpoints (as-140620)",
+      "why_deferred": "recoverable by client retry; loses to a total wedge.",
+      "evidence": ".orchestrator/proposals/140620/as.json"
+    },
+    {
+      "item": "KV mirror budget clamp (mc-140620)",
+      "why_deferred": "conditional on a cgroup cap absent on this host; carried from cycle 134408 unchanged at 8fbd3ba.",
+      "evidence": ".orchestrator/proposals/140620/mc.json"
+    },
+    {
+      "item": "cgroup v1/hybrid parsing + dead is_cuda() call in platform.py (rt-20261201-142100)",
+      "why_deferred": "overlaps mc-140620; fix the arithmetic once.",
+      "evidence": ".orchestrator/proposals/140620/rt.json"
+    },
+    {
+      "item": "head-major dense mirror layout (attn-kv-140620)",
+      "why_deferred": "bit-exact and free of accuracy risk but ~1.2% b8 (~1.004 index); stack it behind a real win rather than spend a gate on it.",
+      "evidence": ".orchestrator/proposals/140620/attn-kv.json"
+    },
+    {
+      "item": "rows-aware panel table (gemm-linear-140620-panel-table)",
+      "why_deferred": "expectation straddles the bar with a coin-flip read on b8; the lane's own author calls it closed under the one-variable rule.",
+      "evidence": ".orchestrator/proposals/140620/gemm-linear.json"
+    },
+    {
+      "item": "decode-sampling lane retired",
+      "why_deferred": "no work remains: the whole non-run_model budget is 1.035% of b1 / 0.292% of b8, ceiling perf_index 1.004452.",
+      "evidence": ".orchestrator/proposals/140620/ds.json"
+    }
+  ],
+  "reason": "No perf claim: the bar has not been cleared in recorded history (best 1.01382) and this round's two perf proposals price themselves at ~1.004 (attn-kv) and a coin flip (gemm-linear), so the round is spent on the most severe live defect on the board. One over-long prompt in a multi-prompt generate() leaves the already-admitted sequences in scheduler.waiting with no owner; the next generate() -- any caller -- steps the orphan and dies at the detokenizers lookup, and nothing ever dequeues it, so the engine is dead for every later call until restart. Undetected by the 920-test suite, unrecoverable in-process (the caller never learns the orphan's seq_id), self-propagating, and reachable by ordinary input, since add_request deliberately raises for prompts >= max_model_len. The patch makes batch admission all-or-nothing through the scheduler's existing abort path; rejecting the oversized batch itself is unchanged, and the rollback branch is unreachable in all three gate cases, so no gate was burned.",
+  "notes": "Gate deliberately not run: the approved change adds no statement to the timed step path (`git diff 8fbd3ba -- mini_vllm/layers mini_vllm/engine/model_runner.py benchmarks/bench_gate.py` empty) and every gate case admits one short valid request, so the rollback never executes; a 4-round gate could only re-measure the A/A null. Independent TL re-verification this cycle, not recycled from the proposal: a detached worktree at 8fbd3ba with only the new test file copied in gives 3 failed / 2 passed in 0.34s (KeyError: 2 at llm_engine.py:180), the patched branch gives 5 passed, and the full suite gives 925 passed / 0 failed. check_evidence.py on the patched tree: RESULT: PASS, 0 errors.",
+  "changed_files": [
+    "benchmarks/ledger/140620.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/140620/no_gate.json",
+    "benchmarks/results/gates/140620/pytest.json",
+    "benchmarks/results/gates/140620/pytest.log"
+  ]
+}

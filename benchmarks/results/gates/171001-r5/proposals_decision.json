@@ -1,0 +1,34 @@
+{
+ "run_id": "171001-r5",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:approval-verb-binding",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_approval_verb.py"
+ ],
+ "approved": {
+  "id": "approval-verb-binding",
+  "landed": {
+   "commit": "f6c3584a"
+  }
+ },
+ "rejected": [
+  {
+   "id": "slot-typing",
+   "reason": "the 7 offenders are one contiguous 2026-12-01 evening; an epoch carve-out is the failure 7.552.1 names"
+  },
+  {
+   "id": "boolean-presence",
+   "reason": "92 receipt-only artifacts are well formed; presence would red them for nothing"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+  }
+ ],
+ "one_variable": "tl_approved is compared with the receipt beside it instead of being unread: 429 artifacts bound (428 true-beside-receipt, 1 false-beside-nothing), 7 nulls read as absence, 92 receipt-only artifacts unjudged",
+ "gate": null,
+ "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module; no engine file, no gate file, no golden case. Construction f6c3584a at 17:10:45 inside the box (start 17:10:01, T+6 17:16:01). No perf claim, so no gate run."
+}

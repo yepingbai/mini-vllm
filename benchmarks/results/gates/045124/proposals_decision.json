@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "045124-p1",
+  "landed": {
+   "commit": "9270ddbb72ea58dd75a13d8fe929b93b704a710f",
+   "files": [
+    "benchmarks/ledger/045124.json",
+    "benchmarks/results/gates/045124/no_gate.json",
+    "benchmarks/results/gates/045124/proposals.json",
+    "benchmarks/results/gates/045124/proposals_decision.json",
+    "benchmarks/results/gates/045124/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_summary_percentiles.py"
+   ]
+  },
+  "title": "summary 每行的 p99 延迟不可能低于它自己的 p50"
+ },
+ "base_sha": "b7048019d1f5b9a9012947b4242c77e0e4d2d7e8",
+ "branch": "bench-dev-improved-045124-agent1",
+ "cycle": "045124",
+ "decided_at": "2026-12-25T04:55:00+08:00",
+ "filed": [
+  "045124-p1",
+  "045124-p2",
+  "045124-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "045124-p2",
+   "reason": "18 行里 1 行不符，不成不变式"
+  },
+  {
+   "id": "045124-p3",
+   "reason": "与批准的分位数序关系同族"
+  }
+ ],
+ "run_id": "045124",
+ "tl_approval": "APPROVED:045124-p1",
+ "tl_signoff": "APPROVED"
+}

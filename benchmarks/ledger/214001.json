@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "214001",
+  "created_at": "2026-11-30T21:43:50+0800",
+  "branch": "bench-dev-improved-214001-agent1",
+  "proposal_id": "test-214001",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:test-214001",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Pinned the prefix-index ownership conjunct with a test: a recycled block still carrying a hash owned by another live block must not delete that live entry (mutant survives the whole suite). Test-only, no perf variable.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/214001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

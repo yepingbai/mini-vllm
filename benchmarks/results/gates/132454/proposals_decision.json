@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "132454-p1",
+  "title": "决定必须写在与它所裁提案同一时区"
+ },
+ "approved_proposal": "132454-p1",
+ "base_sha": "05ab93163bc5ea55f34b7e565d2c5f93a72948de",
+ "branch": "bench-dev-improved-132454-agent1",
+ "cycle": "132454",
+ "decided_at": "2027-01-02T13:29:20+08:00",
+ "filed": [
+  "132454-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

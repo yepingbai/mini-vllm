@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "120043-p1",
+  "landed": {
+   "commit": "93efbe34",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_arm_findings_reported.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "臂算出的发现必须是本轮会报出来的发现"
+ },
+ "base_sha": "ca779f3e784f82df5e9a92018e703c533ff91b54",
+ "branch": "bench-dev-improved-120043-agent1",
+ "cycle": "120043",
+ "decided_at": "2026-12-24T12:01:48+08:00",
+ "filed": [
+  "120043-p1",
+  "120043-p2",
+  "120043-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "120043-p2",
+   "reason": "已由 `_pytest_command_scope_agreement_unbound` 覆盖，重复立臂"
+  },
+  {
+   "id": "120043-p3",
+   "reason": "20/388 是未合入轮次分支上的新模块，存在性不是不变量"
+  }
+ ],
+ "run_id": "120043",
+ "tl_approval": "APPROVED:120043-p1",
+ "tl_signoff": "APPROVED"
+}

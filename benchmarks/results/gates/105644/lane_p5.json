@@ -1,0 +1,81 @@
+{
+ "id": "105644-y5",
+ "lane": "5 (tokenizer/sampling contract)",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The min_tokens pre-draw ban list (a) is recomputed every decode step, (b) may ban the argmax that min_tokens has already passed, or (c) diverges from Scheduler._finish_reason's own window, so a request either keeps eos out of a completion it should allow or lets eos into the first min_tokens tokens. Measured against the pre-draw ban tensor at every completion count n, none of the three holds: prepare_bans is invoked once per engine step from the single step loop, its window is exactly n+1 < min_tokens (the same predicate _finish_reason applies after the append), and the ban set is empty from the step where eos becomes legal.",
+ "single_variable": "completion-token count n at the moment ModelRunner.prepare_bans runs, versus the min_tokens window that Scheduler._finish_reason applies after postprocess appends the drawn token.",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/sampling_params.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/layers/sampler.py"
+ ],
+ "expected_effect": "None. A change here would have to move a token choice that is already provably correct: the ban is present on exactly the steps where _finish_reason would refuse to stop, and absent on exactly the steps where it would stop.",
+ "risk": "A patch to this window is a correctness regression risk rather than an improvement: widening the ban by one step (the classic off-by-one rewrite of `>=` to `>`) would suppress a legal eos on the first token the caller is allowed to stop on, and narrowing it by one step would append eos/stop into the completion while only declining to finish -- exactly the bug the pre-draw ban exists to prevent (tests/test_min_tokens_pre_draw_ban.py pins both directions).",
+ "test_plan": "Read-only harness (no repo edits, no test-suite run). (1) Bind ModelRunner.prepare_bans onto a stub runner and build Sequences with min_tokens=5 and n=0..7 completion tokens, recording the (row, id) ban pairs. (2) Repeat with ignore_eos=True and with stop_token_ids=[7]. (3) For min_tokens=1..6 x n=0..20 (126 cells) compare the presence of an eos ban against the predicted window (n+1 < min_tokens) and against Scheduler._finish_reason's actual return value for an eos draw. (4) Force eos to be the argmax of a 151,936-wide row and draw it once with no ban and once with the n=0 ban tensor to show the ban removes exactly the eos draw and nothing else.",
+ "ceiling_estimate": "0 tokens of latency and 0% accuracy: the measured contract already matches, so the headroom for a change in this area is zero. The only cost at stake is the per-step ban allocation, measured at 0.055 ms/step at batch 1, 0.356 ms/step at batch 8 and 1.319 ms/step at batch 32 with the full 128-id cap in-window, and 0.0015 ms/step at batch 8 once the window has passed (early return, no tensor).",
+ "measurements": [
+  {
+   "name": "ban window for min_tokens=5, ignore_eos=False",
+   "value": "n=0..3 banned {(row 0, 151643)}; n=4..7 no ban",
+   "unit": "completion counts with an eos ban",
+   "anchor": "mini_vllm/engine/model_runner.py:728-732"
+  },
+  {
+   "name": "ban window for min_tokens=5, ignore_eos=True",
+   "value": "n=0..7 banned {} (0 bans)",
+   "unit": "eos bans",
+   "anchor": "mini_vllm/engine/model_runner.py:731-733"
+  },
+  {
+   "name": "ban window for min_tokens=5, ignore_eos=True, stop_token_ids=[7]",
+   "value": "n=0..3 banned {(0, 7)}; n=4..6 no ban",
+   "unit": "completion counts with a stop-id ban",
+   "anchor": "mini_vllm/engine/model_runner.py:730"
+  },
+  {
+   "name": "predicate agreement with Scheduler._finish_reason",
+   "value": "126 cells checked (min_tokens 1..6 x n 0..20), 0 disagreements; 0 steps where a ban coexists with a _finish_reason return of 'stop' for eos",
+   "unit": "cells",
+   "anchor": "mini_vllm/engine/scheduler.py:251-261 vs mini_vllm/engine/model_runner.py:728"
+  },
+  {
+   "name": "ban removes exactly the eos argmax",
+   "value": "unbanned seeded draw = 151643 (eos, which was set to logit 1e4); n=0 ban tensor draw = 36885 (!= 151643); n=5 (past window) ban tensors = (None, None)",
+   "unit": "token ids on a 151,936-wide row",
+   "anchor": "mini_vllm/layers/sampler.py forward ban index_put; mini_vllm/engine/model_runner.py:735-741"
+  },
+  {
+   "name": "ban recomputed once per engine step",
+   "value": "1 prepare_bans call per runner.run per step (llm_engine.step -> model_runner.call('run', ...) -> prepare_bans), not cached across steps",
+   "unit": "calls/step",
+   "anchor": "mini_vllm/engine/llm_engine.py:151, mini_vllm/engine/model_runner.py:846, mini_vllm/engine/model_runner.py:713"
+  },
+  {
+   "name": "prepare_bans per-step cost, 128 stop ids, in-window",
+   "value": "0.055 ms/step at bs=1; 0.356 ms/step at bs=8; 1.319 ms/step at bs=32",
+   "unit": "ms/step",
+   "anchor": "mini_vllm/engine/model_runner.py:713-745"
+  },
+  {
+   "name": "prepare_bans per-step cost, past window",
+   "value": "0.0015 ms/step at bs=8 (returns None, None before any tensor allocation)",
+   "unit": "ms/step",
+   "anchor": "mini_vllm/engine/model_runner.py:738-745"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:716-722 documents that _finish_reason compares num_completion_tokens AFTER the token was appended, so its window is n+1 < min_tokens, and applies the same predicate pre-draw.",
+  "mini_vllm/engine/model_runner.py:728 skips a row as soon as num_completion_tokens + 1 >= min_tokens; mini_vllm/engine/scheduler.py:256 returns None (keep generating) while num_completion_tokens < min_tokens after the append -- the same boundary, measured as 0/126 disagreements.",
+  "mini_vllm/engine/model_runner.py:731-733 adds eos to the ban only when ignore_eos is False; tests/test_min_tokens_pre_draw_ban.py pins (ignore_eos=True, stop_ids=[], eos=1) -> set(), so the measured 0-ban window under ignore_eos=True is the declared contract, not a miss.",
+  "mini_vllm/engine/model_runner.py:739-740 drops a row whose ban set covers the whole vocabulary so an all--inf row can never reach argmax/multinomial; tests/test_min_tokens_pre_draw_ban.py pins that case at vocab_size=3.",
+  "mini_vllm/engine/model_runner.py:735-736 filters ban ids to [0, vocab_size) rather than clamping, so an eos sentinel of -1 or an out-of-vocabulary stop id cannot negative-index a row.",
+  "mini_vllm/engine/llm_engine.py:144-153 is the only step loop: scheduler.schedule -> model_runner.call('run') -> scheduler.postprocess, so prepare_bans (model_runner.py:846) is rebuilt with the current n every step; there is no stale cached ban set to ban a passed argmax.",
+  "mini_vllm/sampling_params.py:145-146 bounds min_tokens to [0, max_tokens], so a min_tokens window longer than the request can never be constructed (a window that never closes is not representable).",
+  "mini_vllm/engine/scheduler.py:253-257 checks the length limit before min_tokens, so a length finish still outranks the window and the ban only ever controls which token is drawn, not whether the request ends."
+ ],
+ "patch_sketch": "No patch. The only defensible edit would be a comment or a test adding the 126-cell predicate-equivalence table as a regression pin, which is test-only and changes no measured behaviour; it is not worth a proposal slot.",
+ "red_first": "python /data/home/lucasbai/dsh_output/l5-105644/probe_min_tokens.py prints the ban window, the 126-cell agreement count and the banned/unbanned argmax draws; python /data/home/lucasbai/dsh_output/l5-105644/probe_cost.py prints the per-step prepare_bans cost at bs=1/8/32 and past the window. Both are read-only against the tree and were run before this filing.",
+ "transcribed": false
+}

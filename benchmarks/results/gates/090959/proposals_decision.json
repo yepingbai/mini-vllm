@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "090959-p5",
+    "landed": {
+      "commit": "265288bdaa582f3346fdb0d680451e80aabd92de",
+      "files": [
+        "benchmarks/ledger/090959.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/090959/no_gate.json",
+        "benchmarks/results/gates/090959/proposals.json",
+        "benchmarks/results/gates/090959/proposals_decision.json",
+        "benchmarks/results/gates/090959/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_cost_draws.py"
+      ]
+    },
+    "title": "多买几支采样，不能反而更便宜"
+  },
+  "approved_proposal": "090959-p5",
+  "base_sha": "0a8e7ae492627b110653fbae81cf078962072d82",
+  "branch": "bench-dev-improved-090959-agent1",
+  "cycle": "090959",
+  "decided_at": "2026-12-26T09:12:42+08:00",
+  "filed": [
+    "090959-p1",
+    "090959-p2",
+    "090959-p3",
+    "090959-p4",
+    "090959-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "090959-p1",
+      "reason": "149 行把领先的提交全部记成未落地，等号不成不变式"
+    },
+    {
+      "id": "090959-p2",
+      "reason": "7 个自报置信度低于 0.8（0.42、0.62），没有下限"
+    },
+    {
+      "id": "090959-p3",
+      "reason": "63 行带 id 的提案没有 single_variable，留空是允许的"
+    },
+    {
+      "id": "090959-p4",
+      "reason": "285 处 red_first 没有写出 tests/ 路径"
+    }
+  ],
+  "run_id": "090959",
+  "tl_approval": "APPROVED:090959-p5",
+  "tl_signoff": "REJECTED"
+}

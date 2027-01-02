@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-230903-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T23:15:38+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: nothing was committed by the T+6 box (23:15:03)"
+ ],
+ "gate_artifact": "benchmarks/results/gates/230903/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "超时轮。写臂前先 grep 既有臂与既有祖父集，逐个排掉八个候选：`filed_clock` 对 `filed_at`（878 判 5 破，16428 已读，祖父集 PROPOSAL_CLOCK_STAMP_GRANDFATHERED 就是 121123）、立案 `filed_at` 对提案 `filed_at`（1427 判 3 破，36012 已读，PROPOSAL_FILED_AT_GRANDFATHERED 已在）、`no_gate.json.passed` 必须 false（1882 判 0 破，`_no_gate_verdict_unbound` 已读）、臂索引连号（33869 已读）、索引行升序（被连号蕴含）、`gist` 自带轮号（364 判 343 破）、provenance 形状对 kind（24 条老行 perf_index=1.0）、`approved.id` ∈ `filed`（921 判 4 破）。T+6 盒（23:15:03）内没有可落的新关系，按 rule 7 记 timeout：不落臂、不跑门禁、无性能主张，perf_index 记 null。套件维持 223735 的 780 文件 12504 例。",
+ "perf_index": null,
+ "proposal_id": "230903-p1",
+ "proposals_record": "benchmarks/results/gates/230903/proposals.json",
+ "provenance": null,
+ "reason": "a round that landed nothing: the construction box closed with no relation to build, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "230903",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base efa9c162cc983fa4166fcd03a12b89177447e187 lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+ "tl_approval": "REJECTED:230903-p1",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "run_id": "024246",
+  "created_at": "2026-12-21T02:49:33+0800",
+  "branch": "bench-dev-improved-024246-agent1",
+  "proposal_id": "024246-reader-dashboard-cumulative-chain",
+  "agent": "agent1",
+  "tl_approval": "024246-reader-dashboard-cumulative-chain",
+  "tl_signoff": "agent1",
+  "decision": "rejected",
+  "reason": "no perf claim: one read-only reader arm (the trend board's running product must be the product of its own points), timed path untouched",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/024246/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "48c7f05c6bfc331e0b488837b518ed09801455f0",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_cumulative_is_the_product_of_its_chain.py",
+    "benchmarks/results/gates/024246/proposals.json",
+    "benchmarks/results/gates/024246/proposals_decision.json",
+    "benchmarks/results/gates/024246/no_gate.json",
+    "benchmarks/results/gates/024246/pytest.json",
+    "benchmarks/ledger/024246.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "a ninety-fourth reader arm: the trend board's per-point cumulative must be the running product of the accepted perf_index values before it, and its summary figure the last point. No timed file is read or written.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/024246/pytest.json",
+    "command": "python -m pytest -q $(cat /tmp/scope024246.txt)",
+    "passed": 2397,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": {
+      "passed": 2381,
+      "failed": 0
+    }
+  }
+}

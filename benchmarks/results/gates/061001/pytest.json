@@ -1,0 +1,11 @@
+{
+ "cycle": "061001",
+ "command": "python -m pytest -q",
+ "cwd": "/data/home/lucasbai/code/mini-vllm",
+ "tree": "branch bench-dev-improved-061001-agent1 @ 17b6ea1 (candidate committed, dirty=False at gate time)",
+ "passed": 1295,
+ "failed": 0,
+ "baseline": 1295,
+ "exit_code": 0,
+ "raw": "1295 passed, 1 warning in 47.10s"
+}

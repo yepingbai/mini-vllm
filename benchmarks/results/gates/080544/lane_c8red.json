@@ -1,0 +1,132 @@
+{
+  "lane": "c8red",
+  "repo_head": "22b8a943",
+  "baseline_observed": "read-only run at HEAD 22b8a943: `python scripts/check_evidence.py` -> ERRORS: 0 (0 baselined, 0 new); WARNINGS: 634; RESULT: PASS. evidence_baseline.json has frozen_at=null, known=[] so the first new ERROR fails the run.",
+  "risks": [
+    {
+      "id": "R1-era-escape",
+      "risk": "The REQUIRED-field family is gated on `era` (check_evidence.py:224-243): era = is_modern(cycle) OR ('cycle' in d) OR ('test_suite' in d). is_modern is a LEXICAL compare against GEN2='180002' (:47,:182), so a morning run_id (e.g. 081500) is NOT modern. A no_gate.json written in the legacy run_id-only shape therefore skips A3-required, A4-reason, A5-type and A7-pytest-json entirely, and every arm that needs a list-valued changed_files (A6, A19, A50, A317) silently degrades to 'not classifiable'. Precedent: ledger/075006 inventory shows run 144001 shipped an empty `reason` exactly this way, and PROPOSAL_NON_PERF_LANDING.md section 2.3 names 32 such dirs.",
+      "caught_by": "nothing automatic (that is the defect); A3 (:242), A4 (:245), A5 (:247), A7 (:271) are all behind `era`",
+      "check_to_run": "python -c \"import json;d=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));req=('cycle','kind','reason','decision','perf_index','changed_files','timed_path_untouched','test_suite');print([k for k in req if k not in d]);assert not [k for k in req if k not in d]\"",
+      "severity": "high"
+    },
+    {
+      "id": "R2-A19-landed-files",
+      "risk": "A19 is an ERROR, not a warning: every path in proposals_decision.json `approved.landed.files` must appear verbatim in the cycle's no_gate.json `changed_files` (check_evidence.py:2248-2330). The TL approval names one approved proposal; if the decision record enumerates the landed code file + test file and the row lists only the gate-dir JSONs, the run fails hard on a tree whose baseline is 0 ERRORs.",
+      "caught_by": "A19-landed-files-unlisted (ERROR), :2318",
+      "check_to_run": "python -c \"import json;a=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));p=json.load(open('benchmarks/results/gates/<run>/proposals_decision.json'));f=(p.get('approved') or {}).get('landed',{}).get('files') or [];c=set(map(str,a.get('changed_files') or []));print([x for x in f if x not in c])\"",
+      "severity": "high"
+    },
+    {
+      "id": "R3-A243-parity",
+      "risk": "A no_gate row with `timed_path_untouched: true` must publish perf_index EXACTLY 1.0 (float compare; 0.999997 is not parity, :25406-25422). The plan is a non-perf change, but lanes will be tempted to carry yesterday's 1.0130 / the A/A draw's 0.9986 into the row; that number is then quoted by dashboard/trend with no measurement behind it and the row is immutable.",
+      "caught_by": "A243-no-gate-parity (WARN, permanent), :25424",
+      "check_to_run": "python -c \"import json;d=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));print(d.get('timed_path_untouched'),d.get('perf_index'));assert d.get('perf_index')==1.0\"",
+      "severity": "medium"
+    },
+    {
+      "id": "R4-A243-witness-self-incrimination",
+      "risk": "Perverse incentive: if the row ships a `timed_path_proof.json` and its witness records any non-empty `timed_path_intersection`, A243 raises ERROR (:25452). So an HONEST proof that the non-perf fix touched mini_vllm/... is a hard failure, while a proof that falsely records an empty intersection passes. Any lane proposing to 'add the timed-path proof' for this cycle is proposing a fail either way.",
+      "caught_by": "A243-timed-path-proof-intersection (ERROR), :25452",
+      "check_to_run": "python -c \"import json,os;d=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));p=d.get('timed_path_proof');w=json.load(open(os.path.join('benchmarks/results/gates/<run>',p))) if p else {};print(w.get('timed_path_intersection'))\"",
+      "severity": "high"
+    },
+    {
+      "id": "R5-timed-path-definition",
+      "risk": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') (:24962). EVERY module under mini_vllm/ is the timed path, so 'a correctness fix in mini_vllm is gate-inert' and 'timed_path_untouched: true' are literally contradictory under the checker's own definition. Nothing recomputes that diff for an ordinary no_gate row: the only git diff over GATE_TIMED_ROOTS is inside A319's measurement_only_change path (:25171), and MEASUREMENT_ONLY_FILES is exactly ('benchmarks/bench_cpu.py',) (:24971), so the declaration form cannot carry a mini_vllm change either (ERROR, :25140). Net: the central honesty claim of the plan is unverified by construction. Same hole applies to a 'bookkeeping' fix to scripts/run_gate.py.",
+      "caught_by": "nothing for ordinary rows; A319 only, and A319 refuses mini_vllm paths",
+      "check_to_run": "git diff --name-only <base_sha>..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden",
+      "severity": "high"
+    },
+    {
+      "id": "R6-publish-0f-source-drift",
+      "risk": "prelease_publish step 0f (run_tree_problem -> source_drift_problem, prelease_publish.py:733-779, called at :1717) refuses to publish when the tree the record names (`run_head`/`head`) differs from the publish HEAD on any path publication does not own (owned = benchmarks/results, benchmarks/ledger, benchmarks/figs, PERF_TREND.md, docs/). Consequence for this plan: the non-perf fix MUST be committed before step 0g stamps, because 0g stamps published.* from HEAD at publish time (:1759-1775). A fix commit that lands after the stamp, or a record whose head predates the fix, makes the next publish/--check refuse with exit 1 -- after the ledger row (append-only) has been written.",
+      "caught_by": "prelease_publish 0f refusal (exit 1), and later A314/A319",
+      "check_to_run": "python scripts/prelease_publish.py --check --run-id <run>",
+      "severity": "high"
+    },
+    {
+      "id": "R7-A44-registry-digest",
+      "risk": "A44 is an ERROR: gate_registry.json `ledger_digest` is sha256 over (filename,bytes) of every ledger row (:30405-30462). Adding benchmarks/ledger/<run>.json without rebuilding the registry -- or landing the row and the rebuilt registry in different commits, or cherry-picking only the 'evidence commit' onto prerelease -- leaves a registry one row behind and fails the release gate. Note publish step 0h also refuses if any tracked ledger row is modified (append-only), so the row can never be fixed after the fact.",
+      "caught_by": "A44-registry-digest-drift (ERROR), :30456; publish 0h ledger_history_violations",
+      "check_to_run": "python scripts/gate_registry.py --check",
+      "severity": "high"
+    },
+    {
+      "id": "R8-A314-published-pair",
+      "risk": "Once a record carries a `published` block, an unreachable commit in head/run_head/final_head/data_commit/published_commit is an ERROR (not WARN), and `final_tree` must be the tree of `final_head` (:19827-19976, :19606-19650). 0g stamps both from HEAD before the artifacts (prelease_publish.py:1759). Therefore: (a) any later amend/rebase/force-push of the branch, (b) deleting the source branch after cherry-picking the evidence commit onto prerelease (the cherry-picked sha is a NEW object; the original only survives while the bench-dev ref exists), or (c) hand-editing one half of the pair, converts a green row into a permanent ERROR in an immutable archive.",
+      "caught_by": "A314-run-tree-sha (ERROR when published block present), :19929; publish 0f run_tree_problem",
+      "check_to_run": "python -c \"import json;d=json.load(open('benchmarks/results/gates/<run>/pytest.json'))['published'];print(d['final_head'],d['final_tree'])\" && git for-each-ref --contains <final_head> --format='%(refname)'",
+      "severity": "high"
+    },
+    {
+      "id": "R9-A108-proposal-binding",
+      "risk": "proposals_decision.json `proposals.approved` must be listed in `filed` AND equal the ledger row's `proposal_id` (A108, :11385-11455; row field per approval_binding.approved_id). With 8 lanes and exactly one approved non-perf item, the natural mistake is to record the lane id (c8...) or a composite string. A108 is WARN, but prelease_publish 0e (proposal_approval_mismatch, :1690-1701) REFUSES the publish outright on the same mismatch.",
+      "caught_by": "A108-proposal-decision-binding (WARN) + publish 0e refusal (exit 1)",
+      "check_to_run": "python -c \"import json;p=json.load(open('benchmarks/results/gates/<run>/proposals_decision.json'))['proposals'];r=json.load(open('benchmarks/ledger/<run>.json'));print(p.get('approved'),p.get('filed'),r.get('proposal_id'));assert p['approved'] in p['filed'] and p['approved']==r.get('proposal_id')\"",
+      "severity": "medium"
+    },
+    {
+      "id": "R10-changed-files-uncontested-becomes-false",
+      "risk": "This is the answer to (5). A `changed: 无` / empty changed_files claim cannot survive the commit: the cycle necessarily ships benchmarks/ledger/<run>.json, benchmarks/results/gates/<run>/{no_gate,proposals,proposals_decision,pytest}.json, an optional timed_path_proof.json + 8 lane_p*.json, a docs/CYCLE_RUNBOOK.md section, and every projection the publisher rewrites (gate_registry.json, GATE_REGISTRY.md, PERF_TREND.md, figs/*, benchmarks/results/dashboard/*, versions/vNNN/*). A317 compares the list against `git diff base_sha..anchor` one direction and reports every shipped-but-undeclared name (:20200-20290); the exemption reads the record's OWN `regenerated_artifacts_by_publish` (stamped by publish step 4-bis, prelease_publish.py:1855), never a global list. RELEASE_STANDARD.md section 10.1 states the rule: 'write the full shipped list, not the code you edited'. Also note A50 (WARN) resolves each listed path on disk, so listing a path that does not exist (e.g. a test kept only in /tmp/c8red) is its own finding.",
+      "caught_by": "A317-changed-files-coverage (WARN, next cycle) :20282; A50-changed-file-missing (WARN) :5961",
+      "check_to_run": "git diff --name-only <base_sha>..HEAD | sort > /tmp/c8red/shipped.txt; python -c \"import json;d=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));s=set(open('/tmp/c8red/shipped.txt').read().split());c=set(map(str,d.get('changed_files') or []))|set(d.get('regenerated_artifacts_by_publish') or []);print(sorted(s-c))\"",
+      "severity": "medium"
+    },
+    {
+      "id": "R11-A42-row-count-prose",
+      "risk": "If the record's reason/notes/approved_proposal says 'measured after publish, on N rows', N must be the row's 1-based place in archive order (created_at, run_id) INCLUDING its own row -- historically two cycles each stated N from before their own row was written (A42 docstring).",
+      "caught_by": "A42-artifact-row-count (WARN) :5775",
+      "check_to_run": "python -c \"import json,glob,os;rows=[json.load(open(p)) for p in glob.glob('benchmarks/ledger/*.json')];rows.sort(key=lambda r:(r.get('created_at') or '',r.get('run_id') or ''));print([i+1 for i,r in enumerate(rows) if r.get('run_id')=='<run>'])\"",
+      "severity": "low"
+    },
+    {
+      "id": "R12-A170-no-gate-row-pairing",
+      "risk": "For a no_gate dir the ledger row and no_gate.json are compared on decision (verdict token), perf_index (1e-9) and main_touched (:15903-15990). Writing the row by hand from the artifact is fine; editing one side for prose or to reconcile the 'rejected' vs 'rejected (gate-inert ...)' spelling twice, differently, produces a finding on a row that can never be rewritten.",
+      "caught_by": "A170-no-gate-row-pairing (WARN) :15976; A51/A52 (WARN) :6025/:6092",
+      "check_to_run": "python -c \"import json;a=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));r=json.load(open('benchmarks/ledger/<run>.json'));print((a.get('decision'),a.get('perf_index'),a.get('main_touched')),(r.get('decision'),r.get('perf_index'),r.get('main_touched')))\"",
+      "severity": "low"
+    },
+    {
+      "id": "R13-version-bundle",
+      "risk": "Answer to (3): no bundle is needed -- and one must not be created. version_snapshot.py freezes ONLY rows with decision 'accepted' (:850-862), and A13 reads only accepted rows; check_release_state.py fails when accepted != versions/v*/ count (:331). If the landing is recorded as `accepted` instead of `rejected`, publish step 0d-bis/1 attempts an immutable vNNN for a row with perf_index 1.0 and no metrics, and record_ledger requires the APPROVED:/SIGNED:<proposal_id> receipts plus a real comparison; the 1.0 row would then enter the cumulative perf chain. Keep decision='rejected', kind='no_gate' and no vNNN.",
+      "caught_by": "check_release_state.py (accepted vs versions), version_snapshot accepted-only freeze, A13 for accepted rows",
+      "check_to_run": "python scripts/check_release_state.py --ref HEAD",
+      "severity": "medium"
+    },
+    {
+      "id": "R14-self-referential-tooling-fix",
+      "risk": "If the approved 'bookkeeping tooling fix' edits scripts/check_evidence.py or scripts/record_ledger.py, the validator that judges this cycle is the artifact being changed, and evidence_baseline.json forbids grandfathering (frozen_at=null, known=[]) so any new ERROR is fatal. Ledger 153137 records the precedent: a meth lane was deferred for exactly this reason ('the one-line change lands in the same script this entry goes through'). Count-pinned arms/tests (A273 arm-id ownership, tests/test_check_evidence_*.py) also move. Prefer a fix outside the evidence scripts, or land it with the pytest suite green at the new counts.",
+      "caught_by": "check_evidence.py self-run at the new tree; tests/test_check_evidence_*.py; A273/A306 style self-arms",
+      "check_to_run": "pytest -q tests/test_check_evidence_a64_summary_row.py tests/test_check_evidence_a103_direction.py tests/test_check_evidence_accuracy_backing.py && python scripts/check_evidence.py | tail -2",
+      "severity": "medium"
+    }
+  ],
+  "admissible": {
+    "code_change_without_gate": true,
+    "why": "TRUE only by precedent, not by the written standard, and the gap is documented in-repo. (a) docs/RELEASE_STANDARD.md section 6.1 defines exactly three endings (accepted / rejected / timeout) and gives a no_gate cycle no code-landing semantics; the section 5 TL checklist ('性能是同轮成对比较，CV 达标'; lines 340-364) cannot honestly be ticked for a cycle that ran no comparison, so a SIGNED:<id> receipt would attest an unmeasured claim. (b) docs/TEAM_PROTOCOL.md P4 says the gate follows RELEASE_STANDARD, P3 confines edits to approved_scope, and P1 forbids writing at all -- no clause authorizes a no-gate source landing. (c) docs/SCHEDULED_CYCLE_PROMPT.md:76/159 authorizes only SKIPPING the gate ('记账、不烧门禁'), silent on what may then land. (d) docs/PROPOSAL_NON_PERF_LANDING.md is the ratification attempt and says of itself '状态：DRAFT，未生效'; it inventories 12-14 archived cycles that already did this (142146, 143001, 144001, 145008, 150354, 151152, 152002, 153137, 154326, 155137, 160003, 161533), all with single-parent commits of the form 'release: <run_id> ... (rejected cycle, no gate)', kind no_gate, decision rejected. So the plan may land one non-perf change, but only by declaring the escape clause and the gate-inert argument INSIDE the row, and the standard should be amended in the same or a following cycle (it is TL-protected, so that needs explicit acknowledgement). If the change touches mini_vllm/ or scripts/run_gate.py, see R5: the row's timed_path_untouched:true is then false by GATE_TIMED_ROOTS and nothing checks it.",
+    "required_row_fields": {
+      "A3_required_exact_types": "cycle (str, == dir name), kind ('no_gate'), reason (non-empty str), decision ('rejected'), perf_index (number, EXACTLY 1.0 per A243), changed_files (list incl. the full shipped set), timed_path_untouched (bool true only if the git diff over GATE_TIMED_ROOTS is empty), test_suite ({artifact, passed, failed, raw} matching the sibling pytest.json per A48/A170/A242)",
+      "A7_A53": "pytest.json must exist beside no_gate.json AND be listed in changed_files",
+      "A108_A170": "proposal_id == proposals_decision.proposals.approved in proposals.filed; row and artifact agree on decision/perf_index/main_touched",
+      "recommended_provenance": "base_sha, branch, tl_approval 'APPROVED:<id>', tl_signoff 'SIGNED:<id>', failure_reasons [], accuracy {exact,total}, gates {G0..G6}, main_touched false, proposals {approved,filed,record}, regenerated_artifacts_by_publish (or list the projections in changed_files), and notes carrying the escape-clause + gate-inert argument verbatim",
+      "must_not": "no `accepted` decision (would demand a vNNN bundle and a real comparison), no perf_index other than 1.0, no hand-written published.* (0g stamps it), no edited/deleted existing ledger row (publish 0h refuses)"
+    }
+  },
+  "highest_risk": "R7+R8 (publish -> commit -> cherry-pick ordering): the plan's sequence writes an append-only ledger row, then a commit, then cherry-picks 'the evidence commit' onto prerelease. Because 0g stamps published.final_head/final_tree from HEAD at publish time and A44 pins the registry digest to the ledger bytes, any split between (row, gate-dir JSONs, rebuilt gate_registry.json, registry md) across the two branches -- or any later amend/rebase/branch deletion -- lands a PERMANENT ERROR (A44 or A314) in an archive that cannot be rewritten and whose baseline is 0 ERRORs with grandfathering forbidden. It is worse than R5 because R5 is silent while R7/R8 turn a green tree red forever.",
+  "pre_commit_checks": [
+    "cd /data/home/lucasbai/code/mini-vllm && python scripts/check_evidence.py | tail -1   # must print 'RESULT: PASS' and 'ERRORS: 0 (0 baselined, 0 new)'",
+    "cd /data/home/lucasbai/code/mini-vllm && python scripts/gate_registry.py --check   # A44: exit 0, writes nothing",
+    "cd /data/home/lucasbai/code/mini-vllm && python scripts/prelease_publish.py --check --run-id <run>   # 0e/0f/0g preconditions, writes nothing",
+    "cd /data/home/lucasbai/code/mini-vllm && python scripts/check_release_state.py --ref HEAD",
+    "cd /data/home/lucasbai/code/mini-vllm && git diff --name-only <base_sha>..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden   # must be empty if timed_path_untouched: true",
+    "cd /data/home/lucasbai/code/mini-vllm && python -c \"import json;d=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));req=('cycle','kind','reason','decision','perf_index','changed_files','timed_path_untouched','test_suite');assert not [k for k in req if k not in d];assert d['kind']=='no_gate' and d['decision']=='rejected' and d['perf_index']==1.0\"",
+    "cd /data/home/lucasbai/code/mini-vllm && python -c \"import json;a=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));p=json.load(open('benchmarks/results/gates/<run>/proposals_decision.json'));c=set(map(str,a['changed_files']));f=(p.get('approved') or {}).get('landed',{}).get('files') or [];assert not [x for x in f if x not in c]\"   # A19 is an ERROR",
+    "cd /data/home/lucasbai/code/mini-vllm && git diff --name-only <base_sha>..HEAD | sort | comm -23 - <(python -c \"import json;d=json.load(open('benchmarks/results/gates/<run>/no_gate.json'));print(chr(10).join(sorted(set(map(str,d.get('changed_files') or []))|set(d.get('regenerated_artifacts_by_publish') or []))))\" | sort)   # empty => A317 clean next cycle",
+    "cd /data/home/lucasbai/code/mini-vllm && git for-each-ref --contains <published.final_head> --format='%(refname)'   # non-empty => A314 stays green",
+    "cd /data/home/lucasbai/code/mini-vllm && git status --porcelain   # must be empty before the artifacts commit; publish refuses on modified ledger rows"
+  ],
+  "recommendation": "Do not execute the plan as sequenced. (1) Decide admissibility explicitly in the row: keep kind='no_gate', decision='rejected', perf_index=1.0, and put the escape clause + a checkable gate-inert argument in `notes` -- and prefer a change that does NOT touch mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden, because R5 makes timed_path_untouched:true false there with no arm to catch it. (2) Commit the non-perf fix FIRST, so 0g stamps a HEAD that already contains it; publish; then commit the artifacts in ONE commit that carries the ledger row + gate dir + the rebuilt gate_registry.json/GATE_REGISTRY.md + the runbook section. (3) Never cherry-pick a subset onto prerelease: carry the row and the registry together or prerelease fails A44. Keep the source branch alive after the cherry-pick so published.final_head stays reachable (A314 ERROR otherwise). (4) Write changed_files as the shipped-path list, and either list the projections or let step 4-bis stamp regenerated_artifacts_by_publish, so the 'no code change' claim is not falsified by the commit that carries it. (5) Cheapest single gate before committing: `python scripts/check_evidence.py | tail -1` on the exact tree to be committed (and again on the cherry-picked prerelease tree) -- it is read-only, ~2 min, and is the only command that catches A19/A44/A314 in one shot.",
+  "confidence": "high on every predicate quoted (read directly from scripts/check_evidence.py, scripts/prelease_publish.py, scripts/record_ledger.py, scripts/version_snapshot.py, scripts/check_release_state.py, docs/RELEASE_STANDARD.md, docs/TEAM_PROTOCOL.md, docs/PROPOSAL_NON_PERF_LANDING.md); medium on the exact historical counts (12 vs 14 no-gate landings) because they are quoted from in-repo inventories; observed baseline at this HEAD is ERRORS 0 / WARNINGS 634 / PASS.",
+  "filed": false
+}

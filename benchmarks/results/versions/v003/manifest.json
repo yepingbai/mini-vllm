@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "version": "v003",
+ "run_id": "031005",
+ "created_at": "2026-11-30T03:24:35+0800",
+ "snapshot_at": "2026-11-30T09:56:25+0800",
+ "cycle": 8,
+ "decision": "accepted",
+ "perf_index": 1.2775983032600229,
+ "cumulative": 1.5846634395416321,
+ "candidate_sha": "2499f0df",
+ "baseline_sha": "2e1a6130",
+ "baseline_ref": "prerelease",
+ "proposal_id": "gemm-linear-031005",
+ "agent": "",
+ "accuracy": "12/12",
+ "cv_max": 7.4,
+ "reason": "perf_index=1.278 (B1 7.10->10.01 tok/s 1.41x, B8 39.57->57.26 1.45x, prefill 1.02), all 4 rounds >1.2, CV<=7.4%, accuracy 12/12, pytest 219",
+ "cases": {
+  "decode_b1": {
+   "baseline": 7.099546982426451,
+   "candidate": 10.008373505952186,
+   "ratio": 1.4097200188583818
+  },
+  "decode_b8": {
+   "baseline": 39.56970737777796,
+   "candidate": 57.264537978752614,
+   "ratio": 1.4471812346763002
+  },
+  "prefill_512": {
+   "baseline": 1393.9496371895075,
+   "candidate": 1363.7033067643642,
+   "ratio": 1.0221795534814007
+  }
+ },
+ "gate": 1.03,
+ "contract": {
+  "model": "Qwen3-0.6B",
+  "dtype": "float32",
+  "device": "cpu",
+  "threads": 8
+ },
+ "ledger_entry": "benchmarks/ledger/031005.json",
+ "files": [
+  "manifest.json",
+  "ledger.jsonl",
+  "metrics.csv",
+  "trend.json",
+  "dashboard.html",
+  "README.md"
+ ]
+}

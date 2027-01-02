@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 755,
+  "passed": 12029
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope023429.txt)",
+ "cycle": "023429",
+ "failed": 0,
+ "files": 756,
+ "new_tests": 19,
+ "passed": 12048,
+ "recorded_at": "2027-01-02T02:35:30+08:00",
+ "scope": "the 755 files and 12029 cases round 020623 measured plus tests/test_check_release_state_proposal_cycle_names_its_round.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 756 files and 12048 cases",
+ "suite_size": 12048,
+ "published": {
+  "final_head": "3ab13db13e6a641e7ce7aaf17e392a35711e7694",
+  "final_tree": "681b3357dc3080addc80767a2177c4051d81d8a5",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-023429-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

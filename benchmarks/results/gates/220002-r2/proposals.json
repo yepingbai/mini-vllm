@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "协议层只挡 12 类越界，temperature 无上界、top_k 零约束",
+  "id": "protocol-schema-400-500-split",
+  "measured": "26 个边界值里 12 个 ValidationError（max_tokens/temperature/top_p/min_tokens/repetition_penalty/seed/n），temperature=inf 与 top_k=-100/0/1e12 全部放行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "未知字段被 extra=allow 保留并进 model_dump",
+  "id": "protocol-schema-400-500-split-w2",
+  "measured": "presence_penalty/logit_bias/foo 三个都出现在 model_extra 与 model_dump() 里",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "top_k 的全部语义校验在引擎侧，0 归一化成 -1",
+  "id": "protocol-schema-400-500-split-w3",
+  "measured": "SamplingParams 接受 2**31-1，拒绝 -5 与 2**31（消息 top_k must be <= 2147483647），top_k=0 变 -1",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "temperature=inf 过协议层、被引擎层拦下，两层都是 ValueError 即 400",
+  "id": "protocol-schema-400-500-split-w4",
+  "measured": "SamplingParams 抛 temperature must be finite, got inf；ValidationError 是 ValueError 子类，api_server 的 ValueError handler 覆盖两者",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "seed 与 n 的联合溢出只在引擎侧检查",
+  "id": "protocol-schema-400-500-split-w5",
+  "measured": "seed=2**63-1 与 n=8 分别合法，check_seed_overflow 抛 seed + n - 1 must be <= 9223372036854775807",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "ChatMessage.text 的拍平规则：非 text 类型只要带字符串 text 也收",
+  "id": "protocol-schema-400-500-split-w6",
+  "measured": "hi/ab/image_url 空/junk 带 text 收 x/无 type 收 no-type/type text 无 text 得空串",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "schema 合法但 text 非字符串的 chat content 拍平成 500 而不是 400",
+  "id": "protocol-schema-400-500-split-w7",
+  "measured": "[{'type':'text','text':123}] 通过 pydantic，在 ''.join 上抛 TypeError: sequence item 0: expected str instance, int found，落在 Exception handler 的 500 通道",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "effective_max_tokens 取 max_completion_tokens or max_tokens，Usage 默认全 0",
+  "id": "protocol-schema-400-500-split-w8",
+  "measured": "两者都 5 对 7 得 5，只给 max_tokens 得 7，都不给得 None；Usage() 三个字段都是 0，响应里 total 由 prompt+completion 现加",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.161（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

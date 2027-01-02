@@ -1,0 +1,24 @@
+{
+ "id": "032353-p1",
+ "agent": "r1-032353",
+ "lane": "scheduling/batching/queueing/step-assembly",
+ "hypothesis": "The scheduling lane is empty at this tree. Every remaining host-side lever -- the per-step decode plan rebuild, block-table assembly, postprocess fan-out -- costs 0.0465 ms of b1's 94.88 ms step and 0.0733 ms of b8's 134.14 ms step, so deleting 100% of the whole host surface still re-derives index 1.005458. The lane's own arithmetic on the b8 half alone (r_b8 1.006151) is 1.002047, i.e. a fifth of the 1.092727 a single-case win needs.",
+ "single_variable": "none proposed (honest empty lane).",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py"
+ ],
+ "expected_effect": "0.0% -- no code change. Bound 1.005458 (delete the entire host surface), own arithmetic 1.002047.",
+ "perf_index_max": 1.005458,
+ "below_bar": true,
+ "ceiling_basis": "docs/CYCLE_RUNBOOK.md host-surface derivation: 0.0465 ms b1 / 0.0733 ms b8 against 94.88 / 134.14 ms steps; index = cbrt of the three case ratios.",
+ "measurements": [
+  "b1 step 94.88 ms: schedule 0.011 ms + postprocess 0.0124 ms + prepare_block_tables 0.0231 ms = 0.0465 ms",
+  "b8 step 134.14 ms: schedule 0.0176 ms + postprocess 0.026 ms + prepare_block_tables 0.0297 ms = 0.0733 ms",
+  "delete-everything index 1.005458; r_b8 alone 1.006151 => index 1.002047"
+ ],
+ "risk": "No change, so no regression risk; the ceiling is arithmetic, not a proposal.",
+ "test_plan": "No test: empty lane. Benchmarking is forbidden this round.",
+ "transcribed": true
+}

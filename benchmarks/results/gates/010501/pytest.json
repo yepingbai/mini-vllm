@@ -1,0 +1,25 @@
+{
+ "run_id": "010501",
+ "scope_file": "/tmp/scope010501.txt",
+ "files": 160,
+ "command": "python -m pytest $(cat /tmp/scope010501.txt) -q",
+ "baseline": {
+  "passed": 2301
+ },
+ "predicted": {
+  "passed": 2317
+ },
+ "passed": 2317,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: 2317 passed / 0 failed in 315.31s; previous slice (159 files, 2301) plus the new module (+16). No red pre-publish. Slice landed 01:10:53, inside T+6 01:11:01 by 8s.",
+ "published": {
+  "final_head": "0a05ebb6e355cd2c01313b8e5ddcb1a0464609c4",
+  "final_tree": "0b1ab980cede938f05716ea1da55383f9a932e40",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-010501-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

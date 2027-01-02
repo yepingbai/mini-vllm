@@ -1,0 +1,27 @@
+{
+  "run_id": "105424",
+  "scope_file": "/tmp/scope105424.txt",
+  "files": 188,
+  "command": "python -m pytest $(cat /tmp/scope105424.txt) -q",
+  "baseline": {
+    "passed": 2760
+  },
+  "predicted": {
+    "passed": 2781
+  },
+  "passed": 2781,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: previous slice (187 files, 2760) plus the new module (+21).",
+  "published": {
+    "final_head": "bd6590d21a0031192cbdf34d178c1ff7eab125b8",
+    "final_tree": "0128940fe5dddec20483e63ac5623b0adf2431c9",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-105424-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

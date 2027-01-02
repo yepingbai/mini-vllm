@@ -1,0 +1,49 @@
+{
+ "cycle": "062016",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-062016-agent1",
+ "base_sha": "9ef3fdd",
+ "approved_proposal": "attention-kv",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured。本轮无候选代码，未跑门禁。",
+ "one_variable": "none built。本轮把 b1 每步拆成在位相位图并关闭面板数路线；TL 批准下一轮的单一变量为 b1 decode attention 的每层固定开销。",
+ "changed_files": [
+  "benchmarks/results/gates/062016/no_gate.json",
+  "benchmarks/results/gates/062016/b1_phase_map.json",
+  "benchmarks/results/gates/062016/b1_phases.json",
+  "benchmarks/results/gates/062016/b1_phases.py",
+  "benchmarks/results/gates/062016/b1_attn.json",
+  "benchmarks/results/gates/062016/b1_attn.py",
+  "benchmarks/results/gates/062016/b1_linear.json",
+  "benchmarks/results/gates/062016/b1_linear.py",
+  "benchmarks/results/gates/062016/panel_sweep_m8.json",
+  "benchmarks/results/gates/062016/panel_sweep_m8.py",
+  "benchmarks/results/gates/062016/pytest.json",
+  "benchmarks/ledger/062016.json",
+  ".orchestrator/proposals/062016/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 46.66s",
+  "artifact": "benchmarks/results/gates/062016/pytest.json",
+  "note": "分支树 = 9ef3fdd，无源码改动，与基线同数。"
+ },
+ "timed_path_proof": [
+  "git diff --stat 9ef3fdd -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/062016 里没有 comparison*.json，本轮未启动 run_gate",
+  "所有数字来自引擎内部 trace 与模块级计时探针，mini_vllm 只被 import，未被编辑"
+ ],
+ "reason": "把 b1 的 55.9 ms 步长第一次拆成在位相位图：4 个小 linear 28.2 ms（112 次调用，1.76 GB -> 62 GB/s）、LM head 10.8 ms（622 MB -> 58 GB/s）、attention 5.3 ms、rmsnorm 4.9 ms（113 次）、rope 2.5 ms（28 次）、silu 0.7 ms、未计入 3.5 ms。也就是说权重读取的物理成本约 39 ms（70%），其余 16.9 ms 全是小算子开销——这正是过去所有孤立微基准没算进去的部分，也解释了 061001 的 head 面板孤立 2.9 ms 只兑现 0.9 ms。同一批探针还显示在位/孤立差约 2 倍（sdpa 95 vs 26 us、rmsnorm 43 vs 23 us），所以微优化必须先按在位数字排优先级。再拆 attention：sdpa 2.67 ms（95 us/次）、store_kvcache 1.42 ms（51 us/次）、cache_view 0.47 ms。同时关闭面板数路线：M=8 小权重 panel16 只省 1.3%，head 在 M=8 是 panel2 16.59 / panel4 16.73 / panel8 28.15。本轮没有在 T+6min 内能收敛的单变量施工，按只读轮记账：不跑门禁、不合并、不分配版本（最新仍是 v011）。main 未触碰。",
+ "correctness_evidence": {
+  "bite": "过去 5 轮的失败有了共同解释：孤立微基准测的是热权重 + 单算子，而真步长里 70% 是冷权重流式读取、30% 是每层固定开销，两者都不服从孤立测得的比例。",
+  "before_after": "before: 'b1 剩下几 ms 的零碎改动应该能凑出 1.03。' after: 'b1 的 55.9 ms 里 39 ms 是带宽地板，唯一还有量级的是 16.9 ms 小算子（attention 5.3 / rmsnorm 4.9 / rope 2.5 / 其他 4.2），下一轮就攻 attention 的每层固定开销。'"
+ },
+ "next_variable": "b1 decode attention 每层固定开销（sdpa 2.67 + store_kvcache 1.42 ms）",
+ "extra": "只读轮；无 --no-ff 合并；无新版本。"
+}

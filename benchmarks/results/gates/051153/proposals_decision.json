@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "051153-zero-weight-cv-pins",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3d3a038a",
+ "branch": "bench-dev-improved-051153-agent1",
+ "changed_files": [
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/ledger/051153.json",
+  "benchmarks/results/gates/051153/no_gate.json",
+  "benchmarks/results/gates/051153/proposals_decision.json",
+  "benchmarks/results/gates/051153/pytest.json",
+  ".orchestrator/proposals/051153/"
+ ],
+ "cycle": "051153",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the citation paragraph that defines 「零权重」 for the 147-reason census must resolve to the code that actually scores and rejects). FINDING_THREAD_REACHABILITY.md:162 pinned the definition at `scripts/run_gate.py:394-404` and the CV enforcement at `:366`. :394-404 is the tail of the `primary_metric_missing:*.decode_tok_s` guard (:393-402) plus the opening of the `ratios` dict; the three scored quantities are :404-408 (decode_b1/decode_b8 `ratio_tok_s`, prefill_512 `ratio_ttft_base_over_candidate`) and `perf_index` is their cube root at :418 with the 1.03 test at :421. :366 is the last line of decide()'s docstring; the CV rule is :372-388, limit at :373 (0.08 default at :118, 0.20 only for --sentinel-cases), keys `(\"primary_tok_s_cv\",\"ttft_cv\")` at :381, reject at :387. Both now name the current lines. §13.5's '20 ids' was checked: it is true for 54cb5cf and left unchanged. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "zero-weight-cv-pins",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/051153/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The paragraph in docs/FINDING_THREAD_REACHABILITY.md §13.1 that defines 「零权重」 for the whole 147-reason census pinned `scripts/run_gate.py:394-404` for the definition and `:366` for the CV enforcement; both land elsewhere. `:394-404` is the tail of the `primary_metric_missing:*.decode_tok_s` guard (`:393-402`) plus the opening of the `ratios` dict; the three scored quantities are `:404-408` (decode_b1/decode_b8 `ratio_tok_s`, prefill_512 `ratio_ttft_base_over_candidate`) and `perf_index` is their cube root at `:418`, compared against `--min-perf-index` at `:421`. `:366` is the last line of `decide()`'s docstring; the CV rule is the loop `:372-388`: limit chosen at `:373` (`--max-cv` default 0.08 at `:118`, 0.20 only for `--sentinel-cases`, which `:739` leaves empty and this census never passes), keys `(\"primary_tok_s_cv\", \"ttft_cv\")` at `:381`, rejection appended at `:387`. Both pointers now name the current lines, and the substantive content was re-verified unchanged: three cases, both arms, 0.08, and decode `ttft_cv` / prefill `primary_tok_s_cv` are still scored by the CV rule yet absent from `perf_index`. The §13.5 item claiming `MEASURED_UNSTABLE` holds 20 ids was checked and left alone: it is stated for commit 54cb5cf, where `git show 54cb5cf:tests/test_gate_registry.py` does list exactly 20; today's tuple has 24 and still equals the derived set. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/051153/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 3d3a038a..HEAD lists docs/FINDING_THREAD_REACHABILITY.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

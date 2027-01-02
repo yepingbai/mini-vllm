@@ -1,0 +1,53 @@
+{
+  "cycle": "080544",
+  "dispatched": 8,
+  "submitted": 6,
+  "lanes": [
+    {
+      "lane": "c1state",
+      "question": "scheduler/block-manager state defect hunt",
+      "filed": false,
+      "outcome": "negative: fuzzed 175 (c1state) / 325 (c2kv) scenarios, zero invariant violations; every named candidate falsified or unreachable"
+    },
+    {
+      "lane": "c2kv",
+      "question": "KV cache invariant defect hunt",
+      "filed": false,
+      "outcome": "negative: fuzzed 175 (c1state) / 325 (c2kv) scenarios, zero invariant violations; every named candidate falsified or unreachable"
+    },
+    {
+      "lane": "c3samp",
+      "question": "sampler/detokenizer semantics defect hunt",
+      "filed": false
+    },
+    {
+      "lane": "c4api",
+      "question": "server error-path and lifecycle defect hunt",
+      "filed": false
+    },
+    {
+      "lane": "c5evid",
+      "question": "bookkeeping tooling fix for the MEASURED_UNSTABLE pin trap",
+      "filed": false
+    },
+    {
+      "lane": "c6perf",
+      "question": "last perf lever check from committed anchors",
+      "filed": false
+    },
+    {
+      "lane": "c7docs",
+      "question": "fact-check runbook 7.527 against its artifacts",
+      "filed": true
+    },
+    {
+      "lane": "c8red",
+      "question": "red-team this round's no-gate landing plan",
+      "filed": false
+    }
+  ],
+  "filed": [
+    "c7docs"
+  ],
+  "note": "c7docs is the only filed proposal and the only approved one. It proposes no code: 16 factual defects in 7.527, each reproduced against the artifact the section cites, plus the internal contradiction between 7.527.2 and 7.527.9(2). c6perf returned new_mechanism null with the arithmetic. c8red's pre-commit checks are being executed before the commit. c1state and c2kv returned negative results (empty findings, pick null): the scheduler/block-manager and KV-cache invariant surfaces held under randomized fuzzing and source review. c5evid filed one real defect (F1: the MEASURED_UNSTABLE pin is edited after the suite has run, so a G4=false round reds the NEXT cycle's suite) with design A as the minimal guard-preserving fix (~74 lines in record_ledger.py); NOT landed this round because one approval per round and this round is docs-only -- it is the recommended scope for the next cycle."
+}

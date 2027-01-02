@@ -1,0 +1,42 @@
+{
+  "run_id": "003651",
+  "cycle": "003651",
+  "branch": "bench-dev-improved-003651-agent1",
+  "filed_at": "2026-12-23T00:37:45+08:00",
+  "proposals": [
+    {
+      "id": "003651-p1",
+      "lane": "correctness",
+      "title": "判定的 base_sha 必须就是账本行的 base_sha",
+      "relation": "gates/<run>/<verdict>.base_sha == ledger/<run>.json.base_sha",
+      "measured": {
+        "binds": 160,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "003651-p2",
+      "lane": "correctness",
+      "title": "判定的 branch 必须就是账本行的 branch",
+      "relation": "gates/<run>/<verdict>.branch == ledger/<run>.json.branch",
+      "measured": {
+        "binds": 1357,
+        "breaks": 12
+      },
+      "read_only": true
+    },
+    {
+      "id": "003651-p3",
+      "lane": "tooling",
+      "title": "distinct -rN 重试目录必须落在各自的基础目录旁且编号连续",
+      "relation": "gates/<run>-rN 存在且编号从 2 连续",
+      "measured": {
+        "retries": 204,
+        "gaps": 0
+      },
+      "read_only": true
+    }
+  ]
+}

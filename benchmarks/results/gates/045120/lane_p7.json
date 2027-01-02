@@ -1,0 +1,128 @@
+{
+  "id": "045120-p7",
+  "lane": "p7",
+  "agent": "n7-corr",
+  "role": "correctness / tests (read-only lane; no repo source edits)",
+  "base": {
+    "commit": "677ff8d9",
+    "branch": "bench-dev-improved-045120-agent1",
+    "note": "HEAD moved to f50c8864 (the fix) at 04:53:42 while this lane was verifying; anchors are given for both."
+  },
+  "hypothesis": "d8fc8211 made plan_kv_mirror's BOOKKEEPING atomic but not its TENSOR writes. At base 677ff8d9 the rebuild call sits INSIDE the reserve loop (:486), so a sequence that bails out after an earlier one was rebuilt (:477 end>stride, :482 no free row, :487 rebuild refused) leaves the earlier row physically overwritten while the commit block (:491-496) never runs. The committed state therefore still binds that row to its previous, now-evicted and absent owner X with _mirror_filled[row]==8. X's next plan sees filled[row]==start, skips the rebuild, and emits {X: (row, 8, 8)} -- a dense read of another sequence's K/V. The shipped tests/test_kv_mirror_plan_atomic.py stays green because its _assert_pristine only reads bookkeeping and its runner uses an object() stub, never a tensor.",
+  "verification_at_base": {
+    "defect_confirmed": true,
+    "method": "ModelRunner.__new__ + real torch kv_cache/kv_mirror (2 layers, 8 blocks x 8, 2 rows x stride 32); seed X on row 0 (paged value 7.0) and Y on row 1, force last_use so X is the LRU absent row, then run a batch [B (rebuildable, evicts row 0), bad (end 41 > stride 32)].",
+    "observed": "after the bailed plan: _mirror_plan is None and bookkeeping is fully rolled back (_mirror_row_of {X:0, Y:1}, _mirror_filled [16,16], _mirror_step unchanged), but kv_mirror[:, :, 0, :8] holds B's 3.0 instead of X's 7.0. Replanning X caps at {0: (0, 16, 17)} with filled[0]==16==start, so no rebuild runs and the step attends over B's KV.",
+    "shipped_tests_at_base": "2 failed, 12 passed (failures = the two 045120 cases); same 14 cases at f50c8864: 14 passed, 0 failed."
+  },
+  "anchors": {
+    "base_677ff8d9": {
+      "function": "mini_vllm/engine/model_runner.py:422 plan_kv_mirror",
+      "rebuild_in_reserve_loop": "486 (`if filled[row] != start and not self._rebuild_mirror_row(seq, row, start):`)",
+      "bail_outs": [
+        "477 (`if end > stride: return`)",
+        "482 (`if row is None: return`, no free/evictable row)",
+        "487 (`return` when the rebuild refuses: start > 0 and no block_table)"
+      ],
+      "commit_block": "491-496 (_mirror_step, _mirror_filled, _mirror_row_of, _mirror_row_seq, _mirror_last_use, _mirror_plan)",
+      "tensor_write_site": "400-420 _rebuild_mirror_row writes self.kv_mirror[0/1, layer_id, row, :start] at 418-419"
+    },
+    "head_f50c8864": {
+      "ram_head": "422 plan_kv_mirror; `pending` ledger opened at 469",
+      "bail_outs_after_fix": [
+        "478 (`if end > stride: return`)",
+        "483 (`if row is None: return`)",
+        "487-498 (guard `filled[row] != start and start > 0 and not seq.block_table` -> return; exactly the predicate that made _rebuild_mirror_row return False)"
+      ],
+      "write_loop": "501-505 (`for seq, row, start, end in pending:` rebuild at 503, then filled/last_use/plan)",
+      "commit_block": "507-512 (unchanged field order: _mirror_step, _mirror_filled, _mirror_row_of, _mirror_row_seq, _mirror_last_use, _mirror_plan)"
+    }
+  },
+  "single_variable": "Move the `_rebuild_mirror_row` call out of the reserve loop and into a second loop that runs after every bail-out: loop 1 only assigns rows (`_take_mirror_row`, row_of/row_seq/filled[row]=0) and validates rebuildability with the guard `filled[row] != start and start > 0 and not seq.block_table -> return`, appending `(seq, row, start, end)` to a `pending` ledger; loop 2 walks `pending`, performs each rebuild, then stamps filled/last_use/plan; the commit block follows unchanged. One structural change, one predicate duplicated from _rebuild_mirror_row so the write pass is infallible.",
+  "files": {
+    "touched_by_fix": [
+      "mini_vllm/engine/model_runner.py (plan_kv_mirror only)"
+    ],
+    "tests": [
+      "tests/test_kv_mirror_plan_atomic.py (+117 lines: real-tensor section)"
+    ],
+    "this_lane_wrote": [
+      "benchmarks/results/gates/045120/lane_p7.json"
+    ],
+    "read_only_note": "This lane edited no repo source; f50c8864 was landed by a sibling implementer during verification."
+  },
+  "expected_effect": "A mirror row is written only when the plan that owns it is committed, so a bailed plan is a true no-op for both state and data, and `filled[row] == start` can no longer be satisfied by a row holding a stranger's KV. Success path is unchanged: same rows, same (row, start, end) tuples, same filled/last_use/step, and the rebuild copies exactly the same bytes -- only deferred to after validation. No extra gathers, no extra copies, no extra allocations; the only cost is one extra pass over <= mirror_seqs tuples per step.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "This gate claims no speedup (perf_index_max 1.0). Correctness-only: identical gather/copy count, identical tensor bytes on success (verified bit-identical), so steady-state tokens/s cannot move beyond noise. The residual cost is a <=8-element pending list and a second loop, far below any measurable step time.",
+  "measurements": {
+    "red_first_at_base_677ff8d9": {
+      "tests": [
+        "test_a_failed_step_must_not_overwrite_a_committed_row",
+        "test_the_owner_still_reads_its_own_kv_after_a_failed_step"
+      ],
+      "result": "both FAIL",
+      "failure_messages": [
+        "a failed step overwrote row 0 with the evictor's KV: the bookkeeping rolled back but the tensor did not",
+        "the mirror row no longer holds the owner's KV, so this step would attend over another sequence's data"
+      ]
+    },
+    "green_at_head_f50c8864": {
+      "same_two_tests": "both PASS",
+      "full_mirror_suite": "21 passed in 1.01s (pytest, 5 files)",
+      "per_file_wall": "tests/test_kv_mirror_plan_atomic.py 6.14s cold incl. interpreter+import; steady-state <1s"
+    },
+    "success_path_equivalence": {
+      "method": "base plan function (extracted from git show 677ff8d9) vs fixed, same seeded kv_cache, 3-step success sequence (2-row prefill bind, new-seq cached-prefix rebuild, chunked append)",
+      "state_identical": true,
+      "state": "{2: (0, 24, 32)}, row_of {1:1, 2:0}, filled [32, 16], last_use [3, 1], step 3",
+      "tensors_bit_identical": "torch.equal(kv_mirror_base, kv_mirror_fixed) == True"
+    },
+    "existing_tests_pinning_write_in_loop": {
+      "found": false,
+      "evidence": "at base, all 12 other mirror cases pass; the only tensor-reading assertions elsewhere (tests/test_kv_mirror.py:255-260 rebuild copy, :272 filled==64, :202-207 row content) are success-path and pass identically under both functions. No test asserts that a rebuild's tensor write survives a bail-out."
+    },
+    "box": {
+      "budget_min": 6,
+      "construction_actual": "fix hunk is 18 added lines in one method; test hunk 117 lines, two cases, ~0.2s runtime, no model/weights/GPU; fits with large margin"
+    }
+  },
+  "risk": {
+    "concurrency": "HEAD advanced from 677ff8d9 to f50c8864 mid-verification (sibling lane landed the same fix at 04:53:42). Anchors above are pinned per revision; re-verify line numbers before any cherry-pick.",
+    "predicate_coupling": "The loop-1 guard duplicates _rebuild_mirror_row's refusal condition. If that helper ever grows a second failure mode (e.g. the `_gather_cached` RuntimeError on an all-negative block table is a raise, not a False), the guard must learn it too or writes creep back before the commit.",
+    "residual_raise_path": "A block_table of only negative ids passes `not seq.block_table` and raises inside _gather_cached during the write pass, leaving earlier rows written with no commit. Unchanged from base (base raised mid-reserve-loop too) and out of scope here; a follow-up could make the guard `any(b >= 0 for b in seq.block_table)`.",
+    "rollback_semantics": "The fix removes the write, not the eviction's bookkeeping intent: X's row really is evicted, only in the rolled-back shadow, so X's committed row keeps its own bytes and the next admission evicts again.",
+    "no_benchmark": "No perf claim was measured (per this lane's no-benchmark rule); perf_index_max 1.0 is a reasoned ceiling, not a measurement.",
+    "revert": "Single-method change; `git revert f50c8864` restores base behaviour, and the two new tests then fail again."
+  },
+  "test_plan": {
+    "kind": "red-first, model-free, real tensors (no object() stub)",
+    "file": "tests/test_kv_mirror_plan_atomic.py",
+    "extends": "_Seq/_runner helpers already in the file; adds a tensor fixture (_tensor_runner), a paged-cache filler (_fill_paged), a row reader (_row_values) and a seeding helper (_seed_two_rows)",
+    "geometry": {
+      "BS": 8,
+      "NB": 8,
+      "LAYERS": 2,
+      "H": 1,
+      "D": 1,
+      "TROWS": 2,
+      "TSTRIDE": 32
+    },
+    "sequence": [
+      "seed: X (block_table [0,1], 8 cached + 8 scheduled) -> row 0, paged value 7.0; Y (block_table [2,3]) -> row 1, 9.0",
+      "force `_mirror_last_use = [1, 2]` so the next admission evicts X (row 0) as the LRU absent row",
+      "batch [B (block_table [4,5], 8 cached + 8 scheduled, paged 3.0), bad (40 cached + 1 scheduled -> end 41 > stride 32)]",
+      "B evicts row 0 and rebuilds 3.0 into it; `bad` bails at the end>stride guard; the commit never runs",
+      "assert 1: committed bookkeeping rolled back AND kv_mirror[:, :, 0, :8] still 7.0 (X's paged row)",
+      "assert 2: replan X with 16 cached + 1 scheduled -> plan {0: (0, 16, 17)}, filled[0]==16==start suppresses the rebuild, and row 0 must still be 7.0 (not B's 3.0)"
+    ],
+    "why_it_is_red_at_base": "The rebuild happens at :486 before `bad` reaches :477, so row 0 is 3.0 at the first assertion and stays 3.0 at the second (the suppression branch reads it).",
+    "pasteable_code": "# The bookkeeping can be atomic while the TENSOR write is not.\n#\n# Cycle 045120.  ``plan_kv_mirror`` rebuilds a row *inside* the reserve loop, so a\n# sequence that fails after an earlier one was rebuilt leaves that row physically\n# overwritten while the committed state still binds it to the previous owner.  The\n# state is consistent; the data is not, and because ``filled[row] == start`` then\n# suppresses the next mandatory rebuild, the owner reads another sequence's KV.\n# --------------------------------------------------------------------------- #\n\nBS = 8\nNB = 8\nLAYERS = 2\nH = 1\nD = 1\nTROWS = 2\nTSTRIDE = 32\n\n\ndef _tensor_runner():\n    import torch\n\n    from mini_vllm.engine.model_runner import ModelRunner\n\n    runner = ModelRunner.__new__(ModelRunner)\n    runner.block_size = BS\n    runner.kv_cache = torch.zeros(2, LAYERS, NB, BS, H, D)\n    runner.kv_mirror = torch.zeros(2, LAYERS, TROWS, TSTRIDE, H, D)\n    runner.mirror_stride, runner.mirror_seqs = TSTRIDE, TROWS\n    runner._mirror_plan = None\n    runner._mirror_row_of = {}\n    runner._mirror_row_seq = [None] * TROWS\n    runner._mirror_filled = [0] * TROWS\n    runner._mirror_last_use = [0] * TROWS\n    runner._mirror_step = 0\n    return runner\n\n\ndef _fill_paged(runner, seq, value):\n    for pos in range(seq.num_cached_tokens):\n        blk, off = seq.block_table[pos // BS], pos % BS\n        runner.kv_cache[0, :, blk, off] = value\n        runner.kv_cache[1, :, blk, off] = value\n\n\ndef _row_values(runner, row, length):\n    return runner.kv_mirror[:, :, row, :length]\n\n\ndef _seed_two_rows(runner):\n    \"\"\"Two rows held by two absent sequences, X on row 0 (least recently used).\"\"\"\n    import torch\n\n    x = _Seq(0, block_table=[0, 1], cached=8, scheduled=8)\n    y = _Seq(1, block_table=[2, 3], cached=8, scheduled=8)\n    _fill_paged(runner, x, 7.0)\n    _fill_paged(runner, y, 9.0)\n    runner.plan_kv_mirror([x], is_prefill=True)\n    runner.plan_kv_mirror([y], is_prefill=True)\n    assert runner._mirror_row_of == {x.seq_id: 0, y.seq_id: 1}\n    assert torch.equal(_row_values(runner, 0, 8), torch.full_like(_row_values(runner, 0, 8), 7.0))\n    # Y is the more recently used row, so the next admission evicts X (row 0).\n    runner._mirror_last_use = [1, 2]\n    return x, y\n\n\ndef test_a_failed_step_must_not_overwrite_a_committed_row():\n    \"\"\"A rebuild followed by a bail-out must leave the mirror tensors untouched.\"\"\"\n    import torch\n\n    runner = _tensor_runner()\n    x, y = _seed_two_rows(runner)\n\n    # B is rebuildable (start 8, real blocks) and evicts X's row; ``bad`` then asks\n    # for more context than the window, so the loop bails after B was rebuilt.\n    b = _Seq(2, block_table=[4, 5], cached=8, scheduled=8)\n    _fill_paged(runner, b, 3.0)\n    bad = _Seq(3, block_table=[6, 7], cached=40, scheduled=1)\n\n    runner.plan_kv_mirror([b, bad], is_prefill=True)\n\n    assert runner._mirror_plan is None\n    assert runner._mirror_row_of == {x.seq_id: 0, y.seq_id: 1}\n    assert runner._mirror_row_seq[0] is x\n    assert runner._mirror_filled == [16, 16]\n    row0 = _row_values(runner, 0, 8)\n    assert torch.equal(row0, torch.full_like(row0, 7.0)), (\n        \"a failed step overwrote row 0 with the evictor's KV: the bookkeeping rolled \"\n        f\"back but the tensor did not (row0[0,0,0,0,0]={row0[0, 0, 0, 0, 0].item()})\"\n    )\n\n\ndef test_the_owner_still_reads_its_own_kv_after_a_failed_step():\n    \"\"\"``filled[row] == start`` must not suppress the rebuild the row needs.\"\"\"\n    import torch\n\n    runner = _tensor_runner()\n    x, _y = _seed_two_rows(runner)\n\n    b = _Seq(2, block_table=[4, 5], cached=8, scheduled=8)\n    _fill_paged(runner, b, 3.0)\n    bad = _Seq(3, block_table=[6, 7], cached=40, scheduled=1)\n    runner.plan_kv_mirror([b, bad], is_prefill=True)\n\n    # X comes back for one more token: start 16 == filled[0], so no rebuild runs.\n    x.num_cached_tokens = 16\n    x.num_scheduled_tokens = 1\n    runner.plan_kv_mirror([x], is_prefill=True)\n\n    assert runner._mirror_plan == {x.seq_id: (0, 16, 17)}\n    row0 = _row_values(runner, 0, 8)\n    assert torch.equal(row0, torch.full_like(row0, 7.0)), (\n        \"the mirror row no longer holds the owner's KV, so this step would attend \"\n        f\"over another sequence's data (row0[0,0,0,0,0]={row0[0, 0, 0, 0, 0].item()})\"\n    )",
+    "commands": [
+      "python -m pytest tests/test_kv_mirror_plan_atomic.py -q",
+      "# red check without touching the tree: bind the 677ff8d9 plan_kv_mirror extracted via `git show 677ff8d9:mini_vllm/engine/model_runner.py` and call the two tests -> 2 failed / 12 passed",
+      "# green: 14 passed (21 in the full 5-file mirror suite, 1.01s)"
+    ],
+    "already_landed": "f50c8864 ships exactly this hunk; the tests above are the ones in the repo at that commit."
+  }
+}

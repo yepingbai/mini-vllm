@@ -1,0 +1,51 @@
+{
+ "schema_version": 1,
+ "run_id": "003052",
+ "created_at": "2026-12-17T00:37:49+0800",
+ "branch": "bench-dev-improved-003052-agent1",
+ "proposal_id": "003052-p8",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:003052-p8",
+ "tl_signoff": "REJECTED",
+ "decision": "timeout",
+ "reason": "no_gate: the approved variable (003052-p8, carried from 001801-p8) is an A221 trend-figure x-axis calibration repair; A221 is WARN-only and sits on no timing path, so perf_index is 1.0 by construction and no gate was applicable. All seven perf lanes self-priced below the 1.03 bar (max p2 1.0541). The repair lands: the arm goes from 0 figures read to 1 figure / 24 claims, with 22 matching and 2 not.",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/003052/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_gate_burned: the approved variable is an evidence-arm repair whose perf_index is 1.0 by construction, so no gate was applicable (the 1.03 bar needs one case at 1.0927x and every perf lane self-priced below it)"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "run_id": "131730",
+  "created_at": "2026-11-30T13:33:44+0800",
+  "branch": "bench-dev-improved-131730-agent1",
+  "proposal_id": "131730-structural-g4-and-errata",
+  "agent": "agent1",
+  "tl_approval": "g4-131",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "no approved perf variable: no single-variable executable-path change with a ceiling above 1.03; the one perf candidate (dense decode mirror) cannot be implemented and gated inside this cycle's time box, and every admissible ceiling measured this cycle is <= 1.0203 against a 1.0927 single-case requirement",
+  "notes": "TL ruling: 8 lanes in, 0 perf variables admissible, so this cycle is release engineering.\n\nAPPROVED main: g4-131's structural G4, amended per adv-131's three findings. G4_reproducibility was a substring scan over prose (not any \"cv\" in failure_reasons), so a cycle with no gate at all recorded true - 23 of the 52 recorded entries do this - while authors were told to word reasons without the letters cv and a regression test enforced that workaround. replacement: reproducibility(comparison) returns None for kind=no_gate or a legacy entry with no metrics; False for an anchored CV-breach reason, an unusable_sample reason, a gate_comparison that emitted no metrics, or a case/side without a finite primary_tok_s_cv or ttft_cv; True only for a complete clean measurement. Limits are not re-derived: the anchored regex reads the reason run_gate.decide already produced, so the declared decode_b8 sentinel in accepted 011820 stays true while a raw 0.08 threshold would have failed it. No bar, floor, estimator or accuracy definition is touched.\n\nAPPROVED supplement (TEAM_PROTOCOL.md:139): corr-131's tests/test_top_p_mixed_row_noop.py. _apply_top_p's whole-batch guard was only exercised by degenerate shapes - a homogeneous [1.0] batch where .all() and .any() are both true, and [0.5, 0.9] where .any() is false - so `.all()` -> `.any()` silently disables nucleus filtering for the restrictive rows of any mixed greedy/sampling batch and still returns in-range tokens. Under that mutation the other 322 tests are blind and exactly these 4 fail.\n\nAPPROVED docs (required by the change plus the errata deferred from 130009): SCHEDULED_CYCLE_PROMPT.md:146 no longer tells authors to avoid the letters cv; CLOSED_DOORS row 5 records 130009's interleaved reproduction (B/A 1.1963) and a new 作废登记 voids 125347's head micro, whose probe ran three contiguous P=4,8,16 blocks and whose P4 arm alone drifts 11.56 -> 13.00 ms (+12.5%, Spearman 0.90) - a 1.44 ms within-arm drift that is 5.7x the 0.25 ms gap it reported. 125347's own engine ABBA (n=16, 4p 59.845 / 8p 58.330) points the same way as the door, so the alleged sign disagreement was block-sweep vs proper A/B. Door 5 stays closed at 1.0085-1.0147.\n\nCORRECTION to 130009's note: it claimed the G4 replay flips only the 5 no_gate entries. Measured over all 52 entries the figure is 24 True->None (23 of them recorded True, plus 094009 whose recorded value was already null), 0 measured entries move and 0 gated true becomes false. Ledger entries are immutable, so the correction lives here and in the registry.\n\nDEFERRED, each ready but out of budget: contract-131's --min-samples gate contract (it adds a hard failure mode to the harness, i.e. changes what the protocol accepts, so it needs its own proposal and must not land in a cycle that also has to run the harness); rel-131's scripts/check_release_state.py (a second new executable script; it exits 0 on today's repo and reproduced the off-branch/unpushed publish failures on a /tmp clone).\n\nTOP CANDIDATE for the next cycle: falsify-131 reopened CLOSED_DOORS 1 on arithmetic. The row splices a 12.2 ms absolute from run 115006 into a 110.9 ms step from the v007 manifest, which the registry's own rule 5 forbids. Same run, in the gate's own engine, b8 decode attention is 24.33 ms of a 114.75 ms step = 21.2%, so the all-free ceiling is 1.083 rather than 1.0397, and only 4.64 ms of that block is SDPA math: 6.52 ms is store_kvcache and 13.17 ms is double k_cache[ids] advanced indexing, both about 2x their isolation floors. Proposed fix is a per-layer dense batch mirror written at store time and read zero-copy in _naive_decode (bit-exact, no new kernel, +1.88 GB), solo-pass threshold b8 <= 105.02 ms, honest floor index 1.018 if only half the gather is captured. Not attempted here: it is a two-file executable-path change that must be implemented, accuracy-checked 12/12 and burned through a full rounds=4 gate, which does not fit the time box.\n\nPrefill code structure is exhausted as a gate candidate: both remaining hypotheses are falsified in situ - the bulk contiguous KV store is bit-exact and 4x faster in cache yet SLOWER in the engine (24.6/24.9 vs 21.3 ms per prefill, 4.8-5.5 GB/s either way, so cold-write/TLB bound) with r_pre 1.0008 over 4 interleaved pairs, and SDPA on the actual strided views costs 5.80 ms vs 5.83 ms contiguous. The profile is 1058.1 ms GEMM at 426 GFLOPS (96% of wall) plus 168.3 ms SDPA = 91.2% of 1344.9 ms; the whole 97.1 ms non-GEMM bucket is index 1.0282.\n\nEvidence: benchmarks/results/gates/131730/no_gate.json and pytest.json. Suite 296 -> 326 passed. Reproduce the bite: revert scripts/record_ledger.py to HEAD and tests/test_ledger_g4_structural.py gives 26 failed; change sampler.py's guard to .any() and the rest of the suite stays green (322 passed) while tests/test_top_p_mixed_row_noop.py gives 4 failed.",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no approved perf variable: no lane produced a single-variable, executable-path change with a measured ceiling above 1.03, and the one perf candidate (falsify-131's dense decode mirror) cannot be implemented and gated inside this cycle's time box - every admissible ceiling measured this cycle stays at or below 1.0203 while a single-case pass needs 1.0927",
+    "prefill code structure is exhausted as a gate candidate: both remaining hypotheses (bulk contiguous KV store, contiguous SDPA input) are falsified by in-situ measurement, the profile is 91.2% GEMM plus SDPA, and the whole 97.1 ms non-GEMM bucket is worth index 1.0282 (door 12) - inside the noise floor",
+    "the cycle's deliverable is measurement-integrity bookkeeping (structural G4, a pure-test pin, and two registry errata), none of which touches the executable inference path, so a gate would measure a null by construction"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

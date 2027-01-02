@@ -1,0 +1,18 @@
+{
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "new_tests": [
+    "tests/test_async_engine_detokenizer_construction_rollback.py::test_detokenizer_construction_failure_fails_only_that_request",
+    "tests/test_async_engine_detokenizer_construction_rollback.py::test_valid_request_still_completes_after_the_boundary_change"
+  ],
+  "note": "989 on base 2b69395 (inherited: tests/ and mini_vllm/ are byte-identical between c55dab5 (062041's fresh detached-worktree measurement) and 2b69395, re-verified this cycle with 'git diff --name-only c55dab5 2b69395 -- tests/ mini_vllm/' -> empty) -> 991. Two new tests in tests/test_async_engine_detokenizer_construction_rollback.py, one red before the hunk: '1 failed, 1 passed in 0.28s' with the test file added and mini_vllm/engine/async_engine.py left at 2b69395, the failure logging 'engine step loop crashed' at async_engine.py:292 and the assertion receiving RuntimeError('engine is in a fatal state: ...') instead of the client's own TypeError. Green after the hunk: '2 passed in 0.41s'. The second test is a value-preservation guard (identical token_ids/text/finish_reason/delta count) and is green before and after by design. Full suite: 991 passed, 1 warning in 34.63s, no pre-existing test changed behaviour.",
+  "passed": 991,
+  "result": "991 passed, 1 warning in 34.63s",
+  "red_green": {
+    "command": "python -m pytest tests/test_async_engine_detokenizer_construction_rollback.py -q -p no:cacheprovider",
+    "after": "2 passed in 0.41s",
+    "before": "1 failed, 1 passed in 0.28s"
+  }
+}

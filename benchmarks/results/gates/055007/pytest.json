@@ -1,0 +1,11 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1295,
+ "raw": "1295 passed, 1 warning in 47.50s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "无运行时代码改动（分支 = 8e37f86），计数等于基线。"
+}

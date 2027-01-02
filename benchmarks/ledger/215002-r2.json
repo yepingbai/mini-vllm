@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "215002-r2",
+  "created_at": "2026-12-04T21:52:41+0800",
+  "branch": "bench-dev-improved-215002-r2-agent1",
+  "proposal_id": "215002-r2-workflow-gate-settings",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:215002-r2-workflow-gate-settings",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether the gate the CI workflow dispatches carries the gate's own settings: perf-gate.yml's rounds input defaults to 2 while run_gate.py and the release standard require 4; the arm binds each dispatched value and each interpolated input to the tool, the standard and the input declarations; 9 settings, 8 matching, 1 drift; 8 tests; no measurement.",
+  "notes": "Release-safety lane, no gate: the workflow's dispatched gate settings are now bound to the tool and the standard, and the one drift (rounds 2 vs 4) is recorded rather than fixed, since changing a CI default is outside this lane. Post-publish archive is 517 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/215002-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

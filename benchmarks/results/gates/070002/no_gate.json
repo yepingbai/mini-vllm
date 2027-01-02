@@ -1,0 +1,42 @@
+{
+ "cycle": "070002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-070002-agent1",
+ "base_sha": "62a77cf",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured, 本轮无候选代码、未跑门禁。",
+ "one_variable": "none built。本轮是规范文档轮：把上一轮量出的门禁 MDE（1.0423/80% power，P(pass|1.03)=0.50）写进 docs/RELEASE_STANDARD.md §4.2 作为非规范条文，并补两项稳健性自审。",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/results/gates/065005/gate_resolution.json",
+  "benchmarks/results/gates/065005/gate_resolution.py",
+  "benchmarks/results/gates/070002/no_gate.json",
+  "benchmarks/results/gates/070002/pytest.json",
+  "benchmarks/ledger/070002.json",
+  ".orchestrator/proposals/070002/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/070002/pytest.json",
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 47.33s",
+  "passed": 1295,
+  "failed": 0
+ },
+ "timed_path_proof": [
+  "git diff --stat 62a77cf -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/070002/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "no new benchmark: 所有数字复用已归档 A/A run 与 065005 的蒙特卡洛"
+ ],
+ "reason": "065005 的结论（1.03 落在仪器噪声内）如果只活在一个 JSON 里，下一轮还会有人拿 1.01–1.02 的读数当「接近达标」。本轮把它写进 RELEASE_STANDARD.md §4.2 尾部，明确标为非规范条文、不改阈值语义，并给出两条纪律与复算路径；同时自审该结论的两个脆弱点：(1) 逐轮噪声模型反推的 4 轮 sd 1.31pp vs 8 次归档 A/A 实测 sd 1.74pp（n=8，其自身 95% 区间约 1.2–3.2pp）——在抽样误差内一致，说明每轮 2.6% 的噪声模型没有明显高估；(2) 换成同方差 Student-t(3) 重尾轮噪声，P(pass|1.03)=0.5012、4 轮 MDE 1.0382（高斯 1.0422），即结论不由分布形状决定，而由 2.6%/轮 的尺度决定。本轮无候选代码：不跑门禁、不合并、不分配版本（最新仍 v011）。",
+ "correctness_evidence": {
+  "bite": "我上一轮把 MDE 数字写进 JSON 时只验了高斯噪声一种模型，也没核对「每轮 2.6%」与归档 A/A 的整体 sd 是否自洽——如果两者矛盾，MDE 就是模型产物而不是仪器属性。本轮补做这两项：自洽性通过（1.31 vs 1.74pp），重尾下方向不变。",
+  "before_after": "before: 'MDE=1.0423（高斯假设下的一次蒙特卡洛）' after: 'MDE 1.038–1.042 跨分布形状稳定，与 8 次 A/A 的实测整体 sd 自洽；决定它的是 2.6%/轮 的噪声尺度。'"
+ },
+ "next_variable": "无代码变量可派。下一轮只做台账/证据质量工作（MEASURED_UNSTABLE 与 registry 的派生关系、~172 个未合并分支清理），除非人类对阈值/估计量作决定。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；RELEASE_STANDARD 新增非规范条文（阈值语义未变）。"
+}

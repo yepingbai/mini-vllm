@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "172746",
+  "created_at": "2026-12-01T17:33:51+0800",
+  "branch": "bench-dev-improved-172746-agent1",
+  "proposal_id": "verification-172746",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:verification-172746",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No-gate round: the approved change is an admission-boundary integrality check, not a lever. perf_index=0.999994668 (r_b1=r_b8=1.0 exactly; r_pre=0.999984004 from the measured 21.309 us per-token scan of 512 ids inside the 1332.1135183796287 ms prefill_512 window), so it is 0.00053% below 1.0 and ~5600x inside the A/A half-width 0.029785 (n=4 null band 0.9694504025481641-1.0290213670611388) and no pairing could resolve it. The round is priced as risk retired per line: it closes the type half of the admission door that 163446 deliberately left open, whose blast radius was demonstrated end-to-end (nan/1.5/True each strand a sequence and leak a KV block, pool 64->60, and every later healthy request re-raises forever).",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/172746/no_gate.json",
+  "perf_index": 0.9999946680136543,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

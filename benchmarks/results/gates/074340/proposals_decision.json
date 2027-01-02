@@ -1,0 +1,24 @@
+{
+  "run_id": "074340",
+  "tl": "agent1",
+  "approved": {
+    "id": "074340-reader-suite-restated",
+    "landed": {
+      "commit": "2eb148b8",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_round_restates_the_suite_its_artifact_records.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "074340-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "074340-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

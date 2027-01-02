@@ -1,0 +1,61 @@
+{
+ "base_sha": "a9b7ea51e756b4a28f87b61b7f06af0cfb670bfa",
+ "branch": "bench-dev-improved-084025-agent1",
+ "changed_files": [
+  "benchmarks/ledger/084025.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/084025/no_gate.json",
+  "benchmarks/results/gates/084025/proposals.json",
+  "benchmarks/results/gates/084025/proposals_decision.json",
+  "benchmarks/results/gates/084025/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_decision_rejects_in_filed_order.py"
+ ],
+ "cycle": "084025",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "决定记录里的 rejected 名单按 filed 的先后顺序点名",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a decision can turn its lanes down in any order it likes, because the arms read every rejected id back against the filed list and read the rejections' reasons but never the order of the rejected list itself, so the ruling answers a later filing before an earlier one and the rejected list stops being a subsequence of the round it answers",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "084025-p1",
+  "filed": [
+   "084025-p1",
+   "084025-p2",
+   "084025-p3",
+   "084025-p4",
+   "084025-p5"
+  ],
+  "record": "benchmarks/results/gates/084025/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 18 tests were green at 08:40:39 (a decision rejects in the order it filed: 371 rejections compared, 0 out of order) and the construction commit landed at 08:40:54, inside the T+6 box from the 08:40:25 lock; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "371 份决定记录都按 filed 的先后顺序否掉提案（084025，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/084025/pytest.json",
+  "failed": 0,
+  "files": 590,
+  "passed": 9094
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

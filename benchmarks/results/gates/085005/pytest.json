@@ -1,0 +1,20 @@
+{
+  "passed": 5276,
+  "failed": 0,
+  "xfailed": 1,
+  "raw": "5276 passed, 1 xfailed, 1 warning in 1456.07s (0:24:16)",
+  "summary": "5276 passed, 1 xfailed, 1 warning in 1456.07s (0:24:16)",
+  "suite": [
+    "tests/"
+  ],
+  "red_first": null,
+  "note": "Whole suite, no scope: this round edited no code and no test, so the run is a plain regression check rather than a red-first demonstration. `PYTHONDONTWRITEBYTECODE=1`, `-p no:cacheprovider`. Collected count is 5277 (5276 passed + 1 xfailed), which is the number README.md advertises, so A119 stays quiet.",
+  "published": {
+    "final_head": "a443e6ae94dbac0215740b42b3577e46620b02e1",
+    "final_tree": "935df5993bad581bca5e6f02cea9e295bec826b5",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-085005-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

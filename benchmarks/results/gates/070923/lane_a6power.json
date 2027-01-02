@@ -1,0 +1,144 @@
+{
+  "lane": "a6power",
+  "cycle": "070923",
+  "kind": "methodology",
+  "admissible": false,
+  "question": "What are the shipped gate's real operating characteristics, and which bar/admission design would admit the 050019 shape at acceptable false-accept cost?",
+  "method": "Pure-Python Monte Carlo (numpy, N=400000, seed 20261219), zero CPU benchmarking; scratch in /tmp/a6power/. Reimplemented the shipped decision exactly as coded in scripts/run_gate.py@c1b51059: pooled per-case ratio = median of 8 samples per side, perf_index = geometric mean of the 3 pooled case ratios, pass iff perf_index >= 1.03 AND per-case floors {decode_b8/decode_b1 >= 0.98, prefill_512 >= 0.95} AND consistency (median of the 4 per-round perf_index values > 1.0) AND all 12 CV cells <= 0.08. Noise model fitted on 13 archived same-sha A/A draws with raw.json: pooled case log-ratio SD 2.29%/3.64%/0.60% (b8/b1/prefill), per-round deviation SD 1.91%/1.79%/2.59%, cross-case correlation rho=[[1,.185,.482],[.185,1,-.115],[.482,-.115,1]]. Reproduces the extracted per-round index log-SD (2.01%) and draw-level index SD (1.59%). CV vectors bootstrapped as whole 12-cell vectors from 15 midday same-sha A/A comparison.json files.",
+  "headline": "The shipped gate's power is 0.199 at a true index of 1.03, not the 0.50 the protocol assumes. The binding wall is the 12-cell CV veto, which clears only 6/15 = 0.400 of same-sha draws, so power asymptotes to 0.398 and no true index in 1.00-1.08 reaches 0.5. The consistency rule costs almost nothing. Without the CV veto the same code gives P(1.03)=0.5001, P(1.04)=0.7260, P(1.02)=0.2680, MDE(p80)=1.0441 -- exactly the brief's anchors -- which means benchmarks/results/gates/065005/gate_resolution.py never simulated CV and the numbers the protocol was designed around describe an instrument the code does not ship.",
+  "power_curve": [
+    [
+      1.0,
+      0.0125
+    ],
+    [
+      1.005,
+      0.0244
+    ],
+    [
+      1.01,
+      0.0429
+    ],
+    [
+      1.015,
+      0.0707
+    ],
+    [
+      1.02,
+      0.1087
+    ],
+    [
+      1.025,
+      0.1515
+    ],
+    [
+      1.03,
+      0.199
+    ],
+    [
+      1.035,
+      0.2481
+    ],
+    [
+      1.04,
+      0.2908
+    ],
+    [
+      1.045,
+      0.3261
+    ],
+    [
+      1.05,
+      0.3532
+    ],
+    [
+      1.055,
+      0.372
+    ],
+    [
+      1.06,
+      0.3837
+    ],
+    [
+      1.065,
+      0.3904
+    ],
+    [
+      1.07,
+      0.3948
+    ],
+    [
+      1.075,
+      0.3968
+    ],
+    [
+      1.08,
+      0.398
+    ]
+  ],
+  "false_accept": {
+    "at_1_00": 0.0125,
+    "at_1_01": 0.0429,
+    "at_1_00_with_plus_0.6pct_bias": 0.0272
+  },
+  "designs": {
+    "b_one_case_carveout": {
+      "rule": "runbook 7.519.6: max pooled case ratio >= 1.09273 with the other two inside their floors, pooled perf_index >= 1.0, median consistency > 1.0, CV clear",
+      "delta_vs_shipped_at_1_00": 0.0004,
+      "delta_at_1_03": -0.0002,
+      "delta_at_1_08": 0.0001,
+      "verdict": "effectively free; a +9.3% single-case pooled ratio is ~4.1 sigma of decode_b8 noise. Converts 050019 from a loss into a pass."
+    },
+    "c_two_case_product": {
+      "rule": "drop prefill_512 from the decision (0.90 sentinel only), index2 = sqrt(r_b8*r_b1), bar raised to 1.0458 to restore the shipped false-accept",
+      "delta_at_1_03": -0.0791,
+      "delta_at_1_05": -0.0887,
+      "delta_at_1_08": 0.0299,
+      "verdict": "reject: dropping the quietest case (0.60% SD) lifts index SD from 1.59% to 2.32%, costing 40% of the power at 1.03; 050019 would clear by only 0.00159 (0.07 sigma), P(reconfirm)=0.243"
+    },
+    "d_four_of_four_consistency": {
+      "rule": "4-of-4 per-round perf_index values > 1.0 instead of median > 1.0; bar unchanged",
+      "delta_at_1_03": -0.0008,
+      "fa_at_1_00": 0.0121,
+      "verdict": "adopt as free hardening; removes single-round luck; cannot rescue 050019 (1.02917 < 1.03)"
+    }
+  },
+  "retrospective_five_rounds": {
+    "050019": {
+      "index": 1.029171,
+      "idx2": 1.04739,
+      "max_case": 1.09892,
+      "shipped": "REJECT (1.02917 < 1.03 by 0.00083)",
+      "design_b": "PASS (b8 1.09892 >= 1.09273; b1 0.99827 and prefill 0.99369 inside floors; index 1.02917 >= 1.0; median 1.02790 > 1.0; CV clear)",
+      "design_c": "PASS by 0.00159 over bar2, P(reconfirm)=0.243",
+      "design_d": "REJECT"
+    },
+    "031204": {
+      "index": 1.014338,
+      "all_designs": "REJECT"
+    },
+    "225740": {
+      "index": 0.995186,
+      "all_designs": "REJECT + CV breach"
+    },
+    "191509": {
+      "index": 0.97137,
+      "all_designs": "REJECT (b1 floor 0.93982, CV breach)"
+    },
+    "130001": {
+      "index": 0.98876,
+      "all_designs": "REJECT (b1 0.96938 < 0.98 floor)"
+    },
+    "summary": "exactly one of the last five rounds changes verdict, and it is the one that mattered: 050019 is admitted by (b) and stays rejected by (a) and (d); no design admits the four genuine failures"
+  },
+  "recommendation": [
+    "Adopt design (b) verbatim: it converts 050019 into a pass at a measured cost of +0.0003 false-accept at 1.00 and +0.0007 at 1.01 -- within MC noise of the current 0.0126/0.0433. State explicitly that it pays a single-case effect even when the other two cases are flat.",
+    "Adopt (d) as a no-cost tightening (0.1982 vs 0.1990 at 1.03; FA 0.0121 vs 0.0126). It cannot rescue 050019 and must not be sold as doing so.",
+    "Reject (c).",
+    "The real defect is not the bar but the CV veto: restricting it to the 6 throughput CV cells instead of all 12 clears 11/15 = 0.733 and lifts P(1.02/1.03/1.04) to 0.197/0.365/0.532 with unchanged bar and unchanged false-accept structure on the index. Either fix the CV cell set or restate the achievable MDE honestly."
+  ],
+  "admissibility_ruling": "admissible=false: as shipped the instrument cannot discriminate a +3% index at better than 20% power, and it already failed a real 1.0292 measurement while same-sha A/A controls drifted to 1.02902 (105009) and 1.01879 (104009) -- the pass/fail boundary sits inside the null band. Every remedy is a gate-clause change, which is human-reserved, so this lane files nothing.",
+  "filed": false,
+  "confidence": "medium (0.62)",
+  "notes": "Strong: the simulator reproduces every independently extracted round in the five archived gates exactly (per-round and pooled indices to 5 dp) and the design ranking is stable under per-round SD inflated to 2.59%, +0.6% bias, and zero cross-case correlation. Weak: the CV-clear rate is the single number that sets the ceiling and the census gives 6/15 = 0.400 while docs/ANALYSIS_NULL_RECALIBRATION.md reports 7/15 and 8/15 is in circulation; the ceiling should be read as a 0.40-0.53 band, moving P(1.03) between ~0.20 and ~0.26 but never above 0.5. n=15 CV vectors and n=13 A/A draws; no real repetition of a gate was available, so the CV/ratio independence assumption is untested. The dominant breaching cell is decode_b1.baseline.ttft_cv (6 of 9 breaching draws). READ-ONLY: no repo file modified, no benchmark run."
+}

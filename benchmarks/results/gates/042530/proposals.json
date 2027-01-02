@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-042530-agent1",
+ "cycle": "042530",
+ "filed_at": "2026-12-31T04:42:00+08:00",
+ "proposals": [
+  {
+   "binds": 2,
+   "breaks": 0,
+   "detail": "本轮用「各 run 同一亲和集」的机械扫描挖放置 run（只读 2 份 `b1_step_placement_unpinned.json`），量到 2 个 run 都声明同样 32 个 `affinity` cpu、去重后集合相等、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数与 run 内恒定性、移动号清单的成员与移动数、`pinned` 对文件名与逐行 pin 对齐、`t_s` 顺序、编号连续性、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖与自去重与顺序、`affinity` 的自去重、大小与连续性、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、`placement` 取值对亲和集的包含、线程数对亲和集大小的上界、变化清单的严格升序、`step.index`/`largest_pct`/`at_t_s`/两侧均值与两侧均值的高低已在臂 610-643 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2/32/2/2/2/23/32/2/2/2，全 0 破），二十五句话不同。加第 644 条臂 `_a_placement_runs_probe_one_affinity_unbound`：每个 run 的去重亲和集必须与第一个落亲和集的 run 相同（跨 run）；同时按 AST 重生成臂索引 643→644 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-31T04:42:00+08:00",
+   "filed_clock": "04:42:00",
+   "id": "042530-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "每个 run 的 `affinity` 去重集合 -> 与第一个 run 的相同",
+   "title": "第 644 条臂：线程放置的各 run 在同一个 affinity 上测量（042530，只读）",
+   "why": "声明不同亲和集的 run 是在另一块地面上测的，比较两者速率等于比较不重叠地面上的数字。"
+  }
+ ],
+ "run_id": "042530"
+}

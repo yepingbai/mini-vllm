@@ -1,0 +1,110 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "211602",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-211602-agent1",
+ "base_sha": "4b99fed4d6b755affa81043b7f6ff3fe9aa208fc",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一源码变量是发布判决读者端的路径判据：G1 见证的 pytest.json 必须先 resolve 再要求落在仓内，仓外/穿越/符号链接一律不认证。`mini_vllm/` 零改动，没有构建任何可跑门禁的性能变量。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:211602-lane7-stamp-resolve-containment",
+ "tl_signoff": "SIGNED:211602",
+ "tl_approved": true,
+ "tl_proposal_id": "211602-lane7-stamp-resolve-containment",
+ "approved_proposal": {
+  "id": "211602-lane7-stamp-resolve-containment",
+  "lane": "lane7",
+  "title": "C2 anchor: resolve the cited stamp before trusting it",
+  "verdict": "PATCH_READY"
+ },
+ "one_variable": "C2 anchor 里「引用 stamp 的路径判据」从纯词法标签改成先 resolve 再要求落在 root.resolve() 之内；非仓内即记 problem。公式、常量、写端、C1 判据一律不动。",
+ "change_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_stamp_containment.py"
+ ],
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_stamp_containment.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "proposals": {
+  "filed": [
+   "211602-lane1-attn-scale-passthrough",
+   "211602-lane2-zero-copy-panel-guard",
+   "211602-lane3-physical-core-probe",
+   "211602-lane4-no-variable",
+   "211602-lane5-output-vocab-bound",
+   "211602-lane6-terminal-kv-release",
+   "211602-lane7-stamp-resolve-containment",
+   "211602-lane8-g1-anchor-must-resolve-inside-archive"
+  ],
+  "lane_count": 8,
+  "approved": "211602-lane7-stamp-resolve-containment",
+  "record": "benchmarks/results/gates/211602/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：变量在发布判决的读者端，不在生成或计时路径上，不改变任何 token 值"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/211602/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/211602.json",
+  "benchmarks/results/gates/211602/no_gate.json",
+  "benchmarks/results/gates/211602/proposals.json",
+  "benchmarks/results/gates/211602/proposals_decision.json",
+  "benchmarks/results/gates/211602/pytest.json",
+  "benchmarks/results/gates/211602/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_stamp_containment.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/211602/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "1f926a77cda4d3b774cce5a1ff3d84e69c0567af",
+  "passed": 4622,
+  "failed": 0,
+  "duration_s": 1103.69,
+  "artifact": "benchmarks/results/gates/211602/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.326",
+ "runbook_heading": "cycle 211602 — 词法包含不是证据：G1 见证的 stamp 必须先 resolve 再判仓内（发布安全轮）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/211602",
+ "notes": [
+  "8/8 车道提案落盘（lane4 明确判「没有值得做的变量」），批准恰好 1 条（lane7）。",
+  "裁决时钟 21:25:47；最后一份提案 mtime 21:25:39。",
+  "RED 3 failed 3 passed（穿越/绝对仓外/符号链接）→ GREEN 6 passed；相邻 34 passed，合计 40 passed。",
+  "真档案 1155 行 / accepted 11 / G1_tests true 4 行，0 行翻转，problems []。",
+  "全量套件 4622 passed, 1 warning in 1103.69s（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "mini_vllm/ 零改动；本轮没有跑 run_gate.py，perf_index 记 1.0 表示「未测量」。"
+ ],
+ "created_at": "2026-12-11T21:48:20+0800"
+}

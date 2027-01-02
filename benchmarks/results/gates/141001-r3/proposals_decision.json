@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "141001-r3",
+  "id": "no-gate-changed-files-census",
+  "note": "release-safety 记录：no_gate 改动清单普查，无性能变量"
+ },
+ "filed": 8,
+ "record": "benchmarks/results/gates/141001-r3/proposals.json",
+ "refuted": 7
+}

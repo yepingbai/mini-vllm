@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "065005",
+ "created_at": "2026-12-03T06:53:00+0800",
+ "branch": "bench-dev-improved-065005-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "量化 4 轮门禁自身的分辨率：用归档三次 A/A 空跑（035008/113627/122003）的逐轮 perf_index 估噪声，pooled 逐轮 log-sd 2.59%；按现行判决规则（median>1.0 且 >=1.03）20 万抽蒙特卡洛，真实 1.030 时 P(pass)=0.5014、1.020→0.2439、1.010→0.0830、null→0.003；80% power 的 MDE=1.0423（4 轮）/1.0393（8 轮）。三次 A/A 的 median 0.9747/0.9831/1.0058 全不 pass。结合本轮复核的三个 case 天花板（b1 1.0277*、b8 1.0278 且线性层已在实测 M=8 sgemm 峰值、prefill 1.0280*+TTFT 876.6 ms），结论是阈值落在仪器噪声内、所有实测杠杆都在 MDE 之下 ⇒ 阈值重标定为人类决策项。已在 docs/CLOSED_DOORS.md 测量口径登记新增该条。本轮无候选代码，不跑门禁、不合并、无新版本。",
+ "notes": "证据 benchmarks/results/gates/065005/gate_resolution.json + gate_resolution.py。kind=no_gate。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/065005/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

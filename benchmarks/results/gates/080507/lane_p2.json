@@ -1,0 +1,25 @@
+{
+ "id": "080507-y2",
+ "lane": "y2-release-standard-tense",
+ "verdict": "PROPOSABLE (deferred)",
+ "hypothesis": "docs/RELEASE_STANDARD.md carries six present-tense live counts (:371 818 lines, :376 today 18, :430 today 772 rounds, :485 today 744 files, :486 254/196/294, :487 today 490 files); each was true at its author commit and drifts because the archive is append-only.",
+ "single_variable": "Six tense qualifiers in one document, no integer changes.",
+ "files": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "Six sentences stop claiming a moving count as a present fact; zero net line delta.",
+ "risk": "Low; prose only, each number already verified against its author commit (5c03d9ba^ -> 818, 1ec28a13^ -> 772, 7348e3e1^ -> 744/254/196/294/490).",
+ "test_plan": "Re-run the archive scan before and after; expect 566 WARN, 0 ERROR, no A183/A179 movement.",
+ "ceiling_estimate": "perf_index_max 1.000 (docs only).",
+ "measurements": {
+  "live_counts": 6,
+  "net_line_delta": 0
+ },
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:371",
+  "docs/RELEASE_STANDARD.md:430"
+ ],
+ "patch_sketch": "date each count, keep the integer.",
+ "red_first": "Not a red test: drift is a present-tense claim about an append-only archive.",
+ "transcribed": false
+}

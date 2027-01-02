@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "205001",
+  "id": "decode-attention-read-path-shortcuts",
+  "note": "release-safety 记录：decode 注意力读路径三条捷径的数值等价实测"
+ },
+ "filed": [
+  "decode-attention-read-path-shortcuts",
+  "decode-attention-read-path-shortcuts-w2",
+  "decode-attention-read-path-shortcuts-w3",
+  "decode-attention-read-path-shortcuts-w4",
+  "decode-attention-read-path-shortcuts-w5",
+  "decode-attention-read-path-shortcuts-w6",
+  "decode-attention-read-path-shortcuts-w7",
+  "decode-attention-read-path-shortcuts-w8"
+ ],
+ "record": "benchmarks/results/gates/205001/proposals.json",
+ "refuted": [
+  "decode-attention-read-path-shortcuts-w2",
+  "decode-attention-read-path-shortcuts-w3",
+  "decode-attention-read-path-shortcuts-w4",
+  "decode-attention-read-path-shortcuts-w5",
+  "decode-attention-read-path-shortcuts-w6",
+  "decode-attention-read-path-shortcuts-w7",
+  "decode-attention-read-path-shortcuts-w8"
+ ]
+}

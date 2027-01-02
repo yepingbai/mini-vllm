@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "091920",
+  "created_at": "2026-12-17T09:21:46+0800",
+  "branch": "bench-dev-improved-091920-agent1",
+  "proposal_id": "091920-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:091920-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate 轮：上一轮把规则写进 RELEASE_STANDARD §10.1，但没人执行；A317 只在行已经不可改之后才报（083433 声明 4 条、运出 27 条、报 23 条）。本轮让记账器在还能改的时候就拒收：changed_files_gaps 要求自己的台账行、自己的 gates/<run_id>/ 路径和 runbook 一节，没有名单的 comparison（门禁轮的 comparison.json）不判。4 条新用例，红先 4 failed（函数不存在），落地树 85 passed（含既有 71 条记账/登记表用例）。收集数 5277→5281，README 同轮跟进。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/091920/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

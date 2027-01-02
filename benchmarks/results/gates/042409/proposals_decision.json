@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "042409-p4",
+  "landed": {
+   "commit": "bcd72f9c199ddad60ad58005b37919d518641c6b",
+   "files": [
+    "benchmarks/ledger/042409.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/042409/no_gate.json",
+    "benchmarks/results/gates/042409/proposals.json",
+    "benchmarks/results/gates/042409/proposals_decision.json",
+    "benchmarks/results/gates/042409/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_proposal_round.py"
+   ]
+  },
+  "title": "15 份 lane 带的提案号全指回自己这一轮：0 破"
+ },
+ "approved_proposal": "042409-p4",
+ "base_sha": "7f7edc2fc7f83c3ba3495e724c0a8a2e1ae5f55f",
+ "branch": "bench-dev-improved-042409-agent1",
+ "cycle": "042409",
+ "decided_at": "2026-12-28T04:45:53+08:00",
+ "filed": [
+  "042409-p1",
+  "042409-p2",
+  "042409-p3",
+  "042409-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "042409-p1",
+   "reason": "152 份里 120 份的 agent 是 worker 自己的名字：lane 记谁干的活，ledger 记哪个 agent 跑的这一轮，两个字段本来就不指同一个人"
+  },
+  {
+   "id": "042409-p2",
+   "reason": "505 份里 438 份的 risk 是整段风险分析：这一栏本来就是给一长段的，写短了反而漏掉前提"
+  },
+  {
+   "id": "042409-p3",
+   "reason": "89 份里 2 份的 perf_index_max 是 0，比本轮实测的 1.0 还低：这一栏报的是这条 lane 能碰到的上限估计，报 0 表示它一个可用的余地都没找到，不代表它低于已经测到的那一版"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,26 @@
+{
+  "filed": [
+    "191509-lane-a-prefix-cache-decode-filled-reuse",
+    "attn-kv-191509-mirror-e2e-vacuity",
+    "gemm-linear-plan-cache-shape-key-191509",
+    "191509-laneD-mirror-budget-clamped-to-available",
+    "p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+    "f191509-timed-claim-referent",
+    "p-191509-lane-g-ban-row-placement-red-first-tests",
+    "evidence-191509-canonical-timed-predicate-calibrated"
+  ],
+  "required": 8,
+  "approved": "p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "approved_build": "p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "lane_verdicts": {
+    "191509-lane-a-prefix-cache-decode-filled-reuse": "REJECTED",
+    "attn-kv-191509-mirror-e2e-vacuity": "REJECTED",
+    "gemm-linear-plan-cache-shape-key-191509": "REJECTED",
+    "191509-laneD-mirror-budget-clamped-to-available": "REJECTED",
+    "p-191509-lane-e-greedy-nonfinite-penalty-scrub": "APPROVED",
+    "f191509-timed-claim-referent": "REJECTED",
+    "p-191509-lane-g-ban-row-placement-red-first-tests": "REJECTED",
+    "evidence-191509-canonical-timed-predicate-calibrated": "REJECTED"
+  },
+  "proposal_dir": "dsh_output/191509/lane-{a..h}/proposal.json"
+}

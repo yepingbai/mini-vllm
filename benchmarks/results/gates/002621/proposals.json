@@ -1,0 +1,28 @@
+{
+ "run_id": "002621",
+ "agent": "agent1",
+ "base_sha": "9e9098ed9c0fcd417c484712b91c2908333c44ec",
+ "proposals": [
+  {
+   "id": "002621-reader-dashboard-headline",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the dashboard headline must name the newest release in the index",
+   "why": "the page's accepted count, cumulative multiple and current cycle are the figures readers quote; nothing tied them to the newest bundle",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_summary_names_the_latest_release.py"
+   ]
+  },
+  {
+   "id": "002621-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "paged attention block padding",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

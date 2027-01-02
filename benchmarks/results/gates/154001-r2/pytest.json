@@ -1,0 +1,13 @@
+{
+ "passed": 1851,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1842,
+ "raw": "1851 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_throughput_median.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-154001-r2-agent1: 1851 = 1842 baseline (A77 included) + 9 new tests for the throughput-median arm."
+}

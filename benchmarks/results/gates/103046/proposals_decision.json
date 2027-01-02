@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "103046-p1",
+  "title": "第 698 条臂：比较产物印的时延比值就是它旁边那两条时延的商（103046，只读）"
+ },
+ "approved_proposal": "103046-p1",
+ "base_sha": "24c8d46be84838e21584374adb903377b8d2bcb5",
+ "branch": "bench-dev-improved-103046-agent1",
+ "cycle": "103046",
+ "decided_at": "2027-01-01T10:48:49+08:00",
+ "filed": [
+  "103046-p1"
+ ],
+ "landed": {
+  "commit": "b995d47f4",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_latency_ratio.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

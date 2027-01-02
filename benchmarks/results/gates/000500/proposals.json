@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-000500-agent1",
+ "cycle": "000500",
+ "filed_at": "2027-01-02T00:05:05+08:00",
+ "proposals": [
+  {
+   "binds": 2109,
+   "breaks": 0,
+   "detail": "趋势页每行精度格必须是该轮 `benchmarks/ledger/<run>.json` 的 `accuracy.exact`/`accuracy.total`，缺数按页面印法写 `None`。逐行绑定这张表的臂把精度列声明为不判的散文。实测 2109 行一致，0 条破。",
+   "filed_at": "2027-01-02T00:05:05+08:00",
+   "filed_clock": "00:05:05",
+   "id": "000500-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（趋势页精度列 vs 台账 accuracy）",
+   "rel": "`PERF_TREND.md` 行精度格 == `ledger/<run>.json.accuracy.exact` + '/' + `.total`",
+   "title": "趋势页的精度格就是它那轮数到的 pair",
+   "why": "读者据以决定整行可不可信的那一格没有读者：可以在只数到 11 的轮次上印 12/12。"
+  }
+ ],
+ "run_id": "000500"
+}

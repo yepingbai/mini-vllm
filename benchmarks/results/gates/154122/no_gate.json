@@ -1,0 +1,93 @@
+{
+  "cycle": "154122",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-154122-agent1",
+  "base_sha": "23ab49c",
+  "approved_proposal": "r153001 (carried from the 153001 release lane; that cycle had already closed when the proposal landed, so it is carried into 154122 unmodified and re-verified in-repo): scripts/prelease_publish.py --check must fail when an accepted cycle's immutable versions/vNNN bundle is missing or when the freeze layer refuses to be read",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in what prelease_publish.py --check certifies: whether the version-freeze layer it documents as step 1 can turn the exit status red. In check mode the tool shelled out to `version_snapshot.py --latest --dry-run` and only printed the text -- a pending `would create v011 <- <run_id>` line and a `version_snapshot: refusing to write; nothing was changed` refusal both left --check at exit 0 with the green `versions: N 个快照已是最新` prose. --check is the last gate the cycle prompt runs, and a frozen versions/vNNN bundle is the immutable artifact that says a cycle was accepted, so the gate could certify a tree whose accepted-cycle evidence was never published, or whose vNNN contract was already broken. This is the same 'prose behind exit 0' shape that unrecorded_run closed for a missing ledger row. The fix re-derives the dry-run in process (version_snapshot.snapshot(..., dry_run=True), one problem string per missing bundle, one for a BundleError), prints one `stale:` line per problem, and appends them to the `stale` list that already feeds the existing `if stale or blocked or ledger_history: return 1` tail. Publish mode, version_snapshot.py, the ledger schema, the accepted predicate, every renderer and every threshold are untouched, and --check still writes nothing.",
+  "changed_files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_version_gate.py",
+    "benchmarks/results/gates/154122/no_gate.json",
+    "benchmarks/results/gates/154122/pytest.json",
+    "benchmarks/ledger/154122.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 705d4a1 (cherry-picked to prerelease as 3244b0d) touches two files: scripts/prelease_publish.py and the new tests/test_prelease_version_gate.py.",
+    "prelease_publish.py is the offline publish driver: it is not imported by mini_vllm, not imported by benchmarks/bench_gate.py, and not imported by scripts/run_gate.py. Nothing in the decode loop, the scheduler, the sampler, the attention path or the measurement harness can observe it.",
+    "`git diff 23ab49c HEAD -- mini_vllm/ benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no engine source, no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "byte-neutral on the real archive, measured this cycle: `python3 scripts/prelease_publish.py --check` on the patched tree prints `versions : v010 (10 个快照)` and `changed : 无（产物已是最新）` and exits 0, exactly as the base tree does (251 ledger rows, 10 canonically accepted, v001..v010 present).",
+    "the defect is latent on today's tree, so landing it cannot disturb any archived number: --check was already exiting 0 truthfully. What changed is the failure path only."
+  ],
+  "reason": "An evidence-gate correctness landing, so the 1.03 bar is not in play and no gate was burned. The defect: --check is the final verification step of every cycle (the prompt runs it before the merge), and it printed the version-freeze verdict without ever letting it reach the exit status. Two measured false-greens: (a) one accepted ledger row whose bundle was never frozen -> `would create v011 <- 991231` + `versions: 1 个新快照，共 11 个（dry-run）` and EXIT=0; (b) a versions/v011/ directory present without manifest.json, i.e. the BundleError path -> `version_snapshot: refusing to write; nothing was changed` and EXIT=0. Both now exit 1 with an explicit `stale:` line. The positive control is the real archive, which still exits 0 with byte-identical stdout. Proven red first in-repo: with the base scripts/prelease_publish.py swapped in, tests/test_prelease_version_gate.py is 2 failed / 3 passed (both failures `assert 0 == 1 where 0 = pp.main()`); with the patch, 5 passed. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "tests/test_prelease_version_gate.py drives the real scripts/prelease_publish.py main() against a synthetic archive in tmp_path (monkeypatched module-level LEDGER/VERSIONS, the idiom tests/test_prelease_check.py already uses) and asserts on the process exit status, not on prose. Case 1: one accepted row, empty versions/ -> main() == 1 and stdout names versions/v001. Case 2: versions/v001/ exists without manifest.json -> main() == 1 (the BundleError path). Case 3 (positive control): accepted row plus a complete v001 bundle -> exit 0 and no `stale` in stdout. Case 4: empty ledger -> exit 0. Case 5: --check writes nothing -- the versions/ tree is identical before and after, no versions/index.json appears.",
+    "red_first": "`python3 -m pytest tests/test_prelease_version_gate.py -q` with the base scripts/prelease_publish.py in place: 2 failed, 3 passed in 0.53s, both failures on `pp.main()` returning 0. Restoring the patched file: 5 passed in 0.39s.",
+    "positive_control": "cases 3 and 4 pass on the base file too, so the fix cannot be satisfied by refusing everything; and the end-to-end CLI check on the real 251-row archive exits 0 with unchanged stdout and an unchanged `git status --porcelain` (dry_run=True still writes nothing).",
+    "adjacent_regression": "the six release-tooling modules the patch touches or neighbours -- test_prelease_version_gate, test_prelease_check, test_prelease_publish_push_guard, test_prelease_refusal_before_commit, test_version_snapshot_immutable, test_version_snapshot_bundle_atomic -- are 63 passed. The push-guard test pins the literal two-line source prefix `if args.check:\\n        proc = run(`; the patch keeps that prefix verbatim (the extra --ledger-dir/--versions-dir arguments are appended on the same line, the list is built above), so the guard stays green. Full suite: 1095 passed, 1 warning in 41.17s."
+  },
+  "rule7_note": "T0 15:41:22, T+6 = 15:47:22. The construction commit 705d4a1 was made at 15:45:39 = T+4:17, inside the box, and cherry-picked to prerelease as 3244b0d immediately after. No gate existed to start, so the T+7 gate-start target does not apply. Only one of the eight dispatched lanes (release) had a proposal on disk when the box closed, and it was a fresh 154122 finding (rel-154122) rather than the carried one; the approved variable is therefore the carried r153001, which was already fully measured, whose patch applied cleanly to 23ab49c and whose red/green was re-derived this cycle rather than trusted.",
+  "proposals": [
+    {
+      "id": "r153001",
+      "lane": "release (carried from 153001, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "prelease_publish.py --check printed the version-freeze dry-run and never let it reach the exit status: a pending `would create vNNN` line and a BundleError refusal both exited 0, so the last pre-merge gate certified a tree whose accepted cycle had no frozen evidence. Now re-derived in process and appended to the existing stale -> exit 1 path.",
+      "red_count": 2
+    },
+    {
+      "id": "rel-154122",
+      "lane": "release",
+      "verdict": "rejected (deferred; different file, different defect)",
+      "gist": "record_ledger.py tests_passed() infers a green G1 from `failed == 0` alone, so `{\"passed\": 0, \"failed\": 0}` -- a suite that ran nothing -- records gates.G1_tests: true while the bare `{\"passed\": 0}` shape records None. Proven: 0/0 pytest.json -> exit 0 with a fabricated green square, and check_evidence E0-E4 never objects.",
+      "red_count": 2
+    },
+    {
+      "id": "a153001",
+      "lane": "attention/kv (carried from 153001)",
+      "verdict": "rejected (deferred)",
+      "gist": "layers/attention.py:_cache_view validates only that the run starts at a non-negative block id and is contiguous, never that the table covers the requested length, so a short table silently serves a neighbouring block's KV rows instead of falling back to _gather_cached. The shipped pin tests/test_attention_kv.py:35 is itself a 4-block table holding 130 tokens.",
+      "red_count": 2
+    }
+  ],
+  "deferred_findings": [
+    "rel-154122 (ready, next release lane): record_ledger.py:186-187 tests_passed() must require passed > 0 for a green, so a zero-collection pytest.json cannot fabricate G1 true. 2 lines; 0 of 204 archived pytest.json payloads carry passed <= 0.",
+    "k153001 (ready, 4 red): /v1/detokenize is the only id-consuming route with no admission check, so a pydantic-accepted body answers 500 (OverflowError from the Rust backend) for -1 and 10**18, and 200 with a silently shortened string for an out-of-vocabulary id in the middle of a list. Bound must be len(tokenizer), not config.vocab_size, because the embedding table is padded above the tokenizer.",
+    "s153001 (ready, 2 red): BlockManager._allocate_block retracts hash_to_block_id[block.hash] when the recycled block owns the hash without checking whether another live block holds the same content, so two identical-prefix requests admitted before either is hashed leave one live block unindexed; can_allocate then returns 0 while a valid block sits in the pool. Fix is a hash_owners set plus a handoff. Fuzzed over 400 seeds, hit in 17.",
+    "m153001 (ready, 3 red): ModelRunner.allocate_kv_cache binds a per-layer view to whatever modules expose k_cache/v_cache and never compares that count with hf_config.num_hidden_layers (model_runner.py:273-283), so a tree with fewer attention modules starts up, allocates the full pool, passes warmup and dies at the first decode with an IndexError raised inside attention._cache_view; more modules raise a bare IndexError after allocation. Same unguarded counter binds the dense mirror at :316-330.",
+    "a153001: _cache_view coverage guard (len(ids) == num_blocks and first + num_blocks <= k_cache.size(0)), plus widening the tests/test_attention_kv.py:35 fixture to five blocks.",
+    "meth-153001: make_live_cycles.py finalize() still re-derives accepted with `decision === 'accepted' && perf_index != null` and overwrites a Python-supplied accepted:false. The dashboard.json fallback shape carries no gates/accuracy/cases, so the fix must carry the canonical verdict into those rows, not just tighten the JS predicate.",
+    "l153001: loader._admit refusals are not atomic across parameters (one bad tensor leaves every earlier parameter already filled).",
+    "c153001: tensor_parallel_size is never checked against the loaded head geometry.",
+    "akv-152001: the KV pool is allocated with torch.empty at model_runner.py:266, so NaN garbage poisons ragged decode through the attention.py:324-329 gather; torch.zeros is byte-neutral on the gate path.",
+    "sched-152001: the decode pass never charges num_batched_tokens, so the token budget is only correct if the scheduler rotates.",
+    "l152001: the float8 branch passes a non-float dtype guard.",
+    "c152001: LLMEngine.__init__ silently drops unknown kwargs instead of raising TypeError.",
+    "mem-152001: the explicit CPU pool budget is not bounded above.",
+    "samp-152001: a chat-template failure is swallowed.",
+    "k151114: chat `tools` are dropped from the templated prompt.",
+    "t151114: accepted_cycle never compares perf_index against the bar.",
+    "r151114: the publish path writes the version freeze before the G4 invariant refusal.",
+    "s151114: silent prefill clamp in config.py:64-66.",
+    "c151114: Sequence pickle round-trip drops fields.",
+    "a151114: empty block_table mirror row.",
+    "l151114: dotless owner lookup.",
+    "samp-152001 minors: _check_context_budget always 400; sched._round_window; lin.GENERATION_DTYPE; attn covered-window filter at attention.py:172; corr shebangs and ChatMessage.text(); meth --sentinel-cases ordering and RELEASE_STANDARD.md:175."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1095,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/154122/pytest.json",
+    "result": "1095 passed, 1 warning in 41.17s",
+    "note": "full suite on the patched prerelease tree: `python3 -m pytest -x -q` -> 1095 passed, 0 failed. That is the base commit's 1090 plus the five new cases in tests/test_prelease_version_gate.py; no existing test needed a fixture change."
+  }
+}

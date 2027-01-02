@@ -1,0 +1,39 @@
+{
+  "run_id": "152745",
+  "cycle": "152745",
+  "branch": "bench-dev-improved-152745-agent1",
+  "filed_at": "2026-12-22T15:27:50+08:00",
+  "proposals": [
+    {
+      "id": "152745-p1",
+      "lane": "correctness",
+      "title": "A decision's base must be the base its ledger row registers",
+      "why": "the base is written a third time in the decision and that copy was never read",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_base_sha_is_the_base_its_row_registers.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "152745-p2",
+      "lane": "performance",
+      "title": "Raise decode attention block reuse in the paged kernel",
+      "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+      "files": [
+        "mini_vllm/attention/paged.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "152745-p3",
+      "lane": "performance",
+      "title": "Widen the prefill micro-batch to 8",
+      "why": "prefill_512 is the weakest case; batching may lift it",
+      "files": [
+        "mini_vllm/scheduler/core.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

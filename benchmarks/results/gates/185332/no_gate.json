@@ -1,0 +1,52 @@
+{
+ "kind": "no_gate",
+ "cycle": "185332",
+ "run_id": "185332",
+ "branch": "bench-dev-improved-185332-agent1",
+ "base_sha": "3d838feea1392b186d553e4d8913fa49171c2155",
+ "approved_proposal": "regenerated-artifacts-exist-185332",
+ "decision": "rejected",
+ "passed": false,
+ "main_touched": false,
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a sixty-third reader arm: every path a record names in regenerated_artifacts_by_publish must be a distinct file the tree still has. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_regenerated_artifacts.py",
+  "benchmarks/results/gates/185332/proposals.json",
+  "benchmarks/results/gates/185332/proposals_decision.json",
+  "benchmarks/results/gates/185332/no_gate.json",
+  "benchmarks/results/gates/185332/pytest.json",
+  "benchmarks/ledger/185332.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "test_suite": {
+  "artifact": "pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope185332.txt)",
+  "result": "1964 passed",
+  "passed": 1964,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1948,
+  "delta": 16
+ },
+ "cases": {},
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "candidates_measured_and_refused": [
+  "requiring the list on every gate record (1159 of 1409 predate the field)",
+  "binding the list to today's publish output (56 distinct lists exist because the step grew over time)",
+  "a sorted list (the writer's order counts nothing)"
+ ]
+}

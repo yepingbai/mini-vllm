@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 4,
+ "role": "memory-allocator",
+ "proposal_id": "083307-r4",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "Per-step Python driver and host-side bookkeeping still cost ~2.2 ms and are removable.",
+ "evidence": "The 2.2 ms figure does not survive this round's measurement: per-step Python is 0.1635 ms at b1 and 0.2465 ms at b8. A rebuilt union of the three separately-closed host-side levers (host tail + sampler scrub + Python driver) is 0.6075 ms/step, and the integral of the measured trace for the whole host tail is 0.448 ms.",
+ "perf_index_upper_bound": 1.00522,
+ "why": "The rebuilt union is inflated 4.3x by its own predecessor's arithmetic and still only reaches 1.00522; the honest integral bound is 1.00343. Both are inside the noise band (A/A sd 1.75pp) and both are unions of three variables spanning three files, not a single-variable round.",
+ "files": [
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py"
+ ]
+}

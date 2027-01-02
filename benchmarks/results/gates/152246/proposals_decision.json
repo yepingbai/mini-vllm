@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "152246-p1",
+  "title": "命令点的切片清单是本轮自己那份"
+ },
+ "approved_proposal": "152246-p1",
+ "base_sha": "c93f2c0a344aa64197174537d7d22f8c23100ed8",
+ "branch": "bench-dev-improved-152246-agent1",
+ "cycle": "152246",
+ "decided_at": "2027-01-01T15:23:34+08:00",
+ "filed": [
+  "152246-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

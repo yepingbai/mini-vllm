@@ -1,0 +1,32 @@
+{
+ "id": "004012-p7",
+ "lane": "Correctness / tests",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The two correctness suspects left on the timed path are already correct and pinned. The M=2 padded GEMV branch is unreachable for Qwen3-0.6B (every weight is unbiased, 2-D, contiguous, out%8==0), and the 1.2M-element host tail is not a defect: the greedy ban is applied out-of-place before the short-circuit, NaN/inf are scrubbed once with explicit inf passthrough, and all-greedy returns immediately. The only dead pin found forbids a lever already measured at 1.0085-1.0147.",
+ "single_variable": "None. Candidate dead pin: tests/test_linear_layout.py:130-141 (constants at tests/test_linear_panel_dispatch_pin.py:73-76) forces one rows-blind panel count for the LM head; the lever it unblocks is closed door #5 at 1.0085-1.0147.",
+ "files": [
+  "tests/test_linear_layout.py:130-141",
+  "tests/test_linear_panel_dispatch_pin.py:73-76",
+  "mini_vllm/layers/linear.py:99-127",
+  "mini_vllm/layers/embed_head.py:64-72",
+  "mini_vllm/layers/sampler.py:168-228"
+ ],
+ "expected_effect": "No timed-path change; the best bit-exact head-panel variant the pin blocks is 1.0085-1.0147 index (b1 only), eight points short of the product required.",
+ "risk": "Low. Residual risk is mis-stating the pad branch as dead: it is dead for THIS checkpoint (qkv_bias=False and all four 0.6B shapes are panel-divisible); a biased or non-divisible model resurrects it, and tests/test_linear_single_row_fallthrough.py pins that.",
+ "test_plan": "No patch, no red-first. Falsifier if a later lane argues the pad branch is live: assert _panel_plan(w, None) is not None for all four 0.6B shapes and spy that no F.linear sees a 2-row input on decode_b1.",
+ "ceiling_estimate": "Requirement r_b1*r_b8*r_pre >= 1.0927 with r_pre ~ 1.000 leaves b1 needing -5.39 ms and b8 -8.62 ms. Block mass per b8 step: body linear 54.35 / head 17.20 / attention 13.19 / norm 6.63 / rope 3.53 / silu 1.97 / other 4.4 ms. Share of a block one lever must delete to pass alone: body 15.9%, head 50.1%, attention 65.3%, all non-GEMM 52.3% -- and every accessible door is measured below 1.03.",
+ "measurements": "python -m pytest -q tests/test_linear_panel_dispatch_pin.py -> 5 passed in 0.34 s (the pin is live: literal assertions on _BMM_PANELS, _BMM_PANELS_LARGE, _LARGE_WEIGHT_ELEMS). No benchmark, no gate, no model load.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:52-65",
+  "mini_vllm/layers/linear.py:121-125",
+  "mini_vllm/layers/sampler.py:179-228",
+  "mini_vllm/layers/embed_head.py:66-72",
+  "tests/test_linear_layout.py:130-141",
+  "tests/test_linear_panel_dispatch_pin.py:73-76",
+  "docs/CLOSED_DOORS.md:25",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md:41-44"
+ ],
+ "patch_sketch": "None (read-only lane).",
+ "red_first": "n/a. If the pin were to be recorded as a dead-pin row: asserting rows==1 head takes 8 panels makes tests/test_linear_layout.py::test_head_rows_1_and_8_are_bit_exact red at :140, which is exactly the forbidden optimisation; the green after removing :130-141 is the bit-exact 9.58-9.63 ms reading at index 1.0085-1.0147.",
+ "transcribed": false
+}

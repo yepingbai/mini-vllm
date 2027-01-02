@@ -1,0 +1,36 @@
+{
+ "cycle": "130444",
+ "dispatched": 4,
+ "submitted": 4,
+ "note": "Four read-only lanes. Two were asked for the best remaining perf variable (p1mine: archive census; p2hot: decode hot path), one for measurement methodology (p3meas), one for correctness/safety (p4risk). Scratch /tmp/p130444{min,hot,meas,risk}/; no lane edited the repo. Perf route stays exhausted, so the round took the correctness item.",
+ "lanes": [
+  {
+   "lane": "p1mine",
+   "question": "is there an untried decode-path variable budgeted at >=5%",
+   "filed": true,
+   "proposal_id": "p1mine",
+   "finding": "No. Claims the linear pool (65% of the b8 step at 33 GB/s effective) is limited by the small-M sgemm kernel, not by the bmm operand repack, and falsifies the archived attribution with a probe: on the 622 MB head, the shipped transposed view reads 34.9 GB/s, a pre-packed contiguous operand 39.8 GB/s (1.14x), K-major + torch.mm(transB) 11.3 GB/s -- so the 'contiguous packed panels' door was priced at 8.4% of step when the same edit measures ~2%. Also measures torch.nn.functional.rms_norm as bit-exact but worth 0.8% of the b1 step. Files the best remaining idea with worth_a_gate=false."
+  },
+  {
+   "lane": "p2hot",
+   "question": "what does the decode hot path itself leave on the table",
+   "filed": true,
+   "proposal_id": "p2hot",
+   "finding": "The one remaining >=5% lever it can price: the b8 attention bucket costs 13.19 ms/step while its unavoidable parts are 7.75 ms, and the ~5.4 ms residual is per-layer K/V layout staging (28 layers each re-issuing SDPA over the strided mirror slice) that could be built once per step in the existing _step_memo. It still files worth_a_gate=false, and correctly: a b8-only 4-5 ms/step win is at most ~1.014-1.018 on the cube-root index against a 1.0423 MDE. Medium risk (layout-class edits drift +-3%; a stale memo would read another sequence's K/V)."
+  },
+  {
+   "lane": "p3meas",
+   "question": "can this class of change be measured at all, and is the instrument itself sound",
+   "filed": true,
+   "proposal_id": "p3meas",
+   "finding": "The headline statistic and the consistency statistic are two different functions of the same 32 samples: the bar-bearing perf_index is the pooled median (run_gate.py:726-728 -> :418), the consistency number is the median of the four per-round indices (:435-446), and across 14 archived same-code A/A runs they disagree in sign on 6/14 (max gap 1.90pp = 63% of the 3% bar). The pooled median is +0.65pp favourable to the candidate (mean 1.0065 where the true effect is 1.0); the per-round median reads +0.13pp and sd 1.43pp vs 1.55pp. Switching would move the 4-round MDE 1.0423 -> 1.0390 -- real but not decisive, and it re-bases every historical perf_index. Deferred as a governance change with its numbers recorded."
+  },
+  {
+   "lane": "p4risk",
+   "question": "highest-value correctness/safety defect cheap to fix in one round",
+   "filed": true,
+   "proposal_id": "p4risk",
+   "finding": "G5_review is the one gate on the release path that no reader re-derives. tl_signoff has zero readers in scripts/ (grep: only record_ledger.py:279-311/:964/:976/:1008), and check_release_state.py -- which exists to re-derive exactly what a row asserts about itself -- never reads it. A/B repro in a /tmp copy: an accepted row rewritten with tl_signoff='yes' yields a byte-identical verdict to the real SIGNED:<id> receipt (1 problem, ok=False), while flipping gates.G2_accuracy raises the count to 16. Approved: replay the writer's own signoff_format_error over each accepted row's two strings, grandfather the four pre-contract rows the writer already names."
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "baseline": 3296,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 14,
+ "note": "14 new tests for A229 (a bundle's frozen curve points must resolve to their ledger rows); the rest of the archive is unchanged.",
+ "passed": 3310,
+ "raw": "3310 passed, 1 warning",
+ "skipped": 0
+}

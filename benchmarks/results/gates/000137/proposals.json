@@ -1,0 +1,50 @@
+{
+ "run_id": "000137",
+ "cycle": "000137",
+ "branch": "bench-dev-improved-000137-agent1",
+ "filed_at": "2026-12-24T00:03:40+08:00",
+ "proposals": [
+  {
+   "id": "000137-p1",
+   "lane": "tooling",
+   "title": "页面「没有任何配置达到 ITL p99 ≤ 50 ms」必须与 archive 的 itl_p99 列同侧",
+   "relation": "RESULTS.md §11 头里的预算 § 那句全否定 -> raw summary 的 itl_p99_ms 全部 > 预算",
+   "measured": {
+    "binds": 32,
+    "breaks": 0,
+    "min_itl_p99_ms": 58.79,
+    "files_without_p99": 2
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:03:40+08:00"
+  },
+  {
+   "id": "000137-p2",
+   "lane": "tooling",
+   "title": "summary.csv 的一行就是某一条 raw trace 的原样读数",
+   "relation": "summary.csv row -> some raw summary row (exact column match)",
+   "measured": {
+    "binds": 20,
+    "breaks": 14
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:03:40+08:00"
+  },
+  {
+   "id": "000137-p3",
+   "lane": "tooling",
+   "title": "runbook 里引用的臂名都必须能在 check_release_state.py 里解析到",
+   "relation": "CYCLE_RUNBOOK 的 `新臂：`_x`` -> hasattr(check_release_state, x)",
+   "measured": {
+    "binds": 60,
+    "breaks": 1,
+    "missing": "_pytest_suite_names_files_the_archive_holds_unbound"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:03:40+08:00"
+  }
+ ]
+}

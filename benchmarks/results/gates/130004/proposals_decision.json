@@ -1,0 +1,11 @@
+{
+ "approved": {
+  "cycle": "130004",
+  "id": "pytest-stub-growth-census",
+  "note": "release-safety census of the suite sizes recorded in pytest stubs"
+ },
+ "cycle": "130004",
+ "filed": 8,
+ "record": "benchmarks/results/gates/130004/proposals.json",
+ "refuted": 7
+}

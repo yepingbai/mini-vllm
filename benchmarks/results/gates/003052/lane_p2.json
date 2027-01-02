@@ -1,0 +1,11 @@
+{
+ "id": "003052-p2",
+ "role": "attention/kv",
+ "hypothesis": "after the write-once KV layout the leftover attention math is only 5.22 ms of the 8.619 ms a pass needs, so attention cannot close the bar either.",
+ "ceiling": {
+  "perf_index_max": 1.0541,
+  "below_bar": true,
+  "basis": "attention total 13.19 ms/step (071007/b8_breakdown.json); write-once KV removes the paged scatter and leaves 5.22 ms reachable, i.e. b8 101.3 -> 96.1 ms = 1.054x = index 1.018 at best; the residual needs 8.619 ms."
+ },
+ "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+}

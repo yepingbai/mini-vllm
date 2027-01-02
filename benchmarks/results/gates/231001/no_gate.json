@@ -1,0 +1,55 @@
+{
+ "approved_proposal": "the arithmetic a row states in test_suite.note must be the row's own",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "967ff92",
+ "branch": "bench-dev-improved-231001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_suite_note_arithmetic.py",
+  "benchmarks/results/gates/231001/proposals_decision.json",
+  "benchmarks/results/gates/231001/pytest.json",
+  "benchmarks/results/gates/231001/no_gate.json",
+  ".orchestrator/proposals/231001/",
+  "benchmarks/ledger/231001.json"
+ ],
+ "cycle": "231001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every test_suite note's arithmetic holds against its row -- 130 claims, 130 holding, 0 contradicted.",
+ "one_variable": "whether the arithmetic a row states in test_suite.note is its own: rows explain their suite result in prose ('2200 = 2192 baseline ... + 8 new tests') and A48 recomputes only the structured delta -- the sentence beside it is free text no checker re-reads, so a note that kept an older baseline or a retyped growth states an arithmetic the row contradicts while every checker stays green. The arm reads the three-number form and requires the total to be the row's passed, the minuend its baseline, and the sum to hold; 130 claims read, 130 holding, 0 contradicted; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "231001-suite-note-arithmetic",
+  "approved_round": "release-safety",
+  "filed": [
+   "231001-suite-note-arithmetic"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "test_suite.artifact path / sibling pytest.json agreement: already owned -- A34/A48/A59 read the sibling artifact, and the three PENDING dirs (001511, 010139, 214206) are already advisories.",
+   "trend.json and the frozen dashboard vs the manifest: already bound by A13/A87.",
+   "the pytest.json `raw` line vs its own tallies: landed this session as A122 (230001-r2).",
+   "the gate artifacts' `command` field vs the documented suite command: only one value across the archive, too thin to arm.",
+   "every no_gate row that merely names a version without claiming to quote it: already refused in 225001-r2.",
+   "documented analysis counts in docs (e.g. the historical '366 条账本行'): frozen history, not a current claim."
+  ],
+  "record": "benchmarks/results/gates/231001/proposals_decision.json"
+ },
+ "reason": "whether the arithmetic a row states in test_suite.note is its own: rows explain their suite result in prose ('2200 = 2192 baseline ... + 8 new tests') and A48 recomputes only the structured delta -- the sentence beside it is free text no checker re-reads, so a note that kept an older baseline or a retyped growth states an arithmetic the row contradicts while every checker stays green. The arm reads the three-number form and requires the total to be the row's passed, the minuend its baseline, and the sum to hold; 130 claims read, 130 holding, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/231001/pytest.json",
+  "baseline": 2200,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-231001-agent1 with the suite-note arm in place (2208 = 2200 baseline, which already carries A77-A122, + 8 new tests).",
+  "passed": 2208,
+  "raw": "2208 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

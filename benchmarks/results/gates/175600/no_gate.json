@@ -1,0 +1,61 @@
+{
+ "base_sha": "651139216b48eb172bb5913038e13f9befa6deb4",
+ "branch": "bench-dev-improved-175600-agent1",
+ "changed_files": [
+  "benchmarks/ledger/175600.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/175600/no_gate.json",
+  "benchmarks/results/gates/175600/proposals.json",
+  "benchmarks/results/gates/175600/proposals_decision.json",
+  "benchmarks/results/gates/175600/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_script_digest.py"
+ ],
+ "cycle": "175600",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "脚本摘要对自身提交的只读臂",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate's stamped script digest is the script its own commit holds: provenance.gate_script_sha256 must be the sha256 of scripts/run_gate.py at candidate.sha, so a record cannot name a measurement path the commit beside it never held",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "175600-p5",
+  "filed": [
+   "175600-p1",
+   "175600-p2",
+   "175600-p3",
+   "175600-p4",
+   "175600-p5"
+  ],
+  "record": "benchmarks/results/gates/175600/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a gate's stamped script digest is the script its own commit holds -- 65 archived gates, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "门禁给自己的脚本盖的章得是那棵树里的那个脚本：65 门 0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/175600/pytest.json",
+  "failed": 0,
+  "files": 497,
+  "passed": 7664
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

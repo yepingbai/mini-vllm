@@ -1,0 +1,11 @@
+{
+ "note": "The one edited file is tests/test_kv_mirror_plan_atomic.py, which no gate shape imports: benchmarks/bench_gate.py and mini_vllm/ are untouched, so the timed path has no new byte in it. Nothing was timed this round; B8 reuses the frozen v011 value 78.7643590802359 tok/s (benchmarks/ledger/033005.json candidate decode_b8). perf_index 1.0 is parity-by-assumption, not a measurement.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "tests/test_kv_mirror_plan_atomic.py"
+ ],
+ "numeric_delta": "Test-only: 1 file, +144/-9 lines, 8 -> 10 cases; 10 passed, and 29 passed over the six-file family. No float, dtype, sampling or engine path touched."
+}

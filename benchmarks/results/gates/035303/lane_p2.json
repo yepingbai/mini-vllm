@@ -1,0 +1,28 @@
+{
+  "id": "035303-p2",
+  "lane": "attention/kv-cache",
+  "agent": "r2-035303",
+  "hypothesis": "No single bit-exact variable in the attention/KV-cache lane reaches 1.03. The only material removable cost is the duplicate dense-mirror append, worth 2.643 ms of the 101.3 ms b8 step (index 1.027 max, short of 1.03 by 0.307 ms).",
+  "single_variable": "Remove the duplicate mirror index_copy_ pair (attention.py:_store_kvcache_mirror) that re-appends rows already written by the paged scatter, replacing the mirror read path with the paged gather fallback (mirrored=False).",
+  "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py"
+  ],
+  "expected_effect": "101.3 ms -> 98.657 ms per b8 step; perf index 101.3/98.657 = 1.0268 (best case, zero residual mirror-read cost). Below the 1.03 bar.",
+  "perf_index_max": 1.0268,
+  "below_bar": true,
+  "ceiling_basis": "Required removal for 1.03: 101.3*(1-1/1.03)=2.950 ms. Largest bit-exact single variable = duplicate mirror append 2.643 ms (index 1.0268). Residual bits are strictly smaller and/or unreachable: int32->int64 KV index casts (attention.py:75,:98) 1.0043 at best (~0.43%); hand-rolled GQA expand at attention.py:174-181 is dead code under torch 2.15.0+cpu (contributes 0); select-then-slice at attention.py:343-344 over-copies 56.9 MB/step only when mirror_rows is non-identity, while the gate's rows are identity (contributes 0). Sum of all bits ~1.031 is neither single-variable nor bit-exact-additive, so it does not count. Honest single-variable ceiling 1.0268 < 1.03.",
+  "measurements": [
+    {"source": "prior-round binding", "metric": "b8 gate step", "value_ms": 101.3},
+    {"source": "prior-round binding", "metric": "single-case b8 pass budget", "value_ms": 8.619},
+    {"source": "prior-round binding", "metric": "duplicate mirror append on top of paged scatter", "value_ms": 2.643, "perf_index": 1.0088},
+    {"source": "prior-round binding", "metric": "int32->int64 KV index casts (attention.py:75,:98)", "perf_index_best": 1.0043},
+    {"source": "derived", "metric": "removal required for 1.03", "value_ms": 2.9504},
+    {"source": "derived", "metric": "mirror-append removal index", "perf_index": 1.0268, "shortfall_ms": 0.3069},
+    {"source": "probe (read-only)", "metric": "index_select(dim0) vs slice(dim1) commutation at attention.py:343-344", "result": "identical bytes at stride 37/512/4096, torch.equal True, both contiguous fresh copies"},
+    {"source": "prior-round binding", "metric": "over-copy at attention.py:343-344 when mirror_rows non-identity", "value_mb_per_step": 56.9, "note": "zero at gate (identity rows)"}
+  ],
+  "risk": "Low for the queued fix: reordering to k_mirror[:, :max_len].index_select(0, rows) is value-identical by disjoint-axis commutation and strictly cheaper when stride >> max_len. Removing the mirror append at all would need the paged-gather read path to be cost-neutral; if the gather is slower than 2.643 ms the net index drops below 1.0268. No numerics change either way (index_copy_ of identical rows).",
+  "test_plan": "Bit-exactness: compare logits/argmax against current head on fixed b8 and mixed-length b8 batches (rows identity and non-identity), 1e-6 tol, no reordering of writes (index_copy_ nondeterminism unaffected). Then time single-variable A/B for the mirror-append removal and separately for the 343-344 reorder; accept only if the reorder alone is neutral-to-positive and byte-identical on torch.equal.",
+  "transcribed": false
+}

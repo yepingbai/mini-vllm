@@ -114,6 +114,68 @@ def test_max_num_seqs_caps_the_batch():
     assert len(scheduler.waiting) == 2
 
 
+def test_max_num_seqs_counts_resident_running():
+    # Requests arriving after others are already decoding must not push the
+    # running set past the cap: scheduled_seqs is local to one schedule() call,
+    # so the resident sequences have to be charged too.
+    scheduler, _ = make_scheduler(max_num_seqs=2, max_num_batched_tokens=64)
+    a = add(scheduler, [1, 2], max_tokens=2)
+    b = add(scheduler, [3, 4], max_tokens=2)
+    for seq in scheduler.schedule()[0]:
+        finish_prefill(scheduler, seq, 9)
+    assert list(scheduler.running) == [a, b]
+
+    c = add(scheduler, [5, 6])
+    d = add(scheduler, [7, 8])
+
+    scheduled, is_prefill = scheduler.schedule()
+    assert is_prefill is False
+    assert scheduled == [a, b]
+    assert len(scheduler.running) == 2  # was 4 before the cap counted residents
+    assert list(scheduler.waiting) == [c, d]
+
+    # Both residents hit their length limit, freeing their slots: the next step
+    # admits the newcomers -- exactly one capful of them -- and nothing more.
+    for seq in scheduled:
+        scheduler.postprocess([seq], [9], is_prefill=False)
+    assert a.is_finished and b.is_finished
+
+    scheduled, is_prefill = scheduler.schedule()
+    assert is_prefill is True
+    assert scheduled == [c, d]
+    assert list(scheduler.waiting) == []
+
+
+def test_chunked_prefill_head_is_charged_against_max_num_seqs():
+    # A head that only got a chunk of its prompt stays in waiting, but it has
+    # already been admitted for this step and must occupy a slot.
+    scheduler, _ = make_scheduler(max_num_seqs=1, max_num_batched_tokens=8)
+    long_seq = add(scheduler, list(range(3, 15)))  # 12 tokens
+    short = add(scheduler, [1, 2, 3])
+
+    scheduled, is_prefill = scheduler.schedule()
+    assert is_prefill is True
+    assert scheduled == [long_seq]
+    assert long_seq.num_scheduled_tokens == 8
+    assert list(scheduler.waiting) == [long_seq, short]
+    assert list(scheduler.running) == []
+    scheduler.postprocess([long_seq], [7], is_prefill=True)
+
+    # Final chunk completes the prefill; short still may not be admitted.
+    scheduled, is_prefill = scheduler.schedule()
+    assert scheduled == [long_seq]
+    assert list(scheduler.running) == [long_seq]
+    assert list(scheduler.waiting) == [short]
+    scheduler.postprocess([long_seq], [7], is_prefill=True)
+
+    # The cap is full, so the prefill pass admits nothing and the step decodes
+    # instead of letting a waiting request starve the resident one.
+    scheduled, is_prefill = scheduler.schedule()
+    assert is_prefill is False
+    assert scheduled == [long_seq]
+    assert list(scheduler.waiting) == [short]
+
+
 def test_length_limit_finishes_after_max_tokens():
     scheduler, _ = make_scheduler()
     seq = add(scheduler, [1, 2, 3], max_tokens=2)
@@ -256,8 +318,15 @@ def test_too_small_kv_cache_raises_helpful_error():
     scheduler, _ = make_scheduler(num_kvcache_blocks=2, kvcache_block_size=2, max_num_batched_tokens=8)
     add(scheduler, list(range(3, 20)))  # 17 tokens -> 9 blocks needed
 
-    with pytest.raises(RuntimeError, match="KV cache is too small"):
+    with pytest.raises(RuntimeError, match="KV cache is too small") as excinfo:
         scheduler.schedule()
+    # The message must describe the pool, not the transient free count: the
+    # preempted sequence's blocks are all free again when this fires, so a free
+    # count would read as if the sequence fits.
+    message = str(excinfo.value)
+    assert "2 total blocks x 2 tokens" in message
+    assert "needs 9 blocks" in message
+    assert "max_num_seqs" not in message
 
 
 def test_stats_report_queue_lengths():
@@ -268,3 +337,126 @@ def test_stats_report_queue_lengths():
     assert stats["running"] == 0
     assert stats["num_kvcache_blocks"] == 32
     assert stats["kv_cache_usage"] == 0.0
+
+
+def step(scheduler, token_id=7):
+    """Run one full engine step without a model: schedule, then account."""
+    seqs, is_prefill = scheduler.schedule()
+    scheduler.postprocess(seqs, [token_id] * len(seqs), is_prefill)
+    return seqs, is_prefill
+
+
+def test_chunked_prefill_does_not_starve_resident_decoder():
+    # A resident decoder plus a long prompt arriving mid-run.  The prefill pass
+    # returns on every step while the waiting head is chunked, so without a bound
+    # the scheduler never reaches pass 2 and the resident is frozen for as many
+    # steps as the prompt has chunks.  ``max_consecutive_prefill_only_steps``
+    # caps that run: a chunk-only prefill step may not be followed by another
+    # one while a decoder is resident.
+    scheduler, _ = make_scheduler(
+        num_kvcache_blocks=64,
+        kvcache_block_size=4,
+        max_num_batched_tokens=4,
+        max_num_seqs=4,
+    )
+    resident = add(scheduler, [1, 2, 3], max_tokens=64)
+    seqs, is_prefill = step(scheduler)
+    assert seqs == [resident]
+    assert is_prefill is True
+    assert resident.num_completion_tokens == 1
+
+    scheduler.max_consecutive_prefill_only_steps = 2
+    head = add(scheduler, list(range(100, 120)), max_tokens=4)  # 20 tokens
+
+    # Two chunk-only prefill steps are allowed at limit 2 ...
+    for expected_cached in (4, 8):
+        seqs, is_prefill = step(scheduler)
+        assert seqs == [head]
+        assert is_prefill is True
+        assert head.num_cached_tokens == expected_cached
+        assert head.status == SequenceStatus.WAITING
+        assert resident.num_completion_tokens == 1
+
+    # ... the third step must decode, not chunk a third time.
+    seqs, is_prefill = scheduler.schedule()
+    assert is_prefill is False
+    assert seqs == [resident]
+    assert resident.num_scheduled_tokens == 1
+    # A guarded step may not rewind or drop prefill work.
+    assert head.num_cached_tokens == 8
+    assert scheduler.num_preemptions == 0
+    scheduler.postprocess(seqs, [7], is_prefill)
+    assert resident.num_completion_tokens == 2
+
+    # Prefill resumes on the next pass and the counter starts over at 1.
+    seqs, is_prefill = step(scheduler)
+    assert seqs == [head]
+    assert is_prefill is True
+    assert head.num_cached_tokens == 12
+    assert scheduler.num_prefill_only_streak == 1
+
+
+def test_prefill_streak_resets_when_a_step_is_dropped():
+    # A step that never reaches postprocess leaves its token uncached; the streak
+    # must be zeroed by _requeue_unaccounted, otherwise the count keeps rising
+    # across a lost step and the guard fires against a stale history.
+    scheduler, _ = make_scheduler(num_kvcache_blocks=64, max_num_batched_tokens=16)
+    resident = add(scheduler, [1, 2, 3, 4], max_tokens=8)
+    step(scheduler)
+    assert resident.num_completion_tokens == 1
+
+    scheduler.num_prefill_only_streak = 3
+    seqs, is_prefill = scheduler.schedule()  # dropped: no postprocess for it
+    assert is_prefill is False
+    assert seqs == [resident]
+    assert resident.num_scheduled_tokens == 1
+
+    seqs, is_prefill = step(scheduler)
+    assert seqs == [resident]
+    assert is_prefill is True
+    # Requeueing drops the KV, so the whole sequence -- the 4 prompt tokens and
+    # the 1 token it had already emitted -- is prefilled again: that is the
+    # documented cost of the repair, not a bug.
+    assert resident.num_cached_tokens == 5
+    assert scheduler.num_prefill_only_streak == 0
+
+
+def test_prefill_streak_guard_yields_to_a_block_starved_resident():
+    # A pool that is exactly big enough for both requests: the chunked head takes
+    # every remaining block, so the resident's *next* decode would need a block
+    # that does not exist.  Decoding it anyway preempts it and the pool can no
+    # longer hold the chunked head, so the step raises "KV cache is too small to
+    # run a single sequence" and a batch that used to finish is refused.  The
+    # guard therefore requires the summed headroom of every resident before it
+    # spends the step on decode; this test drives that exact state.
+    scheduler, _ = make_scheduler(
+        num_kvcache_blocks=6,
+        kvcache_block_size=2,
+        max_num_batched_tokens=2,
+        max_num_seqs=4,
+    )
+    scheduler.max_consecutive_prefill_only_steps = 1
+    resident = add(scheduler, [1, 2, 3], max_tokens=4)
+
+    suppressed = 0
+    head = None
+    for i in range(40):
+        if i == 1:
+            head = add(scheduler, list(range(100, 108)), max_tokens=4)  # 8 tokens
+        # Did the guard want to decode while the pool could not cover the batch?
+        if (
+            scheduler.running
+            and scheduler.waiting
+            and scheduler.num_prefill_only_streak >= scheduler.max_consecutive_prefill_only_steps
+        ):
+            needed = sum(scheduler.block_manager.blocks_needed(s) for s in scheduler.running)
+            if needed > scheduler.block_manager.num_free_blocks:
+                suppressed += 1
+        seqs, is_prefill = step(scheduler)  # must not raise
+        if not scheduler.waiting and not scheduler.running:
+            break
+
+    assert suppressed >= 1, "the guard never met a block-starved resident"
+    assert resident.status == SequenceStatus.FINISHED
+    assert resident.num_completion_tokens == 4
+    assert head is not None and head.status == SequenceStatus.FINISHED

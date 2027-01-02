@@ -1,0 +1,181 @@
+{
+ "accuracy": {
+  "exact": 12,
+  "mode": "exact",
+  "passed": true,
+  "token_agreement": 1.0,
+  "total": 12
+ },
+ "agent": "agent1",
+ "approved_proposal": "p-225740-lane-g-bool-prompt-token-id",
+ "b1_basis": "gate decode_b1 primary_tok_s: 15.8355 -> 15.7162 (ratio 0.9925)",
+ "b8_baseline_tok_s": 82.77847158062653,
+ "b8_basis": "gate decode_b8 primary_tok_s, 8 samples/side: baseline 82.7785 -> candidate 81.8926 (ratio 0.9893). Reported as measured and unresolved, NOT as a regression: the case cv is 1.5%/2.1% and the run is inside the null band.",
+ "b8_tok_s": 81.89261690416437,
+ "base_sha": "d1d62587cf8dc364c0ea899f08c4aebaeb1054d2",
+ "branch": "bench-dev-improved-225740-agent1",
+ "candidate_changed_files": [
+  "mini_vllm/engine/sequence.py",
+  "tests/test_sequence_bool_token_id.py"
+ ],
+ "candidate_sha": "862bb22e141b9e5658ba8a971a44a627bbacfc07",
+ "case_ratios": {
+  "decode_b1": 0.9924694799122685,
+  "decode_b8": 0.9892984895764917,
+  "prefill_512": 1.0038742356681758
+ },
+ "changed_files": [
+  "benchmarks/ledger/225740.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/225740/accuracy.json",
+  "benchmarks/results/gates/225740/baseline_server_p1.log",
+  "benchmarks/results/gates/225740/baseline_server_p2.log",
+  "benchmarks/results/gates/225740/candidate_server_p1.log",
+  "benchmarks/results/gates/225740/candidate_server_p2.log",
+  "benchmarks/results/gates/225740/comparison.json",
+  "benchmarks/results/gates/225740/gate.json",
+  "benchmarks/results/gates/225740/proposals.json",
+  "benchmarks/results/gates/225740/proposals_decision.json",
+  "benchmarks/results/gates/225740/pytest.json",
+  "benchmarks/results/gates/225740/raw.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "changed_files_basis": "Rewritten after publication from the measured worktree (`git status --porcelain -uall`), the same convention 203837 used, plus docs/CYCLE_RUNBOOK.md which \u00a77.383 is appended to before the commit that carries these artifacts. The two files this round actually changes -- mini_vllm/engine/sequence.py and tests/test_sequence_bool_token_id.py -- are NOT in this list because they live on the rejected branch commit 862bb22e and are not merged into prerelease; they are cited in `candidate_changed_files` instead. Listing them here would claim a merge this round did not make.",
+ "cycle": "225740",
+ "decision": "rejected",
+ "failure_reasons": [
+  "decode_b8.baseline.ttft_cv=0.089>0.08",
+  "decode_b1.baseline.ttft_cv=0.083>0.08",
+  "decode_b1.candidate.ttft_cv=0.082>0.08",
+  "perf_index=0.995<1.03",
+  "rounds_not_consistent:1.000,1.031,0.981,0.971"
+ ],
+ "gate_duration_s": 204.65001981332898,
+ "gate_env_end": [
+  10.15380859375,
+  6.705078125,
+  4.3642578125
+ ],
+ "gate_env_start": [
+  2.24853515625,
+  2.296875,
+  2.666015625
+ ],
+ "gate_loadavg": [
+  10.15380859375,
+  6.705078125,
+  4.3642578125
+ ],
+ "kind": "gate",
+ "main_touched": false,
+ "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+ "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+ "notes": "The eight lane verdicts are recorded in proposals_decision.json and are the reason this cycle has no perf candidate: seven lanes closed with measured ceilings (1.0003 to 1.0228 against a 1.03 bar) and the eighth proposed a correctness fix. Two findings this cycle should outlive it. (1) Lane D re-measured the batch-1 path and reports that model_runner.py:412's claim that batch-1 decode already reads the paged cache zero-copy through _cache_view does not reproduce (0 hits / 2100 calls, gather on all 84 index calls per layer-step), i.e. CLOSED_DOORS rows 1 and 8 were closed on a premise that no longer holds -- filed as the next queued candidate, and explicitly NOT turned into a perf claim here because the corrected ceiling is still 1.0225. (2) Lane F disputes the archive's 1.0309 MDE with its own arithmetic (1.048-1.052 from the archived A/A vector); the bar and the estimator are evaluation caliber and may only move in their own round, so nothing this cycle acts on it. Worker numbers are cited as self-reported; the TL re-measured only the gate, the accuracy run and the suite.",
+ "one_variable": "one guard in mini_vllm/engine/sequence.py: a prompt token id that is a bool is refused instead of being embedded as 0/1. No second variable, no benchmark or threshold change.",
+ "passed": false,
+ "perf_index": 0.9951859938684919,
+ "prefill_basis": "gate prefill_512 primary_tok_s: 1.1066 -> 1.1109 (ratio 1.0039)",
+ "proposals_received": 8,
+ "reason": "correctness-only round: the approved fix is real (a bool prompt token id was admitted and embedded as 0/1) and accuracy is 12/12, but perf_index 0.9952 is inside the archived A/A null band 0.9694-1.0290, the per-round values (1.000, 1.031, 0.981, 0.971) straddle 1.0, and three ttft CV guard violations fired (decode_b8 baseline 0.089, decode_b1 baseline 0.083 and decode_b1 candidate 0.082, all against a 0.08 limit) on a host whose load climbed from 2.25 to 10.15 while the gate ran. The gate therefore cannot resolve this change's timing effect either way -- which is exactly what its arithmetic bound predicts (0.012/0.095/0.047 ms of admission for the 128/1024/512-token cases, perf_index ~1.00002) -- so the row records NO regression claim and NO improvement claim.",
+ "red_first_proof": {
+  "after_fix": "14 passed in 0.15s (EXIT=0)",
+  "before_fix": "9 failed, 5 passed in 0.21s (EXIT=1)",
+  "family_after_fix": "28 passed in 1.14s (tests/test_llm_engine_admission.py + the new module)",
+  "green_log": "/data/home/lucasbai/dsh_output/225740/verify/green.log",
+  "passing_in_red": "the 5 that pass before the fix are the boundary evidence, not noise: real integers, IntEnum/int subclasses, numpy scalars, the pre-existing float refusal, and the non-iterable shape error all already behaved and must keep behaving",
+  "red_log": "/data/home/lucasbai/dsh_output/225740/verify/red.log",
+  "test_module": "tests/test_sequence_bool_token_id.py"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "round_estimator": "perf_index is the cube root of the three CASE ratios, each taken from that case's pooled per-side medians (scripts/run_gate.py:418): b1 0.992469, b8 0.989298, prefill 1.003874 -> product 0.985652 -> 0.995186, re-derived here from the metrics block. The four per-round perf_index values are a different statistic and are reported as such: 0.9995, 1.0308, 0.9813, 0.9713 (mean 0.9957), i.e. the estimate a per-round-paired estimator would produce.",
+ "rounds": [
+  {
+   "decode_b1": 1.016591508960104,
+   "decode_b8": 0.9598900671988901,
+   "order": "ABBA",
+   "perf_index": 0.9995191550242808,
+   "prefill_512": 1.0233056893996255,
+   "round": 1,
+   "start_order": "baseline-first"
+  },
+  {
+   "decode_b1": 1.0746689756884436,
+   "decode_b8": 1.0193537029972344,
+   "order": "BAAB",
+   "perf_index": 1.0307811216582445,
+   "prefill_512": 0.9997691962107281,
+   "round": 2,
+   "start_order": "baseline-first"
+  },
+  {
+   "decode_b1": 0.9748745278343378,
+   "decode_b8": 0.9948577652106261,
+   "order": "ABBA",
+   "perf_index": 0.9813035597095993,
+   "prefill_512": 0.9743172814108749,
+   "round": 3,
+   "start_order": "candidate-first"
+  },
+  {
+   "decode_b1": 0.9388823825397123,
+   "decode_b8": 0.9768839132802066,
+   "order": "BAAB",
+   "perf_index": 0.9713223365967422,
+   "prefill_512": 0.9991621638628349,
+   "round": 4,
+   "start_order": "candidate-first"
+  }
+ ],
+ "run_id": "225740",
+ "runbook_section": "\u00a77.383",
+ "schema_version": 1,
+ "test_suite": {
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "green": true,
+  "log": "/data/home/lucasbai/dsh_output/225740/verify/pytest_full_pass2.log",
+  "passed": 4960,
+  "raw": "4960 passed, 1 xfailed, 1 warning in 1250.15s (0:20:50)",
+  "red_first_pass": {
+   "failed": 9,
+   "green": false,
+   "log": "/data/home/lucasbai/dsh_output/225740/verify/pytest_full.log",
+   "passed": 4951,
+   "raw": "9 failed, 4951 passed, 1 xfailed, 1 warning in 999.17s (0:16:39)",
+   "root_cause": "A0-no-evidence on this cycle's own gate directory (self-inflicted ordering)"
+  },
+  "xfailed": 1
+ },
+ "timed_path_proof": {
+  "admission_is_inside_the_timed_region": "benchmarks/bench_gate.py:144 sets start = time.perf_counter() BEFORE the engine.add_request() loop at :147-153, so the guard this cycle edits is inside the measured wall, not outside it. That is why the effect is stated as an arithmetic bound rather than dismissed as untimed.",
+  "timed_files": [
+   "mini_vllm/engine/sequence.py"
+  ],
+  "why_false": "mini_vllm/ is a TIMED path and this change edits it (one isinstance() added per prompt token on the admission path), so the 002315 exemption for a text-unchanged timed branch does not apply and a real gate was required and run."
+ },
+ "timed_path_untouched": false,
+ "tl_approval": "APPROVED:p-225740-lane-g-bool-prompt-token-id",
+ "tl_verdict": "REJECTED",
+ "why_not_accepted": "perf_index < 1.03. Not close, not marginal, and not a correctness question: the change does not and cannot move the perf bar, so the merge rule refuses it regardless of its merit. Round kept on the branch; not merged into prerelease."
+}

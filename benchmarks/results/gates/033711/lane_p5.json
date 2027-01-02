@@ -1,0 +1,34 @@
+{
+  "id": "033711-p5",
+  "lane": "tokenizer/sampling/decode-tail",
+  "agent": "r5-033711",
+  "hypothesis": "The greedy decode tail (prepare_sample + Sampler.forward all-greedy path + .tolist() + schedule/postprocess, plus tokenizer/detokenizer) contains a single bit-exact variable worth >=3% of the gate step. Verdict: FALSE. Tokenizer and detokenizer are not on the gate hot path at all (bench_gate.py feeds pre-tokenized id lists; only add_request/generate() touch the tokenizer, llm_engine.py), and the whole remaining host tail is ~250x too small to move the bar.",
+  "single_variable": "none",
+  "files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/sampling_params.py",
+    "benchmarks/bench_gate.py"
+  ],
+  "expected_effect": "none: no bit-exact >=3% variable exists on this path; the whole greedy sampling surface is 34.5 us/step (measured, pooled perf_index 1.00032), i.e. 0.034% of the ~101.3 ms b8 step.",
+  "perf_index_max": 1.0055,
+  "below_bar": true,
+  "ceiling_basis": "Bar is index 1.03 at scripts/run_gate.py:418 = (r_b1*r_b8*r_pre)^(1/3), so product >= 1.092727; a b8-only gain needs r_b8 = 1.03^3 = 1.092727, i.e. shed 8.619 ms from the ~101.3 ms b8 step (docs/CYCLE_RUNBOOK.md:44655). The entire greedy sampling surface measures 34.5 us/step, which is 8.619 ms / 0.0345 ms = ~250x short of that single-case target; even the archived bound for deleting the WHOLE host tail on all three cases (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms/step, docs/CYCLE_RUNBOOK.md:43551) tops out at index 1.004365, and the whole non-tensor Python step path (0.2052/0.2648 ms, docs/CYCLE_RUNBOOK.md:42557) at index 1.0006. Deleting the entire engine shell yields 1.00235 (docs/CYCLE_RUNBOOK.md:36698); deleting the whole sampler at b8 yields 1.001223 (docs/CYCLE_RUNBOOK.md:43624). Hence any realistic variant of this lane is bounded by index <= ~1.0055, ~14x short of the bar; the honest ceiling is reported as 1.0055 with no implementable variable behind it.",
+  "measurements": [
+    "Whole greedy sampling surface (prepare_sample + Sampler.forward greedy branch + tolist + schedule): 34.5 us/step, pooled perf_index 1.00032 (given KNOWN, not re-measured); 34.5 us / 101.3 ms b8 step = 0.034% (docs/CYCLE_RUNBOOK.md:44655).",
+    "b8 single-case target to reach index 1.03: 8.619 ms/step = 1.03^3 - 1 of ~101.3 ms (docs/CYCLE_RUNBOOK.md:44655); b1 step ~62.75 ms (docs/CYCLE_RUNBOOK.md:29285); perf_index definition scripts/run_gate.py:418.",
+    "Host tail budget, all three gate cases: prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms/step; deleting every one of them gives perf_index 1.004365 only (docs/CYCLE_RUNBOOK.md:43551).",
+    "Ratio proof: 8.619 ms needed vs 0.504 ms of whole tail = 17.1x short; vs 0.619 ms host surface = 13.9x short (docs/CYCLE_RUNBOOK.md:44692); vs 34.5 us greedy sampling = ~250x short.",
+    "Sampler alone at b8 is 0.365 ms/step = 0.146% of a 250.5 ms step; deleting the entire sampler at b8 yields perf_index 1.001223 (docs/CYCLE_RUNBOOK.md:43624). Sampler measured 0.32-0.33 ms in the 173425 probe (dsh_output/cycle-173425/).",
+    "Non-tensor Python step path is 0.2052 ms (b1) / 0.2648 ms (b8) total, ceiling index 1.0006 (docs/CYCLE_RUNBOOK.md:42557); engine shell is 0.034 ms/step = 0.05%, removable tail 0.287 ms, index 1.00235 (docs/CYCLE_RUNBOOK.md:36698).",
+    "Tokenizers are off the hot path: benchmarks/bench_gate.py run_case calls engine.add_request + engine.step with pre-tokenized id prompts, and the bench constructs no detokenizer, so llm_engine.py tokenizer/detokenizer work (in generate()/add_request for str prompts) is never executed by decode_b1/decode_b8/prefill_512.",
+    "Greedy-path guards are load-bearing and cheap: sampler.py:49-50 early return when token_ids/cu_seqlens is None; sampler.py:51-52 early return when all penalties are within 1e-5, with the sampler clone at sampler.py:54 sitting behind that return (so the clone is never paid for the gate's all-1.0 penalties); sampler.py:165 `greedy = temperatures <= 1e-5`; sampler.py:166 all-greedy argmax short-circuit. Removing any of these multiplies work rather than removing it.",
+    "Greedy-state audit of every field on this path found no silently absorbed work: bans short-circuit on min_tokens=0, seeds are all -1 (None), penalties are all 1.0 (no clone), plan_kv_mirror/hash_blocks never cross a 32-block boundary within 16 decode steps, prepare_sample only builds float32 temperatures and -1/1.0 top_k/top_p.",
+    "fp32-vs-fp64 greedy-margin check (latent, non-reachable): greedy is decided in float64 at sampling_params.py:213-215, then re-decided in float32 at sampler.py:165. float32(1e-5) = 9.999999747378752e-06 < 1e-5, so every float64 value x <= 1e-5 also satisfies the float32 test; numerically probed x = 1e-5 - 1e-15..1e-13, all round to 9.999999747378752e-06 and still compare greedy. No reachable disagreement, so this is a latent band of relative width ~6.8e-9 with zero gate impact, reported only as a note.",
+    "Real (but perf-negative) defect on this path: the non-finite guard at sampler.py:175 is unreachable for all-greedy batches because sampler.py:166 returns first, so a NaN/Inf logits row silently yields an argmax token instead of raising; the fix is +193 us/step (docs/CYCLE_RUNBOOK.md:26969) and is already queued as 191000-w4-greedy-oracle - it is a correctness item, not a >=3% win."
+  ],
+  "risk": "none: no code change is proposed, so no bit-exactness, sampling-semantics, or golden-set exposure. The lane stays closed; the only flagged items are (a) the unreachable finiteness guard at sampler.py:175 (NaN oracle, fix costs +193 us/step, already queued as 191000-w4-greedy-oracle) and (b) the non-reachable fp32/fp64 greedy-margin band at sampling_params.py:214 vs sampler.py:165 (relative width ~6.8e-9, zero measured effect). Both are notes for the correctness track, not perf candidates.",
+  "test_plan": "None required because no variable is proposed. If the lane is ever reopened: (1) confirm the 34.5 us/step and 0.504 ms/step tail figures with the existing cycle-173425 probe harness; (2) require any candidate to show >=8.619 ms/step on decode_b8 alone, or >=3% on each of the three cases, before spending a gate run; (3) reject any change that touches temperature/top_k/top_p/repetition-penalty behaviour or the golden set per the task constraint; (4) for the sampler.py:175 oracle, validate separately with a NaN-logits unit test rather than a perf gate.",
+  "transcribed": false
+}

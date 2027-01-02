@@ -1,0 +1,141 @@
+{
+  "cycle": "204001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-204001-agent1",
+  "base_sha": "f87427c96ababafe7f1c1bed91e44a8bd0becb92",
+  "approved_proposal": "corr-204001",
+  "supplement_proposal": "mth-204001",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 71.2455,
+  "b8_basis": "unchanged; last accept-era b8 (run 172002). No code under mini_vllm/ is touched by this cycle.",
+  "one_variable": "the seed path of the live dashboard: an unreadable index.json must fall back to the embedded manifests instead of rendering an empty board",
+  "changed_files": [
+    "benchmarks/make_live_dashboard.py",
+    "benchmarks/results/dashboard/live.html",
+    "tests/test_live_dashboard.py",
+    "benchmarks/results/gates/204001/no_gate.json",
+    "benchmarks/results/gates/204001/pytest.json",
+    "benchmarks/results/gates/204001/endpoint_ab.comparison.json",
+    "benchmarks/ledger/204001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the diff is confined to benchmarks/make_live_dashboard.py, the HTML it emits, and tests/test_live_dashboard.py; nothing under mini_vllm/ changes",
+    "git diff --stat f87427c -- mini_vllm/ is empty for this branch"
+  ],
+  "reason": "Empty-array truthiness in useSeed(): collect_seed() deliberately keeps every manifest and emits versions: [] for a corrupt index.json, but JS treats [] as truthy, so the fallback short-circuited and the file:// board rendered zero rows, no selection and the 'no version artifacts yet' placeholder. Now falls back on list length. The new node-vm shim test drives the real page JS and fails on the old code with rows == [].",
+  "defect_provenance": [
+    "benchmarks/make_live_dashboard.py:311 (the truthiness fallback)",
+    "benchmarks/make_live_dashboard.py:73-79 (collect_seed keeps manifests and emits versions: [])",
+    "tests/test_live_dashboard.py::test_collect_seed_survives_a_broken_index already pinned the seed half of the contract but not the rendering half"
+  ],
+  "correctness_evidence": {
+    "bite": "with make_live_dashboard.py reverted to f87427c, tests/test_live_dashboard.py is 2 failed / 19 passed (test_seed_board_survives_a_broken_index plus the staleness guard); with the fix 21 passed",
+    "shim": "tests/js/dom_shim.js executes the emitted page's own JS; before the fix it reported rows [] and exited 1, after the fix rows v001..v008 with selB set and errors []"
+  },
+  "test_suite": {
+    "result": "548 passed, 1 warning in 17.20s",
+    "baseline": 547,
+    "new_tests": 1
+  },
+  "endpoint_ab": {
+    "question": "does the shipped stack reproduce the claimed 2.112x end to end?",
+    "why_new": "the 2.112x figure is a product of 8 per-version accept-gate ratios (v001..v008), each measured against its own predecessor in a different session; it had never been measured as one same-run A/B of the pre-v001 base against the shipped tip",
+    "baseline_ref": "bc0da9d8b789bf7fde83525ac25f1534236984e8",
+    "baseline_why": "bc0da9d8 = d99e4405^ = the last commit before v001 landed, and it touches only scripts/run_gate.py (bench harness), so it carries no timed-path content of its own",
+    "candidate_sha": "b5cb80b639c78331824ca7b0deb282f4b3372e75",
+    "command": "python scripts/run_gate.py --baseline-ref bc0da9d8b789bf7fde83525ac25f1534236984e8 --candidate-repo . --model /data/home/lucasbai/models/Qwen3-0.6B --reps 1 --rounds 4 --threads 8 --accuracy --out /tmp/gate_endpoint204001",
+    "chain_ratio": 2.012745528379215,
+    "rounds": [
+      2.051243,
+      1.987447,
+      2.034677,
+      1.931476
+    ],
+    "round_median": 2.0111,
+    "round_sd": 0.0466,
+    "case_ratios": {
+      "decode_b1": 2.9523,
+      "decode_b8": 2.6468,
+      "prefill_512": 1.0265
+    },
+    "case_ratio_basis": "mean of the four per-round case ratios; b1 and b8 are the only cases with real movement, prefill pins at ~1.03",
+    "accuracy": "12/12 exact at the candidate (token_agreement 1.0)",
+    "duration_s": 286.6,
+    "loadavg": [
+      6.67822265625,
+      4.64794921875,
+      2.974609375
+    ],
+    "bias_corrected": 2.0031,
+    "ci95": [
+      1.903,
+      2.107
+    ],
+    "verdict": "the end-to-end ratio is 2.01x, not 2.112x: the claimed figure sits just above the upper 95% bound, while the level-to-level telescoped estimate 2.036 falls inside it. The chain overstates the shipped improvement by about 5%, roughly one accept-gate's worth of selection inflation rather than a code regression.",
+    "caveats": [
+      "the candidate is the shipped tip b5cb80b (prerelease plus this dashboard commit), not v008's own sha 28873c66; later commits touch files under mini_vllm/ but they are correctness and governance changes, none expected to move the 3-case index",
+      "the chain is not telescoping: v003's baseline levels (b1 7.100, b8 39.57) differ from v002's candidate levels (8.214, 43.91), so a product of 8 ratios and a two-endpoint ratio are not the same quantity by construction",
+      "sigma 2.6pp A/A noise on 4 rounds means this run cannot separate 2.01 from 2.04; it excludes 2.112 only at the 95% level, and barely"
+    ]
+  },
+  "proposals": {
+    "ran": 8,
+    "fresh": 8,
+    "lanes": [
+      {
+        "id": "kernel-204001",
+        "verdict": "empty",
+        "gist": "b1 bmm 45.45ms = 97.4% of the 53.6 GB/s read wall, 1.23ms free -> index 1.0067; b8 linear is compute-roofed at 495-528 GFLOPS against the 476-540 8T peak"
+      },
+      {
+        "id": "sched-204001",
+        "verdict": "empty",
+        "gist": "~3000 dispatches/step is a 14.6ms bill at b1, but rentable fusions cap at 3.28ms b1 / 3.66ms b8 and overlap, so the best product is 1.056*1.034 = 1.092 < 1.0926"
+      },
+      {
+        "id": "kv-204001",
+        "verdict": "empty",
+        "gist": "b8 attention 11.96ms = SDPA 5.11ms at 53.5 GB/s (the wall) plus store+view; the whole store/view slice is 6.85ms against the 9.52ms needed, so no bit-exact KV change can carry b8"
+      },
+      {
+        "id": "torchrt-204001",
+        "verdict": "empty",
+        "gist": "prepacking the bmm B operand cannot pay: the remaining runtime-addressable b8 budget is 1.76ms against 9.52ms, and the per-step copy it would remove is 0.011ms"
+      },
+      {
+        "id": "mth-204001",
+        "verdict": "propose",
+        "gist": "design the base-to-tip endpoint A/B",
+        "outcome": "executed as this cycle's auxiliary measurement; see endpoint_ab"
+      },
+      {
+        "id": "gov-204001",
+        "verdict": "propose",
+        "gist": "ledger 172002's tl_signoff claims 4/4 rounds >= 1.03 but round 4 is 1.02707; needs an append-only erratum in CLOSED_DOORS",
+        "outcome": "deferred, not bundled with a render fix"
+      },
+      {
+        "id": "corr-204001",
+        "verdict": "propose",
+        "gist": "useSeed() truthiness fallback blanks the board on a broken index",
+        "outcome": "APPROVED and landed"
+      },
+      {
+        "id": "doc-204001",
+        "verdict": "propose",
+        "gist": "README 504 -> 547 tests, TEAM_PROTOCOL:220 465 -> 547, and the prerelease_publish typo check came back clean",
+        "outcome": "deferred as housekeeping"
+      }
+    ],
+    "tl_approval": "APPROVED:corr-204001",
+    "tl_signoff": "REJECTED: no perf variable changed; the bar needs b1*b8 >= 1.0926 and all four perf lanes returned empty with explicit arithmetic"
+  },
+  "follow_ups": [
+    "gov-204001: append the 172002 erratum (3/4 rounds >= 1.03, not 4/4) to docs/CLOSED_DOORS.md",
+    "doc-204001: refresh the README and TEAM_PROTOCOL test counts",
+    "the 2.112x headline in benchmarks/results/versions/v008/README.md:8 and PERF_TREND.md:9 should quote the measured endpoint 2.01x (95% CI 1.90-2.11), or say plainly that it is a product of 8 same-run ratios; this run is the evidence"
+  ]
+}

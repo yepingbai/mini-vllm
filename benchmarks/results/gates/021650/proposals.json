@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-021650-agent1",
+ "cycle": "021650",
+ "filed_at": "2026-12-30T02:18:20+08:00",
+ "proposals": [
+  {
+   "binds": 56,
+   "breaks": 0,
+   "detail": "本轮按 --mine 指出的 proposals.json 的 dispatched 列加第 585 条臂 `_a_dispatched_count_is_the_lanes_its_file_lists_unbound`：dispatched 是整数且 lanes 是列表时必须相等；实测 56 份都写、全部相等、0 破；同时按 AST 重生成臂索引 584→585 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T02:18:20+08:00",
+   "filed_clock": "02:18:20",
+   "id": "021650-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "proposals.json 的 dispatched -> 同一份文件的 lanes 列表长度",
+   "title": "第 585 条臂：一份提案文件说派了几路，就得真列出几路（021650，只读）",
+   "why": "说派了几路和真列了几路没人对过，引用的 worker 数就没有文件撑腰。"
+  }
+ ],
+ "run_id": "021650"
+}

@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "083433",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-083433-agent1",
+ "base_sha": "4ad12f0c4f68db858b8fa76f77c018d9abf73bc8",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the approved variable is a validator's citation grammar (which spellings of a ledger row count as a provenance claim), so there is no performance variable to gate: perf_index stays 1.0 by assumption, not by measurement, and no timing byte was touched. What the round buys is coverage: A113 asked whether the row a no_gate.json names as its B8's source holds a measurement, but only for `ledger/<id>` and `row <id>`; the lookbehind that kept a full path out of the bare form (so a path would not be read twice) also meant `benchmarks/ledger/<id>.json` was never asked the question, and 77 artifacts cite their unit that way. Reading the path form as its own spelling, deduped per row, takes the arm from 434 provenance claims to 511: 1 own-skip, 510 rows read, 0 new findings on the 1303-row archive, so every path citation already holds a unit and the tightening is free. The two new cases also move the collected count 5273 -> 5275, so README.md follows in the same refresh (A119 is an exact-equality ratchet: the scan reported the drift this round created). 14 passed in 0.44s on the suite file; red first -- the two new cases fail against the pre-change checker (2 failed, 12 passed). Seven further lanes are filed and deferred: y8 follows this one field over (A113 reads only `b8_basis` while 162 six-digit citations sit in 15 other prose fields, `reason` 64 and `runbook_heading` 39 being the bulk), y2/y3 keep the A183 laundering channel quantified and split by page, y4 records that a landed sha is unreachable from prerelease, y5 shows A317 fires one cycle late by construction, y6/y7 keep the decode-only and prefill-only axes closed. Crossing 1.03 still needs a structural change, and the fast lane (quantisation, bf16) is pinned shut by RELEASE_STANDARD.md:108.",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:083433-y1",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "083433-y1",
+ "approved_proposal": "083433-y1",
+ "one_variable": "The set of citation spellings A113 treats as a provenance claim: the bare forms plus the full benchmarks/ledger/<id>.json path, deduped per row.",
+ "proposals": {
+  "filed": [
+   "083433-y1",
+   "083433-y2",
+   "083433-y3",
+   "083433-y4",
+   "083433-y5",
+   "083433-y6",
+   "083433-y7",
+   "083433-y8"
+  ],
+  "approved": "083433-y1",
+  "record": "benchmarks/results/gates/083433/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption: the edit is a checker and its tests, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/083433/timed_path_proof.json",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_basis_citations.py",
+  "README.md",
+  "benchmarks/results/gates/083433/pytest.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/083433/pytest.json",
+  "passed": 14,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_basis_citations.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "Validator round: no gate, no accuracy run, B8 reused from v011."
+}

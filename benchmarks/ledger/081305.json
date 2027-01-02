@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "081305",
+  "cycle": "081305",
+  "created_at": "2026-12-23T08:17:21+08:00",
+  "branch": "bench-dev-improved-081305-agent1",
+  "proposal_id": "081305-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:081305-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "read-only reporting surface only: one more reader arm on the archive (a row's G2_accuracy square must be the verdict its own accuracy block records); no runtime or scheduling change, so no perf claim and no version bump",
+  "notes": "arm `_accuracy_flag_is_the_verdict_its_own_block_records_unbound`: 130 rows state both, every pair agrees; scope 332 -> 333 files; 5256 + 17 = 5273; runbook sections 8.080 (arm) and 8.081 (result) added this round",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/081305/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "8e037f597f1c8c35fd31384a1b4794c77b0062bc",
+  "changed_files": [
+    "benchmarks/ledger/081305.json",
+    "benchmarks/results/gates/081305/no_gate.json",
+    "benchmarks/results/gates/081305/proposals.json",
+    "benchmarks/results/gates/081305/proposals_decision.json",
+    "benchmarks/results/gates/081305/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_flag.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "081305-p1",
+    "filed": [
+      "081305-p1",
+      "081305-p2",
+      "081305-p3"
+    ],
+    "record": "benchmarks/results/gates/081305/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 333,
+    "passed": 5273,
+    "failed": 0
+  }
+}

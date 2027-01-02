@@ -1,0 +1,62 @@
+{
+  "id": "035303-p3",
+  "lane": "linear/GEMM/prefill fusion (mini_vllm/layers/linear.py, activation.py, embed_head.py, models/qwen3.py)",
+  "agent": "r3-035303",
+  "hypothesis": "No single bit-exact variable in the linear/GEMM/prefill-fusion surface can reach perf_index 1.03. prefill_512 needs 74.4 ms of 876.6 ms = 8.49% cut. aten::mm is 66.5% of prefill and already at 96.5-97% of bare torch.mm, so the ENTIRE GEMM closure is bounded at index ~1.0079 (0.79%); to reach 1.03 the mm share would have to shrink 1.0849^1 / 0.665 = 12.8%, i.e. 3.7x more than the 3.5% of mm time that even exists as headroom (112 ms needed vs 18.9 ms of bare-torch headroom). The other bit-exact lever, in-place SwiGLU epilogue (activation.py:17-19, chunk+silu*mul, already allocating one output), is capped at 1.0198 from the allocation census. 1.0198 < 1.03 with 0.98 pp of margin missing; nothing here composes to 8.49% within one variable. Honest single-variable ceiling: 1.0198. below_bar = true.",
+  "single_variable": "Best available bit-exact candidate is the in-place / allocation-eliminating SwiGLU epilogue in mini_vllm/layers/activation.py:17-19 (write silu(x[:d])*x[d:] into the gate half of the incoming buffer instead of a fresh [rows,d] tensor). Measured/derived ceiling 1.0198 on the prefill-heavy index; below the 1.03 bar. The GEMM-closure variable (linear.py:99-126 panel bmm or a prefill-side equivalent) is harder-capped at 1.0079 because mm is already 96.5-97% of bare torch.mm.",
+  "files": [
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/layers/activation.py",
+    "mini_vllm/layers/embed_head.py",
+    "mini_vllm/models/qwen3.py"
+  ],
+  "expected_effect": "Single variable = in-place SwiGLU epilogue: ~1.98% off prefill_512 (index 1.0198), i.e. ~17.0 ms of the required 74.4 ms; residual gap 57.4 ms. Single variable = GEMM closure: 0.79% (index 1.0079), ~6.9 ms of 74.4 ms; residual gap 67.5 ms. Neither reaches 1.03; no fusion of these two within one variable does either (1.0198 * 1.0079 = 1.0279 at absolute best, still short of 1.0300 and that is already two variables).",
+  "perf_index_max": 1.0198,
+  "below_bar": true,
+  "ceiling_basis": "Arithmetic, no runs. (1) Required cut: 74.4 / 876.6 = 8.487%. (2) GEMM: mm = 66.5% of prefill at 96.5-97% of bare torch.mm -> recoverable <= 0.665 * 0.035 = 2.33%, and the measured registered bound for the whole closure is index 1.0079 (0.79%), so mm would need a 12.8% speedup, 3.7x the available 3.5%. Needed absolute saving 112 ms vs 18.9 ms headroom. (3) In-place SwiGLU: 1.0198 (given binding, allocation-census derived); 1.0198 - 1 = 1.98% < 8.487%. (4) The prefill LM head is at the read wall (67.6 GB/s vs 66.8-70.3 measured ceiling), so its index headroom is ~1.00-1.01 and it cannot be a 1.03 lever. Ceiling = max(1.0079, 1.0198) = 1.0198, below the 1.03 bar by 0.98 pp.",
+  "measurements": [
+    {
+      "what": "required prefill_512 saving for a single-case 1.03 pass",
+      "value": "74.4 ms of 876.6 ms = 8.487%",
+      "source": "given binding (prefill_512 ~876.6 ms)"
+    },
+    {
+      "what": "aten::mm share of prefill and efficiency vs bare torch.mm",
+      "value": "66.5% of prefill, 96.5-97% of bare torch.mm",
+      "source": "given binding; implies at most 0.665*0.035 = 2.33% and a registered closure index of 1.0079"
+    },
+    {
+      "what": "mm speedup that 1.03 would actually require",
+      "value": "12.8% (needed 112 ms vs 18.9 ms of bare-torch headroom, 3.7x)",
+      "source": "derived: 0.08487 / 0.665; 0.665*876.6*0.035 = 20.4 ms"
+    },
+    {
+      "what": "in-place SwiGLU cap",
+      "value": "index 1.0198 (1.98%)",
+      "source": "given binding, allocation census"
+    },
+    {
+      "what": "prefill LM head bandwidth",
+      "value": "67.6 GB/s achieved vs 66.8-70.3 GB/s ceiling",
+      "source": "given binding; head is at the read wall, index headroom ~1.00-1.01"
+    },
+    {
+      "what": "best two-lever composition (already above one variable)",
+      "value": "1.0198 * 1.0079 = 1.0279 < 1.0300",
+      "source": "derived; single-variable ceiling is strictly lower"
+    },
+    {
+      "what": "panel bmm output offset for element (panel c, row r, col p) vs required row-major [rows, C*P]",
+      "value": "bmm: c*rows*P + r*P + p ; required: r*C*P + c*P + p ; equal for all r,c,p iff rows == 1 (or P==0)",
+      "source": "read of mini_vllm/layers/linear.py:116-119 (_panel_plan line 65 builds weight.view(C, out/C, in).transpose(1,2); bmm returns [C, rows, P])"
+    },
+    {
+      "what": "b8 re-layout copy cost (rows=8 only; b1 free because a size-1 leading axis is already contiguous)",
+      "value": "15.14 MiB/step = 15.88 MB; read+write 31.75 MB at 60-67 GB/s = 0.47-0.53 ms of a 128.2 ms b8 step = 0.37-0.41%; index ~1.004 on b8, ~1.0013 on the 3-case geometric mean, 0 on prefill_512 (rows=512 > _BMM_PANELS=8 falls through to F.linear at linear.py:126)",
+      "source": "allocation census given (24% of 15.14 MiB/step) + 128.2 ms b8 step from benchmarks/ledger/142900.json"
+    }
+  ],
+  "risk": "Low for the record itself: read-only, no edits, no gate, no benchmark. Substantive risk if a future round builds the relayout fusion: (a) panel-branch bit-exactness is thread-count dependent (rows 5,6,7 diverge from F.linear at 8 threads; rows 1 and 8 stay exact per benchmarks/ledger/153137.json), so any bit-exact claim must be pinned to 8 threads; (b) a fused permuted epilogue is elementwise and reorders no reduction, so it is bit-exact per element, but it couples linear.py to activation.py/qwen3.py and must reproduce the column-pair (gate_i, up_i) gather across panel slots, which is easy to get subtly wrong for non-uniform panel counts (4 vs 8 for the 622 MB head); (c) the prize is only ~0.4% on b8 and ~0.13% on the composite index - it cannot pass a gate alone and is worth building only as a rider on another accepted change; (d) 0.47-0.53 ms is derived from a bandwidth assumption, not measured, and could degrade if the fused kernel loses vectorisation on the strided panel reads.",
+  "test_plan": "Read-only lane, nothing run. For a future round: (1) unit-level equality - for each projection shape and rows in {1,2,4,8} at torch.set_num_threads(8), assert the fused-epilogue panel path is bitwise equal (torch.equal, not allclose) to F.linear followed by the reference SwiGLU; include rows 5,6,7 as known-divergent controls so the test documents the thread-count caveat rather than hiding it. (2) allocation census replay on a b8 step to confirm the 15.14 MiB copy disappears and no new allocation replaces it. (3) b8 step timing with >=5 repeats on a quiet host, since the expected 0.4% is below the 1.58-2.06% A/A noise floor; the gate must not be asked to resolve it. (4) prefill_512 unchanged (path not taken) - assert identical bytes for the prefill output as a no-regression check.",
+  "transcribed": false
+}

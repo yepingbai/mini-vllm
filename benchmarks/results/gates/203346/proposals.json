@@ -1,0 +1,32 @@
+{
+ "run_id": "203346",
+ "agent": "agent1",
+ "base_sha": "cabae3c13a5a40453d2ecf31d846444abc6ef2e4",
+ "proposals": [
+  {
+   "id": "203346-reader-gate-repetition-count",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the repetitions a ledger row files must be the count its gate measured",
+   "why": "samples states how many repetitions stand behind a case and side, and the two published copies were never compared, so a row can file a rate it says it averaged over eight repetitions while its gate archived four",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_repetition_count_is_the_rows_repetition_count.py"
+   ]
+  },
+  {
+   "id": "203346-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "203346-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

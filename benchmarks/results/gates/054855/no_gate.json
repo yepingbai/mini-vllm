@@ -1,0 +1,64 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "054855",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-054855-agent1",
+ "base_sha": "5603f907c58f8dc8fc4d18c46844ff001fd3f5cd",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: 本轮批准并落地的是证据校验器的 fail-open 修复（基线冻结守卫读不懂 `null`、跨时钟族做词法比较、且能被 `<cycle>:Z1-baseline-freeze` 反向吸收），不是性能变量；perf 中性，所以没有烧门禁。八条 lane 把剩下的可测空间全部标完了：步进主机尾巴 0.0797 ms/步（上界 perf_index 1.00080，占一步 0.080%，离 8.46 ms 差 106 倍）、合法注意力读预算 3.56 ms/步实测（4.50 已确立；删光 SDPA 的上界 1.0370，连非法的镜像写一起删才 1.0663，门要 1.0927）、M=8 decode GEMM 在 2.3839 GB 工作集上的零 DRAM 上限 205 GFLOP/s 而门要 200.7 GFLOP/s 与 50.1 GB/s 同时成立、拷贝与分配全家上界 1.0306（三个可落地候选合起来 1.0164）、采样全在 M=1 而计时 case 是 M=8（上界 1.00000）。跨过 1.03 只剩结构改动，而其中的快路（量化、bf16）被 `RELEASE_STANDARD.md:108` 的 token-identical fp32 贪心钉死。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:054855-y6",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "054855-y6",
+ "approved_proposal": "054855-y6",
+ "one_variable": "「这条基线条目是否可证明不晚于 `frozen_at`」这一判定：由词法 `>` 改为解析到同一时钟族后比较（`baseline_clock` 认 6 位 `HHMMSS` 与 ISO 时刻，其余返回 None＝不可比），并把 `Z1-baseline-freeze` 从可被基线吸收的集合里摘出来。不改冻结值本身、不改基线文件、不改 `load_baseline`、不改任何一条检查的逻辑与任何一条 finding。",
+ "proposals": {
+  "filed": [
+   "054855-y1",
+   "054855-y2",
+   "054855-y3",
+   "054855-y4",
+   "054855-y5",
+   "054855-y6",
+   "054855-y7",
+   "054855-y8"
+  ],
+  "approved": "054855-y6",
+  "record": "benchmarks/results/gates/054855/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption, not a measurement: the edit is validator/test-only, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": null,
+ "model": null,
+ "gate_duration_s": 0,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/054855/timed_path_proof.json",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence.py",
+  "tests/test_check_evidence_ledger.py",
+  "benchmarks/results/gates/054855/pytest.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/054855/pytest.json",
+  "passed": 70,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence.py",
+   "tests/test_check_evidence_load_baseline_guard.py",
+   "tests/test_check_evidence_ledger.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "门禁未跑：本轮变量对三个计时 case 一个字节都不碰（改的是校验器与测试），跑门禁只会采样 A/A 空带（mean 1.0080 / sd 1.75pp）。"
+}

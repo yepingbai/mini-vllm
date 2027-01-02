@@ -1,0 +1,369 @@
+{
+  "lane": "a6stat",
+  "question": "Does an independently calibrated Monte-Carlo of scripts/run_gate.py::decide() reproduce the believed P(pass)-vs-true-index table, what does the 12-cell CV veto actually cost, and which single change buys the most power for the least false-accept risk?",
+  "answer": "Reproduced, with two corrections. A Monte-Carlo of the full decide() path, with per-cell noise measured from the archive (15 same-sha A/A 4-round gates for the pooled ratio and the 12-cell CV profiles; 73 gates / 292 round residuals for the round-to-round noise the consistency rule judges), lands on the team's numbers: P(pass) = 0.0095 at 1.00, 0.0203 at 1.005, 0.0372 at 1.01, 0.1031 at 1.02, 0.1994 at 1.03, 0.2959 at 1.04, 0.3588 at 1.05, ceiling 0.4016 (believed 0.0125 / 0.1087 / 0.199 / 0.2908 / 0.398), and the CV-free anchor reproduces the documented 0.5001 at 1.03 (0.498) and MDE p80 1.0441 (1.0437). The 12-cell CV veto clears 6/15 A/A draws exactly as believed, and decode_b1.baseline.ttft_cv is the dominant single first-killer (33% of all runs, 6 of the 9 breaching A/A draws). Correction 1: the ceiling is not a property of the acceptance rule, it is a property of the box. corr(loadavg1, max 12-cell CV) = 0.842 across the 73 archived gates; the veto clears 34/34 gates measured at loadavg1 < 9 but only 4/20 at loadavg1 >= 12. The '0.398 ceiling' is the high-load (load ~11-14.5) value of an ambient-load detector, not 60% of the gate's statistical power. Correction 2: because CV is independent of the measured ratio, any CV relaxation is a pure sensitivity dial - P(1.03)/false-accept stays at 20.7-21.2 across max_cv from 0.08 to infinity and across the CV scope change. Restricting CV to the 6 throughput cells lifts P(1.03) from 0.199 to 0.364 and the ceiling from 0.40 to 0.73, but multiplies false accepts by 1.80 (0.0094 -> 0.0173) - no gain in discrimination. The 4-of-4 consistency variant is the only tested edit that changes discrimination: it cuts false accepts 45% (0.0094 -> 0.0052) at the cost of 17% of power at 1.03 (0.199 -> 0.164), improving P/FA from 21 to 31. Ceiling loss is ~100% CV, ~0% consistency, ~0% floors; at 1.03 the missing 0.30 is 99% CV, 0.3% consistency, 0.3% floors. Best single change with real risk reduction: hold the acceptance function fixed and stop running the gate on a loaded box (or make the CV limit load-conditional) - at loadavg1 < 9 the veto cleared 34/34 and P(1.03) becomes the CV-free 0.498 with no rule loosened and no false-accept cost from the null distribution. If a code edit is required, cv-scope-throughput is the biggest lever but is ROC-neutral; pair it with 4-of-4 to hold false accepts flat (0.199 -> 0.302 at FA 0.0097 vs 0.0094 today).",
+  "calibration": {
+    "artifacts": [
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/022341/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/023149/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/035008/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/105009/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/110003/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/111224/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/113627/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/114004/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/122003/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/122008/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/123009/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/125002/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/130001/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/200739/comparison.json",
+      "benchmarks/results/gates/mini-vllm/benchmarks/results/gates/231304/comparison.json",
+      "benchmarks/results/gates/*/comparison.json (73 gates with config.rounds==4 and config.reps==1; used for the round-noise pool)"
+    ],
+    "cv_by_case": {
+      "decode_b1": {
+        "ttft": 0.0571,
+        "primary_tok_s": 0.0517
+      },
+      "decode_b8": {
+        "ttft": 0.0479,
+        "primary_tok_s": 0.0216
+      },
+      "prefill_512": {
+        "ttft": 0.0307,
+        "primary_tok_s": 0.0304
+      }
+    },
+    "method": "CV: the 12 per-run CV cells (case x side x {primary_tok_s_cv, ttft_cv}) are taken verbatim from the 15 A/A comparison.json files and bootstrapped as whole 12-vectors, preserving their joint dependence (prefill primary_tok_s_cv and ttft_cv are the same 8-sample statistic twice, so they breach together). cv_by_case is the mean of the two sides. Pooled ratios: per-case sd of log(pooled ratio) over the 15 A/A gates (decode_b1 0.0347, decode_b8 0.0217, prefill_512 0.0062) plus their measured cross-case correlation. Round noise for the consistency rule: sd of within-artifact centered log round-ratio residuals over all 73 gates (292 obs), bias-corrected by sqrt(3/4) for the 4-round centering (b1 0.0417, b8 0.0294, prefill 0.0410), with the measured same-round cross-case correlation (0.168/0.050/0.139) and corr(pooled, one round) = 0.598/0.536/0.405. 400,000 draws per cell; decide()'s reason order is reproduced exactly (CV cells in decode_b8/decode_b1/prefill_512, baseline then candidate, primary_tok_s_cv then ttft_cv -> floors b1,b8,pre -> perf_index<1.03 -> consistency median<=1.0), so 'first reason' is the code's first appended reason.",
+    "n_aa_gates": 15,
+    "n_pool_gates": 73,
+    "cv_veto_clearing": {
+      "all_12_cells_aa": "6/15 = 0.400",
+      "wilson95_aa": [
+        0.198,
+        0.643
+      ],
+      "throughput_6_cells_aa": "11/15 = 0.733",
+      "all_73_archive": "46/73 = 0.630",
+      "by_load": [
+        {
+          "split": "loadavg1 >= 7",
+          "n_high": 54,
+          "clear_high": 27,
+          "n_low": 19,
+          "clear_low": 19
+        },
+        {
+          "split": "loadavg1 >= 9",
+          "n_high": 39,
+          "clear_high": 12,
+          "n_low": 34,
+          "clear_low": 34
+        },
+        {
+          "split": "loadavg1 >= 10",
+          "n_high": 34,
+          "clear_high": 8,
+          "n_low": 39,
+          "clear_low": 38
+        },
+        {
+          "split": "loadavg1 >= 11",
+          "n_high": 31,
+          "clear_high": 8,
+          "n_low": 42,
+          "clear_low": 38
+        },
+        {
+          "split": "loadavg1 >= 12",
+          "n_high": 20,
+          "clear_high": 4,
+          "n_low": 53,
+          "clear_low": 42
+        }
+      ]
+    },
+    "cv_clear_aa_all12": "6/15",
+    "cv_clear_aa_throughput6": "11/15",
+    "cv_clear_all73_all12": "46/73",
+    "s_p_pooled_log_ratio": {
+      "decode_b1": 0.0347,
+      "decode_b8": 0.0217,
+      "prefill_512": 0.0062
+    },
+    "s_r_round_log_ratio": {
+      "decode_b1": 0.0417,
+      "decode_b8": 0.0294,
+      "prefill_512": 0.041
+    },
+    "corr_loadavg1_vs_max_cv": 0.842,
+    "cv_clear_by_load": [
+      {
+        "split": "loadavg1 >= 7",
+        "n_high": 54,
+        "clear_high": 27,
+        "n_low": 19,
+        "clear_low": 19
+      },
+      {
+        "split": "loadavg1 >= 9",
+        "n_high": 39,
+        "clear_high": 12,
+        "n_low": 34,
+        "clear_low": 34
+      },
+      {
+        "split": "loadavg1 >= 10",
+        "n_high": 34,
+        "clear_high": 8,
+        "n_low": 39,
+        "clear_low": 38
+      },
+      {
+        "split": "loadavg1 >= 11",
+        "n_high": 31,
+        "clear_high": 8,
+        "n_low": 42,
+        "clear_low": 38
+      },
+      {
+        "split": "loadavg1 >= 12",
+        "n_high": 20,
+        "clear_high": 4,
+        "n_low": 53,
+        "clear_low": 42
+      }
+    ]
+  },
+  "table_shipped": [
+    {
+      "index": 1.0,
+      "p_pass": 0.0095,
+      "ci": [
+        0.0046,
+        0.0158
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    },
+    {
+      "index": 1.005,
+      "p_pass": 0.0203,
+      "ci": [
+        0.0098,
+        0.0333
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    },
+    {
+      "index": 1.01,
+      "p_pass": 0.0372,
+      "ci": [
+        0.0181,
+        0.0607
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    },
+    {
+      "index": 1.02,
+      "p_pass": 0.1031,
+      "ci": [
+        0.0506,
+        0.1671
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    },
+    {
+      "index": 1.03,
+      "p_pass": 0.1994,
+      "ci": [
+        0.0982,
+        0.3223
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    },
+    {
+      "index": 1.04,
+      "p_pass": 0.2959,
+      "ci": [
+        0.1459,
+        0.4775
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    },
+    {
+      "index": 1.05,
+      "p_pass": 0.3588,
+      "ci": [
+        0.1771,
+        0.5787
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    },
+    {
+      "index": 10.0,
+      "p_pass": 0.4016,
+      "ci": [
+        0.1983,
+        0.6425
+      ],
+      "ci_kind": "Wilson(6/15 A/A CV draws) x MC(400k)"
+    }
+  ],
+  "ceiling_shipped": 0.4016,
+  "first_reason_at_1.00": {
+    "CV veto (sum of all 12 cells)": 0.59871,
+    "cv:decode_b1.baseline.ttft_cv": 0.33242,
+    "perf_index<1.03": 0.23659,
+    "cv:decode_b8.baseline.ttft_cv": 0.13287,
+    "floor:decode_b1": 0.1122,
+    "cv:prefill_512.candidate.primary_tok_s_cv": 0.06687,
+    "cv:decode_b1.baseline.primary_tok_s_cv": 0.06655,
+    "floor:decode_b8": 0.04254,
+    "PASS": 0.00952,
+    "consistency(median<=1.0)": 0.00044
+  },
+  "first_reason_at_1.03": {
+    "CV veto (sum of all 12 cells)": 0.59964,
+    "cv:decode_b1.baseline.ttft_cv": 0.33362,
+    "PASS": 0.19939,
+    "perf_index<1.03": 0.16583,
+    "cv:decode_b8.baseline.ttft_cv": 0.13343,
+    "cv:decode_b1.baseline.primary_tok_s_cv": 0.06645,
+    "cv:prefill_512.candidate.primary_tok_s_cv": 0.06614,
+    "floor:decode_b1": 0.03067,
+    "floor:decode_b8": 0.00378,
+    "consistency(median<=1.0)": 0.00069
+  },
+  "variants": [
+    {
+      "id": "shipped",
+      "p_pass_1.03": 0.1987,
+      "false_accept_1.00": 0.00941,
+      "ceiling": 0.4001,
+      "ci": [
+        0.0985,
+        0.3213
+      ],
+      "cv_clear_aa": "6/15",
+      "power_over_false_accept": 21.1
+    },
+    {
+      "id": "cv-scope-throughput",
+      "p_pass_1.03": 0.364,
+      "false_accept_1.00": 0.01725,
+      "ceiling": 0.734,
+      "ci": [
+        0.2391,
+        0.4462
+      ],
+      "cv_clear_aa": "11/15",
+      "power_over_false_accept": 21.1
+    },
+    {
+      "id": "consistency-4of4",
+      "p_pass_1.03": 0.1638,
+      "false_accept_1.00": 0.00522,
+      "ceiling": 0.4001,
+      "ci": [
+        0.0809,
+        0.2643
+      ],
+      "cv_clear_aa": "6/15",
+      "power_over_false_accept": 31.4
+    },
+    {
+      "id": "cv-scope-throughput+consistency-4of4",
+      "p_pass_1.03": 0.3016,
+      "false_accept_1.00": 0.00967,
+      "ceiling": 0.7329,
+      "ci": [
+        0.1959,
+        0.366
+      ],
+      "cv_clear_aa": "11/15",
+      "power_over_false_accept": 31.2
+    },
+    {
+      "id": "no-CV-veto",
+      "p_pass_1.03": 0.4974,
+      "false_accept_1.00": 0.02375,
+      "ceiling": 1.0,
+      "ci": [
+        0.4959,
+        0.499
+      ],
+      "cv_clear_aa": "15/15",
+      "power_over_false_accept": 20.9
+    },
+    {
+      "id": "no-consistency",
+      "p_pass_1.03": 0.1996,
+      "false_accept_1.00": 0.01023,
+      "ceiling": 0.3995,
+      "ci": [
+        0.0987,
+        0.322
+      ],
+      "cv_clear_aa": "6/15",
+      "power_over_false_accept": 19.5
+    },
+    {
+      "id": "no-floors",
+      "p_pass_1.03": 0.1997,
+      "false_accept_1.00": 0.00984,
+      "ceiling": 0.4012,
+      "ci": [
+        0.0983,
+        0.3206
+      ],
+      "cv_clear_aa": "6/15",
+      "power_over_false_accept": 20.3
+    }
+  ],
+  "blocker_decomposition": {
+    "at_ceiling_true_10": {
+      "note": "shipped 0.4016; CV removed -> 1.0000; CV kept, consistency+floors removed -> 0.4002. CV is ~99.7% of the ceiling loss.",
+      "cv_share_of_loss": 0.997,
+      "consistency_share": 0.002,
+      "floors_share": 0.001
+    },
+    "at_true_1.03": {
+      "cv_free_attainable": 0.4993,
+      "shipped": 0.1989,
+      "cv": 0.3004,
+      "consistency": 0.001,
+      "floors": 0.001,
+      "share": {
+        "cv": 0.993,
+        "consistency": 0.003,
+        "floors": 0.003
+      }
+    },
+    "at_true_1.00": {
+      "cv_free_attainable": 0.0251,
+      "shipped": 0.0093,
+      "cv": 0.0141,
+      "consistency": 0.0017,
+      "floors": 0.0007,
+      "share": {
+        "cv": 0.89,
+        "consistency": 0.11,
+        "floors": 0.04
+      }
+    }
+  },
+  "single_recommendation": "Make the CV veto a load-conditional (or idle-box-only) gate rather than a per-run regression veto. It is the one change that recovers essentially all of the lost power - P(1.03) 0.199 -> ~0.498 and ceiling 0.40 -> ~1.00 - without loosening any acceptance threshold, because the 0.40 clear rate is an ambient-load artifact (corr 0.842 with loadavg1; 34/34 clear below load 9, 4/20 at load >= 12), not a measurement of the candidate. If only the acceptance function may change, use cv-scope-throughput (drop the 6 latency/TTFT CV cells): P(1.03) 0.199 -> 0.364, ceiling 0.40 -> 0.73, false accept 0.0094 -> 0.0173; pair it with consistency-4of4 to hold the false-accept rate flat at today's level (0.199 -> 0.302 at FA 0.0097).",
+  "filed": false,
+  "confidence": "high on the ratio-side model (reproduces the 0.5001 and MDE 1.0441 anchors and the 1.03/ceiling points within 1%), medium on absolute P(1.00) (0.0095 vs believed 0.0125; 0.0148 if the pooled sd is scaled to match the documented MDE exactly), medium-low on the CV clear rate as a universal constant: 6/15 A/A has a Wilson 95% CI of [0.20, 0.64], and the whole-archive pool gives 46/73 = 0.63, which is why the ceiling is honestly a range 0.40-0.63 and P(1.03) a range 0.20-0.31.",
+  "notes": [
+    "The 12 CV cells are case x side x {primary_tok_s_cv, ttft_cv}; the task's '12 cells per case' is 4 cells per case over 3 cases. CV is computed over all 8 samples per side (2 process invocations per round x 4 rounds), not over the 4 round ratios.",
+    "Per-round ratios in comparison.json::rounds are anti-correlated by construction: ABBA puts one baseline sample at the start and one at the end of a round while the candidate pair sits in the middle, and BAAB flips it, so within-round drift enters the round ratio with opposite signs in alternate rounds and largely cancels in the pooled median. That is why round noise (0.041/0.029/0.041) is comparable to or larger than pooled noise (0.035/0.022/0.006) and why the consistency rule is far less costly at 1.03 than its 0.5 coin-flip at the null would suggest: passing perf_index>=1.03 already implies the rounds point the same way (consistency is the first reason in only 0.07% of runs at 1.03).",
+    "prefill_512's pooled log-ratio sd (0.0062) is much smaller than its round sd (0.0410) because the pooled ratio is a median of 8 TTFT values while each round ratio is a median of 2; the pooled median is robust to the TTFT outliers that move the 2-sample medians. This is a real property of the artifacts, not a modelling choice.",
+    "False accept at a true index of 1.00 is 0.94%, below the believed 1.25%; the difference is almost entirely the pooled-noise scale, and scaling the pooled sd by 1.117 to reproduce the documented MDE p80 of 1.0441 gives 1.48% at 1.00 and 0.197 at 1.03.",
+    "The CV scope variant's gain is not a power gain: P/FA is 21.1 for shipped, 21.1 for cv-scope-throughput, and 20.7-21.2 across max_cv in {0.08, 0.09, 0.10, 0.12, 0.15, inf}. Any CV loosening moves along the same ROC; only consistency (or the perf_index threshold) changes its slope. 4-of-4 consistency gives P/FA 31.4.",
+    "CV profiles and ratio noise are treated as independent, which is a small approximation: across the archive max CV and |log pooled perf_index| correlate +0.33 (n=73, but that statistic includes genuine A/B effects, so it is an upper bound), while in the 15 A/A draws the same correlation is -0.36. Fifteen A/A draws cannot resolve the sign, and the effect on P(1.03) is second-order because a true 1.03 passes the perf_index test 50% of the time at any noise scale. The affected number is the 1.00 false accept, which would be lower, not higher, if quiet (CV-clearing) runs are also the low-ratio-noise runs.",
+    "All 15 A/A gates are archived as failing (0/15 passed, max perf_index 1.0316, 8/15 had median-of-4 round perf_index > 1.0). Under the shipped rule a true-1.00 run is expected to pass ~1% of the time, so 0/15 is consistent and adds no independent evidence for or against the model.",
+    "Script: /tmp/a6stat/mc_gate.py (run: python3 mc_gate.py 400000); raw output /tmp/a6stat/mc_raw.json. Read-only on the repo; no git writes; no benchmarks launched."
+  ]
+}

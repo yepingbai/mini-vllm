@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "170002-r3-verdict-vocabulary",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "0a00eeb3",
+ "branch": "bench-dev-improved-170002-r3-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/170002-r3.json",
+  "benchmarks/results/gates/170002-r3/no_gate.json",
+  "benchmarks/results/gates/170002-r3/proposals_decision.json",
+  "benchmarks/results/gates/170002-r3/pytest.json",
+  ".orchestrator/proposals/170002-r3/"
+ ],
+ "cycle": "170002-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the release standard must define the verdicts the ledger actually uses). A grep of docs/ for 'timeout'/'construction_timeout' returned 0 hits before this change, so the third verdict existed only in rows. The new §6.1 tabulates all three closings, names the five marked rows, and explains why A52's WARN is by design. Doc-only: 56 doc/prelease tests re-run green, suite still collects 4489, check_evidence stays 0 errors / 386 warnings.",
+ "one_variable": "verdict-vocabulary",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/170002-r3/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. Five ledger rows close a cycle with decision 'timeout' (102101, 121100, 122004-r2, 123004, 164622) while the gate artifact schema can only say 'accepted' or 'rejected' -- B1-verdict rejects the word outright -- so every timebox cycle ships a row and an artifact that disagree, and no document said so. RELEASE_STANDARD.md now carries the verdict table, the reason the mismatch is permanent (the row is append-only, the vocabulary has no timeout) and the instruction to read the row, not the artifact; no inference path is touched, perf_index stays pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/170002-r3/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; 56 doc/prelease tests re-run green, suite still collects 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 0a00eeb3..HEAD lists docs/RELEASE_STANDARD.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

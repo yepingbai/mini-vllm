@@ -1,0 +1,28 @@
+{
+ "run_id": "073234",
+ "tl": "lead",
+ "approved": {
+  "id": "version-ledger-snapshot-073234",
+  "landed": {
+   "commit": "fe1f923c",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_ledger.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "version-ledger-whole-row",
+   "why": "measured 0 differences over 11 snapshots, but the snapshot is frozen at cut time while the archive row keeps being enriched by later passes, so key-for-key equality would red on a legitimate later enrichment; the arm judges the seven provenance fields instead"
+  },
+  {
+   "id": "version-ledger-digest",
+   "why": "no snapshot in the 11 bundles carries a digest field; there is nothing to bind, and the digest family is already unjudged"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

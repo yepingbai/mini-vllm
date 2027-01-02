@@ -1,0 +1,85 @@
+{
+  "run_id": "045851",
+  "cycle": "045851",
+  "branch": "bench-dev-improved-045851-agent1",
+  "base_sha": "e1e8fd4b474b63dc2c8382ae2aba1e9e8485fb60",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": null,
+  "note": "All eight read-only lanes returned one JSON proposal each. Four abstained with arithmetic (l1, l2, l4, l5) and four filed landable zero-tok work (l3, l6, l7, l8). TL approved exactly one (l8) and rejected the other seven for this round; none was rejected for being wrong.",
+  "lanes": [
+    {
+      "lane": 1,
+      "role": "scheduling / batching",
+      "proposal_id": "045851-l1-sched-python-price-abstain",
+      "viable": false,
+      "ceiling_index": 1.0006,
+      "no_gate": true,
+      "summary": "no new mechanism; 0.0545/0.0947 ms receivable, whole non-tensor Python step path 0.2052/0.2648 ms"
+    },
+    {
+      "lane": 2,
+      "role": "attention / KV cache",
+      "proposal_id": "045851-l2-mirror-baseline-ceiling",
+      "viable": false,
+      "ceiling_index": 1.0162,
+      "no_gate": true,
+      "summary": "mirror shipped at 172002; post-mirror residual is a 2.643 ms/step append; ceiling 1.0162"
+    },
+    {
+      "lane": 3,
+      "role": "linear / GEMM",
+      "proposal_id": "045851-l3-ast-strip-docs-truth",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "9 hunks: 8 prose + platform.py:255-257, which is code and needs its own proof form"
+    },
+    {
+      "lane": 4,
+      "role": "memory / allocation",
+      "proposal_id": "045851-l4-copy-class-cap-reverify",
+      "viable": false,
+      "ceiling_index": 1.0198,
+      "no_gate": true,
+      "summary": "whole copy class 1.0198 (reproduced 1.019834); x.expand allocates 0 bytes"
+    },
+    {
+      "lane": 5,
+      "role": "tokenizer / sampling",
+      "proposal_id": "045851-l5-greedy-argmax-residue-verify",
+      "viable": false,
+      "ceiling_index": 1.00225,
+      "no_gate": true,
+      "summary": "greedy residue 1.00026; the carried '0.029 ms -> 1.0021' conflates residue with argmax deletion"
+    },
+    {
+      "lane": 6,
+      "role": "benchmark methodology",
+      "proposal_id": "045851-l6-bench-rep-independence",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "recipe + 10 hunks ready, but the host is not quiet (load 3.50/2.60/2.30); needs a 60-90 min window"
+    },
+    {
+      "lane": 7,
+      "role": "correctness / tests",
+      "proposal_id": "045851-l7-kwarg-ast-guard",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "3 tests (2 green + 1 strict xfail), 0 source edits, 83 call sites / 26 spreads / 0 violations"
+    },
+    {
+      "lane": 8,
+      "role": "release engineering",
+      "proposal_id": "045851-l8-aa-estimator-findings-errata",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "calibration findings errata: 4 derived numbers recomputed, 1 misattribution fixed, frozen copies registered",
+      "approved": true
+    }
+  ]
+}

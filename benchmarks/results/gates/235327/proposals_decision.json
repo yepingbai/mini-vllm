@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "235327",
+    "id": "stop-string-empty-whitespace-floor",
+    "note": "文档记录：空 stop 串在校验层被丢（不是命中 0 位置），空白符是内容并占 4 条上限；类型错误全部指名 ValueError；字符切点与 token 边界不重合（text 是字符前缀、token_ids 是 token 级完整序列）；min_tokens 的字符 floor 会静默跳过窗口内命中，让客户端拿到含 stop 串的文本；批内 stop 中止不影响其它序列，块表还原；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

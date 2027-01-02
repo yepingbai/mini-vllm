@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "160658",
+  "created_at": "2026-12-01T16:18:49+0800",
+  "branch": "bench-dev-improved-160658-agent1",
+  "proposal_id": "verification-160658",
+  "agent": "verification",
+  "tl_approval": "APPROVED:verification-160658",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No perf claim; closed the last unbound identity in the evidence chain (A14). Before it, a ledger row's stamped run_id and the artifact it cites were written by the same function and never compared, so --comparison gates/172002/comparison.json --run-id 160658 produced a row whose only witness measured another cycle; A10 resolves the path, A12 compares the row with the artifact it cites (a copied row agrees by construction), A11 replays the row against itself, A13 joins by a run_id written from the row. The ledger is append-only and the row freezes into versions/vNNN, so the substitution is unrecoverable; the publish chain already refuses it (prelease_publish.py:365-379), so the fix is the same binding at creation time. Coverage 103 cited rows vs A12's 1 and A13's 8. No gate: all eight proposals priced their variable at 1.000 and A14 lives in scripts no timed path imports.",
+  "notes": "966 -> 973 tests (+7: 5 red on the base scripts, 2 green-on-base guards), full suite green twice; red-before re-measured by the TL on the real tree with both scripts restored and sha256 verified. Timed path untouched. Accuracy corpus byte-identical so the standing 12/12 carries. Corrections: the 154905 queue-head kill is live in code but not reachable on the shipped checkpoint (tokenizer.json max id 151668 < vocab_size 151936, measured); archive output grows 23 -> 24 lines with the identity line.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/160658/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

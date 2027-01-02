@@ -1,0 +1,34 @@
+{
+ "run_id": "173001-r4",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:artifact-verdict-binding",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_verdict.py"
+ ],
+ "approved": {
+  "id": "artifact-verdict-binding",
+  "landed": {
+   "commit": "fc5e4c4c"
+  }
+ },
+ "rejected": [
+  {
+   "id": "strict-equality",
+   "reason": "36 pairs differ by design; gate verdict and cycle verdict answer different questions"
+  },
+  {
+   "id": "normalize-prose",
+   "reason": "16 published artifacts carry a why-no-gate suffix; rewriting evidence to fit a parser is forbidden"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+  }
+ ],
+ "one_variable": "the artifact decision is read against the ledger row's decision: 1300 artifacts bound in the two overlapping meanings (2 passed, 1298 rejected), 14 verdict-less and row-less artifacts untouched, the 36 vocabulary-differing pairs pinned as such",
+ "gate": null,
+ "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module; no engine file, no gate file, no golden case. Construction fc5e4c4c at 17:30:38 inside the box (start 17:30:01, T+6 17:36:01). No perf claim, so no gate run."
+}

@@ -1,0 +1,46 @@
+{
+  "approved": {
+    "id": "085939-p1",
+    "landed": {
+      "commit": "9f5d6fab1",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_live_page_seed.py",
+        "docs/CYCLE_RUNBOOK.md",
+        "benchmarks/ledger/085939.json",
+        "benchmarks/results/gates/085939/no_gate.json",
+        "benchmarks/results/gates/085939/proposals.json",
+        "benchmarks/results/gates/085939/proposals_decision.json",
+        "benchmarks/results/gates/085939/pytest.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json"
+      ]
+    },
+    "title": "live 页的离线 seed 必须仍是它身旁那棵已发布的版本树"
+  },
+  "approved_proposal": "085939-p1",
+  "base_sha": "8915677ace1ba7579ca6bf4129b68489c5b83e63",
+  "branch": "bench-dev-improved-085939-agent1",
+  "cycle": "085939",
+  "decided_at": "2026-12-25T09:00:46+08:00",
+  "filed": [
+    "085939-p1",
+    "085939-p2",
+    "085939-p3"
+  ],
+  "lane_count": 3,
+  "rejected": [
+    {
+      "id": "085939-p2",
+      "reason": "同一处 surface 的读取端盘点，不是独立变量；并入 p1 的判断"
+    },
+    {
+      "id": "085939-p3",
+      "reason": "盘点结论已被上轮 dashboard 系列覆盖，本轮不新增读取端点"
+    }
+  ],
+  "run_id": "085939",
+  "tl_approval": "APPROVED:085939-p1",
+  "tl_signoff": "APPROVED:085939-p1"
+}

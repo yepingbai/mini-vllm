@@ -1,0 +1,58 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "164343",
+ "run_id": "164343",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-164343-agent1",
+ "base_sha": "465603a92633ea3b9cf8e4083b8721a85a2c5b06",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "approved_proposal": "release-164343-run-tree-final-tree-unverified",
+ "approved_build": "release-164343-published-tree-must-be-its-heads-tree",
+ "one_variable": "One predicate, published_tree_problem(record): when published.final_head and published.final_tree are both strings git resolves, refuse unless rev-parse <final_tree>^{tree} == rev-parse <final_head>^{tree}; degrade to today's verdict when either side is non-string or unresolvable (reachability is _claim_problem's/A314's turf). It is evaluated on the record as it stands, never on the merged/stamped block, and is called from run_tree_problem() before source_drift_problem(); A314 mirrors the same comparison read-side with one new counter slot. Recommended scope also calls it on the record version_snapshot --latest is about to freeze, because that run can differ from --run-id. No threshold, no gate, no timed file.",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_measurable_timed_variable: `git diff --numstat 465603a9 6bf270cd` = 4 files (`scripts/check_evidence.py`, `scripts/prelease_publish.py`, `tests/test_check_evidence_run_tree_sha.py`, `tests/test_prelease_publish_run_tree.py`), and none of them is `mini_vllm/`, `benchmarks/bench_gate.py` or `scripts/run_gate.py` -- `scripts/` as a directory is NOT in the TIMED tuple, so the intersection is empty (timed_path_proof records `[]` and `timed_path_untouched: true`)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction; rounds=0 and metrics/baseline/candidate are null because no timing case was run, and quoting CV noise as the cost of a release-evidence fix would be worse than measuring nothing",
+  "the approved change is a release-evidence identity predicate, not a kernel: it refuses a publish record whose `published.final_tree` is not the tree of its `published.final_head`, and moves exactly zero tok/s",
+  "preventive rather than a live fire: the census found 62 `published` blocks, 61 carrying a `final_tree`, 61 of 61 peeling equal to `rev-parse <final_head>^{tree}`, 0 inconsistent (`gates/121851` is the pre-contract pair-less block), and 0 pending freeze targets (v001-v011 all accepted) -- so the new refusal has zero archived hits and the red had to be manufactured in a scratch copy first"
+ ],
+ "lane_verdicts": {
+  "sched-164343-batch-slope-and-binding-census-closes-the-lane": "REJECTED_QUEUED",
+  "attn-164343-b1-view-miss-counter-zero-misses-no-candidate": "REJECTED_QUEUED",
+  "linear-164343-no-candidate": "REJECTED_QUEUED",
+  "memory-164343-no-candidate-kv-write-ceiling": "REJECTED_QUEUED",
+  "decode-sampling-164343-ban-row-attribution-tests": "REJECTED_QUEUED",
+  "evidence-164343-a243-recompute-declared-intersection": "REJECTED_QUEUED",
+  "correctness-164343-inf-penalty-nan-on-a-greedy-row": "REJECTED_QUEUED",
+  "release-164343-run-tree-final-tree-unverified": "APPROVED"
+ },
+ "decided_at": "2026-12-13T17:04:01+0800",
+ "decided_clock": "17:04:01",
+ "decided_at_note": "`.orchestrator/tl/164343.json` 与 `.orchestrator/proposals/164343/*` 的 mtime 都是 `17:04:01`（同一进程写），八份 lane 提案在此之前各自落盘（最后一个 lane G 是 17:02:57），第一次改仓内文件在其后。所以本轮 `code_existed_at_decision_time` 是 `false`、`decision_precedes_b1` 是 `true`，是实测。",
+ "approved": {
+  "id": "release-164343-run-tree-final-tree-unverified",
+  "build_id": "release-164343-published-tree-must-be-its-heads-tree",
+  "title": "A publish record's `published.final_tree` is never compared with the tree of its `published.final_head`: an archive can pair a head with another commit's tree, and the freeze/publish stamp rewrites both halves from HEAD so a live inconsistency is laundered into agreement instead of being refused",
+  "kind": "release evidence (non-TIMED path)",
+  "verdict_reason": "八条提案里 A/B/C/D 四条 TIMED 提案都做了实测而不是估算，结论一致：门禁三件套上不存在 >=3% 的单变量（A 每步整段包络 0.2775 ms@bs16 => 1.00257；B 计数器跑出 0 miss，b1 镜像分支定义域为空；C b1 权重流绝对上限 1.0899 差线 0.15 ms、b8 已 93-96% 平台、prefill 要 78% 而布局只给 4.5-5.4%；D 删掉整个 KV 写只有 2.66 ms/步 => 1.014）。所以本轮不存在能过 1.03 的性能变量，诚实的选项只剩 no_gate 正确性/发布工程轮。在四条无门禁提案（E tests-only、F A243 重算、G rank1+rank2、H final_tree 谓词）里，H 是 §7.377.F 队列的第 1 位，也是唯一一条「缺陷是结构性的、修法是单谓词、落地即 0 命中、且范围严格在 TIMED 之外」的：发布器 stamp 出的 final_head/final_tree 配对（prelease_publish.py:753-760 一起派生、stamp_run_tree:1103-1109 会两半覆盖）从来没有做过同一性检查，run_tree_problem 只查可达性(:876-887)与漂移(:891-892)，A314 又在 read 侧镜像了同一个排除(:18812-18820)，于是「final_tree 属于另一个 commit」这种最容易被手改的行（先例 ledger/051401.json:12）可以一路通过发布与校验两道闸。它还顺带扩大到了冻结目标：0f 只校验 args.run_id(0f:1473-1485)，而不可变 vNNN 是给 version_snapshot --latest 冻结的(0d-bis:1445-1458)，violation_before_freeze:415-441 明写两者「不必相同」，所以谓词也要覆盖那个目标。选择它的代价与风险都可量：61/61 配对一致、0 pending freeze target => 拒绝半径 0；非字符串/不可解析时降级为今天的判定 => gates/121851 这类史前块不受影响；红先是 lane H 在 /tmp 副本上真跑出来的（2 failed, 2 passed，加约 20 行原型后 4 passed），并已量出读侧计数槽的代价（13 failed, 1 passed）=> 验收标准要连同计数 assertions 一起改。拒绝 G rank1 的理由不是「价值低」而是「标签错、代价重」：mini_vllm/layers/sampler.py 在 TIMED 内，0 tok/s 的门禁只能给 index 1.0，就是 152355 刚烧掉的那一轮；它已被登记为下一轮正确性队列的首位并改正标签。"
+ },
+ "lane_count": 8,
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "code_existed_at_decision_time_note": "如实的 false：纸面（八份提案 + TL 裁决 + 提案索引）mtime 分别为提案落盘与 `17:04:01`，M1 施工提交在其后。",
+ "decision_precedes_b1_note": "如实的 true：裁决 `17:04:01` 早于第一笔施工提交（见 `run_head`）。",
+ "rejection_reasons": {
+  "A": "no_candidate 是实测而不是复算：lane-A 每步整段包络（schedule/postprocess/plan_kv_mirror/prepare_decode/prepare_sample/prepare_seeds/prepare_bans）在门禁配置下是 0.2158/0.2389/0.2707/0.2775 ms（bs=1/4/8/16），即 4.0 us/行斜率落在 222 us 截距上；四个决策点在三个门禁案例里全部实测未绑定（各 1 次 prefill、0 次 chunk split、0 次 can_append 失败、0 次抢占、16 个 seq 里 8 个在用、至少 256 块里 216 块空闲）。全删（配最宽的归档分子 0.3687 ms）index 上限 1.00257，离 1.03 差 11.6 倍、比 1.0423 的 MDE 小 16 倍。lane A 在门禁改变形状之前不再入队。",
+  "B": "carried 的 §7.377.F#4 本轮被计数器【跑】掉了，不是又算一遍：HEAD 465603a9 门禁配置下 4/4 次运行都是 420 次 _cache_view 调用、0 miss、0 gather，块表连续升序 => gates/115006 的 812/812 命中是对的，152355 记的 420/420 miss 在该形状下不可能出现。b1 镜像分支的定义域因此是空集；SDPA 的 enable_gqa 已是非 materialize 的快路径，repeat_interleave 慢 33×，GQA 折叠 0.84× 且非 bit-exact；b8 任何剩余 gather 重构被 264 MB/步 的 62.7 GB/s 流墙卡在 index <=1.0235。建议把 F#4 结案为「answered: 0 misses」。",
+  "C": "三条都是对实测分母的算术闭包，不是估算：b1 的 fp32 权重流绝对上限 r_b1 = 1.0899（63.4455 ms 步长；2.3839 GB 在实测 70.3 GB/s 插槽墙上 33.91 ms，而在位只有 62/58 GB/s、39.14 ms => 全部奖金 5.23 ms），单案例过线要 1.0927 = 58.06 ms，即使不可实现的完美读也差 0.15 ms（0.26%）；b8 已到平台（54.35+17.20 ms 做 9.54 GFLOP = 133.3 GFLOP/s，实测 M=8 sgemm 平台 139.2，93-96%），完美化 = -2.99 ms => index 1.0100；prefill 586 GFLOP/s = 实测 2048^3 sgemm 810/857 的 68-72%，破线要 78%，而整个 block 对布局的总响应只有 +4.5-5.4%。新增登记的 bf16 shadow（311 个 checkpoint 张量本来就是 BF16，loader 用 copy_ 转 fp32，故 bf16 读/fp32-FMA 融合在格式上无损，index ~1.13）需要编译扩展，属维护者决策，不属本轮。",
+  "D": "删除天花板是成对实测，不是外推：把两处 KV 写（paged scatter + dense mirror）全部 no-op，b8 只有 2.66 ms/步、b1 只有 1.08 ms/步（3 对中位数）=> index <=1.014；可实现的 bit-exact 子集（hoist int64 slots + flat view）1.0014-1.0020，与 carried 数字一致，是 1.0423 MDE 的 1/25。b1 的 _cache_view/mirror 分支值 ~1.0005：门禁 4 轮里只有第 4 轮起 free_block_ids 越过 256 块池回绕后才 miss。lane D 关灯：THP、mirror 读、slot dtype、b1 SDPA、host 张量 hoist 都不再重提。",
+  "E": "干净、合法、红先可复现：所有 ban 测试都用 ban_rows=[0]，两个变异体（zeros_like(ban_rows)、blocked[0,:]）能活过 106/133 个测试，三行分歧夹具已给出，生产实现对逐行 python 参考 500 批 0 分歧。但它是纯 tests/ 覆盖缺口（队列第 3），本轮名额给了队列第 1 的 H；E 顺延到下一轮首位。",
+  "F": "真缺陷，但本轮不施工：A243 读的是 witness 自报的 timed_path_intersection（check_evidence.py:23628-23629）。重算结果说明它是【无人可算】而不是【算错】：1059 行里 751 行（71%）没有机器可读 witness，0 份 witness 带 head sha（116 份只带 base_sha），851 个字符串型 proof 里只有 304 指向真 JSON，其余 547 是散文；能重算的 48 行 48/48 与声明一致（今天计数器 [1059,1059,0]、findings 0）。它点名的三个逃逸样本只是我复算出的 8 个窄 tuple 行的子集，任何在不可变行上新增 ERROR 的动作都会打破以后每一次 ERRORS: 0 的发布检查 => 需要先落一个谁都没定义的 canonical TIMED 常量。队列第 2，切片 2 已按此拆出。",
+  "G": "两条都有价值，但本轮都不能占用名额，第一条的问题还在标签上。Rank 1（repetition_penalty 1e40 在 fp32 溢出成 inf，0*inf=NaN，贪心短路口在非有限守卫之前返回 argmax，于是把被惩罚的 token 本身画出来）是真·活缺陷、一行可修、对有限 penalty bit-identical（0/300 logit、0/400 token），但它的文件是 mini_vllm/layers/sampler.py —— 在 TIMED = (mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py) 内，所以它不是 no_gate：提案自己写的 verdict_if_built: no_gate correctness round 是错的。按 TIMED 规则施工就必须走门禁，而 0 tok/s 的门禁只能产出 index 1.0 => 又一条 rejected 行，这正是 152355 刚烧过的那一轮。把它登记为本轮发现的活缺陷、置顶下一轮【正确性】队列，并把标签改成 timed-path 正确性轮（需要门禁 + 诚实记录 perf_index 1.0）。Rank 2（ban-row 归因测试钉）是队列第 3，排在 H 之后。",
+  "H": "队列第 1，且是唯一一条范围与 no_gate 判定自洽的发布工程项：scripts/prelease_publish.py + scripts/check_evidence.py + tests/ + docs/，全部在 TIMED 元组之外（本轮复核：scripts/run_gate.py 里 TIMED 出现 0 次，canonical 元组只在 benchmarks/results/gates/075006/nonperf_landing_inventory.py:17 与 docs/CYCLE_RUNBOOK.md:36357 两处，scripts/ 与 tests/ 不在其中）。缺陷是结构性的：发布器把 final_head 与 final_tree 的配对写成派生字段却不做同一性检查，run_tree_problem 只在 :789-792 查可达性、:793 查漂移，A314 在 :18812-18820 镜像同一个排除，于是「final_tree 属于另一个 commit」可以一路通过；census 61/61 配对一致、0 pending freeze target，说明它是预防性的、落地即 0 命中。红先已在 /tmp 副本上跑出来（2 failed, 2 passed => 原型后 4 passed），并量出读侧计数槽的代价（test_check_evidence_run_tree_sha.py 13 failed, 1 passed），说明验收口径要先写清。"
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "id": "233808-p8",
+ "lane": "Release / publish tooling",
+ "verdict": "PROPOSED",
+ "hypothesis": "``prelease_publish.py`` refuses to publish when an accepted cycle has no immutable ``versions/vNNN`` bundle, but it evaluates that predicate at step 1.5 -- after 0g stamped this run's gate record, after step 1 spent an immutable version, and after the registry, PERF_TREND.md, the dashboards and ``regenerated_artifacts_by_publish`` were rewritten. A refusal there leaves evidence of a publication that never happened and cannot give the version number back. Every other refusal in the same file (0c, 0d, 0d-bis, 0d-ter, 0e) was already moved in front of the first write; this one was not.",
+ "single_variable": "Whether the ``unfrozen_bundles()`` refusal is evaluated before 0g's stamp and before step 1's freeze -- one variable (the position of one predicate), no change to the predicate, to what it refuses, or to any timed bytecode.",
+ "files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_unfrozen_refusal_precedes_freeze.py"
+ ],
+ "expected_effect": "perf_index 1.0 (parity). The timed path is untouched: this is an offline release tool.",
+ "risk": "The subtlety that makes the naive fix wrong: step 1 freezes exactly ``pending[-1]`` (``version_snapshot.snapshot(latest_only=True)``), so a preflight that asks the unsubtracted question before the freeze would refuse every publish that has anything left to freeze -- including every accepted round. ``unfrozen_bundles`` therefore gains an ``except_newest`` parameter that drops exactly that one entry, while a ``BundleError`` answer (a broken archive, not a pending cycle) is never sliced away.",
+ "test_plan": "Four tests in a new module: (1) an older accepted cycle with no bundle is refused before the stamp, with no writes; (2) the refusal is source-ordered before 0g's stamp, before step 1's freeze and before the publish commit, and asks for the list minus the newest bundle; (3) the helper subtracts exactly the bundle the freeze will write, including the BundleError carve-out; (4) a clean run still stamps and commits (positive control). Plus the four neighbouring prelease suites, which stub ``unfrozen_bundles``.",
+ "ceiling_estimate": "1.0 for the perf index by construction (no timed bytecode moves). The value is a refused-publish-in-the-wrong-order defect removed from the release path, in the same class as the five refusals already fixed.",
+ "measurements": {
+  "unfrozen_predicate_before": "scripts/prelease_publish.py:1787 evaluated, :1932-1943 refused -- after stamp_run_tree :1755, freeze :1779, write_registry() :1812, PERF_TREND.md :1824, boards :1839/:1841, stamp_regenerated_artifacts :1853",
+  "unfrozen_predicate_after": "a new 0e-bis block immediately before 0f's checkout-ability check, guarded by ``not args.check``",
+  "freeze_target": "version_snapshot.py:862-864 -- --latest freezes exactly pending[-1]",
+  "today_archive": "1330 ledger rows, 11 accepted, 11 frozen bundles, 0 pending, so unfrozen_bundles() is [] and the new preflight refuses nothing today",
+  "red_first_before_patch": "4 failed in 1.21 s on the unpatched source (the refusal test saw the run stamp and exit 0; the positive control failed on ``assert True in style`` because the preflight did not exist)",
+  "after_patch": "15 passed across the four prelease suites named in the plan; 349 passed across every tests/test_prelease_*.py and tests/test_version_snapshot_*.py file",
+  "live_check": "pp.unfrozen_bundles() == pp.unfrozen_bundles(except_newest=True) == [] on today's archive"
+ },
+ "evidence": [
+  "scripts/prelease_publish.py:1697 (0e) and :1684 (0d-bis) - the refusals already in front of the first write; :1787 and :1932-1943 - the one still behind it",
+  "scripts/version_snapshot.py:862-864 - --latest freezes pending[-1], which is why the preflight must subtract",
+  "tests/test_prelease_g4_refusal_precedes_freeze.py - the sibling suite whose _Recorder/_drive this round's tests clone",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL approved this proposal and rejected the other seven"
+ ],
+ "patch_sketch": "unfrozen_bundles(except_newest: bool = False) -> list[str]: slice ``created = created[:-1]`` when except_newest, inside the non-BundleError branch; then a new ``if not args.check:`` block immediately before 0f that computes ``unfrozen_before_freeze = unfrozen_bundles(except_newest=True)``, prints ``stale: <path>`` per entry and returns 1 with a one-line refusal. The step-2 backstop keeps its own, unsubtracted call.",
+ "red_first": "tests/test_prelease_unfrozen_refusal_precedes_freeze.py: with the tests written against base 5ce1b477 and the patch stashed, 4 failed in 1.21 s -- ``test_a_missing_older_bundle_refuses_before_the_stamp`` saw the run stamp its gate record and exit 0, and the positive control failed on ``assert True in style``. With the patch: 4 passed, and 15 passed across the four suites.",
+ "transcribed": false
+}

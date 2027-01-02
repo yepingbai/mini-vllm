@@ -1,0 +1,22 @@
+{
+  "lane": "a3-b8-closure-audit",
+  "admissible": false,
+  "verdict": "PROVEN NONE",
+  "step_ms": 96.97,
+  "bytes_gb": 2.3839,
+  "effective_gbs": 26.8,
+  "arithmetic": "8.6 ms off decode_b8 needs the 61.05 ms GEMM window at 156.3 GFLOP/s = +12-15% over the measured M=8 platform (139.2 GFLOP/s, 97.4% of the platform at these shapes) and 58% of the in-cache ceiling (269); the stream wall itself would need 268 GFLOP/s at AI=4 FLOP/byte, which is 100% of the in-cache best. That is a kernel replacement, not a call-site change.",
+  "tail": "27.3 ms latency-bound tail (attention 12.6 + elementwise 15.8 - overlap); deleting 8.6 ms there needs -31.5% of a 15-op mandatory set vs the -28.1% already proven impossible for b1.",
+  "single_variable_remainders_ms": {
+    "body_stream": 2.1,
+    "head": 4.22,
+    "attention": 2.643,
+    "dispatch_merge": 3.66,
+    "THP": 1.43
+  },
+  "note": "their sum ~8.4 ms is the only route and team protocol forbids summing distinct mechanisms",
+  "confidence": "high",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1"
+}

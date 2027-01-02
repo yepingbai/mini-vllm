@@ -1,0 +1,27 @@
+{
+  "run_id": "044443",
+  "scope_file": "/tmp/scope044443.txt",
+  "files": 171,
+  "command": "python -m pytest $(cat /tmp/scope044443.txt) -q",
+  "baseline": {
+    "passed": 2479
+  },
+  "predicted": {
+    "passed": 2496
+  },
+  "passed": 2493,
+  "failed": 3,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: 2493 passed / 3 failed in 190.87s (log 04:48:29). The three reds are self-inflicted and all read the half-written round: /tmp/pytest044443_pre.log shows A6-changed-file-missing for gates/044443/pytest.json (the artifact was written after the slice was launched), the receiptless-population census counted the gate directory before its ledger row existed, and the suite-citation arm read no_gate.json citing a pytest.json not yet on disk. T+6 was 04:50:43; the slice landed 04:48:29 but the round could not commit inside the box, so it is recorded as timeout.",
+  "published": {
+    "final_head": "9b5c0fc4b482815c4d349b0bb51c14e842bcbe28",
+    "final_tree": "94410a734d8515671f19bfc4fbc07c4bdf9aa4a1",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-044443-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

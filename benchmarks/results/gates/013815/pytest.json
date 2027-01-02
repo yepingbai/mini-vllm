@@ -1,0 +1,29 @@
+{
+  "passed": 117,
+  "summary": "117 passed in 196.45s (0:03:16)",
+  "suite": [
+    "tests/test_check_evidence.py",
+    "tests/test_check_evidence_doc_links.py",
+    "tests/test_check_evidence_document_references.py",
+    "tests/test_check_evidence_markdown_table.py",
+    "tests/test_check_evidence_arm_id_ownership.py",
+    "tests/test_check_evidence_arm_id_emission.py"
+  ],
+  "red_first": {
+    "base": "4c2a597b",
+    "run": "1 failed, 16 passed in 1.18s",
+    "after": "1 passed in 1.82s",
+    "note": "the ownership test fails on the base because the shipped module emits A17-accuracy-unadmitted while its docstring declares A16; check_arm_id_ownership counts [307, 307, 1] on base and [307, 307, 0] after the rename"
+  },
+  "log": "/data/home/lucasbai/dsh_output/cycle-013815/quartet2.log",
+  "published": {
+    "final_head": "4c2a597b689742486e925c806015123c3fcaf7e7",
+    "final_tree": "8cfcf07b144d356c204dec033a17a1c43d1f5470",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-013815-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

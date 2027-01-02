@@ -1,0 +1,89 @@
+{
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "dispatched_in_one_message": true,
+ "dispatched": 8,
+ "submitted": 0,
+ "admitted": 0,
+ "lanes": [
+  {
+   "id": "145117-g1",
+   "role": "gemm-m-scaling",
+   "perf_index_upper_bound": 1.0277,
+   "title": "chain 58.414 vs indep 57.859 ms (1.0096) kills the dependency-stall theory; the chained M=1 run is 49.51 GB/s = 101% of the in-process read control, while M=8 is 28.72 GB/s = 58.6% of it at 37.9% of the 303.1 GFLOP/s sgemm peak",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "145117-g2",
+   "role": "contention-tax",
+   "perf_index_upper_bound": 1.0,
+   "title": "32 cpus, no cgroup quota, gate pins 8 intra-op / 1 inter-op; loadavg 1-2 and cpu pressure 0.00 at sample, but the A/B/C arms were not captured, so the 4.4 ms gap stays unattributed and no tax factor is claimed",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "145117-g3",
+   "role": "layer-chain-stall",
+   "perf_index_upper_bound": 1.0,
+   "title": "harness interrupted, zero numbers; superseded by g1, which measured the same chain-vs-flat question at 1.0096",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "145117-g4",
+   "role": "packed-weight-layout",
+   "perf_index_upper_bound": 1.0379,
+   "title": "mkldnn prepacked is 16.708 ms vs 18.821 control on the 622 MB head (37.25 vs 33.07 GB/s, -11.2%) but max|diff| 6.68e-06 and slower on all four body shapes; single bmm inside the loop is 147.3 ms",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "145117-g5",
+   "role": "thread-config-admissibility",
+   "perf_index_upper_bound": 1.0,
+   "title": "a decode thread count above 8 is a change of the frozen evaluation configuration (torch=8/OMP=8/MKL=8/interop=1, RELEASE_STANDARD.md:129), not a candidate-code variable; all 80 comparisons recording config.threads record 8",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "145117-g6",
+   "role": "bar-physical-consistency",
+   "perf_index_upper_bound": 1.0277,
+   "title": "8.990741 ms is required from one case but no non-weight segment contains it (attention 7.98 -> 1.026446, elementwise 8.35 -> 1.027741); the stream door needs 35.527 GB/s, below the 52.45/63.81 wall, so it is admissibility-closed, not bandwidth-closed",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "145117-g7",
+   "role": "attention-hoist-and-launch",
+   "perf_index_upper_bound": 1.0,
+   "title": "zero numbers (scratch SyntaxError); code reading removes both constructions - enable_gqa=True means no per-layer GQA reshape on this torch and the mask only fires for ragged context_lens",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  },
+  {
+   "id": "145117-g8",
+   "role": "release-state",
+   "perf_index_upper_bound": 1.0,
+   "title": "ledger = registry = dashboard index = 1342, 23 void green squares, registry up to date; the four unmeasured arms are closed while assembling this record, 0 changed files",
+   "admissible": false,
+   "filed": false,
+   "approved": false
+  }
+ ],
+ "filed": [],
+ "approved": null,
+ "record": "benchmarks/results/gates/145117/proposals_decision.json",
+ "one_variable": "none spent: zero of the eight lanes filed a proposal, so there is nothing to approve and no variable to spend",
+ "note": "Eight lanes, one message, all read-only against ccc34b76, and for the first time in seven rounds not one of them filed anything - so filed is empty and A220 has no approval to compare. The round's search space was chosen to attack the only door the census left open (the 76.1 ms weight stream) from four independent directions: g1 killed the latency/dependency theory with a 1.0096 chain-vs-independent ratio, g3 was to duplicate that and died in its own harness, g4 found the one layout that streams the head 11% faster and killed it on bit-identity, and g6 priced the whole bar and showed no single segment contains the milliseconds. The other four lanes closed contention (g2), thread configuration (g5, a re-baselining proposal not a round variable), attention construction options (g7) and the archive state (g8). Together they retire the round's hypothesis class rather than a single hypothesis."
+}

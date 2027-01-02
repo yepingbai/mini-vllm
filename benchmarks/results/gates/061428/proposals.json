@@ -1,0 +1,37 @@
+{
+ "run_id": "061428",
+ "cycle": "061428",
+ "proposals": [
+  {
+   "id": "061428-p1",
+   "lane": "readonly-verifier",
+   "title": "a row's changed_files must be repo-relative paths",
+   "why": "changed_files is compared list-to-list against the timed path, the gate dir and the decision's landed files, but no arm read the entries as paths; 276 rows / 2052 entries measured, all repo-relative",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_changed_files_are_repo_relative_paths.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "061428-p2",
+   "lane": "perf",
+   "title": "widen the fused attention tile to 64 keys",
+   "why": "prefill_512 is the weakest case; a wider tile cuts passes over K",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "061428-p3",
+   "lane": "bench",
+   "title": "carry the per-repetition first-token series in raw.json",
+   "why": "ttft spread is judged but its samples are not archived per repetition",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

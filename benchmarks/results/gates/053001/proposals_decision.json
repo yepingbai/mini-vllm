@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "053001-comparison-round-order",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "576c2ed",
+ "branch": "bench-dev-improved-053001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/053001/proposals_decision.json",
+  "benchmarks/results/gates/053001/pytest.json",
+  "benchmarks/results/gates/053001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_comparison_round_order.py",
+  "README.md",
+  ".orchestrator/proposals/053001/",
+  "benchmarks/ledger/053001.json"
+ ],
+ "cycle": "053001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A157 binds two fields nothing had read: comparison.rounds[].order and .start_order. All 69 comparisons and 276 passes keep the designed alternation, and the first side is swapped once in every one of them, so the arm is quiet today: 207 claims re-read, 0 drifted. Next unowned surface seen while measuring: comparison.candidate.repo/branch against the gate dir's own branch naming, and baseline.worktree (a /tmp path) against baseline.sha.",
+ "one_variable": "one variable: a comparison's per-pass measurement order is now re-read. A157 requires each pass's mirrored side sequence to use both sides evenly and read the same reversed, the file to use exactly two orders equally often and never twice in a row, and start_order to hold each of its two values for half the passes in one block. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "053001-comparison-round-order",
+  "filed": [
+   "053001-comparison-round-order"
+  ],
+  "record": "benchmarks/results/gates/053001/proposals_decision.json"
+ },
+ "reason": "one variable: a comparison's per-pass measurement order is now re-read. A157 requires each pass's mirrored side sequence to use both sides evenly and read the same reversed, the file to use exactly two orders equally often and never twice in a row, and start_order to hold each of its two values for half the passes in one block. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/053001/pytest.json",
+  "baseline": 2478,
+  "delta": 9,
+  "failed": 0,
+  "note": "9 new tests for A157 (a comparison's passes must keep the measurement order they claim); the rest of the archive is unchanged.",
+  "passed": 2487,
+  "raw": "2487 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_comparison_round_order.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

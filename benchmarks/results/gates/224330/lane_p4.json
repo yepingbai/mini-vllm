@@ -1,0 +1,33 @@
+{
+ "id": "224330-c4",
+ "lane": "Attention / KV cache",
+ "verdict": "no_lever",
+ "hypothesis": "allocate_kv_cache()'s automatic sizing leaves memory on the table (and on CUDA over-allocates it): the CPU branch subtracts the mirror plan's size from the budget while the CUDA branch does not, so a round could either reclaim capacity or avoid an over-allocation. The lane asked whether either path is reachable from the timed region, because a defect that cannot execute inside the gate cannot move perf_index.",
+ "single_variable": "Whether allocate_kv_cache()'s block count can be changed (auto-sizing, or the CUDA branch's missing mirror subtraction) so that the timed path does less work -- one variable.",
+ "files": [],
+ "expected_effect": "Exactly 1.0000. The gate pins the block count: benchmarks/bench_gate.py:227 passes num_kvcache_blocks=256, so the auto-size branch is dead on the gate path and a different block count cannot reach a timed step. The over-allocation is capacity-only: 280.0 MiB / 40 blocks reserved outside the budget, with no per-step cost, and the residual churn the lane could find is bounded by 1.0011.",
+ "risk": "n/a for perf. If a future round takes the CUDA fix it is a real correctness/capacity defect worth landing (280.0 MiB, 40 blocks), but it must land as a correctness or capacity fix on a reachable path, not as a perf lever.",
+ "test_plan": "Trace the gate's own configuration into allocate_kv_cache (bench_gate.py:227), then assert reachability rather than timing it: if the branch cannot be entered with the gate's arguments, no measurement can attribute an index to it. Residual churn was priced from the archived per-step traces at <=1.0011.",
+ "ceiling_estimate": "1.0000 by construction (branch unreachable under num_kvcache_blocks=256); residual churn <=1.0011. Bar is 1.0927 single-case / 1.03 product.",
+ "measurements": {
+  "gate_block_count": 256,
+  "gate_block_count_source": "benchmarks/bench_gate.py:227",
+  "auto_size_branch_reachable_on_gate_path": false,
+  "over_allocation_mib": 280.0,
+  "over_allocation_blocks": 40,
+  "residual_churn_ceiling": 1.0011,
+  "index_ceiling": 1.0,
+  "cpu_branch_site": "mini_vllm/engine/model_runner.py:272 (subtracts _kv_mirror_plan()[2])",
+  "cuda_branch_site": "mini_vllm/engine/model_runner.py:248-255 (does not subtract it)"
+ },
+ "evidence": [
+  "benchmarks/bench_gate.py:227 - num_kvcache_blocks=256 is passed explicitly, so the auto-size branch cannot run inside the gate",
+  "mini_vllm/engine/model_runner.py:248-255 - the CUDA branch of allocate_kv_cache",
+  "mini_vllm/engine/model_runner.py:272 - the CPU branch, which subtracts the mirror plan",
+  "benchmarks/results/gates/202905/lane_p3.json - the earlier round recorded the same defect and the same reachability verdict",
+  "benchmarks/results/gates/224330/proposals_decision.json - rejection records 280.0 MiB / 40 blocks as capacity-only"
+ ],
+ "patch_sketch": "none proposed this round. The reachable fix is one subtraction in the CUDA branch of mini_vllm/engine/model_runner.py:248-255 mirroring :272; it is filed as debt for a correctness/capacity round because it cannot move perf_index on this CPU gate.",
+ "red_first": "n/a: no code change proposed. A red probe would prove the CUDA over-allocation, which no CPU gate case can execute -- proving it red would not make it a perf lever.",
+ "transcribed": false
+}

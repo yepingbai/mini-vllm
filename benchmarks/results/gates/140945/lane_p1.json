@@ -1,0 +1,24 @@
+{
+ "id": "140945-r1",
+ "lane": "b8-memory-roofline",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "no",
+ "measurements": {
+  "gb_per_s": 35.2,
+  "min_step_ms": 67.61,
+  "current_step_ms": 101.57,
+  "r_b8_ceiling": 1.502,
+  "index_if_ceiling": 1.173
+ },
+ "bound": "On a gate-shaped 8-logical-CPU cpuset with torch.set_num_threads(8) and OMP_NUM_THREADS=8, streaming read of a 2.38 GB fp32 tensor peaks at 35.2 GB/s (67.61 ms/step; the 65.2 GB/s host-wide number is a 32-CPU figure the gate never sees), so the pure-streaming counterfactual is 101.57/67.61 = 1.502x and cbrt(1.0674*1.502*1.0086) = 1.173 - BUT that 1.502 is arithmetically unreachable because 2.384 GB/35.2 GB/s already covers 72% of the step in bmm and the measured b8 GEMM segment runs at 33 GB/s = 94% of that wall, while the remaining ~32 ms is SDPA/KV-store/sampler/launch work with no bytes to cut; the only lever that removes bytes (fp32->bf16/quant, upper bound ~1.35 on b8) is not bit-exact, so the admissible bit-exact r_b8 ceiling is ~1.0 (within 5%), matching the archived paired panel at perf_index 1.0234 with r_b8 = 1.0000.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "The 94%-of-wall reading is the round's central number: b8 is a byte wall, not a tuning surface. Any future b8 proposal must first say which bytes it deletes.",
+ "evidence": [
+  "docs/CYCLE_RUNBOOK.md:11089",
+  "docs/CYCLE_RUNBOOK.md:11090",
+  "docs/CYCLE_RUNBOOK.md:11224",
+  "docs/CYCLE_RUNBOOK.md:36335",
+  "mini_vllm/layers/linear.py:65"
+ ]
+}

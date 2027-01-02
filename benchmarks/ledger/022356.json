@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-022356-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-03T02:24:33+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+ ],
+ "gate_artifact": "benchmarks/results/gates/022356/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读检查臂轮。新臂 `_a_row_s_notes_state_the_new_tests_it_added_unbound`：行 notes 里写的「new_tests N」必须等于该行自己 `pytest.json` 的 `new_tests`（25 行写了这个数、25 行全部相符、未祖父 0 破）。读落地例数的臂读立案决定的 `tests_added`，读 `new_tests` 的臂读套件算术，行对自己的描述从未被对上。新增 tests/test_check_release_state_notes_new_tests.py（19 例），臂索引重生成到 749 条。套件 783 文件 12561 例 → 784 文件 12580 例（new_tests 19）。性能路由已穷尽，本轮不跑门禁、无性能主张，perf_index 记 null。",
+ "perf_index": null,
+ "proposal_id": "022356-p1",
+ "proposals_record": "benchmarks/results/gates/022356/proposals.json",
+ "provenance": null,
+ "reason": "a read-only arm round landing one checker relation; nothing on the timed path moved, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "022356",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 3c56840f7ae70347b7f06a9abc8df9985638f74f lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:022356-p1",
+ "tl_signoff": "APPROVED"
+}

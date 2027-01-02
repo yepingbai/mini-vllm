@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "055559",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-055559-agent1",
+  "base_sha": "2b5210f671701023cf98c4cf354e2017233d5b6f",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的 dashboard 头条取行修复（写入端 + 三条断言 + 产物重生成），未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:dashboard-headline-lockstep-20261211-055559",
+  "tl_signoff": "SIGNED:055559",
+  "tl_approved": true,
+  "tl_proposal_id": "dashboard-headline-lockstep-20261211-055559",
+  "approved_proposal": "dashboard-headline-lockstep-20261211-055559",
+  "one_variable": "`benchmarks/make_dashboard.py:839` 的头条取行：`latest_measured(cycles)`（最后一行有任何 case 候选，**无 accepted 过滤**）→ `latest_accepted(cycles) or latest_measured(cycles)`；并同步把重算同一规则的**三条**证据断言 A24(`check_dashboard_versions`)、A27(`index_board`，index.html KPI 条)、A34(`check_dashboard_summary`) 改成 accepted-first（仅当档案里没有任何 accepted 行时才回落到最新 measured 行），再重生成 tracked 产物 `dashboard.json`/`index.html`。",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused the last published B8 median (= v011 candidate 78.7643590802359; no gate run this round)",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/055559/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/make_dashboard.py",
+    "scripts/check_evidence.py",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "tests/test_dashboard.py",
+    "tests/test_check_evidence_dashboard_versions.py",
+    "tests/test_check_evidence_dashboard_summary.py",
+    "tests/test_check_evidence_index_kpis.py",
+    "benchmarks/results/gates/055559/no_gate.json",
+    "benchmarks/results/gates/055559/proposals.json",
+    "benchmarks/results/gates/055559/proposals_decision.json",
+    "benchmarks/results/gates/055559/timed_path_proof.json",
+    "benchmarks/results/gates/055559/pytest.json",
+    "benchmarks/ledger/055559.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/055559/pytest.json",
+    "failed": 0,
+    "passed": 4498,
+    "raw": "4498 passed, 1 warning in 1045.83s (0:17:25)",
+    "suite_size": 4498
+  },
+  "runbook_section": "§7.309",
+  "runbook_heading": "dashboard 头条取行补 accepted 过滤：写入端一行必须连改三条断言，以及 §7.308 的九处订正",
+  "probe_dir": "/data/home/lucasbai/dsh_output/055559",
+  "note": "release-safety record: **no perf lane is open**；本轮落地 dashboard 头条取行修复（runbook §7.309）。（1）缺陷：`make_dashboard.py:314-318` 的 `latest_measured(cycles)` 无 accepted 过滤，调用点 `:839`，零调用的 `latest_accepted` 在 `:321-325`；committed 板头条是 **`130001`（decision=rejected）** B1 16.44 / B8 82.38 / perf_index 0.9888，而最新 accepted 行是 **`033005`（= v011）** 15.9362 / 78.7644 / 1.0995477010754384；首页把未接受实验当成了当前水平。（2）**同义反复**：A24 与 A34 用同一套无 accepted 规则重算，坏板上照样 PASS；A27 用同一规则重算 index.html KPI 条，是没人计入的连带臂。（3）**锁步证明**（w2 在 `cp -a` 副本三次全量跑）：原板原码 PASS 0/480；只改写入端+三臂、板不重发 → **恰好 3 个**新错误 A24/A27/A34，其余臂全绿 480 警告不变；改完重生成板 → PASS 0/480，diff 只有 12 行计数器，警告签名逐条一致。（4）本分支实测抓到连带臂：只改写入端+A24/A34 时 pristine A27 立刻报 B1 15.9 vs 16.4、B8 78.8 vs 82.4（prefill 在 0dp 碰巧一致 902 ms）。（5）修后 summary：latest_cycle 033005 / 1.0995477010754384 / b1 15.93615381587703 / b8 78.7643590802359 / prefill 901.6266828402877 / deltas +189.7%, +106.1%, -35.0% vs #1；cumulative 2.8371683108159402、accepted 11、cycles 1138 **不变**。（6）影响面：只有 `dashboard.json` + `index.html` 变；`PERF_TREND.md`/`figs/*.svg`/`live-cycles-data.js`/`live.html`/`ledger-index.json`/`gate_registry.json` 不变；`PERF_TREND.md` 本来就印 15.94/78.76，所以此修是把互相矛盾的产物对齐；无测试钉住旧数字；runbook `:483`/`:497-498`/`:9577` 是历史/附录，不改写。（7）测试：新增 7 条（含「committed 板头条必须是 accepted 行」「拒绝行不能抢头条」「无 accepted 行时回落最新 measured」），红先绿后。（8）**§7.308 九处订正（w8 逐条复算）**：`560 MiB = 30%` → **31.25%**；`38,912 行 = 19.9 MB` → `19,922,944 B = 19.0 MiB`（=19.9 MB 十进制）；bf16「31.4% 元素差 1 个 ulp」→「31.4% 不相等，最大 **9.1 bf16 ulp**」；`28 × 676.45 µs = 19.17 ms` → **18.94 ms**；`1.66e-7 ≈ 0.76 eps` → **1.39 eps**（0.76 来自 w1 的 9.10e-8）；2-D `(2,2)` 广播 → **恒 `RuntimeError: size of tensor a (4) must match b (2)`**，永不 `(2,2,2,8)`；float→IndexError 但 **bool `(40960,)` mask 静默选子集、int32 静默接受**；w1 观测数 `128` → **100**；`perf_index 记 0.0000` → **1.0**（no-gate 占位）。F 段百分比（0.021%、0.0006%、~1.0002）全部核对为**正确**；§7.307 自己的「1.001」也内部矛盾（0.29% 蕴含 1.0029）。（9）另有 3 条文档订正（w4）：`--dtype bfloat16` 下 RMSNorm weight 是 **bf16**（`model_runner.py:112` 先设默认 dtype），输出 dtype = promote(输入, weight)，不是「永远 fp32」；`docs/CYCLE_RUNBOOK.md:10395` 的「133.8 µs（200 次均值）」不可作 per-call 引用（同进程保活输出即 105.1→686.1 µs，6.53x）；溢出阈值是 `sqrt(fp32max/n)` = **5.76e17**（hidden 1024），不是 1e19，机制是 fp32 **归约求和**溢出（`x²` 在 1e19 时 1e38 不溢出）。（10）本轮证伪 2 条：w4「单值延迟/mmap」子命题（数字在本树不存在，mmap 未复现；实质缺陷改记为「不可引用单值」）；w5「rope_theta 兜底是活 bug」（被 `qwen3.py:54-55` 的下游救援消解，`cos_sin_cache` sha 未变，属潜在脆弱性）。（11）下一周期候选（本轮只登记）：api-server 307 回显 `Host` + router 404/405 无信封（**两个独立变量**，必须覆盖 starlette 基类键并透传 `Allow`）；CLI `--port` 校验（70000→绑 4464、65536→临时端口、-1→exit 3）与 init `__cause__` 透出（两个独立变量，保留 `--port 0` 合法）；`--max-model-len 999999` 静默夹到 40960；`--log-level bogus` 的 `KeyError`；`qwen3.py` rope_theta 兜底的 6 行健壮化。（12）探针落 /data/home/lucasbai/dsh_output/055559/{dash/,checks/,lane/,norm/,rope2/,api/,cli/,verify/}（每条车道一份 proposal.json）；不产生门禁性能数字（w4/w7 的微秒/秒为同进程或独立进程计时，loadavg 峰值 9.5，仅作量级参考），B8 78.76 是 v011 候选值而非本轮新测。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4498 passed, 1 warning in 1045.83s (0:17:25), EXIT=0。"
+}

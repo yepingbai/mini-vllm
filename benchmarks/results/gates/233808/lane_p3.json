@@ -1,0 +1,35 @@
+{
+ "id": "233808-p3",
+ "lane": "Linear / matmul layout",
+ "verdict": "PROPOSED",
+ "hypothesis": "``_panel_plan`` chooses its panel width P from a fixed table that never sees ``rows``, so the single call that carries the whole batch can be planned as if it were the 8-row decode shape it happens to receive today. On the gate's prefill_512 limb (rows in the hundreds) and on the 8-way decode limb the plan should be rows-aware: P32 for the fat body rows, P8 for the 1-2 row tail.",
+ "single_variable": "Whether ``_panel_plan`` may read ``rows`` when choosing P, for the timed path -- one knob (the plan's input), not two.",
+ "files": [
+  "minivllm/ops/linear.py"
+ ],
+ "expected_effect": "Body rows>=8 going P8->P32 is 5.65 ms of a 101.335 ms step (1.0590); head rows<=2 going P4->P8 is 3.42 ms (1.026-1.045). Combined index 1.0280-1.0343, point 1.0324, i.e. nominally over 1.03 but with a low end that misses it.",
+ "risk": "Two risks, both material. (a) The plan is cached by a key at linear.py:109 that does not contain ``rows``, so a rows-aware plan without that key change is a stale-plan bug -- the cache would hand the body plan to the tail. (b) The proposal as filed is really two knobs (body P32 + head P8); body-only is 1.0193, which FAILS, so the passing number depends on both halves landing at once.",
+ "test_plan": "In-situ ABBA microbenchmark on the base tree: for each of body and head, alternate old/new plan order 8x on the real shapes, take the paired median, and abort the round if the body delta is <4.2 ms or the head delta is <2.5 ms (the two deltas the 1.03 product needs). Red-first would pin ``_panel_plan`` against ``rows`` in tests/test_linear_layout.py, which currently pins the rows-blind plan and would have to be rewritten.",
+ "ceiling_estimate": "1.0590 (body alone) / 1.026-1.045 (head alone) / 1.0280-1.0343 combined (point 1.0324), and 1.0193 body-only. Against the 4-round MDE 1.0423 the point estimate is inside the noise band and the low end misses the bar; the joint product shape is the one already priced at 1.02917 in ledger/084008.",
+ "measurements": {
+  "body_p8_to_p32_ms": 5.65,
+  "body_index": 1.059,
+  "head_p4_to_p8_ms": 3.42,
+  "head_index_range": "1.026-1.045",
+  "combined_index_range": "1.0280-1.0343",
+  "combined_point": 1.0324,
+  "body_only_index": 1.0193,
+  "step_ms": 101.335,
+  "gate_mde_4_round": 1.0423,
+  "same_shape_already_priced": "benchmarks/ledger/084008.json (1.02917 through the cube root, recorded no_gate)"
+ },
+ "evidence": [
+  "minivllm/ops/linear.py:50-65 - the plan table that does not receive rows; :109 - the cache key",
+  "benchmarks/ledger/084008.json - the joint bit-exact linear product this proposal reproduces (1.02917, archived no_gate)",
+  "docs/CLOSED_DOORS.md - door #5 already measured the head half at 1.0085-1.0147",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL rejected this proposal: two knobs, body-only fails, and the point estimate sits inside the 4-round noise"
+ ],
+ "patch_sketch": "def _panel_plan(rows, ...): choose P32 when rows >= 8, P8 when rows in (1, 2), keep the existing 3..7 rows mapping; pass ``rows`` into the plan call site and add ``rows`` (the bucketed class, not the raw integer) to the cache key at linear.py:109 so the tail cannot inherit the body's plan.",
+ "red_first": "tests/test_linear_layout.py currently pins the rows-blind plan, so the red-first step is: assert the plan for rows=8 is P32 and for rows=2 is P8 with the cache populated by the opposite shape first -- on the base both assertions fail, and the second one fails as a stale-plan bug, which is the risk (a) above made explicit.",
+ "transcribed": false
+}

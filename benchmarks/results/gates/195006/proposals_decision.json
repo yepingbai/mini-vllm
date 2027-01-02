@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "195006",
+  "id": "sampling-reproducibility-seed-invariants",
+  "note": "release-safety 记录：采样可复现性与开关有效性实测"
+ },
+ "filed": [
+  "sampling-reproducibility-seed-invariants",
+  "sampling-reproducibility-seed-invariants-w2",
+  "sampling-reproducibility-seed-invariants-w3",
+  "sampling-reproducibility-seed-invariants-w4",
+  "sampling-reproducibility-seed-invariants-w5",
+  "sampling-reproducibility-seed-invariants-w6",
+  "sampling-reproducibility-seed-invariants-w7",
+  "sampling-reproducibility-seed-invariants-w8"
+ ],
+ "record": "benchmarks/results/gates/195006/proposals.json",
+ "refuted": [
+  "sampling-reproducibility-seed-invariants-w2",
+  "sampling-reproducibility-seed-invariants-w3",
+  "sampling-reproducibility-seed-invariants-w4",
+  "sampling-reproducibility-seed-invariants-w5",
+  "sampling-reproducibility-seed-invariants-w6",
+  "sampling-reproducibility-seed-invariants-w7",
+  "sampling-reproducibility-seed-invariants-w8"
+ ]
+}

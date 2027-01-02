@@ -1,0 +1,61 @@
+{
+ "cycle": "092238",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "reason": "NO GATE SPENT AND NO PERF VARIABLE ATTEMPTED - the round is the tool supplement TEAM_PROTOCOL.md:143 allows, landing the defect filed last cycle: scripts/record_ledger.py::pin_hint told the operator to append the new id at the END of MEASURED_UNSTABLE unconditionally, while tests/test_gate_registry.py:265 compares that literal with an ordered == over rows sorted by (created_at, run_id) (gate_registry.py:199) - so for a backfilled row the append is as wrong as omitting the id, keeping the right set in the wrong order. pin_hint now parses the literal's 32 members, reads each one's created_at, and emits one of three shapes: insert at the START, insert between the two neighbours it names (the literal writes several members per line, so a line number alone is not enough and the hint says to split the line when both neighbours share one), or the old append-at-END sentence - which is now emitted byte-identically for the unproved case and carries a proof clause only when the created_at comparison actually succeeded. READ THIS BEFORE TRUSTING THE FIRST DRAFT: the obvious parser (one member per line, ^\"(\\d{6})\",$) returns [] on the real file, because line 82 holds seven ids and line 83 four, with 56 comment lines interleaved; by design a failed parse degrades silently to append-at-END, so that bug would have shipped looking landed. The shipped parser scans tokens and strips per-line comments, refusing only when a comment quotes an id. 17 affected test files, 187 passed in 7.40s. No file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden changed, so perf_index is pinned to exactly 1.0 with timed_path_untouched true per A243 (scripts/record_ledger.py and tests/ are outside GATE_TIMED_ROOTS, check_evidence.py:24962).",
+ "cycle_note": "7.532.7 also carries errata one cycle old, including one that weakens the previous round's own argument: 7.531.2 claimed all six recorded gate env_start values were 0.6-1.2 'in every gate the archive holds', but 18 gates record env_start and 9 exceed 1.2 at one minute (041002 5.03, 053002 4.64, 033005 3.89, 050019 3.30, 035008 2.93, 225740 2.25, 061001 2.02, 130001 1.70, 191509 1.25) - so 'there is no quiet/busy axis at all' was an artefact of a six-gate sample. 050019, the gate the pad was priced from, opened at 3.30. Two further filed defects were reproduced and left unlanded: the --out-dir hint still claims the registry will list a row written outside benchmarks/ledger (q3outdir), and pin_close_line would follow a nested tuple instead of the literal's own closer (q4parse).",
+ "perf_index": 1.0,
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_pin_hint.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/092238.json",
+  "benchmarks/results/gates/092238/no_gate.json",
+  "benchmarks/results/gates/092238/proposals.json",
+  "benchmarks/results/gates/092238/proposals_decision.json",
+  "benchmarks/results/gates/092238/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_record_ledger_pin_hint.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_prelease_unstable_pin_preflight.py tests/test_prelease_pin_preflight_precedes_freeze.py tests/test_prelease_manifest_preflight.py tests/test_version_snapshot_preflight.py tests/test_gate_registry.py tests/test_ledger_g2_gate.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_docs_commands.py tests/test_check_evidence_changed_files_coverage.py -> 187 passed in 7.40s",
+ "accuracy": {
+  "gate_invoked": false,
+  "why": "no engine code changed; accuracy is a property of the model path, which this round did not touch"
+ },
+ "proposals": {
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [
+   "q4parse",
+   "q3outdir"
+  ],
+  "approved": "q4parse"
+ },
+ "approved_proposal": "q4parse",
+ "no_gate_why": "the only approved change is a pure tool supplement (scripts/ record_ledger.py + its tests + docs); no timed-path file changed and no perf claim is made",
+ "spent": {
+  "gate_seconds": 0,
+  "microbench_seconds": 0,
+  "note": "q3outdir ran record_ledger --dry-run against copied archived inputs under /tmp; q6suite ran three test files (51 passed, 4.50s); nothing else touched the machine"
+ },
+ "changed_files_note": "tool fix + its two tests + runbook append + this round's own record (gate dir + ledger row) + the nine publisher-regenerated projections; declared before the artifacts commit exists",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

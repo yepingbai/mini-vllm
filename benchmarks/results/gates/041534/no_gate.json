@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "041534",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-041534-agent1",
+  "base_sha": "3eaf7ae8f7bafcd4c7a1ae7b125d75d0ff0c738a",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 采样契约记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:decode-sampling-20261210-201500",
+  "tl_signoff": "SIGNED:041534",
+  "tl_approved": true,
+  "tl_proposal_id": "decode-sampling-20261210-201500",
+  "approved_proposal": "decode-sampling-20261210-201500",
+  "one_variable": "文档记录：0.6B 采样栈契约——schema 27 个非法输入全部 ValueError 且点名字段、贪心短路在 top_k 之前但在 ban 之后、top_k 并列按索引升序且与 batch 组成无关、top_p 用全批 (top_p>=1.0).all() 守卫、重复惩罚 clone 且 |p-1|<=1e-5 为 no-op、seed 逐行独立 generator 且与 batch 位置无关、detokenizer 用 CONTEXT_TOKENS=4 增量差分且 stop_token_ids 只在 reason=stop 时裁剪",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/041534/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/041534/no_gate.json",
+    "benchmarks/results/gates/041534/proposals.json",
+    "benchmarks/results/gates/041534/proposals_decision.json",
+    "benchmarks/results/gates/041534/timed_path_proof.json",
+    "benchmarks/results/gates/041534/pytest.json",
+    "benchmarks/ledger/041534.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/041534/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1049.19s (0:17:29)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.306",
+  "runbook_heading": "采样契约：sampling_params 校验、top_k/top_p/惩罚保留集、种子可复现与 detokenizer 停止窗口",
+  "probe_dir": "/data/home/lucasbai/dsh_output/041534/sampling",
+  "note": "release-safety record: no perf lane is open; runbook §7.306 added（采样栈契约，81 条只读观测）。（1）27 个非法 schema 输入全部 ValueError 且点名字段，四条上界闭区间，bool 被拒。（2）top_k=0 -> -1；Sampler.forward 的贪心短路在 top_k 之前、ban 之后。（3）top_k 并列按索引升序、与 batch 组成无关；top_p 用全批 (top_p>=1.0).all() 守卫。（4）penalty=1e-40 通过 schema 但被 argmax fail-closed 兜住，ban 仍生效。（5）种子逐行独立 generator，同 seed 同结果且与 batch 位置无关。（6）detokenizer CONTEXT_TOKENS=4 增量差分，CJK+emoji 零 \\ufffd；stop_token_ids 只在 reason=stop 时裁剪。（7）E2E：贪心两次逐字节相同、top_k=1+temperature=1.0 与贪心相同、seed=42 可复现、temperature=nan 在建序列前被拒。（8）四个门禁生成器固定 temperature=0.0，本轮所有分支在门禁上不可达，perf_index 记 0.0000。下一周期候选（本轮仅登记、未复验）：plan_kv_mirror 的 len(seqs)<2 守卫把「块表连续」写成「batch 大小」，默认 enable_prefix_caching=True 下失效（attn-kv 自报 6.56x 单次拷贝比例，门禁 0 收益）；api-server 307 回显 Host；memory-capacity 首触页流未入账；gemm-linear prefill 非 GEMM 归因；runtime-threads 环境变量取值域。探针落 /data/home/lucasbai/dsh_output/041534/sampling/{sampling_probe.py,sampling_probe.json}（81 条观测：schema 42 / sampler 16 / detok 11 / e2e 12）；不产生门禁性能数字（K 节仅同进程比例，loadavg 13-31），本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1049.19s (0:17:29), EXIT=0。"
+}

@@ -1,0 +1,60 @@
+{
+ "base_sha": "03ef6abedcc6ebcd333dc449e76a0b3ab5841108",
+ "branch": "bench-dev-improved-215858-agent1",
+ "changed_files": [
+  "benchmarks/ledger/215858.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/215858/no_gate.json",
+  "benchmarks/results/gates/215858/proposals.json",
+  "benchmarks/results/gates/215858/proposals_decision.json",
+  "benchmarks/results/gates/215858/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_pytest_scope_count.py"
+ ],
+ "cycle": "215858",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "scope 那句“上轮跑的 N 个文件”加一个模块，得正好等于本轮 files",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round may write its scope sentence from its own total instead of the slice the previous round ran while every arm reads the command, the scope file and the module names and never the count in front of the file list -- which files the suite actually covered is unread",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "215858-p4",
+  "filed": [
+   "215858-p1",
+   "215858-p2",
+   "215858-p3",
+   "215858-p4"
+  ],
+  "record": "benchmarks/results/gates/215858/proposals_decision.json"
+ },
+ "reason": "no_perf_claim: read-only tooling round -- the arm and its 15 tests were green at 21:59:18 (a scope note counts the files its suite ran: 119 records, 6 grandfathered, 113 agree) and the construction commit landed at 21:59:21, inside the T+6 box; the full checker then reported problems: [] and the slice ran green, but nothing on the timed path changed, so no gate was run and there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "119 份 pytest.json 的 scope 里 N 个文件加一个模块得等于 files（215858，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/215858/pytest.json",
+  "failed": 0,
+  "files": 575,
+  "passed": 8834
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

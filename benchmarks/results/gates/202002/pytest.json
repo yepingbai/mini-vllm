@@ -1,0 +1,22 @@
+{
+  "run_id": "202002",
+  "cycle": "202002",
+  "passed": 1258,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1237,
+  "summary": "1258 passed, 1 warning in 45.28s",
+  "tree": "cedb14f",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_prelease_publish_commit_scope.py::test_a_source_file_is_not_owned",
+    "tests/test_prelease_publish_commit_scope.py::test_a_rename_is_judged_on_both_sides",
+    "tests/test_prelease_publish_commit_scope.py::test_main_refuses_before_staging_a_foreign_path",
+    "tests/test_config_aliases.py::test_every_advertised_alias_is_still_a_property",
+    "tests/test_config_aliases.py::test_the_token_id_helper_is_module_level",
+    "tests/test_config_aliases.py::test_no_class_member_is_nested_inside_a_function"
+  ],
+  "red_first": "two reds, one per commit. (1) `--commit` scope: with scripts/prelease_publish.py restored to the base revision (67932ca) the new file cannot even import its subject (`commit_sweep_violations` does not exist) -> 18 failed in 0.25s; the behavioural half is demonstrated against the base command in a scratch repo -- `git add -A benchmarks` with a half-written `benchmarks/make_trend.py` stages exactly that file, which is the run-209999 sweep. (2) the regression pin: with mini_vllm/config.py as landed in 201159 (the helper nested the `num_hidden_layers` property after its `return`), `python3 -m pytest tests/test_config_aliases.py -q` -> 2 failed, 1 passed; `hasattr(Config, 'num_hidden_layers')` was False.",
+  "green_after": "patch: commit-scope file 18 passed in 0.15s and the publish cluster (`test_prelease_publish_commit_scope test_prelease_publish_freeze test_prelease_publish_push_guard test_prelease_refusal_before_commit test_prelease_check`) 63 passed in 7.52s; alias pin 3 passed and, together with the 201159 token-id file and the commit-scope file, 26 passed in 0.77s. Full suite on the prerelease tree after both cherry-picks (cedb14f): 1258 passed, 0 failed.",
+  "note": "full suite 1258 = the base 1237 plus 18 commit-scope cases, 3 alias pins -- and the 201159 token-id file (5) is already inside the 1237 baseline. One pre-existing source-order pin (tests/test_prelease_refusal_before_commit.py:108) anchored on the literal first statement of the `--commit` block and had to be re-anchored on the block itself; the property it pins (refusals are decided before the commit) is unchanged and still asserted."
+}

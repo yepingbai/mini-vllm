@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-095242-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T10:11:03+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/095242/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：09:52:41 取锁，09:53:03 就把施工提交 `7a7336113` 落下（盒 09:58:42 内），然后才跑套件。臂读放置探针的 `t_s` 对前一条编号探针的时间：实测 30 对相邻探针同时有这两样、30 对都保持顺序、0 条破；同 record 的 `distinct_cpus`、`threads_seen`、跨探针移动数、`pinned` 已在臂 610-613 里读着，五句话不同。这是第 614 条臂 `_a_placement_probe_times_do_not_go_backwards_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（613→614 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 649 文件 10166 用例（上一轮 648/10149 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "095242-p1",
+ "proposals_record": "benchmarks/results/gates/095242/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files i, its place in the run, beside t_s, the seconds the run had been going when it was taken; the time is the reading i orders, and a probe numbered after another with a smaller t_s states a run that went backwards, while the number and the time each read fine alone. The round lands arm 614, _a_placement_probe_times_do_not_go_backwards_unbound, measured on the archive: 30 consecutive probe pairs state a time and all 30 hold the order, 0 breaks, no grandfather set. Arms 610-613 read the same records' distinct_cpus, threads_seen, movement and pin state; this one reads the time order, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "095242",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 4f01cd750 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:095242-p1",
+ "tl_signoff": "REJECTED"
+}

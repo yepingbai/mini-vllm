@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-133752-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T14:04:29+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/133752/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair: repoints three cycle-id citations inside docs/*.md at the rows that hold the claims (172115 -> 172002 = run 20261130-172115, 033022 -> 033005 = run 20261203-033022, 195706 -> 192001, the gate dir holding candidate_dispatch_merge.patch); A310 re-reads 88 documents and 508 citations with 0 nothing holds and the archive advisories fall 385 -> 383; no timed path is touched, perf_index pinned to 1.0",
+  "perf_index": 1.0,
+  "proposal_id": "133752-doc-cycle-id-citations",
+  "provenance": null,
+  "reason": "release-safety repair: no inference path is touched, only three citations inside docs/*.md are repointed at the rows that hold the claims; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+  "rounds": null,
+  "run_id": "133752",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:133752-doc-cycle-id-citations",
+  "tl_signoff": "agent1 (TL)"
+}

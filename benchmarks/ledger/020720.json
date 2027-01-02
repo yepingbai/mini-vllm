@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "020720",
+ "cycle": "020720",
+ "created_at": "2026-12-22T02:08:33+0800",
+ "branch": "bench-dev-improved-020720-agent1",
+ "proposal_id": "020720-reader-consistency-rule",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:020720-reader-consistency-rule",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (a gate's consistency block must state the rule and floor its own bar measures by), timed path untouched",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/020720/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "f18e2965dbd544010b9b9d87c4ef0562abb21cb8",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_consistency_rule_is_the_one_its_bar_enforces.py",
+  "benchmarks/results/gates/020720/proposals.json",
+  "benchmarks/results/gates/020720/proposals_decision.json",
+  "benchmarks/results/gates/020720/no_gate.json",
+  "benchmarks/results/gates/020720/pytest.json",
+  "benchmarks/ledger/020720.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "one reader variable: a hundred-and-seventy-fifth read-only reader arm. No timed file is read or written.",
+ "test_suite": {
+  "files": 246,
+  "passed": 3870,
+  "failed": 0
+ },
+ "passed": false,
+ "proposals": {
+  "approved": 1,
+  "filed": 3,
+  "record": "benchmarks/results/gates/020720/proposals.json"
+ }
+}

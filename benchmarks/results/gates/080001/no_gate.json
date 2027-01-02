@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "080001-accuracy-summary-pairing",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "657e06c",
+ "branch": "bench-dev-improved-080001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/080001/proposals_decision.json",
+  "benchmarks/results/gates/080001/pytest.json",
+  "benchmarks/results/gates/080001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_summary_pairing.py",
+  "README.md",
+  ".orchestrator/proposals/080001/",
+  "benchmarks/ledger/080001.json"
+ ],
+ "cycle": "080001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A171 binds the third copy of a cycle's correctness result. 59 records sit beside an accuracy.json and quote a summary of it (29 no_gate.json, 30 gate.json): 231 field claims compared, 0 disagreeing. The abbreviated git_commit and the invalid count the older records state where the certificate keeps a list are left to A16/A138, which own the certificate, so no era's spelling is accused.",
+ "one_variable": "one variable: the accuracy summary a gate record copies must be the certificate beside it. A171 opens the accuracy block inside no_gate.json and gate.json -- the five scalars a cycle quotes (mode, exact, total, token_agreement, passed) -- and compares each with the accuracy.json in the same directory, numbers to 1e-9. A138 compares the comparison's own embedded report with that certificate; the copy in the two record files had no reader. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "080001-accuracy-summary-pairing",
+  "filed": [
+   "080001-accuracy-summary-pairing"
+  ],
+  "record": "benchmarks/results/gates/080001/proposals_decision.json"
+ },
+ "reason": "one variable: the accuracy summary a gate record copies must be the certificate beside it. A171 opens the accuracy block inside no_gate.json and gate.json -- the five scalars a cycle quotes (mode, exact, total, token_agreement, passed) -- and compares each with the accuracy.json in the same directory, numbers to 1e-9. A138 compares the comparison's own embedded report with that certificate; the copy in the two record files had no reader. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/080001/pytest.json",
+  "baseline": 2612,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A171 (a record's accuracy summary must match the certificate beside it); the rest of the archive is unchanged.",
+  "passed": 2624,
+  "raw": "2624 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_accuracy_summary_pairing.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,95 @@
+{
+  "approved": [],
+  "counts": {
+    "approved": 0,
+    "filed": 8,
+    "rejected": 8,
+    "viable_but_unapproved": 3
+  },
+  "created_at": "2026-12-16T14:43:57+08:00",
+  "filed": [
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p7-corr.json",
+      "kind": null,
+      "lane": "engine-state correctness / gauges & metrics",
+      "proposal_id": "142900-corr-facade-preemption-counter-dropped",
+      "title": "AsyncLLMEngine.stats() silently drops the scheduler's preemption counter (and /metrics never exports it), so the serve facade reports 0 preemptions on a run that really preempted",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Real defect, measured red on today's bytes: the scheduler computes preemptions (scheduler.py:69/227) but AsyncLLMEngine._refresh_stats (async_engine.py:390-398) never copies it, so the serve-facing stats() has no such key and /metrics reports 0 permanently; reproduced with a tiny model (num_kvcache_blocks=8, max_num_seqs=3, three 8-token prompts) as facade.preemptions=<MISSING> against engine truth 1, and <MISSING> against 2 with num_kvcache_blocks=6. Not approved this round because mini_vllm/engine/async_engine.py is inside GATE_TIMED_ROOTS, so it needs a paid gate window exactly like the queued _finish item, and the two touch the same function; land them as one _refresh_stats change and pay the window once."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p8-docs.json",
+      "kind": null,
+      "lane": "p8-docs (generated artifacts / renderers)",
+      "proposal_id": "142900-docs-perf-abs-axis-names-out-tok-s",
+      "title": "perf_abs.svg y-axis is labelled 'output tok/s' while make_trend plots decode_tok_s (TTFT-excluded) — the label names the metric the code deliberately refuses",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Verified against the shipped figure: make_trend.py's throughput() docstring says the absolute figure plots decode_tok_s and that out_tok_s is only a legacy fallback, yet the same call passes ylabel='output tok/s', so the axis names the one metric the data refuses; regenerating into a scratch directory reproduces the committed perf_abs.svg byte-for-byte with '>output tok/s<' in it, and ledger 010008 draws its B8 baseline at 38.700 (decode) beside its own out_tok_s 21.629, a 79% gap that turns a 0.968 regression into a 1.73x win. Not approved because it arrived at T+7, after the box: queued second behind the README count, and it needs a regenerated SVG in the same commit."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p2-kv.json",
+      "kind": null,
+      "lane": "kv",
+      "proposal_id": "142900-kv-slot-index-int64-per-layer",
+      "title": "Hoist the int32->int64 KV slot conversion out of the 28-layer loop (and stop re-converting it once per layer for the mirror write)",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed after the box closed, and a negative result: the only remaining all-three-cases cost it found is the int32->int64 slot conversion repeated on each of 28 layers (0.0150 -> 0.0274 ms at n=1, +83%), worth 0.347 ms of a 61.6 ms b1 step (index 1.0019) and 0.767 ms of 100.2 ms b8 (1.0026) -- about a tenth of the bar and far under the in-situ MDE. The lane ceiling measured the same way: b1 attention+KV 2.51 ms = 4.1% of the step (index 1.0140 even if all of it vanished), b8 8.50 ms of which 7.1 ms is the already-closed mirror read. Also ruled out by measurement: prefill does not gather from the paged cache on a fresh prompt (block_tables is only set when cu_seqlens_k[-1] > cu_seqlens_q[-1]) and enable_gqa works on this torch build, so there is no silent repeat_interleave doubling."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p3-linear.json",
+      "kind": null,
+      "lane": "linear",
+      "proposal_id": "142900-linear-lm-head-dram-stream-limit",
+      "title": "Linear/head lane is at the machine's fp32 DRAM stream limit and the sgemm kernel ceiling; no bit-exact lever above the bar",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Measured: the M=1 head bmm is 12.538 ms at 49.6 GB/s against 10.925 ms for a pure torch.sum(w) over the same 0.622 GB (57.0 GB/s), i.e. 86-87% of the read ceiling, leaving 1.61 ms = 1.7% of the 94.3 ms b1 step (index <= 1.0057); the M=8 head is 18.935 ms = 131.5 GFLOP/s against the archived 130 GFLOP/s sgemm ceiling, so headroom is zero. P=8 would help b1 (10.635 ms) and hurt b8 (42.987 ms), so it fails as a single variable, and it is the already-filed 8/16-panel row (1.0085-1.0147). The lane is 13.7%/15.9% of the step and only precision moves its bytes, which RELEASE_STANDARD.md:108 fences."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p4-mem.json",
+      "kind": null,
+      "lane": "memory/allocation",
+      "proposal_id": "142900-mem-panel-reshape-and-int64-slots",
+      "title": "Two surviving per-step allocation sites (b8 head panel transpose-copy, 56 int32->int64 slot conversions/step) measured at <=1.6% of a b8 step: no certifiable candidate",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Both remaining on-path allocations measured: the int32->int64 casts of slot_mapping/mirror_index (2 x 28 layers/step, prepare_decode builds them as int32) cost 3.628 us each => 0.198 ms of a 128.2 ms b8 step (0.154%), and the panel-path transpose copy (4.86 MB/step at b8) is 0.0693 ms in isolation but moved interleaved rounds by less than the box's +/-25% noise. Everything left in the lane sums to <= 0.27 ms of 128.2 ms (index ~1.0007), below the +/-3.1% b8 MDE; churn (1.00719) and THP (1.0240) stay spent and the fp32 stream stays irreducible."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p6-meth.json",
+      "kind": null,
+      "lane": "meth",
+      "proposal_id": "142900-meth-readme-loc-count",
+      "title": "README.md:6 states the repo is ~5.2k lines including tests; it is 81,567 — restate the measured count (docs-only)",
+      "verdict": "REJECTED",
+      "viable": true,
+      "why": "Real and measured (README.md:6 claims 5.2k lines including tests; `find mini_vllm tests -name '*.py' | xargs cat | wc -l` is 81567 lines over 536 files, and the engine alone is 6513), but it is a one-sentence truth repair worth zero of the 1.03 gap, and it was filed at T+6 when the box had already closed. Queued first, not dismissed: it is cheap, audit-neutral (the checker never opens the root README) and needs no gate."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p5-samp.json",
+      "kind": null,
+      "lane": "tokenizer/sampling: OpenAI request surface, detokenizer/sampler hot path, stop/ban processing",
+      "proposal_id": "142900-samp-greedy-argmax-and-detok-off-gate",
+      "title": "Greedy argmax is the entire on-gate sampling cost (0.2528 ms of a 128.2 ms b8 step, index 1.000658) and the detokenizer is never executed by the gate at all; the only unrefused request-surface fields left (logprobs/top_logprobs, response_format) are recorded archive deferrals with a live pin test",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Filed after the box closed, and a negative result on both halves: the entire greedy sampler (a bare logits.argmax at sampler.py:167) is 0.2528 ms at M=8 against a 128.2 ms step, i.e. index 1.000658, 43x short of the bar; and the detokenizer/stop half never runs under the gate at all, because bench_gate.py drives add_request/step directly while IncrementalDetokenizer is only constructed inside LLMEngine.generate. Its field audit is the useful part: all 19 CompletionRequest and 25 ChatCompletionRequest fields are consumed except the four refused families, leaving logprobs/top_logprobs and response_format as the only silently swallowed contract fields -- but both are recorded deferrals (CLOSED_DOORS.md:383, CYCLE_RUNBOOK.md:43615) and tests/test_api_server_echo_refused.py:95 pins the current shape green, so refusing them would mean editing that pin: a lead decision for a future window, not a refile."
+    },
+    {
+      "file": "/data/home/lucasbai/dsh_output/cycle-142900/proposals/p1-sched.json",
+      "kind": null,
+      "lane": "scheduling / batching / per-step host overhead / prefill-decode composition",
+      "proposal_id": "142900-sched-host-path-closed-confirmed",
+      "title": "Scheduling lane: the whole per-step host frame (schedule + postprocess) is 0.03% of a gate case; b1/b8/prefill_512 expose no batching or composition degree of freedom",
+      "verdict": "REJECTED",
+      "viable": false,
+      "why": "Confirms and sharpens the previous round: measured with the engine's own trace hook on bench_gate.py's exact config, the whole host frame (schedule_ms + postprocess_ms) is 0.505 ms of a 1573.018 ms b1 case, 0.905 of 5180.195 b8 and 0.067 of 2024.676 prefill_512 -- 0.0321% / 0.0175% / 0.0033%, so deleting all of it caps perf_index at 1.00018 against a 1.0927 solo bar. Composition is closed too: b8 admits all 8 prompts in one prefill step and its decode step is 1.671x a b1 step, i.e. already weight-stream bound with no per-seq batching waste."
+    }
+  ],
+  "note": "All eight lanes ultimately filed, but only six did so before the T+6 box closed (scheduling, linear, memory, methodology, correctness, release engineering); the attention/KV and sampling lanes landed afterwards and are recorded here as late filings, never as clean. No lane was approved: the two viable docs units arrived at T+6/T+7, after the box, and the only viable engine unit (preemptions) sits inside GATE_TIMED_ROOTS and needs a paid gate window. Nothing was edited, so the round is filed as timeout / construction_timeout.",
+  "run_id": "142900",
+  "schema_version": 1
+}

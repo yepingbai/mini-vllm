@@ -1,0 +1,43 @@
+{
+ "cycle": "065005",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-065005-agent1",
+ "base_sha": "133d1ae",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured, 本轮无候选代码、未跑门禁。",
+ "one_variable": "none built。本轮是仪器测量轮：用归档 A/A 空跑反推 4 轮门禁自身的分辨率（MDE），不动源码、不动阈值。三个 case 都已有实测天花板（b1 1.0277*、b8 1.0278、prefill 1.0280*+TTFT 876.6 ms）。",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/065005/no_gate.json",
+  "benchmarks/results/gates/065005/gate_resolution.json",
+  "benchmarks/results/gates/065005/gate_resolution.py",
+  "benchmarks/results/gates/065005/pytest.json",
+  "benchmarks/ledger/065005.json",
+  ".orchestrator/proposals/065005/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": null,
+  "failed": null,
+  "baseline": 1295,
+  "raw": null,
+  "artifact": "benchmarks/results/gates/065005/pytest.json",
+  "note": "见 pytest.json"
+ },
+ "timed_path_proof": [
+  "git diff --stat 133d1ae -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/065005/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "所有数字来自已归档 A/A run 的逐轮 perf_index（035008/113627/122003），没有新测量"
+ ],
+ "reason": "（1）先确认三个 case 是否还有未开采的量：b1 已由 #15+BC1-E1 关到 1.0277*，b8 线性层已在实测 M=8 sgemm 峰值 139.2 GFLOP/s、线程加宽被 045010/003246 关闭、密排镜像 1.0278，prefill 非 GEMM 全删 1.0280* 且 TTFT 已到 876.6 ms ⇒ 没有留在地上的单变量杠杆。（2）于是问仪器本身：用三次 A/A 空跑自己的逐轮 perf_index 估噪声，pooled 逐轮 sd 2.59%；按现行判决规则蒙特卡洛，真实 1.030 时 P(pass)=0.5014、1.0423 才有 80% power、null 下 0.003。三次 A/A 的 median 0.9747/0.9831/1.0058 全不 pass，与模型一致。（3）结论：1.03 这条线在仪器噪声内部，所有实测杠杆（1.003–1.028）都在 MDE 之下 ⇒ 阈值重标定是硬阻塞、需人类决定；本轮只交证据并把该结论写进 docs/CLOSED_DOORS.md 的测量口径登记，不改阈值、不施工、不合并、不分配版本（最新仍 v011）。",
+ "correctness_evidence": {
+  "bite": "前几轮我在单 case 上反复试 1.003–1.028 的杠杆，从没验证过「仪器能不能分辨 1.03」。本轮把这件事量化：真实效应等于阈值时通过率只有 50%。在此之前的每一次「差一点」都有可能只是噪声，这解释了 061001（1.0016）与 215701（1.0609，A/A）这类互相矛盾的读数。",
+  "before_after": "before: '阈值 1.03 是可达的，只要找到够大的单变量。' after: '1.03 在 2.6%/轮 的噪声里，80% power 的 MDE 是 1.0423；本项目的杠杆天花板 1.028 本来就落在仪器分辨不出的区间，先改仪器再谈施工。'"
+ },
+ "next_variable": "无代码变量可派。下一轮若人类仍未对阈值/估计量作决定，只做台账与证据质量工作（MEASURED_UNSTABLE 从 reg.build_registry() 派生、fix(scope) 落地路径、~172 个未合并分支清理），不再新开单 case 微优化。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；CLOSED_DOORS 新增门禁分辨率条目（不改阈值语义）。"
+}

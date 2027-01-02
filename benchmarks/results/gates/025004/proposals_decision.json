@@ -1,0 +1,72 @@
+{
+  "cycle": "025004",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-025004-agent1",
+  "base_sha": "1701ad8",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "025004-row-case-coverage",
+  "proposals": {
+    "filed": [
+      "025004-row-case-coverage"
+    ],
+    "approved": "025004-row-case-coverage",
+    "record": "benchmarks/results/gates/025004/proposals_decision.json"
+  },
+  "one_variable": "one variable: a ledger row's metrics case set is now bound to the three cases perf_index divides. A142 asks every row with a non-empty metrics block to carry exactly decode_b1, decode_b8 and prefill_512 there and, when recorded, in config.cases. No threshold, no golden byte and no measurement path changed.",
+  "reason": "one variable: a ledger row's metrics case set is now bound to the three cases perf_index divides. A142 asks every row with a non-empty metrics block to carry exactly decode_b1, decode_b8 and prefill_512 there and, when recorded, in config.cases. No threshold, no golden byte and no measurement path changed.",
+  "changed_files": [
+    "benchmarks/results/gates/025004/proposals_decision.json",
+    "benchmarks/results/gates/025004/pytest.json",
+    "benchmarks/results/gates/025004/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_row_case_coverage.py",
+    "README.md",
+    ".orchestrator/proposals/025004/",
+    "benchmarks/ledger/025004.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/025004/pytest.json",
+    "baseline": 2352,
+    "passed": 2360,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2360 passed, 1 warning",
+    "note": "8 new tests for A142; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_row_case_coverage.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "Release-safety lane, no perf variable: A142 adds a row case-coverage check to check_evidence.py, 8 tests and the README test count. Measured over the archive: 88 rows with a metrics block, 148 case lists compared, 0 drifted, 11 pre-rounds rows with an empty metrics block skipped as the admitted legacy shape. The gap is real: A81's completeness test reads the row's own declared cases, so a row that dropped a case everywhere would be judged against the reduced set.",
+  "run_id": "025004",
+  "lane_count": 1,
+  "filed": [
+    "025004-row-case-coverage"
+  ],
+  "filed_note": "one lane filed: the row case-coverage arm.",
+  "not_filed": "the other seven lanes repeat surfaces already bound by A11/A65/A66/A81/A128/A129/A139/A140/A141 and were not filed as proposals this cycle.",
+  "rejected": [],
+  "carried": [],
+  "approved": {
+    "id": "025004-row-case-coverage",
+    "kind": "release-safety",
+    "single_variable": true,
+    "why": "perf_index divides three named cases and every consumer reads the row's own declaration",
+    "tl_approval": "APPROVED:025004-row-case-coverage",
+    "archive": "benchmarks/results/gates/025004",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_row_case_coverage.py",
+        "README.md"
+      ],
+      "commit": "9ce22356e4093d4ba26e548f0db6a612d9963b7d",
+      "tests_added": 8,
+      "predicate": "set(row.metrics) == set(row.config.cases) == {decode_b1, decode_b8, prefill_512}"
+    }
+  }
+}

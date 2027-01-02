@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "161004",
+  "created_at": "2026-12-03T16:14:21+0800",
+  "branch": "bench-dev-improved-161004-agent1",
+  "proposal_id": "161004-pre",
+  "agent": "agent1",
+  "tl_approval": "161004-pre",
+  "tl_signoff": "agent1",
+  "decision": "rejected",
+  "reason": "release-safety: the release-manifest refusal sat at step 4, after the bundle, registry and trend were written, so it left half a publish on disk. main() now has a step 0c that asks both board loaders before the first write and returns 1 naming the loader that refused (31549f9). --check hits it and --no-dashboard does not bypass it. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "no_gate cycle; 1 lane (documented deviation), performance lanes closed against the corrected decode model in 152040",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/161004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,52 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-130534-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-26T13:08:49+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/130534/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "均值夹在端点之间的只读臂：benchmarks/results 下 22 个同时写着数值 mean/min/max 的统计方块，逐块要求 min <= mean <= max，0 破、不需要例外（缺键/null/非数值/布尔不判，离散度不读）；同轮否掉 no_gate 的 changed_files 列它自己（1856 份里 126 份不列）、filed 比 rejected 多一个（287 份里 27 份不成立）、台账 kind 与产物名对应（1756 行里 71 行是 gate_comparison）、G2_accuracy 为真时精度块有 mode（124 行里 49 行 accuracy.mode 仍空）；只读工具轮，无 perf 主张；新增 14 用例",
+ "perf_index": null,
+ "proposal_id": "130534-p5",
+ "provenance": null,
+ "reason": "no_perf_claim",
+ "rounds": null,
+ "run_id": "130534",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "tl_approval": "APPROVED:130534-p5",
+ "tl_signoff": "REJECTED"
+}

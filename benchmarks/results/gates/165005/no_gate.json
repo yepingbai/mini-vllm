@@ -1,0 +1,25 @@
+{
+ "kind": "no_gate",
+ "run_id": "165005",
+ "decision": "rejected",
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a fifty-sixth reader arm: a gate must certify the golden set the tree actually holds. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "cases": {},
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "candidates_measured_and_refused": [
+  "a pytest artifact filing its scope under its own run id (2 of 32 name another round's file)",
+  "a no_gate artifact listing the candidates it refused (1350 of 1368 record no list)",
+  "an artifact published only after a green slice (160143 is published with failed 1)"
+ ]
+}

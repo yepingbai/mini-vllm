@@ -1,0 +1,42 @@
+{
+  "run_id": "222859",
+  "round": "a row and the artifact it was recorded from could state different perf indices",
+  "proposals": [
+    {
+      "id": "perf-index-row-agreement",
+      "kind": "construction",
+      "title": "a row and its artifact must state the same perf index",
+      "claim": "perf_index is what the merge decision rests on: the artifact computes it and record_ledger.py copies it into the row, while the dashboard reads rows and the gate reader reads the artifact. Measured: 1256 verdict artifacts have a row beside them, both state the index, and one pair differs by 7e-8 because the artifact rounds to six decimals (045005).",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_perf_index_row_agreement.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "metrics-case-keys",
+      "kind": "construction",
+      "title": "require the metrics block to carry exactly the three timed cases",
+      "claim": "A round times three cases, so a metrics block should name those three.",
+      "status": "rejected",
+      "reason": "measured 1337 verdict artifacts carry no metrics block at all and exactly one names the three cases (decode_b1, decode_b8, prefill_512). There is no population to bind: the block is younger than most of the archive."
+    },
+    {
+      "id": "rounds-count-matches-metrics",
+      "kind": "construction",
+      "title": "hold the rounds field to the number of timed rounds",
+      "claim": "A round count should agree with what was measured.",
+      "status": "rejected",
+      "reason": "measured 344 artifacts state rounds as an int, 88 state null, 13 state a list of per-round records, and the rest state nothing -- three shapes in one field, so any count rule would first have to decide which shape is a count."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

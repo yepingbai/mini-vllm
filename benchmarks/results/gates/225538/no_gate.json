@@ -1,0 +1,102 @@
+{
+ "cycle": "225538",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-225538-agent1",
+ "base_sha": "351f44c48a16968af499fe0cd2239082a0bf4fb0",
+ "approved_proposal": "t225538",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle.",
+ "one_variable": "G2 must name the run G3 timed: accuracy.git_commit/model_sha256 compared against comparison.candidate.sha/comparison.model_sha256 when both sides are present",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_ledger_g2_gate.py",
+  "benchmarks/results/gates/225538/no_gate.json",
+  "benchmarks/results/gates/225538/pytest.json",
+  "benchmarks/ledger/225538.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 351f44c -- mini_vllm/ benchmarks/bench_gate.py is empty (0 lines): the change is the ledger writer and its tests, neither of which runs inside the timed loop",
+  "scripts/record_ledger.py runs after the gate has finished and only writes the row; scripts/run_gate.py and benchmarks/check_accuracy.py are unmodified"
+ ],
+ "reason": "G2 certified whatever accuracy payload sat in the comparison. accuracy_gate() checked the payload's shape (passed/total/exact/token_agreement/mode) but never its identity, while both sides already record who produced it: check_accuracy.py writes accuracy.git_commit (git rev-parse HEAD in --repo, which run_gate passes as candidate_repo) and accuracy.model_sha256 (sha256 of model/model.safetensors), and run_gate.py writes comparison.candidate.sha and the top-level comparison.model_sha256 (the same file, same hash). So a payload left in a reused --out directory, a hand-assembled comparison, or an accuracy run of a different checkpoint could carry 12/12 into an accepted row for a candidate it never measured, and the row is immutable. New module-level accuracy_identity_mismatches() returns accuracy_unbound:git_commit / accuracy_unbound:model_sha256 when both sides are present and disagree; accuracy_gate() returns False on any mismatch, and main() appends those reasons to the comparison's failure_reasons before the gate runs, so the row itself records which identity was unbound (the reader in make_dashboard.py:147/176/238 already renders arbitrary reasons, and accuracy_gate's pre-existing startswith('accuracy_unbound') arm needed no change). Absence is deliberately legal: legacy payloads and unit fixtures predate the fields, and a hand-built comparison may carry no candidate block, so the check fires only on a contradiction. The carried-over proposal named comparison.candidate.model_sha256, which does not exist; the real field is the top-level comparison.model_sha256, verified in run_gate.py:366-368/379-387 and check_accuracy.py:163-180.",
+ "defect_provenance": [
+  "scripts/record_ledger.py:146-176 old accuracy_gate(): verified the payload's shape only; git_commit/model_sha256 were never read",
+  "scripts/run_gate.py:524-549: deletes a stale accuracy.json before the check and binds it only on returncode==0, but never compares the payload's identity with the candidate it timed",
+  "benchmarks/check_accuracy.py:163-180: the producer already emits git_commit and model_sha256 with exactly the semantics the binding needs (git in --repo = candidate_repo; sha256 of model/model.safetensors)",
+  "scripts/record_ledger.py:223-235: the row already persists accuracy.git_commit/accuracy.model_sha256 and model.sha256, so the binding is auditable after the fact with no new field"
+ ],
+ "correctness_evidence": {
+  "bite": "pristine 351f44c worktree (/tmp/bite225538), real gate artifact gates/172002/comparison.json with accuracy.git_commit and accuracy.model_sha256 each overwritten with 40/64 zeros and failure_reasons cleared: PRE-PATCH `record_ledger.py --decision accepted` exits 0, writes 990001.json with G2_accuracy=true, decision=accepted, failure_reasons=[] - i.e. a stale payload from another commit and another checkpoint is certified. POST-PATCH on the same payload: refused ('refusing to record accepted: performance or accuracy gate did not pass'), no row written; with --decision rejected it records G2_accuracy=false and failure_reasons=['accuracy_unbound:git_commit','accuracy_unbound:model_sha256'].",
+  "before_after_counts": "patched: 625 passed in the full suite (615 before + 10 new in tests/test_ledger_g2_gate.py, 24 in that file)",
+  "archived_blast_radius": "0 of 106 ledger rows flip G2: 33 rows are G2-true and none carries accuracy.git_commit or accuracy.model_sha256, so the both-sides-present precondition never fires. Independently, all 15 archived gate artifacts that carry both an accuracy dict and a candidate block are fully bound and consistent (0 mismatches), so the check is not retro-failing real evidence either.",
+  "legal_absence": "four legal shapes asserted by tests: payload without identity fields, comparison without a candidate block (the pre-existing git_commit='cafe' fixture), comparison without model_sha256, and empty-string fields; non-string values are ignored rather than crashing"
+ },
+ "test_suite": {
+  "result": "625 passed, 1 warning in 17.97s",
+  "baseline": 615,
+  "new_tests": 10
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 8,
+  "lanes": [
+   {
+    "id": "s225538",
+    "verdict": "empty",
+    "gist": "scheduler: whole lane is 0.0437 ms/step at b8 (schedule 0.013 + postprocess 0.031) and 0.504 ms at b1 (the host tail that includes the undeletable 0.217 argmax); deleting 100% of both is index 1.0028. Proved no 16-row tensor exists in a b8 step: prepare_decode builds exactly 8 rows, enforce_eager skips graph bucketing, _BMM_PANELS=8 with rows=8 pads nothing, mirror_seqs=min(16, 300MiB/(160x224KiB))=8, and all 8 context_lens are equal so SDPA takes the mask-free branch. Block padding (11.1% of KV slots) costs 0 because the mirror bypasses the gather. Names speculative decoding as the only >=9.5 ms class, and it is not single-variable (row expansion + KV bookkeeping changes M and fp32 accumulation order)."
+   },
+   {
+    "id": "a225538",
+    "verdict": "empty",
+    "gist": "attention: after the closed mirror slice, the entire remaining b8 attention+KV block is 10.44 ms of 128.2 (store 5.33 + SDPA 5.11); deleting BOTH is index 1.0287 < 1.03 and both are unremovable. Measured the last true layout waste: strided vs contiguous [B,Hkv,L,D] SDPA operands is 0.594 ms/step but the contiguous copy costs 1.61 ms/step (2.7x the win, ~6x under gate DRAM pressure). KV store call shape is 100% dispatch (23.3 us/layer); hoisting the int32->int64 slot conversion is 0.146 ms/step = index 1.0004. The GQA repeat_interleave branch at attention.py:145-150 is dead on torch 2.15 (enable_gqa) and would cost 107.9 ms/step if it ever fired - a robustness hazard, not a perf lever."
+   },
+   {
+    "id": "l225538",
+    "verdict": "empty",
+    "gist": "linear: byte floor re-derived exactly at 2,383,937,536 B/step; the tied head is a data_ptr alias (0 extra bytes), one compute_logits per step, panel weights are stride-only views, sampler's greedy argmax clones nothing, and the rows==1 M=2 pad path is dead (all five shapes divide by 8). Only non-floor copy found: the rows>1 logits transpose+reshape = 9.72 MB = 0.29 ms at b8, index 1.0009. The M=8 33-35 GB/s gap is kernel efficiency, not duplicate traffic, and both bit-exact ways to touch it are exact=False at M=1/M=2."
+   },
+   {
+    "id": "m225538",
+    "verdict": "empty",
+    "gist": "memory: measured the b8 mirror-slice+SDPA at 172.7 us/layer and the KV store at 46.1 us/layer => the whole decode KV memory surface is 6.12 ms of 110.72 (b8) and 0.33 ms of 61.95 (b1); even deleting all decode attention including SDPA gives index 1.0270. Capacity is free (torch.empty, 40 of 256 blocks live, padding costs 0 read bytes). Closed the two classes the previous sweep could not see: weight-arena fragmentation (0.992/1.009 interleaved, ordering flips => null) and THP (a 2 MB-aligned MADV_HUGEPAGE map moved a 512 MB GEMV 10.1->11.1 GB/s, but the engine already streams 1.78 GB in 61.95 ms)."
+   },
+   {
+    "id": "k225538",
+    "verdict": "propose",
+    "gist": "sampling validation: top_p's guard is fail-closed (`not 0 < p <= 1`, the only uncovered raise in the module) but repetition_penalty (:54), max_tokens (:63) and min_tokens (:65) are fail-open on NaN/inf, and the damage is reproduced: int(NaN) kills the detokenizer, 0.0*inf makes a seen token's logit mass NaN and multinomial raises, an inf penalty silently flips greedy argmax, and HTTP repetition_penalty=1e999 reaches the dataclass verbatim. Proposed a test-only file (29 passed + 5 strict-xfailed, verified on 351f44c).",
+    "outcome": "held, not landed: it would make pytest.mark.xfail(strict=True) a new suite-wide convention and couples to the installed pydantic's non-finite handling. The verified file is banked at /tmp/deferred-k225538/ for a cycle that decides those two conventions."
+   },
+   {
+    "id": "t225538",
+    "verdict": "propose",
+    "gist": "G2 is not bound: accuracy_gate validates the payload's shape but never its identity, although check_accuracy.py records git_commit/model_sha256 and run_gate.py records candidate.sha/model_sha256. Corrected the carryover's field name (candidate.model_sha256 does not exist; the timed digest is the top-level comparison.model_sha256) and measured the blast radius: 33 G2-true rows, 0 carry the identity fields, 15/15 real artifacts already consistent, 0 flips.",
+    "outcome": "APPROVED and landed"
+   },
+   {
+    "id": "v225538",
+    "verdict": "propose",
+    "gist": "REFUTED the carried claim that the weak acceptance predicate currently counts 9 vs 8: on the 106-row ledger the raw-entry weak predicate, make_dashboard.accepted_cycle and make_trend's filter all give 8 with chain 2.1118050198979734. Reproduced the split with one forged row (172002 with G2_accuracy=false) where check_release_state.py then exits 1 blaming the dashboard. Designed the shared-predicate refactor with the exact release-state fixture edit (a metrics block) that keeps 12/12 green and the 97-test baseline.",
+    "outcome": "queued for the next cycle (one variable)"
+   },
+   {
+    "id": "r225538",
+    "verdict": "empty",
+    "gist": "release engineering: REFUTED the banked H4 premise - scripts/version_snapshot.py:362 is `used = {m['version'] for m in known.values() ...}`; the versions_dir.glob('v[0-9][0-9][0-9]') union does not exist anywhere in the file's history (git log -S empty). A corrupt manifest drops the directory from `known`, so its cycle stays pending and is re-minted into the SAME vNNN with byte-identical ledger/README; H3 is structural because pending filters on run_id. Residual hazard only reachable by hand-corrupting the archive (and then only if that cycle has also left the accepted set).",
+    "outcome": "H4 retracted in /tmp/deferred-r225538-h4-RETRACTED.md; residual H4' recorded as low priority"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "k225538 (verified, held): tests/test_sampling_params_nonfinite.py - 29 passed + 5 xfailed on 351f44c, banked at /tmp/deferred-k225538/. Two convention decisions before landing: strict-xfail vs hard assert of today's acceptance, and whether to keep the pydantic non-finite coupling (it degrades to skip on ValidationError).",
+  "v225538 (ready): one shared accepted_cycle predicate for benchmarks/make_dashboard.py, benchmarks/make_trend.py:68 and scripts/check_release_state.py:41-42, plus the metrics block in tests/test_release_state.py's ACCEPTED fixture; today the three agree at 8/2.1118050198979734 but the verifier is one forged row away from blaming the dashboard.",
+  "H2 (unverified this cycle): version_snapshot._ledger_path picks the first glob hit and ignores --ledger-dir; H4' (low): `used` sees only parsable manifests, so a hand-corrupted manifest whose cycle has left the accepted set can have its number recycled over stale sibling files.",
+  "m225 (late, from 225001): docs/CLOSED_DOORS.md row 8 '812/812 hits = 0 ms' is a prefix - 812 = 28x29 layer-steps, 29 = 7 warm + 7 burn-in + 15 first measured round, i.e. 29 of 44 forwards per process, and '0 ms' means 0 bytes copied, not 0 cost: the zero-copy read itself is 0.33 ms/step (index <=1.0017) and the wrap gather (0.59-0.76 ms/step) is m224's 1.0099-1.0119. Row correction + CD8-E1 erratum entry drafted in /tmp/deferred-m225.md.",
+  "structural (unchanged): the release rule merges only on perf_index >= 1.03, so no correctness fix inside mini_vllm/ has a landing path - k225538's three fail-open sampling fields now join the four queued defects. Human decision."
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

@@ -1,0 +1,53 @@
+{
+ "base_sha": "e5a7fa8adfa077775fb13a4e5047d8478f43c88e",
+ "branch": "bench-dev-improved-020536-agent1",
+ "changed_files": [
+  "benchmarks/ledger/020536.json",
+  "benchmarks/results/gates/020536/no_gate.json",
+  "benchmarks/results/gates/020536/proposals.json",
+  "benchmarks/results/gates/020536/proposals_decision.json",
+  "benchmarks/results/gates/020536/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "020536",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "none built: the receipt-base relation this cycle measured clean was already armed, and the other four either broke on immutable history or had too few witnesses to bind anything",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": null,
+  "filed": [
+   "020536-p1",
+   "020536-p2",
+   "020536-p3",
+   "020536-p4",
+   "020536-p5"
+  ],
+  "record": "benchmarks/results/gates/020536/proposals_decision.json"
+ },
+ "reason": "construction timeout: the lock was taken at 02:05:36 and the T+6min box expires at 02:11:36 with no variable left to build -- the two relations that measured clean (1010 gate directories agree on base_sha, 848 decisions name their own directory) are already read by _receipt_base_sha_is_the_decision_beside_it_unbound and _gate_dir_run_identity_unbound, one relation contradicts immutable history (6 rounds decided their proposals before they were filed), and the two clock relations have between one and nine witnesses",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/020536/pytest.json",
+  "failed": 0,
+  "files": 579,
+  "passed": 8897
+ },
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

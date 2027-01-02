@@ -1,0 +1,41 @@
+{
+ "schema_version": 1,
+ "run_id": "164343",
+ "base_sha": "465603a92633ea3b9cf8e4083b8721a85a2c5b06",
+ "head": "6bf270cdd3028ded90064fe0a055fc622606146d",
+ "numstat_base_to_head": {
+  "files": 4,
+  "added": 364,
+  "deleted": 24,
+  "rows": {
+   "scripts/check_evidence.py": {
+    "added": 109,
+    "deleted": 3
+   },
+   "scripts/prelease_publish.py": {
+    "added": 113,
+    "deleted": 0
+   },
+   "tests/test_check_evidence_run_tree_sha.py": {
+    "added": 69,
+    "deleted": 21
+   },
+   "tests/test_prelease_publish_run_tree.py": {
+    "added": 73,
+    "deleted": 0
+   }
+  }
+ },
+ "timed_tuples": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "intersection": [],
+ "timed_path_intersection": [],
+ "timed_path_untouched": true,
+ "measured": false,
+ "perf_index": 1.0,
+ "method": "`git diff --numstat 465603a9 6bf270cd` 在施工树上跑一次，把 4 个路径与 TIMED 三个成员逐个比对：\n`mini_vllm/`（目录前缀）、`benchmarks/bench_gate.py`（全等）、`scripts/run_gate.py`（全等）。\n4 个路径没有一个是 `mini_vllm/` 下的、没有一个是 `benchmarks/bench_gate.py`、没有一个是\n`scripts/run_gate.py`；`scripts/check_evidence.py` 与 `scripts/prelease_publish.py` 只共享 `scripts/`\n这个目录前缀，而 `scripts/` 不是元组的成员（元组里只有那一个文件）。所以交集是空集，本文件如实写 `[]`。",
+ "note": "交集为空不等于「没有测」：本轮全量 pytest（`test_suite`）、12 条 golden 的 accuracy\n（`accuracy.json`，真的跑了）、以及先红后绿的 44 个节点都是真的。\n空的是**计时**交集——这四个文件不在门禁的计时路径上，`perf_index` 的 1.0 是恒等，不是读数。"
+}

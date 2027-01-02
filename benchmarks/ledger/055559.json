@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "055559",
+  "created_at": "2026-12-11T06:08:37+0800",
+  "branch": "bench-dev-improved-055559-agent1",
+  "proposal_id": "dashboard-headline-lockstep-20261211-055559",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:dashboard-headline-lockstep-20261211-055559",
+  "tl_signoff": "SIGNED:055559",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "dashboard headline selector now accepted-first in make_dashboard:839 and in all three re-derivation arms A24/A27/A34; dashboard.json+index.html regenerated (headline 033005 = v011: B1 15.9362, B8 78.7644, perf_index 1.0995477010754384; the shipped board had headline 130001, decision=rejected, B8 82.38); 7 new tests; runbook §7.309 added incl. 9 errata for §7.308 and 3 RMSNorm doc corrections; no gate run, perf_index 1.0 placeholder, B8 78.76 is v011 candidate",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/055559/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的 dashboard 头条取行修复（写入端 + 三条断言 + 产物重生成），未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

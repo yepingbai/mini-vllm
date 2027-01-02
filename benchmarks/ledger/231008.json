@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "run_id": "231008",
+  "created_at": "2026-12-02T23:18:26+0800",
+  "branch": "bench-dev-improved-231008-agent1",
+  "proposal_id": "none",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:none",
+  "tl_signoff": "APPROVED:none",
+  "decision": "rejected",
+  "reason": "Rule 7 of docs/SCHEDULED_CYCLE_PROMPT.md fired as a timeout: the branch reached the T+6min commit deadline (23:16:08) with zero commits and an empty git status, so construction was stopped, no candidate was built and nothing was merged. Eight lanes reported (a,b,g,h measured ABSTAINs; c,d,e,f construction-ready PROPOSEs) but c and f landed at/after the deadline, d's report also arrived after it, and e -- the only PROPOSE in hand before the deadline -- is unbuildable under this round's rules because it would relax the per-case regression floor that tests/test_gate_finite_guard.py::_sentinel_wide_band pins verbatim (an 评测口径 change). perf_index is recorded at parity 1.0 with an empty candidate diff; the gate and accuracy were deliberately not run, because the candidate tree is the base tree that v010 already certified, and claiming a fresh measurement of it would imply a candidate was evaluated.",
+  "notes": "no_gate / TIMEOUT round. Scope: no code change at all -- candidate_changed_files is empty and the cycle branch sits on base 773b1825. Only artifacts were written: benchmarks/results/gates/231008/{no_gate.json,pytest.json} plus this row. pytest 1291 passed, 1 warning in 45.68s on the unchanged tree (equal to baseline 1291 by construction, certified to prove the publishing tree is green). No accuracy.json is written for this round, and ledger accuracy stays null rather than copying v010's 12/12, because nothing was measured. Hand-off (in order): c231008 model identity -- a live REGRESSION of accepted api-041759 on api_server.py:407/:580, full diff and 24 ready tests supplied, must be routed as a correctness change because gate 045005 rejected the sibling api-045005 on pure noise (perf_index 0.994729) since bench_gate.py never imports api_server; d231008 loader tp-span -- a tp=2 checkpoint at tp=4 loads a foreign window on ranks 0-1 at exit 0, diff plus 13-test file supplied and verified (37 existing loader tests unchanged, real Qwen3-0.6B clean at tp=1/tp=4); f231008 chat-template tool fields dropped at api_server.py:143 (also outside the timed path); e231008 sentinel floor hole (blocked by the pinned _sentinel_wide_band test -- needs an explicit policy decision, not a cycle). Abstained with transfers worth keeping: a231008 decode b8 GEMMs are occupancy-bound at 21-27 GB/s while M=1 GEMV hits 139.8 GB/s, so no panel count reaches the 1.4x byte rate the bar needs; b231008 prefill logits are already last-token sliced (5.2 ms vs 362.5 ms) and the elementwise tail's entire dispatch budget is ~7.7 ms of 1085 ms, with chunking 1.4-8.0% SLOWER; h231008 b8 sits on the fp32 CPU ridge (AI 4.0 vs machine balance 3.4) so only the 11 ms non-GEMM elementwise tail can yield >=3% and that is fusion territory; g231008 found no engine/KV defect in 80+ randomized trials. Process lesson recorded in the artifact: the eight lanes were dispatched at T0 but report at T+5..T+7 because each runs its own measurement, so a verdict-at-T+4 protocol (ABSTAIN/PROPOSE first, measurements as support) is required for rule 7 to be reachable.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/231008/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "changed_files": [
+    "benchmarks/results/gates/231008/no_gate.json",
+    "benchmarks/results/gates/231008/pytest.json",
+    "benchmarks/ledger/231008.json"
+  ],
+  "candidate_changed_files": [],
+  "test_suite": {
+    "passed": 1291,
+    "failed": 0,
+    "baseline": 1291,
+    "raw": "1291 passed, 1 warning in 45.68s",
+    "artifact": "benchmarks/results/gates/231008/pytest.json"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "summary": "1302 passed, 1 warning",
+  "passed": 1302,
+  "failed": 0,
+  "elapsed_s": 49.88,
+  "command": "python -m pytest -q",
+  "run_id": "153003",
+  "note": "full suite green on branch bench-dev-improved-153003-agent1 with the load_cycles agent passthrough (benchmarks/make_dashboard.py) and tests/test_version_snapshot_provenance.py::test_manifest_records_the_agent_the_ledger_row_names in place; 1295 baseline + 6 prelease guard tests from 152040 + 1 new manifest test, no engine file touched"
+}

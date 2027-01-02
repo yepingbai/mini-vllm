@@ -1,0 +1,45 @@
+{
+ "cycle": "000424",
+ "run_id": "000424",
+ "branch": "bench-dev-improved-000424-agent1",
+ "base_sha": "24b42a2c",
+ "agent": "agent1",
+ "proposals": [
+  {
+   "id": "decision-proof-b8",
+   "title": "a round quotes the B8 its own timing proof holds",
+   "lane": "read-only",
+   "status": "approved",
+   "tl_approval": "APPROVED:decision-proof-b8",
+   "measured": "213 run directories state the figure in a proof and again in an artifact; 0 disagreements",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proof_b8.py"
+   ]
+  },
+  {
+   "id": "decision-b8-basis",
+   "title": "judge whether b8_basis is prose or a measurement",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "1387 run directories; 1301 spell b8_basis as a sentence with no figure, 86 state a number, and the sentence/manifest split has no shared slot to compare",
+   "rejected_because": "the field is free prose by design; a rule over its wording decides nothing about the engine"
+  },
+  {
+   "id": "row-timed-proof",
+   "title": "join the ledger row to the timing proof",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "the ledger row cites the proof by neither path nor figure in any of 1417 rows; the join would be invented, not found",
+   "rejected_because": "no recorded relation to compare"
+  },
+  {
+   "id": "perf-gate",
+   "title": "clear the 1.03 perf bar",
+   "lane": "perf",
+   "status": "rejected",
+   "measured": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "rejected_because": "no configured change clears the bar"
+  }
+ ]
+}

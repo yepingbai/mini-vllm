@@ -1,0 +1,28 @@
+{
+  "lane": "q3pre",
+  "admissible": false,
+  "question": "Is there any prefill lever outside the GEMM window (non-GEMM tail / FLOP reduction)? Also re-derive 7.522.3's prefill FLOP budget.",
+  "answer": "No lever. Prefill is at the GEMM roof; the only fileable output is an erratum to 7.522.3's FLOP count.",
+  "erratum_7_522_3": {
+    "filed": "511 GFLOP total and 532 GFLOP/s = 0.78 of peak",
+    "corrected": "481.3 GFLOP total",
+    "why": "The 511 count over-prices attention at 60.13 GFLOP by assuming a masked (fully quadratic) kernel. The shipped kernel runs mask=None, is_causal=True (mini_vllm/layers/attention.py:242), so only the lower triangle of the 512x512 score matrix is computed: attention is 30.06 GFLOP, not 60.13.",
+    "corrected_rate": "481.3 GFLOP over the measured prefill wall = 501 GFLOP/s = 0.73 of peak, not 532/0.78",
+    "conclusion_status": "the conclusion (only 2-5% reachable) survives; the causal story attached to it does not"
+  },
+  "decomposition_512_tok_ms": {
+    "gemm": 672,
+    "gemm_rate_gflops": "666-681 (97-99% of the practical roof)",
+    "sdpa": 114,
+    "elementwise_residue": 106,
+    "store_kvcache": 25.4,
+    "lm_head": 13,
+    "lm_head_note": "622.3 MB stream at 47.9 GB/s, i.e. bandwidth-bound and already near the achievable stream rate",
+    "scheduler": 2,
+    "tokenize": 1
+  },
+  "residual_headroom": "2-5% of prefill wall, i.e. 20-50 ms of 960; the largest single item is the 106 ms elementwise residue which is dispatch/bandwidth bound like decode's, and none of it lands on a case whose ratio could pay: prefill_512 needs 1.03 on its own term only in a three-case product where it is already the term that donated 0.9936 in 050019.",
+  "confidence": "high on the erratum (source line verified, arithmetic re-derived), high on the decomposition (per-segment instrumented wall clock), medium on the 2-5% reachable figure (it is an accounting residual, not a measured lever)",
+  "notes": "Read-only lane: no repo edits, no git writes, no benchmarks beyond the prefill decomposition already archived.",
+  "run_id": "065557"
+}

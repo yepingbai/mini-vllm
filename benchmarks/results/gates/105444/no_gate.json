@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "105444",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-105444-agent1",
+ "base_sha": "b5179b30537595bc247367e22ac4448f246d91bc",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "tl_approval": "APPROVED:multi-victim-preemption-accounting",
+ "tl_signoff": "SIGNED:105444",
+ "tl_approved": true,
+ "tl_proposal_id": "multi-victim-preemption-accounting",
+ "approved_proposal": "multi-victim-preemption-accounting",
+ "one_variable": "文档记录：受害者只持 1 块时同一个 decode step 可以连抢多条——8 条 32-token 请求（1 块/条）+ 8 块池，批量请求的第一个 decode step 连抢 4 条（受害 num_tokens 全 33、持块全 1、抢前 free 全 0）；N 条配 N 块在 N=4/6/8/10 上抢 2/3/4/5 次且全落在同一步（N/2）；同样 8 条换 16 块池 min_free 也到 0 却 0 次抢占；20/20 条输出与 solo 逐 token 相同，8 次排空 free 全回满、kv_cache_usage 0.0；兜底 RuntimeError 仍 0 次，但给出 config.py:101-108 与 ref_count==1 的不可达链",
+ "proposals": 8,
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/105444/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/105444/no_gate.json",
+  "benchmarks/results/gates/105444/proposals.json",
+  "benchmarks/results/gates/105444/proposals_decision.json",
+  "benchmarks/results/gates/105444/pytest.json",
+  "benchmarks/results/gates/105444/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/105444/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning",
+  "suite_size": 4490
+ },
+ "note": "release-safety record: no perf lane is open; runbook §7.209 added（§7.208 caveat 2 的多受害者半区补上：受害者只持 1 块时同一 decode step 连抢 4 条，N 条配 N 块 = N/2 在 4/6/8/10 上实测 2/3/4/5；16 块池对照 min_free 也到 0 却 0 次抢占，说明 §7.208 的合取还要加时序『跨边界那一刻池已满』；20/20 输出与 solo 逐 token 相同、8 次排空 free 全回满；兜底 RuntimeError 仍 0 次，给出了 config.py:101-108 构造期拒绝 + ref_count==1 必然释放 ≥1 块的不可达链，并补一个前缀缓存共享块对照；四臂 RSS 每换引擎涨 2383.9-2510.5 MB（≈一份权重），如实记为探针缺陷、不可跨臂比较）。全量套件 4490 passed, 1 warning, 1031.92 s, EXIT=0，起跑时树中已有 §7.209 终稿与 proposals/decision/timed_path_proof 三件产物；该轮之后只补了 pytest.json 与 no_gate.json 两份记录文件，无源码与散文改动。"
+}

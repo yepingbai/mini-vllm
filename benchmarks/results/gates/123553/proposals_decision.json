@@ -1,0 +1,28 @@
+{
+  "run_id": "123553",
+  "tl": "lead",
+  "approved": {
+    "id": "row-gate-dir-123553",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_gate_dir.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "tl-approval-names-proposal",
+      "why": "measured 280 of 1460 rows naming a lane or a bucket instead of the proposal id"
+    },
+    {
+      "id": "accepted-total-is-twelve",
+      "why": "holds in all 11 accepted rows but duplicates a constant the accuracy arms already bind"
+    },
+    {
+      "id": "runbook-section-citations",
+      "why": "91 of 2043 citations are chapter numbers from other documents, indistinguishable from section numbers by text alone"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "025020",
+  "created_at": "2026-12-03T02:57:49+0800",
+  "branch": "bench-dev-improved-025020-agent1",
+  "proposal_id": "verification-025020",
+  "agent": "verification",
+  "tl_approval": ".orchestrator/tl/025020.json",
+  "tl_signoff": "REJECTED_ALL",
+  "decision": "rejected",
+  "reason": "failure_reason census over 65 artifacts (147 reasons): only 2 of 10 widen refusals were on zero-weight metrics; 6 carry a decode floor breach and 2 scored-metric CV, so the standing CV-only claim is false. Identical-arm null: 0/12 runs reach 1.03 (0.9695-1.0290, mean 1.0059) and the 0.98 decode floor fires on identical code as low as 0.901.",
+  "notes": "No gate charged: all seven code lanes abstained at 54cb5cf with measured ceilings below b1*b8>=1.0926. Round product is docs/FINDING_THREAD_REACHABILITY.md section 13 plus the census. Branch kept, not merged, main untouched; E1 widen predicate pre-registered in .orchestrator/prereg/025020.json for the next cycle.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/025020/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

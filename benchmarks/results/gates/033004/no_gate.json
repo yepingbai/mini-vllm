@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "033004-format-arity",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "7e985586",
+ "branch": "bench-dev-improved-033004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_format_arity.py",
+  "README.md",
+  "benchmarks/ledger/033004.json",
+  "benchmarks/results/gates/033004/no_gate.json",
+  "benchmarks/results/gates/033004/pytest.json",
+  "benchmarks/results/gates/033004/proposals_decision.json"
+ ],
+ "cycle": "033004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A280, which requires every finding message built with a literal % format to declare exactly as many placeholders as its tuple supplies, so a mismatch can no longer raise TypeError mid-report and silently drop that arm's rows; no timed path is touched",
+ "one_variable": "format-arity",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/033004/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/033004/pytest.json",
+  "baseline": 4013,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A280",
+  "passed": true,
+  "raw": "4027 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

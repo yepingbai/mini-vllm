@@ -1,0 +1,46 @@
+{
+ "id": "095437-y6",
+ "lane": "y6-g3-replayed-not-copied",
+ "verdict": "PROPOSED",
+ "hypothesis": "scripts/record_ledger.py answers G3 with the artifact's own boolean (scripts/record_ledger.py:624 perf_ok = comparison.get('passed') is True) while G2 is re-derived from the payload's own fields (accuracy_gate, scripts/record_ledger.py:318, whose docstring records that bool(payload['passed']) 'used to answer this' and certifies nothing); a row can therefore freeze G3_performance=true for a comparison whose own recorded metrics violate the acceptance function its own config records - the record states a gate result the measurement did not produce.",
+ "single_variable": "the source of truth for gates.G3_performance in scripts/record_ledger.py: the copied artifact boolean -> run_gate.decide() (scripts/run_gate.py:354) replayed over the artifact's own recorded metrics/rounds/config, returning None (today's bit) when the record does not carry the acceptance function.",
+ "files": [
+  "scripts/record_ledger.py",
+  "tests/test_ledger_g3_rederived.py"
+ ],
+ "expected_effect": "G3 becomes falsifiable at record time: a row can no longer be frozen accepted with G3_performance=true when the artifact's own recorded ratios break its own recorded floors or its own recorded min_perf_index. Zero effect on real artifacts: over the 71 archived comparisons the replayed bit equals the recorded bit 71/71 (4 true, 58 false, 9 not assessable legacy rows keep today's bit), so no published number, threshold, floor, CV rule or consistency rule moves; the guard only ever removes a green that the record's own numbers contradict, and it refuses 4/4 doctored greens that HEAD accepts. No perf_index effect by construction: scripts/check_evidence.py:24777 GATE_TIMED_ROOTS is (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden) and record_ledger.py is not in it, so this is a gate-inert file and perf_index 1.000 stands. No second transcription of the acceptance function: the guard imports scripts/run_gate.decide() itself instead of restating floors or the 1.03 bar.",
+ "risk": "check_evidence A12 (scripts/check_evidence.py:772) compares the row's G3 bit against the artifact's passed; for a self-contradictory artifact the honest row now carries False against passed:true and A12 reports a copy mismatch - a read-only WARN where the row is the honest side. The 9 pre-config artifacts (no min_samples/min_perf_index/max_cv/sentinel_*/rounds/consistency) return None and keep today's bit, so the metrics-free shape already pinned by tests/test_ledger_g3_verdict_type.py:31-46 is untouched; that narrower hole (accepted row from a comparison with no metrics at all) stays open on purpose, because closing it would mean rewriting that existing accepted fixture instead of adding one test. Import is acyclic and side-effect-free: run_gate imports nothing from scripts, and 'import run_gate' was executed here in ~0s with no model/torch/git, using the gate_registry.py:36-43 sys.path idiom.",
+ "test_plan": "one new tests/test_ledger_g3_rederived.py (no model, no server, no git; same import style as tests/test_ledger_g2_gate.py: 'from scripts import record_ledger as rl', synthetic dicts only): (1) a consistent green stays True; (2) passed:true whose own metrics.decode_b1.ratio_tok_s is below its own recorded floor -> False; (3) passed:true whose replayed perf_index is below the recorded min_perf_index -> False; (4) metrics-free and pre-config artifacts -> None (today's bit); (5) a replay reason already present in failure_reasons does not change the bit. Existing pytest unchanged: the proposed function was run over all 71 archived comparisons and reproduced the recorded bit 71/71.",
+ "ceiling_estimate": "perf_index_max 1.000",
+ "measurements": {
+  "archived_comparisons": 71,
+  "replayed_bit_matches_recorded": 71,
+  "perf_gate_true": 4,
+  "perf_gate_false": 58,
+  "perf_gate_not_assessable": 9,
+  "hidden_replay_reasons_on_archive": 0,
+  "passed_true_archived": 4,
+  "doctored_greens_accepted_on_HEAD": 4,
+  "doctored_greens_after_guard": 0,
+  "example_replayed_ratio": 0.95,
+  "example_replayed_perf_index": 1.012,
+  "example_threshold": 1.03,
+  "gated_files_touched": 0
+ },
+ "evidence": [
+  "scripts/record_ledger.py:624 perf_ok = comparison.get('passed') is True",
+  "scripts/record_ledger.py:644 \"G3_performance\": perf_ok",
+  "scripts/record_ledger.py:625 accuracy_ok = accuracy_gate(comparison)",
+  "scripts/record_ledger.py:318-356 accuracy_gate re-derives G2 from the payload's own fields; its docstring says bool(payload.get('passed')) 'used to answer this'",
+  "scripts/run_gate.py:354-448 decide() replays floors, the min_perf_index bar and the consistency rule from metrics/rounds/args and returns the failure reasons",
+  "scripts/run_gate.py:642-650 config records min_perf_index/min_samples/max_cv/sentinel_*/floors/consistency - the acceptance function the row could re-judge against",
+  "scripts/check_evidence.py:24777 GATE_TIMED_ROOTS excludes scripts/record_ledger.py (gate-inert)",
+  "scripts/check_evidence.py:772 A12 compares gates.G3_performance with artifact passed",
+  "tests/test_ledger_g3_verdict_type.py:31-46 the accepted fixture carries passed:true with no metrics, no rounds and no config",
+  "scripts/gate_registry.py:36-43 sibling-import idiom (sys.path insert then 'from scripts import ...')",
+  "tests/test_ledger_g2_gate.py:23 'from scripts import record_ledger as rl' (the G2 sibling test this one mirrors)"
+ ],
+ "patch_sketch": "+ACCEPT_KEYS=(\"min_perf_index\",\"min_samples\",\"max_cv\",\"sentinel_min_ratio\",\"sentinel_max_cv\",\"rounds\",\"consistency\")\n+def perf_gate(c):   # beside accuracy_gate(:318); decide imported via the gate_registry(:36-43) idiom\n+    m,cfg=c.get(\"metrics\"),c.get(\"config\")\n+    if not isinstance(m,dict) or not m or not isinstance(cfg,dict) or any(k not in cfg for k in ACCEPT_KEYS): return None\n+    a=SimpleNamespace(**{k:cfg[k] for k in ACCEPT_KEYS if k!=\"consistency\"},no_consistency=not cfg[\"consistency\"].get(\"enabled\",True))\n+    return c.get(\"passed\") is True and not [r for r in decide(m,c.get(\"rounds\") or [],a,set(cfg.get(\"sentinel_cases\") or []))[1] if r not in (c.get(\"failure_reasons\") or [])]   # then :624 perf_ok = comparison.get('passed') is True and perf_gate(comparison) is not False",
+ "red_first": "HEAD scripts/record_ledger.py:624 makes G3 the artifact's own boolean, so a green is unfalsifiable from the record: for each of the 4 archived comparisons with passed:true (033005, 082254, 091641, 172002) I multiplied that record's own metrics.decode_b1.ratio_tok_s by 0.90 and HEAD still records G3_performance=true (4/4), while run_gate.decide() called on the very same recorded metrics/rounds/config returns decode_b1_regressed:0.950 (033005), perf_index=1.012<1.03 (082254), decode_b1_regressed:0.934 (091641), decode_b1_regressed:0.905 and perf_index=1.008<1.03 (172002) - reasons the artifact does not record, i.e. a passing bit over numbers that fail the recorded acceptance function. Unmodified, all 71 archived comparisons replay with 0 reasons absent from their own failure_reasons, so the guard changes no real verdict; the narrower shape is already institutionalised at tests/test_ledger_g3_verdict_type.py:31-46, which records accepted for a comparison carrying no metrics, no rounds and no config.",
+ "transcribed": false
+}

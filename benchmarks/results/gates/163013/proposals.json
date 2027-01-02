@@ -1,0 +1,35 @@
+{
+ "approved": [
+  "163013-k8-docs"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 2,
+  "rejected": 1,
+  "viable_but_unapproved": 0
+ },
+ "created_at": "2026-12-16T16:33:12+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-163013/proposals/163013-k1-prefill.json",
+   "lane": "prefill",
+   "proposal_id": "163013-k1-prefill",
+   "title": "RotaryEmbedding.forward's rotate_half torch.cat: real but sub-1% prefill residue",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Verified by code read plus arithmetic: the line exists exactly as claimed and IS on both prefill and decode paths (qwen3.py:82 unconditional), but the 15-25 ms attribution is 3-4x too high for the cat alone. Honest negative: this is a ~6.6 ms (0.73%) micro-opt, below gate resolution, so it should be recorded as residue rather than filed for a perf window; the correct residue is the whole unfused rope chain at 2-3%."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-163013/proposals/163013-k8-docs.json",
+   "lane": "docs-truth",
+   "proposal_id": "163013-k8-docs",
+   "title": "BENCHMARK.md:51 states the wrong fp32/bf16 weight footprint for the fixed reference checkpoint (2.43 GB / 1.22 GB); the checkpoint on disk is 1.5033 GB bf16 = 3.007 GB fp32",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "Value is precision, not speed. It is a falsifiable numeric claim about a fixed reference object, verifiable offline in one cheap measurement, and it is not policed by any checker (grep of scripts/ shows no assertion on 2.43/1.22/2.38). It is also silently load-bearing: the roofline denominator, the 54% utilization and the '2.38 GB per step' bandwidth argument in RESULTS.md all inherit it, so a wrong weight size quietly biases every bandwidth-efficiency conclusion in the report."
+  }
+ ],
+ "run_id": "163013",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and this round the currency is again a number that is simply not true. benchmarks/BENCHMARK.md:51 pinned the fixed reference model as '0.6B -> fp32 2.43 GB / bf16 1.22 GB'. Measured from the checkpoint the page itself names: 311 tensors, 751,632,384 elements, 1,503,300,328 bytes on disk -> fp32 3.007 GB / bf16 1.503 GB. Neither reading of the old pair is right: 0.6B params is 596,049,920 (tied embeddings counted once) = 2.384 GB in fp32, so even the param-count reading misses by 2%, and the file the engine actually loads stores lm_head.weight and model.embed_tokens.weight as two separate tensors, which is why the streamed footprint is 3.01 GB. No checker asserts any of 2.43/1.22/2.38, so the defect was silent, and it is load-bearing: the roofline denominator decides the bandwidth conclusion. The repair states both readings and says which one a roofline must name, instead of swapping one unqualified number for another. The perf lane filed the twentieth measured negative: k1 verified that rotary_embedding.py:21's rotate_half cat is real and on both paths, but sized it at 6.6 ms (0.73% of the 901.63 ms prefill case) once the traffic is counted at the 53.4 GB/s stream measured on this box -- 3-4x below the 15-25 ms previously attributed to it, and far below the 8.4% the bar needs. Coverage: two lanes filed (k1, k8). The memory/KV/linear lanes filed the same measured negatives in 162331 one window ago and were not re-run rather than being re-dispatched to restate them."
+}

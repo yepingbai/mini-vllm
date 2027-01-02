@@ -1,0 +1,24 @@
+{
+ "cycle": "134032",
+ "dispatched": 2,
+ "submitted": 2,
+ "note": "Two read-only lanes. The queued item from 132552 was completing the release path's last unread gate bit, so one lane was asked to re-derive that contract independently and one to say whether a perf gate is worth attempting at all. Both read only; scratch /tmp/p134032{g0,claim}/; neither edited the repo.",
+ "lanes": [
+  {
+   "lane": "g0spec",
+   "question": "what exactly must bind G0_scope to the approval receipt, and is the archive green under it",
+   "filed": true,
+   "proposal_id": "g0spec",
+   "worth_a_gate": false,
+   "finding": "see the lane record below; independently reproduced by the TL: 8/11 accepted rows satisfy record_ledger.approval_format_error, exactly 3 fail (033005 'APPROVED_ONE', 082254 and 172002 bare proposal id) and the writer's own docstring names those three, so the grandfather set is {033005, 082254, 172002} -- a strict subset of SIGNOFF_GRANDFATHERED, because 091641 passes approval with a prose signoff and 033005 fails approval with one."
+  },
+  {
+   "lane": "claims2",
+   "question": "is any untried perf variable within reach of the bar, and are there other unread claims",
+   "filed": true,
+   "proposal_id": "claims2",
+   "worth_a_gate": false,
+   "finding": "no perf gate: the only untried levers were re-falsified by measurement in 132552 and the maximum single-variable index achievable is below the 1.0423 four-round MDE (deleting the entire remaining attention bucket is 1.0199). Residual unread claims are listed as deferred, not built: G0 was the highest-value one and is this round's variable."
+  }
+ ]
+}

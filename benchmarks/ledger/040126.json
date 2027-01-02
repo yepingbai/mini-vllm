@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-040126-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-01T04:02:00+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 04:01:26 and construction was stopped at 04:02:00 = T+0:0:34, inside the T+6 box (04:07:26), with nothing committed -- the box went on re-reading what is left of the comparison family and both candidates fell through: the sample count each case-side files is 8 in all 444 sides while the config declares reps 1 and rounds 4, so the only identity available needs a factor of two taken from the free-text order sentence rather than from a declared field; and config.sentinel_cases is the empty list in all 74 comparisons, so an arm on the sentinel set would bind nothing. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts"
+ ],
+ "gate_artifact": "benchmarks/results/gates/040126/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮按 timeout 记，没有落臂：04:01:26 取锁，04:02:00 在 T+6 盒（04:07:26）内停止施工，还没 commit 任何东西。盒里的时间花在把比较产物剩下的落点读一遍，两个候选各自落空：每侧 `samples` 在 444 个 case-侧上全是 8，而配置里 `reps` 是 1、`rounds` 是 4，能对上的只有 1×4×2——那个 2 是从自由文本 `config.order`（「two passes with opposite start order」）读出来的，不是任何字段声明的量，落成臂就是把一个归档自己没写过的常数钉死；`config.sentinel_cases` 在 74 份比较产物里全是空列表，一条也绑不上。同族被读着的关系（声明的轮数对轮次条目、p50 与 CV 对归档样本、样本数对两张取值列表、精度块对它的计数、标记、判定、权重、提交、分支、题目、仓库、扫描时长、判分路径与问它的那面旗）已由臂 652-686 读过。按第 7 步停止施工：本轮无门禁、无性能主张，perf_index 记 1.0，failure_reasons 记 construction_timeout，分支 bench-dev-improved-040126-agent1 保留在空施工上；套件记 721 文件 11394 用例（本轮没有新增用例，计数是上一轮量到的那些）",
+ "perf_index": 1.0,
+ "proposal_id": "040126-p1",
+ "proposals_record": "benchmarks/results/gates/040126/proposals.json",
+ "provenance": null,
+ "reason": "construction was stopped inside the T+6 box with nothing committed and no perf claim: the box went on re-reading what is left of the comparison family and both candidates fell through. The sample count each case-side files is 8 in all 444 sides while the config declares reps 1 and rounds 4, so the only identity available is samples = reps x rounds x two passes, and the factor of two is an inference from the free-text order sentence rather than a declared field -- landing it would bind a constant the archive never states. config.sentinel_cases is the empty list in all 74 comparisons, so an arm on the sentinel set would bind nothing. The relations already carrying a reading -- the declared round count against the round entries, the p50 and CV against the archived samples, the sample count against both value lists, the accuracy block against its counts, marks, verdict, weights, commit, branch, prompts, repo, sweep time, scoring path and the flag that asked for it -- are all read by arms 652-686. No gate was burned: the branch keeps an empty construction and the suite records the standing counts",
+ "rounds": null,
+ "run_id": "040126",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 66314c375 lists no source, test or checker file at all: the round left the tree it took the lock on untouched",
+ "tl_approval": "APPROVED:040126-p1",
+ "tl_signoff": "REJECTED"
+}

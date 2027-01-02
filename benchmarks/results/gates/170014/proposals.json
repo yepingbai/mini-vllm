@@ -1,0 +1,35 @@
+{
+ "approved": [
+  "170014-k1-docs"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 2,
+  "rejected": 1,
+  "viable_but_unapproved": 0
+ },
+ "created_at": "2026-12-16T17:02:18+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-170014/proposals/170014-k1-docs.json",
+   "lane": "k1-bench-methodology",
+   "proposal_id": "170014-k1-docs",
+   "title": "RESULTS.md §10 heading: drop the phantom scenario id S10, name the pooled step count instead",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "CLAIM VERIFIED. (1) S10 sites: make_report.py:823 = emitter heading being fixed; RESULTS.md:110 = its generated copy; tests/test_make_report.py:464,476 = pins on the literal (hard blocker); BENCHMARK.md:207 is the only DEFINITION, :221 already gives it 0 cases/0 min and :281 says it reuses on-disk steps, so the spec says S10 is not a run scenario; :15,:16,:291 use it as an answer id. .orchestrator (untracked) quotes it as provenance. (2) Pooling confirmed: 32 of 34 raw jsonl carry steps; S1 384, S2 320, S3 192, S6 64, S8 226 = 1,186 steps (40 prefill / 1,146 decode). S0/S4/S5/S7/S9 contribute none; bench_cpu.py:548 writes no scenario field, so identity is filename-only and lost. (3) 每 step 拆解 is accurate (engine step dicts, llm_engine.py:150-165) but the count mixes prefill/decode, T8/T16/T32, B1..B32, L128/512/2048, prefix-cache on/off and preemption, so 1,186 reads as one run; the 合计 row carries 40/1,146. (4) No checker asserts §10: A88 only re-renders via render_report and diffs, so a consistently wrong label moves both sides and stays silent - hence the phantom id survived. Best next variable: the heading literal at make_report.py:823, with both pins and the regenerated page."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-170014/proposals/170014-k2-engine.json",
+   "lane": "k2-scheduler-engine",
+   "proposal_id": "170014-k2-engine",
+   "title": "Scheduler/engine-loop per-step overhead audit: no candidate >= 8.5%",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "{'ratio': 1.0, 'ms_per_step': 0.0, 'labelled': 'analytical', 'detail': 'Per decode step the whole scheduler+engine-loop surface is ~10-100 us against 55.9 ms (b1) / 99.7 ms (b8): 0.01-0.2%. Closest miss (BlockManager._handoff_hash full scan over num_kvcache_blocks=256) is 32 scans x 256 iterations ~= 0.5-0.8 ms on the single finish step of decode_b8, i.e. ~30-45 us/step amortised over 17 steps = 0.03-0.05% of 99.7 ms; at b1 it is 4 scans ~= 60-80 us once ~= 4 us/step = 0.007% of 55.9 ms. Gate needs 8.5% (ratio 1.03): short by ~200x.'}"
+  }
+ ],
+ "run_id": "170014",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and it is the last phantom scenario id in a published page. §10's heading read `分层耗时（S10：每 step 拆解）`, and its own spec says S10 is not a run: BENCHMARK.md:207 lists it as a decomposition plan, :221 scores it 0 cases / 0 min, :281 says it reuses on-disk `steps`. What the table really pools is every run: `load_raw_dir` (benchmarks/make_report.py:88-99) takes each `{\"type\":\"steps\"}` record from every raw/*.jsonl, and bench_cpu.py:548 writes no scenario field, so provenance is filename-only and destroyed on pooling. Lane k1 counted the pool from the files: 32 of 34 raw files carry steps -- S1 12x32=384, S2 10x32=320, S3 6x32=192, S6 2x32=64, S8 163+63=226 -- 1,186 steps = 40 prefill + 1,146 decode, matching the published 合计 row exactly, and far more than S2 alone can produce (5 points x 16 tokens = 80 decode steps), which is the decisive refutation of BENCHMARK.md's `复用 S2` wording. The label now names its real scope, BENCHMARK.md's S10 row and source note say all runs, and the pin asserts the scope phrase so it cannot silently revert. Lane k2 closed the perf side: no per-step structure is sized by cached blocks / sequence length / the finished set (scheduler.py:152-164 decode loop is strictly O(#running); the :91 batch-budget sum is guarded by `waiting` and never runs on a decode step; the only O(total_blocks) loop is `_handoff_hash` block_manager.py:92-98, which is an event path worth 0.03-0.05% amortised), so the per-step scheduler surface is ~0.01-0.2% against a bar of 8.5%, short by ~200x."
+}

@@ -1,0 +1,126 @@
+{
+  "cycle": "185431",
+  "run_id": "185431",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-185431-agent1",
+  "base_sha": "3e1a352406de679566c56cfa7f665e44c7121363",
+  "approved_proposal": "memory-next-185431",
+  "tl_approval": "SIGNED:memory-next-185431",
+  "tl_verdict": ".orchestrator/tl/185431.json (8 verdicts: 1 approved, 5 deferred, 2 rejected)",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_basis": "sentinel, not a measurement: no gate was run (kind=no_gate). The change is confined to tests/test_platform_cgroup.py; mini_vllm/ is byte-identical and no product path executes differently, so a 4-round gate could only re-sample the archived A/A envelope (8 rows, mean 1.0080, sd 1.75 pp) and attribute nothing to the change. 172746, 173425, 175339, 180643, 182416 and 183626 recorded the same sentinel for the same reason.",
+  "b8_tok_s": 78.56844743754657,
+  "b8_basis": "unchanged; no timing was run this cycle. Reference is cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s), the same denominator every no-gate row since has quoted.",
+  "one_variable": "Which MemAvailable value the cgroup-fallback assertions compare against: two independent live reads of /proc/meminfo:MemAvailable (the product read behind platform.py:179 versus the test helper's own read at tests/test_platform_cgroup.py:20-25) versus a single read pinned once per test through the product's own seam (platform_mod._mem_available_bytes). No assertion threshold, no cgroup walk, no clamp and no product line changes.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --numstat 3e1a352..HEAD` (the round's single commit) touches exactly one file: tests/test_platform_cgroup.py (+25/-10). `git diff --stat 3e1a352..HEAD -- mini_vllm benchmarks scripts` is empty, so platform.py, model_runner.py, scheduler.py, block_manager.py, layers/, the server, bench_gate.py, run_gate.py, golden/** and every threshold are byte-identical.",
+    "Statically dead in the gate: benchmarks/bench_gate.py:219-232 passes num_kvcache_blocks=256; the only production caller of available_memory_bytes() is mini_vllm/engine/model_runner.py:241, inside `if config.num_kvcache_blocks <= 0:` at :223, which is False for 256, so the seam the tests pin is never consulted for any gate case.",
+    "Dynamically dead: dsh_output/cycle-185431/verify/gate_inert.py builds an LLMEngine with bench_gate.build_engine()'s exact kwargs while replacing both mini_vllm.platform.available_memory_bytes and the name imported into mini_vllm.engine.model_runner by a function that records and raises -> num_kvcache_blocks=256, 0 calls, exit 0; positive control num_kvcache_blocks=0 -> auto-sized 1024 blocks, 1 call, so part 1 is not vacuous.",
+    "Test-only means the suite itself is the only surface that changed: no benchmark, no ledger threshold, no golden and no accuracy input is touched (accuracy 12/12 exact on this tree)."
+  ],
+  "defect_provenance": {
+    "defect": "tests/test_platform_cgroup.py asserted `available_memory_bytes() == _mem_available()` by comparing two independent live reads of /proc/meminfo:MemAvailable - the product's read at platform.py:179 and the test helper's read at tests/test_platform_cgroup.py:20-25. MemAvailable is a live kernel counter, so the equality is a race against every other process on the host: any page allocated between the two reads turns a correct implementation into a spurious failure.",
+    "why_invisible": "It only fires when something else is allocating or freeing memory between the two reads, i.e. on a loaded machine. At loadavg 3.86 the unmodified file passed 12/12 here; at loadavg ~12.6 the specialist measured 9 red runs out of 12. Because it is a test-only race, no product behaviour, gate number or accuracy case is wrong - but G1 ('pytest all-green') is a precondition for merging any perf row, so the effect is that the pipeline's acceptance gate becomes a coin flip on a busy host.",
+    "measurement": "Deterministic seam reproduction (dsh_output/cycle-185431/verify/drift/sitecustomize.py loses one 4 KiB page per read): base tree at 3e1a352 -> 3 failed, 4 passed, exit 1; patched tree -> 7 passed, exit 0. Unmodified file 12/12 green at loadavg 3.86; 9/12 red at loadavg ~12.6 (specialist, live checkout). The seam also reproduces the exact arithmetic the specialist recorded: lhs 49819504640 != rhs 49819500544, delta 4096 bytes, reads=2.",
+    "provenance": "Introduced by c8dd839 ('105920: clamp available_memory_bytes() by cgroup v2 headroom'), which is an ancestor of this cycle's base (git merge-base --is-ancestor c8dd839 HEAD -> exit 0), so the race is in every future suite run of this pipeline. No ledger row or doc records the flake; rows 114408/120420 report the suite green 'except the documented llama load flake' only."
+  },
+  "correctness_evidence": {
+    "red_before": "dsh_output/cycle-185431/verify/drift/sitecustomize.py + the base tree from `git archive 3e1a352`: `3 failed, 4 passed in 0.09s`, exit 1 (bit-identical-to-MemAvailable, absent-cgroup-v2 and missing-memory.max cases all fail on a 4096-byte drift). Same seam against the patched tree: `7 passed in 0.04s`, exit 0.",
+    "after": "tests/test_platform_cgroup.py: 10/10 consecutive runs `7 passed`, exit 0, at loadavg 3.86. Related lane subset (tests/test_platform_cgroup.py, test_block_manager.py, test_scheduler.py, test_kv_mirror_budget.py, test_kv_mirror_alloc.py, test_kv_mirror.py, test_kv_mirror_mixed_length.py, test_scheduler_tail_preempt.py): 55 passed, exit 0. Full suite: 989 passed, exit 0 (see test_suite).",
+    "mutants": "M1 `available_memory_bytes()` returns MemAvailable unconditionally, ignoring cgroup headroom (throwaway copy dsh_output/cycle-185431/scratch/mut1): 3 failed, exit 1 - test_scope_limit_caps_host_wide_memavailable, test_tightest_ancestor_limit_wins, test_limit_below_usage_clamps_to_zero_not_negative. The pin therefore survives the fix: it still tests the product, not itself.",
+    "invariant": "Each cgroup-fallback test compares the product against one value read once per test through platform_mod._mem_available_bytes; the cgroup fixtures, the injected _cgroup_self_path, the limit arithmetic and every threshold (768 MiB, 896 MiB, 1024 MiB, clamp-to-zero) are unchanged, and mini_vllm/ is byte-identical."
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "3e1a352406de679566c56cfa7f665e44c7121363",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "duration_s": 11.962102582678199,
+    "note": "12/12 exact, greedy, 8 threads, run before the commit (git_dirty true only because the untracked gate artifact directory and the patch were present), which is the arithmetic-neutrality check for a no-gate round."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "passed": 989,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 989,
+    "new_tests": 0,
+    "summary": "989 passed, 1 warning in 33.57s"
+  },
+  "main_touched": false,
+  "changed_files": [
+    "tests/test_platform_cgroup.py",
+    "benchmarks/results/gates/185431/no_gate.json",
+    "benchmarks/results/gates/185431/pytest.json",
+    "benchmarks/results/gates/185431/pytest.log",
+    "benchmarks/results/gates/185431/accuracy.json",
+    "benchmarks/ledger/185431.json",
+    "benchmarks/results/dashboard.json",
+    "benchmarks/results/PERF_TREND.md"
+  ],
+  "gate_skipped_reason": "Test-only change: mini_vllm/ is byte-identical, so no gate case can execute differently. The seam the tests pin is never consulted on the gate path either (bench_gate.py passes num_kvcache_blocks=256 -> model_runner.py:223 False -> :241 never runs; proved dynamically by monkeypatching the seam to raise and still building the exact gate config). The release standard's no-gate convention (172746, 173425, 175339, 180643, 182416, 183626) requires the substitute evidence above instead of a perf_index.",
+  "reason": "Correctness/test-integrity round, rejected under the release standard because no gate pass exists (perf_index is a declared sentinel, not a measurement). It removes a load-dependent false failure from the pipeline's own acceptance gate: the cgroup contract tests compared two independent live reads of MemAvailable, so on a busy host the suite went red 9 times out of 12 for a correct product, which is exactly the noise that can make an otherwise-good perf round unmergeable.",
+  "notes": "The perf question was closed by measurement this cycle rather than left open: the recorded 'elementwise/dispatch 32.76%' of a b8 step is really LM head+embed 16.9% + RMSNorm 7.8% + RoPE 3.6% + SiLU 2.1% + python glue 4.8%; decode attention already runs at 70 GB/s against a 49 GB/s stream rate (no headroom), deleting fraction f of both decode buckets clears the 1.03 bar only at f >= 0.1206, and the best single-case ratio anywhere in the ledger is 1.0901 with the best product 1.0915 - both under the 1.092727 bar. Two domains stay closed (attn-kv, gemm-linear); the only live single-variable perf lever (B==1 KV mirror read, 1.0266 alone) still fails by itself and the pairing that reaches 1.0310 is two variables.",
+  "deferred_findings": [
+    "harness-since-185431 (A9-since-scanned-nothing; next default)",
+    "api-server-185431 (over-budget explicit max_tokens -> 400 on both doors)",
+    "bench-provenance-185431 (bench_cpu.py must refuse a drifted env.json)",
+    "prefill-hol-185431 (HoL convoy reachable in gate geometry, absent from the gate's 3 cases)",
+    "docs-closed-doors-185431 (b8 delete ceiling 1.052 -> measured 1.0185-1.0235)",
+    "correctness-coverage-185431 split (stop_token_ids element validation; out-of-vocab stop id -> 400 before the stream commits)",
+    "verification-185431 dirty-page defect (inactive_file includes dirty pages; fix travels with the unmerged cgroup patch ddb58e0)",
+    "verification-185431 perf closure (no single lever; f >= 0.1206 needed on both decode buckets)"
+  ],
+  "proposals": [
+    {
+      "id": "memory-next-185431",
+      "decision": "approved",
+      "kind": "test-integrity"
+    },
+    {
+      "id": "harness-since-185431",
+      "decision": "deferred",
+      "kind": "tooling"
+    },
+    {
+      "id": "api-server-185431",
+      "decision": "deferred",
+      "kind": "correctness"
+    },
+    {
+      "id": "bench-provenance-185431",
+      "decision": "deferred",
+      "kind": "tooling"
+    },
+    {
+      "id": "prefill-hol",
+      "decision": "deferred",
+      "kind": "correctness"
+    },
+    {
+      "id": "docs-closed-doors-185431",
+      "decision": "deferred",
+      "kind": "docs"
+    },
+    {
+      "id": "correctness-coverage-185431",
+      "decision": "rejected",
+      "kind": "two-variables"
+    },
+    {
+      "id": "verification-185431",
+      "decision": "rejected",
+      "kind": "audit"
+    }
+  ],
+  "recorded_at": "2026-12-01T19:24:00+08:00"
+}

@@ -1,0 +1,100 @@
+{
+  "id": "144327-c8",
+  "lane": 8,
+  "verdict": "PROPOSED",
+  "hypothesis": "The archive records, per row, the commit the round's numbers belong to -- benchmarks/ledger/<run>.json:32 `accuracy.git_commit` and `candidate.sha` -- but no arm ever asks git whether that object exists or whether any ref reaches it. The three arms that do ask git about a sha all read *other* files: A309 the gate artifact's `base_sha` (existence only), A314 the gate record's `head`/`run_head`/`final_head` (existence + reachability), A175 the gate record's `base_sha` (existence only), A174 a proposal's `landed.commit` (diff-tree). A56 owns the one field literally called landed -- `proposals_decision.approved.landed.commit` -- and checks only that it is 40 lowercase hex, stating in its own docstring that 'Resolving that object against the repository is left to the reader' (:6388-6389). A74 compares a row's `accuracy.git_commit` with its `candidate.sha` and nothing else, so two spellings of the same amended-away commit agree perfectly. Result: a row can cite a commit that was rewritten out of every ref and every check stays green. That state exists in the real archive today (ledger/233002.json), and it is invisible to all 309 checks.",
+  "single_variable": "One new arm: `check_ledger_landed_sha` (A323) in scripts/check_evidence.py, plus its five wiring touches (function, run_checks parameter, call beside A314, `lsha_counts = []` in main(), one print(...) line in the summary). It reads only `candidate.sha` and `accuracy.git_commit` from benchmarks/ledger/*.json and asks two questions per claim: does a commit object carry that name (one batched `git cat-file --batch-check=%(objectname)` with `<sha>^{commit}` specs, which also resolves the 8-char abbreviations 103 rows use), and does any ref reach it (one `git rev-list --all` turned into a set, membership test). It touches no number, no artifact, no ledger row and no version bundle.",
+  "files": [
+    "scripts/check_evidence.py (proposal only: new A323 function + 5 wiring lines; nothing modified in this lane)",
+    "tests/test_check_evidence_landed_sha.py (new, per the one-file-per-arm convention of tests/test_check_evidence_gate_base_sha.py and tests/test_check_evidence_run_tree_sha.py)"
+  ],
+  "expected_effect": "Adds exactly 1 WARN on the real archive -- ledger/233002.json:32, an object that exists but that `git rev-list --all` cannot walk to (its branch was amended: reflog shows 8ca45db2 -> 6fb36935 on refs/heads/bench-dev-improved-233002-agent1, and the amended commit holds a *different* blob for tests/test_loader_tp_span.py, 9a81e1a9 vs 9f7ba16). 0 new findings on the 11 accepted rows. Joins 126 rows / 185 sha claims to git history for the first time, at +0.155s on a ~2m10s run. Nothing else in the report changes: with the summary print in place the farm delta is +1 WARN and 0 ERROR, and the self-audit arms (A267 counter-render, A318 arm-id-emission, A263 counter-wiring) stay green.",
+  "risk": "Low. (1) Rows are immutable, so every miss is advisory WARN -- the same severity A55/A56/A309/A314 already take for unrewritable history; the arm can never turn a green archive red on a number it cannot fix. (2) An abbreviation that `cat-file --batch-check` reports as `ambiguous` comes back as a non-40-hex line and is counted as missing: that is a claim a reader also cannot resolve, but it is a shape defect A56-style, so it is worth keeping the two slots separate (counts[3] vs counts[4]). (3) A repository git cannot read (no repo, shallow clone, pruned objects) fills counts[5] and reports nothing, the degradation A309/A314 already take -- no accusation from silence. (4) No measured path, perf_index, gate threshold or published bundle is read, so nothing performance-sensitive can move. (5) The only cost is one extra pass over 1323 small JSON files the other arms already open.",
+  "test_plan": "1) Unit test in tests/test_check_evidence_landed_sha.py on a throwaway `git init` repo: a reachable commit -> no finding; a commit amended out of its ref -> one WARN, message names the full 40-hex object; a 40-hex name no object holds -> one WARN in the missing slot; an 8-char abbreviation -> resolved, no finding; a repo where git fails -> counts[5] = claims and no finding. Mirror tests/test_check_evidence_run_tree_sha.py's fixture style. 2) Red-first on the real archive (below), then the same command after the patch. 3) Blast-radius check on the real archive via a symlink farm (/data/home/lucasbai/dsh_output/l8-144327/farm, repo tree symlinked, only scripts/check_evidence.py a real copy): farm baseline 0 ERROR / 3016 WARN vs farm patched 0 ERROR / 3018 WARN, the two new lines being A323 on 233002 and A267-counter-render complaining that lsha_counts is never printed -- i.e. the delta is the arm itself and nothing else, and the meta-audit enforces the print line.",
+  "ceiling_estimate": "Coverage bought: 126 of 1323 rows (185 sha claims, 126 distinct commits) move from 'no arm reads this claim' to 'joined to git'. Honest magnitude: 0 of the 14 claims on the 11 accepted rows (v001..v011) are broken and all 11 landed commits are ancestors of HEAD, so for the version ladder this is a *latent* hole -- it ranks behind anything with a live blast radius. The live part is one rejected row (233002), 1 of 185 claims, whose recorded commit survives only in the object database; the same measurement on the A56 population (61 full-40-hex `approved.landed.commit` values) is 0 broken, which is exactly why extending A56 alone would buy nothing but shape. perf_index stays at the 1.0 sentinel: this is a no-gate accounting round, no timed path is touched and no measured number is re-derived.",
+  "measurements": {
+    "accepted_rows_v001_v011": {
+      "rows": 11,
+      "sha_claims": 14,
+      "distinct_commits": 11,
+      "reachable": 14,
+      "exists_but_unreachable": 0,
+      "missing": 0,
+      "ancestor_of_HEAD": 11,
+      "note": "3 rows (v009, v010, v011) carry both candidate.sha and accuracy.git_commit, identical; the other 8 carry candidate.sha only"
+    },
+    "last_50_rejected_rows": {
+      "rows_scanned": 50,
+      "sha_claims": 4,
+      "reachable": 3,
+      "exists_but_unreachable": 1,
+      "missing": 0,
+      "orphan": "233002 accuracy.git_commit 8ca45db24753c2e5343a0ad58156ae4d6753e657"
+    },
+    "whole_archive": {
+      "ledger_rows": 1323,
+      "rows_with_a_sha_claim": 126,
+      "sha_claims": 185,
+      "distinct_shas": 126,
+      "by_decision": {
+        "rejected": 163,
+        "accepted": 14,
+        "inconclusive": 8
+      },
+      "reachable": 184,
+      "exists_but_unreachable": 1,
+      "missing": 0,
+      "existence_only_would_pass": 1,
+      "note": "an existence-only check (A309's question) passes all 185; only the reachability half catches 233002"
+    },
+    "a56_landed_commit_population": {
+      "gates_with_approved_block": 588,
+      "landed_blocks_stating_a_commit": 130,
+      "full_40_hex": 61,
+      "non_shape_placeholder_or_abbrev": 69,
+      "reachable": 61,
+      "exists_but_unreachable": 0,
+      "missing": 0,
+      "note": "69 non-shape values (PENDING, 7-char) are already reported by A56; of the 61 resolvable ones, none is broken"
+    },
+    "cost_measurement": {
+      "proposed_arm_full_archive": "0.155s (1323 rows read + 2 git subprocesses: one cat-file batch over 126 shas = 0.016s, one rev-list --all over 3846 commits = 0.035s, the rest JSON parse)",
+      "naive_cat_file_e_per_sha": "1.364s for 126 shas (~14s if run per claim over 1323 rows)",
+      "naive_merge_base_is_ancestor_per_sha": "3.289s for 126 shas",
+      "naive_for_each_ref_contains_per_sha": "51.799s for 126 shas -- ~9 minutes extrapolated to 1323 claims, i.e. the version that must not be proposed",
+      "whole_auditor_baseline": "115s user / in-repo run: 0 ERROR, 576 WARN",
+      "scope_conclusion": "the full archive is already cheap (0.155s), so no cutoff and no accepted-only narrowing is needed; narrowing to accepted rows would have missed the only live hit"
+    },
+    "patch_delta_on_symlink_farm": {
+      "farm_baseline": "0 ERROR / 3016 WARN",
+      "farm_with_A323": "0 ERROR / 3018 WARN",
+      "new_findings": [
+        "233002 WARN A323-landed-sha-unreachable",
+        "scripts WARN A267-counter-render (meta-arm: lsha_counts collected but not printed -- the throwaway copy omitted the summary print)"
+      ],
+      "conclusion": "A323 adds exactly the one real finding; the meta-audit independently enforces that the arm's counter is rendered"
+    }
+  },
+  "evidence": [
+    "scripts/check_evidence.py:8314 check_accuracy_provenance (A74) -- reads accuracy.git_commit but only compares it with candidate.sha",
+    "scripts/check_evidence.py:8365 the A74 comparison tuple ('git_commit','candidate.sha',...) -- two spellings, no git",
+    "scripts/check_evidence.py:8379 A74-accuracy-provenance-drift, the only finding that names git_commit",
+    "scripts/check_evidence.py:6378 check_decision_landed_commit (A56) -- owns the field literally called landed",
+    "scripts/check_evidence.py:6388-6389 'Resolving that object against the repository is left to the reader' -- the carve-out, in the arm's own words",
+    "scripts/check_evidence.py:6404 / 6425 A56 asks only for [0-9a-f]{40}, i.e. shape, never resolution",
+    "scripts/check_evidence.py:19566 check_gate_base_sha (A309) -- existence only, and only for the gate artifact's base_sha",
+    "scripts/check_evidence.py:19546 _unresolved_shas -- the batched cat-file machinery the new arm reuses in shape",
+    "scripts/check_evidence.py:19685 _unreached_commits -- reachability via for-each-ref --contains, per sha (the 51.8s/126 path)",
+    "scripts/check_evidence.py:19768 check_gate_run_tree_sha (A314) -- existence + reachability, but for gate record head/run_head/final_head, never for a ledger row",
+    "scripts/check_evidence.py:19838 the A314 resolve+unreached pair the new arm mirrors",
+    "scripts/check_evidence.py:16356 check_base_sha_resolvable (A175) -- gate record base_sha, existence only, explicitly 'not ancestry'",
+    "scripts/check_evidence.py:16245 check_proposal_landed_work (A174) -- resolves a proposal's landed.commit with diff-tree, only under .orchestrator/proposals",
+    "scripts/check_evidence.py:6317 check_ledger_branch_exists (A55) -- resolves the row's branch, so 233002's branch still exists and this arm is green on it",
+    "benchmarks/ledger/233002.json:32 accuracy.git_commit = 8ca45db24753c2e5343a0ad58156ae4d6753e657 (the orphan)",
+    "benchmarks/ledger/233002.json:14-16 candidate is null, which is why A74 skips this row entirely",
+    "scripts/check_evidence.py:172 add() -- the finding writer both arms use"
+  ],
+  "patch_sketch": "Five touches, all mechanical, in scripts/check_evidence.py:\n1. New `check_ledger_landed_sha(rep, paths, lsha_counts=None)` next to A309/A314 (~:19560), with helpers `_a322_commit_objects(repo, shas)` (one `git cat-file --batch-check=%(objectname)` over '<sha>^{commit}' specs, 40-hex filter, None on failure) and `_a322_reached_commits(repo)` (one `git rev-list --all` -> set, None on failure). Population: for each benchmarks/ledger/*.json, `candidate.sha` and `accuracy.git_commit`, kept only when `_A314_SHA.fullmatch` (7-40 hex), so non-shape prose is A56's problem, not this arm's. Per claim: resolved is None -> counts[3] + WARN 'no commit object has that name'; resolved not in reached -> counts[4] + WARN 'exists but no ref reaches it'; else counts[2]. Both git failures -> counts[5] = claims, no finding.\n2. `check_ledger_landed_sha(rep, paths, lsha_counts)` immediately after `check_gate_run_tree_sha(rep, paths, rtsha_counts)` (~:31978).\n3. `lsha_counts=None` appended to run_checks' keyword list (~:31345).\n4. `lsha_counts = []` in main() beside `rtsha_counts = []` (~:32215) and `lsha_counts=lsha_counts,` in the run_checks call (~:32636) -- A267 counter-render fails the audit if this is skipped, which was reproduced.\n5. One summary print beside 'run-tree-sha:' (~:33363): 'landed-sha: N row(s) naming a commit, C claim(s) read, R reached by a ref, M missing, U unanchored, K unclassifiable'.\nSeverity WARN throughout, per the immutability rule A55/A56/A309 already apply.",
+  "red_first": "cd /data/home/lucasbai/code/mini-vllm && git for-each-ref --contains 8ca45db24753c2e5343a0ad58156ae4d6753e657 --format='%(refname)' | wc -l && python3 scripts/check_evidence.py 2>&1 | grep -c 'A323-landed-sha-unreachable'\n  today: prints 0 then 0 -- the row's commit is reachable from no ref and the audit names it nowhere (233002 appears only under A50/A57 file-missing WARNs);\n  after the patch: 0 then 1, the one line being '233002 WARN A323-landed-sha-unreachable benchmarks/ledger/233002.json:32: ... the object still exists but no ref reaches it'.\nMeasured in the symlink farm rather than in the repo (repo untouched): farm 3016 -> 3018 WARN, 0 ERROR both sides, the second new line being A267-counter-render on the throwaway copy's missing print.",
+  "transcribed": false
+}

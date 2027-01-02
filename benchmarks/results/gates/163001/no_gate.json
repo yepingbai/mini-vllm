@@ -1,0 +1,117 @@
+{
+ "run_id": "163001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-163001-agent1",
+ "base_sha": "4c14fa058e0b2d22e01508d7b65c5dc29c53710b",
+ "release_commit": "e5f870df4ddc5de7e4b2b1457310db98b26c9ff3",
+ "generated_at": "2026-11-30T16:39:05+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (correctness/guard landing, no gate burned)",
+ "reason": "This cycle lands the cross-engine block-size guard the memory lane has reported since 162157 plus the one correctness pin the coverage lane found on the detokenizer resync settled in 161533. No gate: the model, layers, KV layout, scheduler and sampler are byte-identical to the base commit, and the single new statement in the hot path is one integer comparison per step whose operands are class state and a constructor field. Loadavg was 41.4/31.5/36.5 at cycle start and stayed 39-49 through the suite run, six to eight times the level at which an A/A null even sits in its recorded 0.97-1.03 band, so a gate this round could not have distinguished a real 3% from the host's own drift. Nothing perf-relevant was proposed.",
+ "approved": "mem-163001-block-size-guard",
+ "supplement": "corr-163001 detokenizer position-zero pin (pure test, tests/test_detokenizer_rewrite_resync.py) -- TEAM_PROTOCOL.md:139 allows one main proposal plus one pure-test supplement per round",
+ "gate_inert_proof": {
+  "claim": "The landing cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "The only source change is mini_vllm/engine/model_runner.py: a new check_block_size_agrees() method plus one call as the first statement of ModelRunner.run. Sequence.block_size is written once per engine construction and self.block_size once per runner construction; both are constant for the whole gate process, so the comparison is always equal and the raise never executes.",
+   "Measured cost of the compare: it reads one class attribute and one instance attribute and branches. It is not on the sampling or KV path, adds no allocation, and runs once per decode step rather than per token or per block.",
+   "No file under mini_vllm/layers, mini_vllm/models, mini_vllm/attention, mini_vllm/scheduler or mini_vllm/sampling changes. Weights, kernels, block table arithmetic and sampling math are identical to base.",
+   "The detokenizer supplement is test-only: mini_vllm/utils/detokenizer.py is unchanged at this landing (the mutant that proves the test bites was applied and reverted only in the working tree).",
+   "Verified after landing on prerelease tip e5f870d: pytest -q gives 431 passed / 0 failed, and the guard's two new tests run model-free in 0.09 s."
+  ],
+  "measured_cost": "Zero in-gate: the guard's branch is taken every step and its body never executes when the process holds one block size, which is the only configuration the gate runs."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/model_runner.py, ModelRunner.run entry (landed at :388-408) reading Sequence.block_size published by mini_vllm/engine/llm_engine.py __init__",
+  "what": "Sequence.block_size is process-global class state, republished by every LLMEngine.__init__, while prepare_decode does slot arithmetic with this runner's own self.block_size. Two live engines with different kvcache_block_size therefore leave the older engine decoding into slots of the newer engine's geometry, and the KV slots no longer address its cache.",
+  "impact": "Silent wrong output, which is the worst class of bug here. With engine A at block_size 8 still alive, constructing engine B at block_size 4 made A.generate diverge from the single-engine result at lengths 9, 12, 16 and 33 while returning clean, plausible token ids and a normal finish reason; the reverse construction order raised a bare IndexError out of slot arithmetic. No test, benchmark or server configuration in this repo keeps two differently-sized engines alive (every site pins one value: 4 in tests, 32 in benchmarks, and run_gate runs each side in its own process), so reachability is theoretical -- but the failure mode is the one this project cannot accept, and the cost of making it loud is one comparison.",
+  "repro": "Two ModelRunner objects built via __new__ with self.block_size 4 and 8 against a process-global Sequence.block_size of 8, then run([], True) on the first: before the fix it proceeds into prepare_prefill's slot math and dies with `ValueError: max() arg is an empty sequence` at model_runner.py:238 (which is what the bite shows), after the fix it raises RuntimeError naming 8 and 4 and the second-engine cause.",
+  "fix": "check_block_size_agrees() compares Sequence.block_size with self.block_size and raises RuntimeError whose message carries both integers and names the cause (a second engine republished the process-global block size). It is called as the first statement of run, so it guards both prepare_prefill and prepare_decode with one branch.",
+  "hard_part": "Deliberately a RuntimeError and not an assert: `assert` is stripped under `python -O`, and the whole point is to fail loudly in exactly the deployments that turn asserts off. A per-runner geometry (pass block_size through Sequence or the cache view) is the real fix, but it is a six-call-site refactor; the guard converts an unfalsifiable wrong answer into a diagnosable crash today."
+ },
+ "bite": {
+  "method": "Delete only the `self.check_block_size_agrees()` call from ModelRunner.run, keep the new tests, then restore.",
+  "result": "Pre-fix: 1 failed / 5 passed in tests/test_seq_block_size.py, the failure being the unexplained `ValueError: max() arg is an empty sequence` at model_runner.py:238 -- the divergent engine still dies, but with nothing that names block size. Post-fix: 6 passed in 0.09 s. The detokenizer supplement was proven the same way: flipping `common = 0` to `common = 1` in detokenizer._emit gives 1 failed / 15 passed with deltas == [' ', '', ' again'], only the new test failing. Full suite on the landed prerelease tip: 431 passed, 0 failed, 39.48 s at loadavg 41."
+ },
+ "proposal_lanes": {
+  "mem-163001": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "run-entry check `Sequence.block_size != self.block_size -> RuntimeError` naming both values",
+   "effort": "~10 LOC + 2 tests",
+   "gate_inert": true,
+   "note": "Lane measured 3 passed / 0 checkpoints / 0 forwards for its model-free stubs, and re-verified the reachability argument before proposing: the only outside writer of the global is LLMEngine.__init__, callers of run are warmup_model:149 and llm_engine.py:107, and the one bare-runner site in tests (test_engine_e2e.py:248) never runs a second engine. It also recommended a companion ValueError for num_kvcache_blocks < -1; that is a second source change and was not approved this round, so it stays in the deferred queue. Warned that an assert form would be stripped under -O, which is why the landing raises."
+  },
+  "corr-163001": {
+   "verdict": "approve as pure-test supplement",
+   "one_variable": "rewrite at position zero must not drop the first character (leading-space cleanup tokenizer, ids [0,1,2])",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Targets the one branch the 160003 detokenizer resync still leaves unproven: a rewrite whose common prefix is 0. Kills `common = 0 -> 1` (first character of the first commit vanishes) and, per the lane, also kills resync-from-zero. Landed in tests/test_detokenizer_rewrite_resync.py, 4 tests total. Late fact worth carrying: it re-checked which wrong-value mutants still survive the suite and found a second one. Dropping \"index.html\" from prelease_publish.DASHBOARD_FILES (the 162157 landing) leaves all 6 tests in tests/test_prelease_check.py green, i.e. --check silently stops noticing HTML drift while still reporting the JSON side. Loader and block-size landings are properly pinned (dropping arrived.add -> 5 failed, set_block_size(256) -> 3 failed). It also confirmed its detokenizer hunk was byte-identical to what landed, and separately proposes an API-server test for a typed engine_error SSE frame."
+  },
+  "samp-163001": {
+   "verdict": "defer (doc + invariant test, no code change)",
+   "one_variable": "none: document _emit's supersequence contract and pin it",
+   "effort": "S: 15 doc lines + 2 tests",
+   "note": "Settles the 162157 deferral in the other direction, and the evidence is worth recording: the shipped Qwen3-0.6B sets clean_up_tokenization_spaces=false and transformers 5.17 refuses cleanup for BPE, so merge/delete rewrites are synthetic-only here. The lane measured ~18k prefix pairs and found no violation besides one split-UTF-8 U+FFFD case, which is already held back. That means the K-character-holdback design change is not justified: the honest fix is to write the invariant down (the accumulated stream is a SUPERSEQUENCE of the full decode, excess bounded by len(prev)-common, emitted exact and possibly shorter) and pin it with a test that allows excess <= 2 so a future small holdback still passes. Measured 18 passed / 0.18 s across the three detokenizer test files. Not landed: it is documentation plus a new test file, and this round's supplement was already spent."
+  },
+  "doc-163001": {
+   "verdict": "defer (docs truth pass; one part collides with this landing)",
+   "one_variable": "README test section: declare the file inventory as a landmark subset, drop the wall-clock clause, add tests/test_docs_test_list.py pinning the list and count to disk",
+   "effort": "S",
+   "note": "Corrected a premise I was carrying: a pristine archive tree at HEAD collects 428, so 428 was right and the 429/431 figures are this cycle's, not a rot. What is actually rotten is '~10 s' at README:284, which no test can pin, and the fact that README lists 9 of 35 test files while presenting itself as the inventory. The proposed pin makes any new tests/test_*.py turn the list red, which ends the hand-bump at the source. Collides with this landing's 428->431 bump, so it must rebase onto it next round. Also re-confirmed the stale references: CLOSED_DOORS:84 -> model_runner.py:315, TEAM_PROTOCOL:157 (and RELEASE_STANDARD:135) -> run_gate.py:199-207, README:17 overbroad against config.py:77, and no doc cites linear.py:42-43 at all since the figures sit at 41-42 and CLOSED_DOORS:111 disowns them."
+  },
+  "lin-163001": {
+   "verdict": "reject (measurement; the b1 bandwidth ceiling holds)",
+   "one_variable": "none -- read-only 8-thread streaming probe against the documented 39.7 GB/s",
+   "effort": "25 min",
+   "note": "Confirms the volume exactly: qwen3.py:164 aliases lm_head to embed_tokens, so the tie is counted once and 596,049,920 params x 4 B = 2.3842 GB. It did NOT find the 67.5 GB/s that the late 162157 lane reported -- at loadavg 14.7 rising to 41-49 it measured 30-31 GB/s summed, 31.6 memcpy, 37.4 via 8 pinned processes -- so the 60.02 ms b1 step is contention- and step-contaminated, not a stream floor. Per-core the box sustained 13.1 GB/s across 5 of 8 pinned cores (65 GB/s memory-side), which would put the pure-stream floor near 36.7 ms, but only about 41 ms of a 63.4 ms b1 step streams at all and per-op b1 linear already runs at 92% of wall (head 96%), so the honest max for r_b1 is 1.03-1.04, under the 1.0927 the bar needs. Conclusion: no hardware wall to open on b1, and since the gate is a paired ratio the load cancels anyway. It also confirmed the linear.py panel comment still ships the rejected 8-panel numbers (34.8->18.9 and 40.4->29.0) and proposed the exact replacement text at 41-42, which stays deferred as comment-only. Caveat the lane flags itself: loadavg never fell below 14.7, so a loadavg<3 retest is still owed before 60.02 ms is written off entirely."
+  },
+  "sched-163001": {
+   "verdict": "defer (two test-only pins, both verified; arrived after the scope freeze)",
+   "one_variable": "check order in Scheduler._finish_reason (length before min_tokens), plus stop_token_ids delayed by min_tokens",
+   "effort": "~26 test lines",
+   "gate_inert": true,
+   "note": "Both pins verified on a scratch copy of the base commit: 18 passed pre-insert, 20 post; each mutant kills exactly its own pin (19 passed / 1 failed), and the two pins alone pass in 2 tests. Pristine behaviour is (1 completion token, num_tokens 8, reason 'length'); the swapped-order mutant gives (3, 10) while still reporting 'length', and the outputs list goes from [True] to [False, False, True]. The stop-id test is defence in depth -- prepare_bans already bans those ids pre-draw -- so it documents a guarantee rather than catching a live defect. Model-free driver (hand-fed ids into postprocess), so it costs about 6 s. Not landed: the round's supplement slot was already spent on the detokenizer pin and the scope was frozen at the release commit."
+  }
+ },
+ "late_lanes": {
+  "attn-163001": "prefix-cache ownership question; not returned before the landing deadline",
+  "meth-163001": "fresh A/A null at low load plus the G4-FLOOR-1 line re-verify; not returned before the landing deadline -- note the host never got quiet this round (loadavg 41+), so the low-load null it was asked for was not obtainable anyway"
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs).",
+  "composition": "Best-end composition of the two surviving bit-exact levers is perf_index 1.0295; single-variable maximum anywhere is 1.0141-1.0145.",
+  "open_door": "lin-162157's late engine-level A/B claims 1.1205 (CI 1.111-1.130), bit-exact, for the b8 dense-contiguous KV mirror at loadavg 16.5 -- above the 1.0927 single-case bar, i.e. index ~1.0387. That is the only measurement on record that clears the bar, and it is not the measurement attn-162157 refuted: attn measured the mirror at the op level and found dense 0.66x end to end, so the two experiments disagree on composition and must be reconciled before a gate is spent. The blocking design problem is memory, not speed: the probe used MAXL=256, MAXS=16 dense buffers, which at max_model_len 2048 would be ~3.7 GB, and prefill_512 needs at least 528 positions, so the plausible shape is a bounded mirror with a gather fallback. This supersedes the earlier reading that 1.0278 seals the door.",
+  "b1_bandwidth": "closed this round: lin-163001 found no stream headroom over 39.7 GB/s at loadavg 14.7-49 (37.4 GB/s aggregate via 8 pinned procs) and per-op b1 linear already at 92% of the wall, so max r_b1 ~1.03-1.04.",
+  "conclusion": "No admissible bit-exact single variable clears 1.03 in the shipped gate. 38th consecutive rejected cycle since v007; this one spent its slot on a silent-wrong-output guard and one correctness pin, and makes no timing claim."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 428 -> 431.",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 431 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 162157 时点整套 428 条 -> 163001 时点整套 431 条."
+  ]
+ },
+ "deferred_candidates": {
+  "dense KV mirror, bounded with fallback": "TOP PERF PRIORITY. lin-162157's 1.1205 bit-exact is the only on-record measurement above the 1.0927 bar; reconcile against attn-162157's 0.66x op-level before spending a gate, and solve the ~3.7 GB dense buffer at max_model_len 2048 with a bounded mirror plus gather fallback.",
+  "samp detokenizer contract": "write the supersequence invariant into _emit's docstring and pin it; merge/delete rewrites are synthetic-only for the shipped tokenizer (clean_up_tokenization_spaces=false), so no holdback is warranted.",
+  "doc README test inventory pin": "9 of 35 files listed, '~10 s' unpinnable; add tests/test_docs_test_list.py; must rebase onto this cycle's 431.",
+  "sched min_tokens ordering pin": "TWO verified pins now, not one: the length-guard-vs-min_tokens order (mutant gives 3 completion tokens at num_tokens 10 against max_model_len 8) and min_tokens delaying stop_token_ids. 26 test lines, model-free, ~6 s, exact insertion point at tests/test_scheduler.py:197.",
+  "mem num_kvcache_blocks < -1": "recommended alongside the guard and deliberately not landed (second source change); only -1/0 are documented sentinels yet -5 silently auto-sizes. Config also silently clamps max_num_batched_tokens and max_model_len.",
+  "attn KV-content oracle": "4 tests / 0.09 s, mutants kill 1/4 and 3/4; a pin, not a defect catcher.",
+  "lin linear.py:41-42 head figures": "comment-only; still quotes the rejected 8-panel numbers, replacement text verified verbatim.",
+  "doc runbook P7 + stale reference table": "replay-proven patch applies cleanly (38+/4-); CLOSED_DOORS:84, TEAM_PROTOCOL:157, README:17 overbroad.",
+  "G4-FLOOR-1": "cv() is None below 2 samples (run_gate.py:113-118) yet the single-sample median enters perf_index (:143) and a None CV is never checked (:205-207); reproduced acceptance at perf_index 1.042 with failure_reasons []. Needs its own bar proposal (TL-protected).",
+  "A/A null at low load": "still measured only at loadavg 30-80; this round never got below 41, so the band remains unverified at the load where the mirror lead was taken.",
+  "gate-inert landing path": "still defined nowhere; record_ledger.py:100,109 enforces it and RELEASE_STANDARD.md:344-364 contradicts it (TL-protected).",
+  "prelease_publish DASHBOARD_FILES mutant": "NEW: dropping \"index.html\" from DASHBOARD_FILES in scripts/prelease_publish.py leaves all 6 tests in tests/test_prelease_check.py green, so --check would report the JSON side while ignoring HTML drift. Test-only pin: assert both artifacts go stale independently."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/163001/pytest.json (431 passed on the landed tip, 3 new tests, both bite proofs)",
+  "benchmarks/results/gates/163001/no_gate.json (this file)",
+  "benchmarks/ledger/163001.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

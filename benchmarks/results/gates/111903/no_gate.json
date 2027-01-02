@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "111903",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-111903-agent1",
+  "base_sha": "9e347bd0882adf8f71b7fb56c8c9a9ff9957a068",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:platform-policy-matrix-ledger",
+  "tl_signoff": "SIGNED:111903",
+  "tl_approved": true,
+  "tl_proposal_id": "platform-policy-matrix-ledger",
+  "approved_proposal": "platform-policy-matrix-ledger",
+  "one_variable": "文档记录：platform.py 的运行时策略矩阵——空串环境变量的四种反应、设备字符串不校验、flash 后端不做可用性检查、每个 prefill 都加宽、cgroup headroom 的两个失败方向相反",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/111903/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/111903/no_gate.json",
+    "benchmarks/results/gates/111903/proposals.json",
+    "benchmarks/results/gates/111903/proposals_decision.json",
+    "benchmarks/results/gates/111903/timed_path_proof.json",
+    "benchmarks/results/gates/111903/pytest.json",
+    "benchmarks/ledger/111903.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/111903/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1056.65s (0:17:36)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.268",
+  "runbook_heading": "平台策略实测：四个环境变量对“设成空串”有四种反应、设备字符串一路透传到 `torch.set_default_device` 才炸、`MINI_VLLM_ATTN=flash` 在纯 CPU 主机上被无条件接受、prefill 线程加宽对每个 prefill 都生效（短 prefill 也从 8 抬到 16）、cgroup headroom 对 usage 失败关闭而对 limit 失败打开",
+  "probe_dir": "/data/home/lucasbai/dsh_output/111903/platform",
+  "note": "release-safety record: no perf lane is open; runbook §7.268 added（platform.py 运行时策略矩阵）。（1）空串：MINI_VLLM_ATTN='' → ValueError unknown MINI_VLLM_ATTN=''；MINI_VLLM_DEVICE='' → 回落 auto；MINI_VLLM_PREFILL_THREADS='' → 忽略；MINI_VLLM_COMPILE='' → False；COMPILE='True '（尾空格）也是 False，而 PREFILL_THREADS=' 10 ' → 10。（2）设备：resolve_device('CPU'/'cudafoo'/' auto'/'xpu') 原样透传；Config(device='cudafoo'/' auto'/'cuda:7') 全部成功；torch.device('cudafoo') RuntimeError、(' auto') Invalid device string；is_cuda('cudafoo')=True；CPU build 上 torch.cuda.manual_seed_all 静默 no-op。（3）ATTN：auto→naive；flash/FLASH/Flash→flash（无可用性检查）；naive 原样；未知值 ValueError（消息小写化）。（4）COMPILE：unset→False；1/true/TRUE/yes/on→True；0/false/no/off/2→False；CPU 上 maybe_compile 返回原函数。（5）prefill_threads：logical 16→12/8、24→18/12、32→24/16、48+→24/16；configured<=0→1、正数被忽略；env 8→8、24→24、0→1、-3→1、' 10 '→10、abc→ValueError、wide=False 时 env 不生效（16）。（6）wide_prefill_applies：256（含）→True、255→False、300/500..799/1000..1255→True、两条 128+128/200+200→False、有缺口→False、空→False。（7）_run_prefill：configured 8 + 300 token → 进入 24、返回 8；+100 token → 进入 16、返回 8；configured 16+300→24；configured 32→不切换（32）；env=4+configured 8→不切换（8）；env=24→24；模型抛异常时 finally 仍还原到 8。（8）cgroup：1GiB/300MiB→724 MiB；high=512MiB 未超→212 MiB；high 已超→None；current 缺失/'max'→0；max<usage→0；max=high='max'→None；max='abc'→None；父层 2GiB/1GiB→1 GiB；本层+父层→176 MiB；空树→None；available_memory_bytes(400MiB/100MiB)→300 MiB。（9）available_memory_bytes 打桩 is_available=True + mem_get_info 抛异常，仍返回 MemAvailable 45042106368 → CUDA 分支死代码。（10）cuda_device_count=0，cache_info hits 1 / misses 1 / maxsize 1。探针落 /data/home/lucasbai/dsh_output/111903/platform/{platform_probe.py,platform_probe.json,device_downstream.py,downstream.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1056.65s (0:17:36), EXIT=0。"
+}

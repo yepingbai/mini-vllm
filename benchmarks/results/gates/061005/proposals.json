@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "finish_reason 与 min_tokens 的八条记录（max_model_len=16、block=4、0 哨兵 → 16 块、eos=token 1、toy 引擎）：（1）reason 只有 length/stop/abort 三个值，模型自己吐 eos、命中 stop_token_ids、命中 stop 字符串三条路径都折叠成 stop：eos 臂与 stop_token_ids=[1] 臂的 ids、文本、reason 逐字节相同；（2）length 优先于 eos：max_tokens=2 已完成 2 个、prompt 15 撞 max_model_len，即使 token 是 eos 也返回 length，且 length_limit = min(max_tokens, max_model_len - prompt)；（3）ignore_eos 与 stop_token_ids 是两条独立通道：ignore_eos=True 只关 eos 分支，同一 id 写进 stop_token_ids 仍是 stop；（4）min_tokens 在抽样前把 eos/stop id 的 logits 置 -inf 改写抽样，而不是抽到再丢：greedy + stop_token_ids=[100] + min_tokens=3 把 [102,100,96,5] 变成 [102,33,33,57]（100 本是最优，被 ban 后换次优），引擎侧 seed=6 + min_tokens=8 + ignore_eos=False 把第 6 个 token 从 eos 改成 75、再变成 77；（5）eos 与同一 id 写成 stop id 的文本处理不对称：skip_special_tokens=False 时 eos 的 '<eos>' 留在文本里，而 stop_token_ids=[1] 被 finalize 裁掉，ids 与 reason 完全相同；（6）min_tokens 对 eos 的 ban 依赖 ignore_eos：ignore_eos=True + min_tokens=8 的 ids 与不设 min_tokens 完全相同；（7）两处窗口判定差一但语义对齐（prepare_bans 用 n+1 >= min_tokens、_finish_reason 用 n < min_tokens）：min_tokens=3 已完成 1 → None，已完成 3 → stop；（8）所有引擎臂收尾 0/0/16 块、is_fatal False，seed 在 0–6 内命中。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "eos/stop/长度三者的 finish_reason 折叠，以及 min_tokens 在抽样前 ban id 的行为（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "eos-reason-and-min-tokens-ban"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

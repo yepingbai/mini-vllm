@@ -1,0 +1,45 @@
+{
+  "cycle": "041003",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-041003-agent1",
+  "base_sha": "a4a0894",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "041003-comparison-side-shape",
+  "proposals": {
+    "filed": [
+      "041003-comparison-side-shape"
+    ],
+    "approved": "041003-comparison-side-shape",
+    "record": "benchmarks/results/gates/041003/proposals_decision.json"
+  },
+  "one_variable": "one variable: a pooled side's own measurement shape is now checked. A149 requires every comparison.json case side to state exactly the nine measurements, decode_tok_s null exactly for prefill_512, finite numbers in the remaining scalars, non-empty lists of finite numbers in primary_tok_s_values and ttft_values, and a positive integer samples. No threshold, no golden byte and no measurement path changed.",
+  "reason": "one variable: a pooled side's own measurement shape is now checked. A149 requires every comparison.json case side to state exactly the nine measurements, decode_tok_s null exactly for prefill_512, finite numbers in the remaining scalars, non-empty lists of finite numbers in primary_tok_s_values and ttft_values, and a positive integer samples. No threshold, no golden byte and no measurement path changed.",
+  "changed_files": [
+    "benchmarks/results/gates/041003/proposals_decision.json",
+    "benchmarks/results/gates/041003/pytest.json",
+    "benchmarks/results/gates/041003/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_comparison_side_shape.py",
+    "README.md",
+    ".orchestrator/proposals/041003/",
+    "benchmarks/ledger/041003.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/041003/pytest.json",
+    "baseline": 2408,
+    "passed": 2416,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2416 passed, 1 warning",
+    "note": "8 new tests for A149; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_comparison_side_shape.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "A149 continues the set-coverage lane one level deeper: after the pooled block (A148), the side it holds is the next stored claim no arm re-reads. 414 sides over 69 comparisons, one shape, decode_tok_s null in exactly the 138 prefill sides, 0 drifted. Next unowned surface seen while measuring: the two series lengths against samples (a pairing arm exists for the row, not for the comparison side)."
+}

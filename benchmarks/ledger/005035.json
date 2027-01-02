@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "005035",
+ "created_at": "2026-12-20T00:54:06+0800",
+ "branch": "bench-dev-improved-005035-agent1",
+ "proposal_id": "row-agent-agreement",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:row-agent-agreement",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The row's agent is the field every later census groups by and the artifact's is what a reader of the evidence sees; nothing compared them.",
+ "notes": "Suite 1089 = 1074 + 15 new cases; timed roots untouched. Pre-publish scoped run: 1088 passed + the known A6 changed-file-missing red; post-publish green.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/005035/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "005035",
+ "base_sha": "7fcf451b",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_row_agent.py",
+  "benchmarks/ledger/005035.json",
+  "benchmarks/results/gates/005035/proposals.json",
+  "benchmarks/results/gates/005035/proposals_decision.json",
+  "benchmarks/results/gates/005035/no_gate.json",
+  "benchmarks/results/gates/005035/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/005035/pytest.json",
+  "command": "python -m pytest -q <79 files>",
+  "passed": 1089,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1074
+ },
+ "one_variable": "a ledger row names the same agent as the artifact it sits beside: 444 pairs, 0 disagreements"
+}

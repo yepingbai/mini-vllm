@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "cycle": "041015",
+ "passed": 4688,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4688 passed, 1 xfailed, 1 warning in 1109.15s (0:18:29)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/041015/pytest_full.log 2>&1  （不传 `--timeout`：该 pytest 不支持；也绝不接 `| tail`；日志尾部事后单独读）",
+ "head": "a64fa756784ae2fb30a2c8f595789d71281c5fd8",
+ "run_head": "a64fa756784ae2fb30a2c8f595789d71281c5fd8",
+ "note": "实测（本轮唯一一遍全量）：`4688 passed, 1 xfailed, 1 warning in 1109.15s (0:18:29)`，末行 `FULL_SUITE_EXIT=0`。跑在干净的 B1 树（a64fa756，`git status --porcelain` 为空；`gates/041015/` 在跑之前不存在）。上一轮基线 4685 passed / 1 xfailed，本轮多出的 3 条就是新的 gather/abort 用例（xfail 数不变）。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_one_run": "本轮没有废跑：门禁目录在跑之前不存在，所以第一遍就是有效遍。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在历史上偶发慢/抖，本轮未出现。"
+ },
+ "doc_reading_tests": {
+  "files": [
+   "test_check_evidence_doc_cli_flags",
+   "test_check_evidence_docs_commands",
+   "test_check_evidence_document_references",
+   "test_check_evidence_runbook_commands",
+   "test_check_evidence_runbook_gate_values",
+   "test_check_evidence_specialist_roster"
+  ],
+  "result": "51 passed in 2.49s（DOC_EXIT=0，doc_tests.log）",
+  "when": "§7.336 追加进 docs/CYCLE_RUNBOOK.md 之后"
+ },
+ "published": {
+  "final_head": "d32b86e9397a303f7e7e22351d149b44dd1a5370",
+  "final_tree": "2fc72f6315d54c14eafee2098abe78320a146e4a",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

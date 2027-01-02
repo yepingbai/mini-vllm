@@ -1,0 +1,18 @@
+{
+ "note": "The edited files are mini_vllm/engine/async_engine.py, tests/test_async_engine_teardown_release.py and README.md. `benchmarks/bench_gate.py` drives `LLMEngine.add_request` + `LLMEngine.step` directly and never constructs an `AsyncLLMEngine`, so the only changed functions -- `_fail`, `_abort_all` and the new `_release_seq` -- are unreachable from every timed case. The module is still imported through `mini_vllm/__init__.py`, but the change adds no module-level code (one extra method object on an already-defined class), so import cost and instruction stream are unchanged.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_async_engine_teardown_release.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "teardown_release": 1,
+  "per": "one retired request, on shutdown or fatal only",
+  "note": "one idempotent scan of at most two deques per retired request, on a path no benchmark and no gate case executes; no timing was taken and none is claimed."
+ },
+ "numeric_delta": "Two `abort_request` calls on teardown paths plus one helper, 2 new cases, README 5313 -> 5315 on both copies, 9 projections still declared by publish rather than by hand."
+}

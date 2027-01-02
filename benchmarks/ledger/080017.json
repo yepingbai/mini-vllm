@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "080017",
+  "created_at": "2026-12-03T08:04:44+0800",
+  "branch": "bench-dev-improved-080017-agent1",
+  "proposal_id": "",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "b1 的轮级漂移是单进程慢游走（sd 6.04%，lag-1 0.669，相关时间≈11 s > 一次 round 5.6 s），故轮内手段全部无效，只能跨相位平均（轮数=E/H）；b8/prefill 的散差是快噪声（两个一组 0.59%/0.39%，lag-1 为负），解释了它们 ρ=0.82/0.68 的共模抵消。见 BC1-E3。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/080017/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

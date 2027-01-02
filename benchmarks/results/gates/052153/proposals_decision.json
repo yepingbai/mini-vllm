@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "052153",
+    "id": "chunked-prefill-batch-sharing",
+    "note": "文档记录：budget=4 把 10 token prompt 切成 4+4+2，KV 块第一步就按整条序列记账；只有队头可切但每 pass 重新判断（[2,2] 交接）；同批相同 prompt 不共享，后到者才共享 3 块；max_num_seqs 与 token 预算是两道独立闸门"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

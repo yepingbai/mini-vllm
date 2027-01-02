@@ -1,0 +1,35 @@
+{
+ "passed": 152,
+ "summary": "152 passed, 1 warning in 2.87s",
+ "suite": [
+  "tests/test_sampler_degenerate_row_fallback.py",
+  "tests/test_sampler_greedy_degenerate_row_bans.py",
+  "tests/test_sampler_greedy_nonfinite_logits.py",
+  "tests/test_sampler_greedy_nonfinite_penalty.py",
+  "tests/test_sampler_seed.py",
+  "tests/test_sampler_seed_step.py",
+  "tests/test_sampling.py",
+  "tests/test_sampling_params_finite.py",
+  "tests/test_sampling_params_stop_cap.py",
+  "tests/test_sampling_params_stop_token_ids.py",
+  "tests/test_sampling_params_stop_types.py",
+  "tests/test_min_tokens_pre_draw_ban.py",
+  "tests/test_sampling_params_top_k_range.py"
+ ],
+ "red_first": {
+  "base": "c65aee6b^",
+  "run": "3 failed, 1 passed in 0.19s with the new file against the pre-patch sampler (`git stash push -- mini_vllm/layers/sampler.py`): the all-NaN row with ban {0, 2} returns 0, the all--inf row with ban {0} returns 0, and the mixed-batch greedy row returns 0 -- each one exactly the banned id the scrub had erased. The fourth case (a finite row whose maximum is banned, expecting 3) passes on both trees by design.",
+  "after": "4 passed (the new file), 18 passed in 1.26s with the two neighbouring sampler suites, 152 passed in 2.87s over the thirteen sampling suites",
+  "note": "The three red cases are the single variable: a wholly non-finite greedy row must not return an id a ban removed. None of the existing suites pinned it -- test_sampler_degenerate_row_fallback.py exercises the temperature>0 branch only, and test_sampler_greedy_nonfinite_logits.py covers NaN and +inf competing with a finite maximum, where the maximum is finite and the ban bookkeeping is never consulted. The first patch of this round keyed the fallback on ~isfinite(best), which also caught +inf and made that older test's documented +inf pass-through fail (1 failed) -- the shipped predicate is torch.isneginf, which is the only value the scrub can leave behind for a row with nothing selectable."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-050002/pytest.log",
+ "scope_note": "sampler.py is on the timed path and executes every decode step, but the added work is one reduction that replaces the reduction already there plus a host-side guard that is skipped whenever every maximum is finite, which is every row the gate measures. The thirteen suites are every existing test that drives Sampler.forward, the ban path or the sampling parameters.",
+ "published": {
+  "final_head": "c65aee6b6836e1b4a22bfab2d8814105127d3ca2",
+  "final_tree": "8993ee847249571dc9fb60751309437f8b7da13d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-050002-r3-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

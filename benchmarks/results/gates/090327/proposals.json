@@ -1,0 +1,32 @@
+{
+  "run_id": "090327",
+  "agent": "agent1",
+  "base_sha": "38f4da63e1d1ef5149abdd26a862f7846b8b6167",
+  "proposals": [
+    {
+      "id": "090327-reader-trend-points",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "every point a bundle plots must be the round it says it took",
+      "why": "trend.json points name the run, decision and index they came from, and no arm follows a point back to its ledger row, so the page could plot a verdict its row never held",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_trend_points_are_rounds_the_ledger_agrees_with.py"
+      ]
+    },
+    {
+      "id": "090327-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "090327-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

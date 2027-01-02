@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 758,
+  "passed": 12086
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope043108.txt)",
+ "cycle": "043108",
+ "failed": 0,
+ "files": 759,
+ "new_tests": 19,
+ "passed": 12105,
+ "recorded_at": "2027-01-02T04:33:30+08:00",
+ "scope": "the 758 files and 12086 cases round 033233 ran plus tests/test_check_release_state_no_gate_names_one_outcome.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 759 files and 12105 cases",
+ "suite_size": 12105,
+ "published": {
+  "final_head": "81fcd78b4af95dbca93c82fa3944f445dc934980",
+  "final_tree": "bfe25aa346658407198bad59677ff72440cdaa72",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-043108-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

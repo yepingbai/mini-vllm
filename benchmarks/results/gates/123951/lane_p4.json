@@ -1,0 +1,20 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 4,
+ "role": "memory-write-path",
+ "verdict": "NO_ADMISSIBLE",
+ "perf_index_upper_bound": 1.0,
+ "hypothesis": "A327's precedent suggests per-case peak RSS is asymetric across cases; a memory arm could remove a real allocation.",
+ "title": "peak_rss_mb is a process VmHWM ratchet, so no per-case footprint exists to fix",
+ "evidence": "Verified on this base: `peak_rss_mb` is the process's VmHWM ratchet. Across the archive the metric rises in 1783 of 2814 comparable pairs and sits at the group max in 681 of 3216 cases; the 085813 candidate records 5004.5 for all three of its cases, i.e. one number repeated. A327's premise (a per-case footprint that can be asymetric) is therefore unmeasurable from this field, and the arm is not re-proposed.",
+ "why": "Not proposed: the population A327 would grade does not exist in the archive, and the metric's semantics (max over the process lifetime) means any per-case claim is prose.",
+ "files": [
+  "benchmarks/bench_gate.py",
+  "benchmarks/results/gates/085813/comparison.json"
+ ],
+ "tl_decision": "rejected",
+ "proposal_id": "123951-r4"
+}

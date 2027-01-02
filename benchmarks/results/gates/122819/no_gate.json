@@ -1,0 +1,133 @@
+{
+ "cycle": "122819",
+ "run_id": "122819",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-122819-agent1",
+ "base_sha": "96c137b70604ac6c1693ba1905f49c685689fd75",
+ "approved_proposal": "122819-lane7-chat-template-failure-swallowed",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "when the served tokenizer carries a chat template and applying it raises, /v1/chat/completions must return a typed 500 server_error instead of a 200 whose completion was generated from a plain 'role: content' transcript; the no-template transcript fallback and the kwargs retry stay byte-identical",
+ "reason": "Zero-tok/s correctness round: the approved unit is a swallowed exception in the chat-template helper, so there is no variable to measure and no gate to run. mini_vllm/server/api_server.py _apply_chat_template wrapped apply_chat_template in a try whose TypeError arm retried without kwargs inside a nested 'except Exception: pass' and whose final 'except Exception: pass' swallowed everything else, and every path then returned a plain 'role: content\\n' transcript plus 'assistant: '. The comment claimed the narrow contract that only tokenizers without a chat template take that fallback, but the code never consulted tokenizer.chat_template, so a Jinja error, a template that rejects a tool role or a content-part list, and a genuine TypeError all became a 200 whose completion was generated from a prompt with no template scaffolding, no BOS/EOS and no generation marker; create_chat_completion tokenises that transcript with add_special_tokens=False, so an instruct checkpoint silently answers a question the caller never asked and finish_reason still looks normal. The fix consults chat_template only inside the exception paths: a tokenizer that has a template re-raises, a tokenizer without one still gets the byte-identical transcript, and the kwargs retry is unchanged when it succeeds. The raise happens before StreamingResponse is constructed, so unhandled_error_handler turns it into the typed 500 server_error envelope on both transports, with no 200 SSE status line already committed. It cannot move perf_index: the edit is inside a request-admission helper that runs once per HTTP request, before the engine sees a token, it adds one getattr and one attribute test on the exception path only, and it changes no arithmetic, no kernel, no scheduler decision and no configuration default. No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/122819.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/122819/no_gate.json",
+  "benchmarks/results/gates/122819/proposals.json",
+  "benchmarks/results/gates/122819/proposals_decision.json",
+  "benchmarks/results/gates/122819/pytest.json",
+  "benchmarks/results/gates/122819/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_chat_template_failure.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/122819/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "122819-lane7-chat-template-failure-swallowed",
+  "source": "mini_vllm/server/api_server.py _apply_chat_template is the only chat-template application path for /v1/chat/completions (create_chat_template_messages -> the helper -> tokenizer(..., add_special_tokens=False)), so every served chat request depended on its error contract. The claim is falsifiable by reading the helper and driving it with a raising tokenizer; no measurement is needed to settle it.",
+  "defect": [
+   "The helper's own comment states the narrow contract -- 'Tokenizers without a chat template get a plain transcript instead' -- but the body never tested tokenizer.chat_template: the except TypeError arm retried without kwargs (legitimate, for tokenizers whose template signature lacks the extra keywords) and then passed on any error from the retry, and the trailing except Exception swallowed everything else. Both arms fell through to the same hand-built transcript.",
+   "The downstream consequence is not cosmetic: create_chat_completion tokenises the returned string with add_special_tokens=False, so the model receives raw 'role: content' lines with no chat scaffolding and no generation marker. An instruct checkpoint then answers a malformed prompt, the response is a normal 200 with finish_reason stop/length, and the caller has no way to see that its template was never applied. A hard failure was downgraded to a green-but-wrong answer -- the same class as 41f530f4.",
+   "The failure is reachable from ordinary client input: a model whose template uses tools/tool_calls, or rejects a content-part list, or has a Jinja syntax error in a user-edited template file, raises inside apply_chat_template and is currently answered 200."
+  ],
+  "blast_radius": "every /v1/chat/completions caller whose tokenizer carries a template that raises; template-less tokenizers and successful kwargs retries are unaffected, and the streaming path is covered because the raise precedes StreamingResponse construction.",
+  "fix": "consult tokenizer.chat_template only inside the exception paths: re-raise the original error when a template exists, keep the byte-identical transcript when it does not, leave the successful call and the successful retry untouched, and pin all of it -- plus the 500 envelope on both transports -- in a new eight-test module."
+ },
+ "correctness_evidence": [
+  "Before/after is a one-line falsifier: a tokenizer with chat_template='...' whose apply_chat_template raises ValueError('chat template is not defined') returned a 200 built from 'user: hi\\nassistant: ' before the fix and raises the original ValueError after it; the test drives both the helper directly and the HTTP route, asserting the 500 body's error.type == 'server_error'.",
+  "The narrow fallback is preserved: a tokenizer with chat_template None that raises the same ValueError still returns the transcript, and the test pins that exactly one call was made (calls == [{}]) so the retry did not fire on a no-kwargs request.",
+  "The legitimate kwargs retry still works and is still narrow: a tokenizer that rejects unknown keywords succeeds on the second call, the test pins calls == [{...}, {}], and a retry that also fails propagates the retry's error rather than the first one -- so a template failure is never mistaken for a signature mismatch.",
+  "No regression in the existing refusal contract: tests/test_api_server_empty_prompt.py and tests/test_api_server.py stay green (the empty-template refusal still answers 400 'the chat template produced an empty prompt', because a tokenizer that returns '' is not an exception and never enters the new branches); the whole 15-file API subset ran green as a pre-check."
+ ],
+ "test_suite": {
+  "passed": 5137,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5129,
+  "raw": "5137 passed, 1 xfailed, 1 warning in 1324.63s (0:22:04)",
+  "command": "python -m pytest -q",
+  "duration_s": 1324.63,
+  "new_tests": 8,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/122819 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5129 is the 112845 reading; this round adds one eight-test module (tests/test_api_server_chat_template_failure.py), so the expected total is 5137 passed plus 1 xfailed.",
+  "artifact": "benchmarks/results/gates/122819/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "122819-lane7-chat-template-failure-swallowed",
+  "filed": [
+   "122819-lane1-laneD-ceiling-unreproducible",
+   "122819-lane2-cache-view-short-table",
+   "122819-lane3-bmm-out-scratch",
+   "122819-lane4-s8-capacity-sweep-scope",
+   "122819-lane5-vocab-tail-clamp",
+   "122819-lane6-r4-literal-speedup",
+   "122819-lane7-chat-template-failure-swallowed",
+   "122819-lane8-measurement-block-presence-arm"
+  ],
+  "viable": [
+   "122819-lane1-laneD-ceiling-unreproducible",
+   "122819-lane2-cache-view-short-table",
+   "122819-lane4-s8-capacity-sweep-scope",
+   "122819-lane5-vocab-tail-clamp",
+   "122819-lane6-r4-literal-speedup",
+   "122819-lane7-chat-template-failure-swallowed",
+   "122819-lane8-measurement-block-presence-arm"
+  ],
+  "abstained": [
+   "122819-lane3-bmm-out-scratch"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "CYCLE_RUNBOOK.md:40772's lane D ceiling '0.031 / 0.053 ms => 1.00012' is unreproducible: the archive it cites, gates/133419/no_gate.json:77, stores schedule 0.013 + postprocess 0.031, and 0.044 ms off the gate steps gives 1.000379 (index), lane D's own 0.084 ms gives 1.000723, and even the whole 0.504 ms host tail reaches only 1.002662 -- so 1.00012 is 3.2x-6x below every reproducible value, and CLOSED_DOORS.md:20 row #11 propagates it as '1.0081*'. Viable docs erratum with a doc-reading test that recomputes every published ceiling from its own stated delta.",
+   "cost": "25 min docs plus one test module"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "tests/test_attention_kv.py:35 calls _cache_view(k, v, [3,4,5,6], 130) -- a four-block table declaring 128 tokens for a 130-token request -- and :36-37 pin a 130-row view whose rows 128-129 are read out of the undeclared block 7, because mini_vllm/layers/attention.py:206-212 only checks that the ids are an ascending run and never checks len(ids) == ceil(length/block_size); _gather_cached on the same table correctly returns 128. Also carried: :24 builds the reference by calling _gather_cached itself, and :43 feeds [[0,1,2,-1],128] which silently truncates 96 of 128 rows. Next queue head; fix is a one-line capacity guard plus test expectations.",
+   "cost": "25 min tests plus one guard"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "benchmarks/BENCHMARK.md:193 specifies S8 as 'concurrency 8->64 climbing, sweep num_kvcache_blocks' with the purpose 'find the max concurrency with no preemption', but benchmarks/bench_cpu.py:925-935 only sweeps the batch tuple (8, 32) over one engine whose pool is pinned at 128 blocks by the Ctx default at :585; num_kvcache_blocks is a field/kwarg/CLI flag/metadata echo, never a swept variable, and the same file contradicts itself at :207 and :330. The pinned pool cannot produce the promised knee either: 8 x ceil(544/32) = 136 blocks against 128, so the smallest S8 point preempts by construction and both archived rows carry kv_usage_peak 1.0. The carried runbook:6192 finding is real but mis-diagnosed (the substituted quantity is Config.kvcache_block_size=256, not '256 blocks', and the 128-block pool is bench_cpu's while the gate pins 256 blocks), so the corrected paragraph must fix block geometry (7,340,032 B/block, 896.0 MiB, 4,096 slots, 3.1%) and the scenario label together.",
+   "cost": "20 min docs across two files"
+  },
+  {
+   "lane": "sampling / detokenizer",
+   "finding": "mini_vllm/layers/sampler.py:167 takes an unbounded argmax and :225-228 samples the same unbounded 151,936-wide row, while none of the 267 tail rows is zero (mean row norm 0.3048) and decode([151669/151700/151935]) is ''. Every inbound door was narrowed to 151,669 (config.py:163-187, llm_engine.py:102-107, api_server.py:87, :472-483) on the stated premise that the sampler draws only inside [0, vocab_size) (api_server.py:103-106), but no outbound path was narrowed, so the engine can emit 151700 and the same server then answers 400 'outside the model vocabulary' when that id is echoed back to /v1/detokenize. A clamp costs +0.034 ms of a 63.4455 ms b1 step (index -0.018%), so it is viable only as a zero-measurement unit needing four files.",
+   "cost": "30 min sampler + runner + api_server + tests"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "benchmarks/make_report.py:930 derives the prefix-cache speedup (s6_off.ttft_p50_ms / s6_on.ttft_p50_ms) and :937 appends a bare non-interpolated '上面的 8.2x 是预热后的'; the tree's own summary.csv gives 4241.09 / 490.13 = 8.653 -> 8.7x, so RESULTS.md:154 contradicts :12 and :166 inside the same table. The literal tracks README.md:363's stale 3,849 -> 467 ms run, and tests/test_make_report.py:797-806 uses exactly that fixture and never checks the ratio, so the suite stays green. A88 byte-compares the published file against a fresh render and today's render is byte-identical, so the page is green and self-contradictory; the one-line writer fix keeps git diff --stat benchmarks/results to one line.",
+   "cost": "20 min writer plus RESULTS.md plus one test"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "benchmarks/ledger holds 1,246 rows: the 11-key identity core is complete in all of them and the 9-key measurement block in 1,229, while 16 are pure identity rejected no-measurement records and exactly one (084149, 15 keys) states perf_index 1.0 with the other 8 measurement keys absent; no existing arm sees it (A10 resolves only the citation path, A14 only relates cycle identities). A read-only A320 arm asserting identity-key presence and the measurement block all-or-none with a shape exemption needs no name allowlist, but its first run necessarily prints one more WARN (532); that is legitimate, not a baseline break -- WARNINGS is a plain non-ERROR count, baselining absorbs only level == ERROR, and evidence_baseline.json keeps known:[] with a note that warnings are never listed.",
+   "cost": "35 min tests plus one audit arm"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "mini_vllm/layers/linear.py:116-119 allocates the [C, rows, panels] bmm result and then a second same-sized tensor for the transpose/reshape, so the 622 MB LM head produces two 4.86 MB transients per step. A persistent bmm(out=) scratch is bit-exact, but the lane's 20.19 -> 17.07 ms claim did not reproduce: an independent 8-thread run of the same shape measured 15.88 vs 14.72 ms and then 14.92 vs 14.95 ms, i.e. the allocator win is noise in [-0.02, +1.16] ms. At +1 ms on decode_b8 the index moves ~0.3%, inside the 0.9694-1.0290 A/A null band. The alternatives are worse anyway (4 sequential mm 56.96 ms, F.linear 55.88 ms at rows=8), so the perf space stays closed until a real-instrumentation measurement can separate the delta from noise.",
+   "cost": "closed for now; re-open only with a repeatable instrument"
+  }
+ ]
+}

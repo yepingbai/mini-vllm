@@ -1,0 +1,40 @@
+{
+ "cycle": "130801",
+ "base_sha": "6b0ddd68d18bf5f76e1b8767f317262ca1767929",
+ "approved": {
+  "id": "130801-lane2-cache-view-short-table-guard",
+  "proposal_id": "130801-lane2-cache-view-short-table-guard",
+  "lane": "attention / KV cache",
+  "cycle": "130801",
+  "tl_approval": "APPROVED:130801-lane2-cache-view-short-table-guard",
+  "why": "Approved lane 2 over the five other viable units. (1) It is the previous round's next queue head and the only viable unit this cycle that closes a reachable read of another sequence's KV: _cache_view only checked that the ids form an ascending run, never that the table covers the request, so a short table produced a fabricated 130-row view whose rows 128-129 are block 7 rows 0-1 while _gather_cached on the same table returns 128 -- and this view is the b1 gate decode read path (812/812 and 1680/1680 recorded hits). (2) The fix is one integer comparison (~74 ns/branch = 0.003% of a 63.4455 ms b1 step) plus test rewrites, and it is provably inert for every legal table, so it needs no measurement. (3) lane1's lane-D ceiling erratum and lane6's R4 8.2x literal are real self-contradictions but documentation-only; lane4 abstains as a three-times-duplicated paragraph that :10905 already prints correctly; lane3's rows-2/3/4 exactness pin is a legitimate test-only widening whose equality is an empirical BLAS property of this host (rows 5/6/7 are thread-dependent and must stay tolerance rows); lane5's sampler tail bound is the same defect class as lane7's engine stop-id bound (an inbound/outbound domain asymmetry, 151669 vs 151936) but it needs three source files, an InferenceMode-owned in-place -inf fill and a new synthetic-gap fixture, and lane7 needs six-to-eight lines in one admission check. All five are carried, not rejected.",
+  "changed_files_expected": [
+   "mini_vllm/layers/attention.py",
+   "tests/test_attention_kv.py"
+  ]
+ },
+ "tl_approval": "APPROVED:130801-lane2-cache-view-short-table-guard",
+ "one_variable": "when a block table declares fewer blocks than the request length needs, _cache_view must return None instead of slicing a full-length view over blocks the table never names; every legal table (len(ids) == ceil(length/block_size)) keeps the byte-identical view, so the b1 decode fast path keeps all of its hits",
+ "lanes": 8,
+ "filed": 8,
+ "viable": [
+  "130801-lane1-runbook-laneD-ceiling-erratum",
+  "130801-lane2-cache-view-short-table-guard",
+  "130801-lane3-linear-middle-rows-exactness-pin",
+  "130801-lane5-sampler-tail-bound",
+  "130801-lane6-r4-speedup-literal",
+  "130801-lane7-engine-stop-token-id-bounds",
+  "130801-lane8-a320-partial-measurement-block"
+ ],
+ "abstained": [
+  "130801-lane4-doc-kv-geometry-6192"
+ ],
+ "rejected": {
+  "130801-lane1-runbook-laneD-ceiling-erratum": "viable docs erratum, carried: documentation only, no timed byte moves",
+  "130801-lane3-linear-middle-rows-exactness-pin": "viable test-only pin, carried: the equality is an empirical host/BLAS property and this round cannot also carry a second test-only unit",
+  "130801-lane5-sampler-tail-bound": "viable correctness, carried: three source files, an InferenceMode-owned in-place fill and a new synthetic-gap fixture",
+  "130801-lane6-r4-speedup-literal": "viable docs erratum, carried: documentation only, one-line RESULTS.md diff",
+  "130801-lane7-engine-stop-token-id-bounds": "viable correctness, carried: the strongest next unit, six-to-eight lines in one admission check",
+  "130801-lane8-a320-partial-measurement-block": "viable release-engineering, carried: its first run necessarily prints one more WARN (532)"
+ }
+}

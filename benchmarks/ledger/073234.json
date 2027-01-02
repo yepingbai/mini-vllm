@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "073234",
+ "created_at": "2026-12-20T07:40:29+0800",
+ "branch": "bench-dev-improved-073234-agent1",
+ "proposal_id": "version-ledger-snapshot-073234",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:version-ledger-snapshot-073234",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed path is touched, so no gate is due",
+ "notes": "twenty-ninth reader arm binds each versions/vNNN/ledger.jsonl snapshot to its run's archive row on seven provenance fields; 11/11 green, 0 contradictions. Suite 1466 tests (+14); 5 pre-publish reds: the four known ones plus this row's own pytest.json, which publish writes.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/073234/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "perf route exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+  "reader arm only: no timed path is read or written, so no gate is due"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": null,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "0ca0b9f5cc88bbd5c1421aa446a092ed0d79a637",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_version_ledger.py",
+  "benchmarks/results/gates/073234/proposals.json",
+  "benchmarks/results/gates/073234/proposals_decision.json",
+  "benchmarks/results/gates/073234/no_gate.json",
+  "benchmarks/results/gates/073234/pytest.json",
+  "benchmarks/ledger/073234.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/073234/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope073234.txt)",
+  "passed": 1466,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 1452,
+   "failed": 0
+  }
+ },
+ "one_variable": "a twenty-ninth reader arm: each version bundle must freeze its own ledger row. No timed file is read or written."
+}

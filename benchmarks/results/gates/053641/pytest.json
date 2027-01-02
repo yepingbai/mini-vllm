@@ -1,0 +1,22 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_config_kvcache_upper_bound.py::test_block_bytes_match_the_allocator_geometry",
+  "tests/test_config_kvcache_upper_bound.py::test_explicit_count_above_budget_is_refused",
+  "tests/test_config_kvcache_upper_bound.py::test_budget_is_half_of_available_like_the_auto_sizer",
+  "tests/test_config_kvcache_upper_bound.py::test_message_admits_the_estimate_predates_the_weights",
+  "tests/test_config_kvcache_upper_bound.py::test_a_pool_that_exactly_fits_the_budget_is_accepted",
+  "tests/test_config_kvcache_upper_bound.py::test_auto_size_sentinels_never_probe_or_refuse[-1]",
+  "tests/test_config_kvcache_upper_bound.py::test_auto_size_sentinels_never_probe_or_refuse[0]",
+  "tests/test_config_kvcache_upper_bound.py::test_guard_runs_after_dtype_resolution",
+  "tests/test_platform_available_memory_device.py::test_available_memory_follows_the_requested_device",
+  "tests/test_platform_available_memory_device.py::test_config_bound_uses_the_device_basis"
+ ],
+ "note": "989 on base f22ada9 -> 999. Two new files, 10 tests. Red-first measured on this tree with mini_vllm/config.py, mini_vllm/platform.py and mini_vllm/engine/model_runner.py checked back out to f22ada9: tests/test_platform_available_memory_device.py 2 failed (available_memory_bytes('cuda') -> TypeError, and Config(..., num_kvcache_blocks=10_000_000) DID NOT RAISE), and tests/test_config_kvcache_upper_bound.py failed at collection with ImportError: cannot import name 'kv_block_bytes' from 'mini_vllm.config'. Because that collection error hides the behavioural assertions, the bound itself was also measured directly on the unpatched tree: num_kvcache_blocks=10_000_000 constructed cleanly (promising 152.6 GiB against 45.0 GiB of reported free memory) and 32769 constructed cleanly. With the patch: 10 passed in 0.22 s, full suite 999 passed / 0 failed in 34.92 s on the code commit 1131757. Measured before this cycle's evidence artifacts were written; the dashboard/evidence regeneration below happens on prerelease, where tests/test_prelease_check.py's six provenance-sensitive cases compare the committed dashboard against a live re-render and therefore only pass on the trunk they were published for.",
+ "passed": 999,
+ "result": "999 passed, 1 warning in 34.92s",
+ "skipped": 0
+}

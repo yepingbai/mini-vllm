@@ -1,0 +1,29 @@
+{
+  "base_sha": "52aa924aa7738d79dca9e40f9c073a32beab7531",
+  "baseline": {
+    "files": 447,
+    "passed": 6988
+  },
+  "branch": "bench-dev-improved-101550-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope101550.txt)",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "files": 447,
+  "new_tests": 0,
+  "note": "本轮无代码落地（提案撤回）：沿用上一轮同一条切片路径，447 个文件、6988 个用例，无新增",
+  "passed": 6988,
+  "predicted": 6988,
+  "published": {
+    "contract": "run-tree-sha/1",
+    "final_head": "44dbec203af7182de29c764e5907b314f61cb7cf",
+    "final_tree": "df50fd6b69494b351d3c409bdaf171972e523b36",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-101550-agent1"
+    ]
+  },
+  "run_id": "101550",
+  "scope_file": "/tmp/scope101550.txt",
+  "skipped": 0,
+  "suite_size": 6988
+}

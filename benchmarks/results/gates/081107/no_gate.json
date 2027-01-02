@@ -1,0 +1,120 @@
+{
+ "cycle": "081107",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-081107-agent1",
+ "base_sha": "60b691a",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 60b691ad0b06ad1a9e6e312602ca9009f873942f, admitted by cycle_guard's base_ref_refusal() (074006).",
+ "approved_proposal": "081107-decode-sampling-penalty-overflow-row",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "What happens to a decode step whose probability row cannot normalise. A schema-legal `repetition_penalty` (any tiny positive value: `positive_logit / 1e-40` overflows fp32 to +inf, softmax of inf-inf returns an all-NaN row) used to produce an all-zero row after nan_to_num + the 1e-20 renormalise clamp, so `torch.multinomial` raised 'invalid multinomial distribution (sum of probabilities <= 0)' for the whole batch AFTER Scheduler.schedule had already allocated that step's KV blocks -- leaving the sequence running, so every later step re-raised and the engine was bricked. The patch completes the existing `if not bool(torch.isfinite(probs).all())` branch (which already carries a `# pragma: no cover - degenerate logits` comment, i.e. already intends to survive this) so a row that cannot normalise costs one token instead of the process: draw uniformly over the row's own finite-logit support, keeping masked / top-k / top-p excluded ids out, with a whole-vocabulary fallback only when a row has no admissible token at all. No other variable: no parameter validation, no threshold, no change outside that branch.",
+ "changed_files": [
+  "mini_vllm/layers/sampler.py",
+  "tests/test_sampler_degenerate_row_fallback.py",
+  "benchmarks/results/gates/081107/no_gate.json",
+  "benchmarks/results/gates/081107/pytest.json",
+  "benchmarks/results/gates/081107/accuracy.json",
+  "benchmarks/ledger/081107.json",
+  "benchmarks/results/dashboard.html",
+  "benchmarks/results/RESULTS.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 60b691a --stat: mini_vllm/layers/sampler.py +31/-1, and the added code lives INSIDE the pre-existing `if not bool(torch.isfinite(probs).all()):` guard at sampler.py:144. That guard and its predicate are unchanged, so on every healthy step the executed instruction stream is identical and the new lines are never reached; the branch is entered only when some row is already non-finite (i.e. the step was already lost)",
+  "the timed loop, benchmarks/bench_gate.py, benchmarks/check_accuracy.py, gate thresholds (--reps/--rounds/--max-cv, 1.03) and benchmarks/golden/** are untouched (empty diff)",
+  "no kernel, no GEMM, no attention path, no scheduler and no batching change: the patch territory is the sampling fallback only, which the 073003 precedent (a sampling_params.py guard) already established as an allowed additive cold-path validation",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked as a timing gate this cycle: no timing was burned, so perf_index is recorded 1.0 because nothing was measured, and b8_tok_s is the carried accepted level 79.23574815981877",
+  "healthy-path inertness measured, not argued: `python /tmp/ds-081107/repro.py` gives the identical healthy digest [123,123,123,123,123] on the unpatched and the patched tree, and a seeded healthy row co-batched with a degenerate row keeps its token"
+ ],
+ "reason": "A parameter the HTTP schema explicitly admits (repetition_penalty gt=0.0) could kill the engine permanently, and the symptom pointed nowhere near the cause. I reproduced it end to end through the public API on a tiny Qwen3 checkpoint (CPU, no injected tensor) in /tmp/tl-081107: unpatched, a healthy generate gives [123,123,123,123,123], then `SamplingParams(temperature=1.0, seed=1, max_tokens=4, repetition_penalty=1e-40)` raises RuntimeError 'invalid multinomial distribution (sum of probabilities <= 0)' at sampler.py:152 with free blocks 64 -> 63 and scheduler.running == [2], and the NEXT LEGAL greedy generate -- temperature 0.0, no exotic parameter -- re-raises the same RuntimeError with free blocks 63 -> 62. Patched, the same script gives [80,80,80,80] for the degenerate request, free blocks stay 64, running == [], and the next greedy generate returns [5,93,100,96] with blocks still 64. That is a remotely triggerable, in-process, permanent degradation plus a KV leak, and the fix is a completion of an invariant the file already declares rather than a new policy.",
+ "defect_provenance": [
+  "mini_vllm/layers/sampler.py:144-146 (60b691a): the non-finite branch did `probs = torch.nan_to_num(probs)` then `probs / probs.sum(...).clamp_min_(1e-20)`, which turns an all-NaN row into an all-zero row with a zero sum -- precisely the input torch.multinomial rejects",
+  "mini_vllm/layers/sampler.py:_apply_repetition_penalty divides positive logits by the penalty, so ANY positive penalty below ~1e-38 overflows fp32 to +inf; SamplingParams and protocol.py both accept gt=0.0, so the value is legal at both boundaries",
+  "mini_vllm/core/scheduler.py allocates the step's KV blocks before the sampler runs, and the raise happens after that allocation, so the sequence is left in `running` with blocks charged to it",
+  "mini_vllm/llm_engine.py re-raises from the step loop, so no later step can make progress: the error is not scoped to the offending request"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic and end-to-end through LLM.generate on a real (tiny) checkpoint. Unpatched: degenerate-but-legal request raises, KV 64->63, sequence stranded, next legal greedy request also raises, KV 63->62. Patched: degenerate request returns [80,80,80,80], KV stays 64, running empty, next greedy request returns [5,93,100,96], KV stays 64. Same script, same tree otherwise.",
+  "before_after": "before: one legal request with a tiny repetition_penalty permanently bricks the process and leaks a KV block per attempt, with an error message that names multinomial probabilities and nothing about the parameter that caused it. after: the row costs one token, the engine keeps serving, the KV ledger stays balanced.",
+  "no_false_positive": "The healthy path is untouched because the whole added block sits inside the pre-existing `if not bool(torch.isfinite(probs).all())` guard, and the guard's predicate is unchanged: a healthy run never enters it. Measured: healthy digest [123,123,123,123,123] identical on both trees, and a seeded healthy row co-batched with a degenerate row does not change its token.",
+  "negative_control": "tests/test_sampler_degenerate_row_fallback.py copied onto a pristine 60b691a worktree (/tmp/tl-ds-un): 9 failed / 1 passed. The single survivor is the healthy-digest control, so the module is not vacuous and cannot pass unpatched.",
+  "accuracy": "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out ... -> PASS: exact=12/12, token_agreement=1.0000, invalid=0 on the patched tree (benchmarks/results/gates/081107/accuracy.json). The accuracy set is greedy, so it never enters the patched branch; the run is evidence that nothing else moved.",
+  "suite": "python -m pytest -q -> 838 passed, 1 warning in 22.64s (baseline 828 at 60b691a, delta exactly +10 = the new module)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "838 passed, 1 warning in 22.64s",
+  "passed": 838,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 828,
+  "delta": 10
+ },
+ "proposals": [
+  {
+   "id": "081107-decode-sampling-penalty-overflow-row",
+   "lane": "decode-sampling",
+   "verdict": "approved",
+   "gist": "A schema-legal repetition_penalty (1e-40) overflows fp32 to +inf, softmax returns an all-NaN row, nan_to_num + the 1e-20 clamp leave an all-zero row and torch.multinomial kills the whole batch after Scheduler.schedule already charged the step's KV blocks -- so the sequence stays running and every later step re-raises: the engine is bricked. Verified by me through LLM.generate: unpatched KV 64->63, running [2], next LEGAL greedy request also raises, KV 63->62; patched returns [80,80,80,80], KV 64, running [], next greedy [5,93,100,96]. 9 failed / 1 passed unpatched, 10 passed patched, suite 826->838, accuracy exact 12/12."
+  },
+  {
+   "id": "081107-runtime-threads-recorded-config-mismatch",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "bench_cpu writes the typed --max-num-batched-tokens into published env.json before the engine exists, while Config silently raises a budget below one KV block to kvcache_block_size: `--max-num-batched-tokens 16 --kvcache-block-size 32` publishes 16 and runs 32; `--reps 0` exits 0 claiming done with no summary.csv. Unpatched exit 0 with the false recorded value, patched exit 2; 17 failed / 1 passed unpatched, 18/18 patched, suite 828->846. Same shape as the 074006 base_sha finding (a published artifact misdescribing what ran) but reachable only in the narrow band 0 < budget < block_size. Named next candidate."
+  },
+  {
+   "id": "081107-attn-kv-atomic-publish",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "9 derived artifacts written by the shipped publish with truncate-then-fill Path.write_text; a real EFBIG mid-write left gate_registry.json at 640 truncated bytes (json.load -> JSONDecodeError) unpatched, versus unchanged at 35 bytes and json.load OK patched; --check then aborts at :175 _masked_json instead of naming the stale file. Found the real caller and killed the dead block-table carry with measurements (5 real generate scenarios, 0 coverage violations). 3 failed / 0 passed unpatched, 3 passed patched, suite 828->831. Trigger is an I/O failure, and the artifact is regenerable."
+  },
+  {
+   "id": "081107-gemm-linear-refuse-broadcast-lossy-cast",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Loader REFUSES exactly what copy_ does silently (dim mismatch, src==1 broadcast, non-lossless cast via an IEEE losslessness table, so larger sharded sources stay legal). Real load_model on a Qwen3 model: unpatched loads an all-fp32 export into a bf16 parameter with n_diff=24/8192, and a [1,128] shard as (64,128) with 63 repeated rows, both exit 0; patched refuses both by ValueError naming file/tensor/shapes/dtypes; conforming load byte-identical. 7 failed / 2 passed unpatched, 9/9 patched, suite 836. Silent, but the 12/12 accuracy set is the backstop and the trigger is a mismatched export."
+  },
+  {
+   "id": "081107-prefill-sched-recorded-lease",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Cycle lock TTL now judged against the lease the owner RECORDS (lease_until in owner.json, renewed atomically into heartbeat.json via os.replace, youngest recorded deadline wins, unreadable lease fails closed) -- no new threshold, and cmd_heartbeat is finally effective, which was my standing objection. CLI A/B: unpatched, a backdated lock mtime lets a second start acquire and evict the live owner (whose release then fails run_id_mismatch); patched, same attack yields lock_busy held by the live owner, and heartbeat renewal keeps competitors out. Rejected on reachability: needs a deliberately backdated directory mtime."
+  },
+  {
+   "id": "081107-verification-recs-read-off-ledger",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "Five hardcoded 实测 recommendation sentences in make_report.py emitted regardless of summary.csv, so a render exits 0 while publishing 9 claims its own numbers contradict; patched derives R1/R2/R3/R5 from the rows, interpolates the measured delta into R4, and emits 未验证：<missing input> when an input is absent. Exact-string oracle, no tolerances: 6 failed / 78 passed unpatched, 84 passed patched, suite 834. Dormant today (the committed RESULTS.md happens to match), so it does not outrank a live brick. Default for this lane next turn."
+  },
+  {
+   "id": "081107-memory-capacity-kv-capacity-bound",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "Config refuses an explicit positive num_kvcache_blocks whose geometry (blocks x 2 x layers x block_size x kv_heads x head_dim x itemsize) exceeds the engine budget, naming bytes promised, bytes affordable and the largest affordable count; zero-margin boundary tested; -1/0 exempt; auto path byte-identical. 4 failed / 1 passed unpatched, 5 passed patched, suite 833. Still compares against a device-derived capacity, so it is a necessary condition, not a config-only invariant."
+  },
+  {
+   "id": "081107-api-server-empty-prompt-400",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "Zero-token prompt with stream=true returned 200 + SSE engine_error + [DONE] where non-streaming returns 400; patched returns 400 JSON invalid_request_error before the stream, prompt=[] keeps its own message and a normal stream stays 200. 5 failed / 8 passed unpatched, 13 passed patched; the pre-existing async flake was measured on BOTH trees (pristine 827 passed / 1 failed vs patched 840 passed / 1 failed, delta exactly +13) instead of being blamed on the patch. Lowest consequence in the field: a client-visible false success on a non-timed path."
+  }
+ ],
+ "deferred_findings": [
+  "runtime-threads (NEXT CYCLE DEFAULT for that lane): published env.json records a --max-num-batched-tokens the engine did not use, because Config clamps a budget below one KV block up to kvcache_block_size; ready patch /tmp/rt-081107/runtime-threads.patch (18/18 patched, 17 failed unpatched). Split it from the positive-int rejection before landing.",
+  "attn-kv: 9 derived artifacts still written non-atomically by the shipped publish; ready patch /tmp/ak-081107/attn-kv.patch (scripts/atomic_io.py + gate_registry.py + make_trend.py + make_dashboard.py), 3 failed / 0 passed unpatched, 3 passed patched, suite 831. Real caller, real EFBIG demonstration.",
+  "gemm-linear: loader REFUSE on broadcast/lossy cast; ready patch /tmp/gl-081107/gemm-linear.patch, 7 failed / 2 passed unpatched, 9/9 patched, suite 836. raise-only, cannot corrupt a healthy load.",
+  "verification: make_report.py recommendation prose must be computed from the ledger (9 contradictions today, dormant); ready patch /tmp/vf-081107/verification.patch, 6 failed / 78 passed unpatched, 84 passed patched, suite 834. 075002's byte-compare cannot see this class: both sides come from the same stale renderer.",
+  "prefill-sched: recorded-lease lock (no new threshold, heartbeat effective); ready patch /tmp/pfs-081107/prefill-sched.patch, adds no tests to the patch as shipped -- add the attack + reclaim tests before landing.",
+  "memory-capacity: kv-capacity bound; ready patch /tmp/mc-081107/memory-capacity.patch, 4 failed / 1 passed unpatched, 5 passed patched, suite 833; still device-derived.",
+  "api-server: zero-token streaming 400; ready patch /tmp/as-081107/api-server.patch, 5 failed / 8 passed unpatched, 13 passed patched.",
+  "attn-kv (dead, do not resubmit): /tmp/ak-075002/kv-block-table-coverage.patch -- measured across 5 real generate scenarios (preemptions, prefix-cache sharing, chunked prefill, block_size=1): 0 coverage violations, preempt-vs-no-preempt greedy tokens identical.",
+  "residual: a damaged versions/index.json is still only caught indirectly via live.html and is written with a plain write_text after the bundles land.",
+  "residual: pre-existing test flake test_duplicate_live_request_id_is_refused_and_survivor_completes fails on BOTH pristine and patched trees under load; my sequential runs are 838 passed / 0 failed."
+ ],
+ "main_touched": false
+}

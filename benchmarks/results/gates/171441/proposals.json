@@ -1,0 +1,83 @@
+{
+ "branch": "bench-dev-improved-171441-agent1",
+ "cycle": "171441",
+ "filed_at": "2026-12-29T17:36:47+08:00",
+ "proposals": [
+  {
+   "binds": 1932,
+   "breaks": 0,
+   "detail": "本轮实测 3568 条被决定列出的提案编号里有 1932 条带六位轮次章，全部是自己这一轮的章、0 条越界，不需要在案表",
+   "filed_at": "2026-12-29T17:36:47+08:00",
+   "filed_clock": "17:36:47",
+   "id": "171441-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1932 条带章编号全部是自己这一轮的章、0 条越界，不需要在案表，而“编号自己盖的是哪一轮的章”这层在决定上没有臂读着——旁边的臂读的是 lane 的 proposal、行与回执、以及集合对不对得上",
+   "rel": "proposals_decision.json 的 filed[] 编号前缀 -> 这一轮自己的六位轮次章",
+   "title": "决定列的提案编号都是自己那一轮盖的章",
+   "why": "编号盖的章是写它的那一轮的钟，决定列的每一条都该是这一轮写下的。"
+  },
+  {
+   "binds": 1040,
+   "breaks": 0,
+   "detail": "本轮实测 1040 份带 base_sha 的决定与它旁边的回执 base_sha 全部相等、0 条不一致，但这条关系已经有臂读着（`_receipt_base_sha_is_the_decision_beside_it`），重复",
+   "filed_at": "2026-12-29T17:36:47+08:00",
+   "filed_clock": "17:36:47",
+   "id": "171441-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1040 份 0 例外，但上一轮的臂已经读着回执的 base_sha 与决定的关系，重复",
+   "rel": "no_gate.json 的 base_sha -> proposals_decision.json 的 base_sha",
+   "title": "回执的基线就是它旁边的决定写的基线",
+   "why": "回执与决定说的是同一轮的同一次施工。"
+  },
+  {
+   "binds": 29,
+   "breaks": 2,
+   "detail": "本轮实测 29 段提到“上一轮”的 scope 文字里有 2 段点名的上一轮不是目录链上的上一轮（020536 点名 010218、151036 点名 143420），样本小且依赖合并拓扑，读不成不变式",
+   "filed_at": "2026-12-29T17:36:47+08:00",
+   "filed_clock": "17:36:47",
+   "id": "171441-p3",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "29 段里 2 段对不上，且“上一轮”取决于合并拓扑，成不了不变式",
+   "rel": "pytest.json 的 scope 里点名的上一轮 -> 目录链上的上一轮",
+   "title": "套件 scope 点名的上一轮就是链上的上一轮",
+   "why": "scope 说清了这一轮在谁的切片上加了用例。"
+  },
+  {
+   "binds": 15,
+   "breaks": 0,
+   "detail": "本轮实测 15 份 lane 记录带的 proposal 编号全部点名自己所在的轮次目录，但这条关系已经有臂读着（`_a_lane_s_proposal_names_the_round_that_holds_it`），重复",
+   "filed_at": "2026-12-29T17:36:47+08:00",
+   "filed_clock": "17:36:47",
+   "id": "171441-p4",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "15 份 0 例外，但同一关系已经在 lane 的 proposal 字段上读着，重复",
+   "rel": "lane_*.json 的 proposal 编号 -> 这一轮自己的轮次目录",
+   "title": "lane 带的提案点名它所在的那一轮",
+   "why": "lane 说的是这一轮谁提的。"
+  },
+  {
+   "binds": 1932,
+   "breaks": 47,
+   "detail": "本轮实测 1932 条带章编号里有 47 条不以完整的轮次目录名开头（`024003-r2-p1` 在目录 `024003-r2` 里、`051401-r2-p1` 在目录 `051401-r2` 里），但 47 条全是重试后缀目录，按“六位章”读就是 0 条，可见严格前缀这条规则本身太紧，改用六位章",
+   "filed_at": "2026-12-29T17:36:47+08:00",
+   "filed_clock": "17:36:47",
+   "id": "171441-p5",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "47 条全落在重试后缀目录上，严格前缀这条规则自己太紧，改由六位章那一版读数",
+   "rel": "proposals_decision.json 的 filed[] 编号 -> 完整目录名前缀",
+   "title": "决定列的编号以完整目录名开头",
+   "why": "编号该点名它所在的目录。"
+  }
+ ],
+ "run_id": "171441"
+}

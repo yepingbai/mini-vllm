@@ -1,0 +1,19 @@
+{
+  "run_id": "050306",
+  "kind": "pytest",
+  "passed": 1329,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1314,
+  "command": "python -m pytest -q @/tmp/scope050306.txt",
+  "note": "predicted post-publish counts: 1314 baseline + 15 new cases in tests/test_check_release_state_runbook_clocks.py",
+  "published": {
+    "final_head": "10b8683cee0e99396675b583c88c7892414f6f8f",
+    "final_tree": "c968bdce2db5e98ff48726637b526ef3d40e8bb2",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-050306-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

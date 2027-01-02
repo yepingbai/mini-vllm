@@ -1,0 +1,246 @@
+{
+ "schema_version": 1,
+ "cycle": "081148",
+ "filed_lanes": "[{\"lane\": \"laneE\", \"id\": \"laneE-081148-tail-closed\", \"title\": \"greedy 路径在 LM head 之后的 tokenizer/采样/postprocess 尾巴（0.42-0.51 ms/step）不可能再提供一个可施工变量：其中 0.235-0.288 ms 是 argmax 本身不可省，可删部分独立实测只有 0.13-0.28 ms，折算 perf_index 上界 1.0024；本 lane 结构性关闭，不是'还没找到'。\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneE/proposal.json\", \"filed_clock\": \"08:15:50\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneA\", \"id\": \"laneA-081148-closure-reaudit\", \"title\": \"通道 (b)：复核上一轮 laneA（scheduler+batching）的关闭结论。结论成立，且成立的理由是算术不可达而不是测量缺项：perf_index 是三个 case 比值的几何平均（scripts/run_gate.py:418 `(r_b1 * r_b8 * r_pre) ** (1/3)`，阈值 default 1.03 在 scripts/run_gate.py:117），而 gate 的解码比值是纯每步量（benchmarks/bench_gate.py:187-192：decode_tok_s = (n_out-n_seqs)/(末 token 时刻 - 首 token 时刻)，即 1/ITL，所以每步省 s ms 就恰好贡献 r = T/(T-s)，与步数无关）。把整块 scheduler+batching 归零只有 1.002262，连 sampler 一起白送（1.00548）也只到 1.00548，两者都低于 1.03、也低于 baseline 口径 1.00250 与 MDE 1.0382。\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneA/proposal.json\", \"filed_clock\": \"08:16:09\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneH\", \"id\": \"laneH-081148-audit-073056\", \"title\": \"上一轮 073056 的发布证据逐条可复算：提交/树/numstat、账本第 1197 行与 rejected+no_gate+1.0、pytest 4854/1 与 published 盖章、one_variable 逐字相同、两处 timed 交集为空、19 文件规则、§7.367.L 表格、2297/2298 两档计数、v011 11 快照全部与仓库实测一致。\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneH/proposal.json\", \"filed_clock\": \"08:17:47\", \"gate_required\": false, \"verdict\": \"AUDIT\"}, {\"lane\": \"laneD\", \"id\": \"laneD-081148-alloc-ceiling-closed\", \"title\": \"The memory-allocation lane is arithmetically closed, not merely unmeasured: per-step decode allocation/free is 0.54 ms against a 61.64 ms b1 step and a 100.16 ms b8 step, so even a bit-exact, allocation-free decode caps perf_index at 1.0048 (cube root of 1.00884 x 1.00542), 6.3x short of the 1.03 gate; no single-file allocation or memory-layout edit left in this lane can cross it.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneD/proposal.json\", \"filed_clock\": \"08:17:48\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneF\", \"id\": \"laneF-081148-estimator-pooled-not-round-median\", \"title\": \"`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` states the gate's estimator as `median of the per-round perf_index inside one draw`; the implemented estimator is a two-step POOLED one (per-case median over all rounds x 2 samples, then geometric mean of the three case ratios). The wrong sentence is not cosmetic: the same mislabel propagates into the doc's §3 model, its §4 SD table and its §5 cross-check, so a reader takes 1.65% as the gate's own dispersion and takes §1's 'rounds 4->8 buys 4.9%' as a statement about `perf_index`. On the 69 archived gates the two centres differ by up to 3.13pp and disagree about the 1.03 verdict on 3 of them.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneF/proposal.json\", \"filed_clock\": \"08:18:10\", \"gate_required\": false, \"verdict\": null}, {\"lane\": \"laneG\", \"id\": \"laneG-081148-a198-span-owner-msg\", \"title\": \"A198 的 flag 分支判定用的是 span owner（`_a198_span_owner` 的返回值；flag 不在任何 inline-code span 内时用整行引用的 owners 集合），但 WARN 文案仍插值行内**第一个** `scripts/<name>.py`（`check_evidence.py:17590` 的 `A198_SCRIPT.search(line).group(1)`，约 :17593）。把消息改成插值「实际判它的 parser」并在与行首脚本不同时显式标出分歧，可让文案与判定同口径，不触碰谓词、severity、id、docflag 路径/行号与 docflag_counts。\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneG/proposal.json\", \"filed_clock\": \"08:18:19\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"laneC\", \"id\": \"laneC-081148-rowsaware-panel-closure\", \"title\": \"复审 rows-aware panel 的关闭结论：门已由测量关闭（170725 gate perf_index 1.027783，四轮全 >1.0，product 1.0859 vs 需 1.0927）；重开条件按同一变量算不出来——b8 head 必须到 184.7-193.1 GFLOP/s，而 M=8 fp32 sgemm 平台实测 175.1\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneC/proposal.json\", \"filed_clock\": \"08:19:03\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneB\", \"id\": \"laneB-081148-kvwrite-dispatch-ceiling\", \"title\": \"Attention/KV-cache lane stays CLOSED. Re-measured on the real gate shape, the only remaining non-quantization, non-layout, single-file variable is per-layer dispatch overhead inside store_kvcache (rebuilt flat views + repeated int32->int64 index casts). Its hard measured ceiling is 0.63 ms/step on b8 (0.633%), giving perf_index <= 1.0023; even deleting 100% of the KV scatter (impossible: the write is required semantics) is only <= 1.0226, and zero-cost attention is the already-known 1.0455. Nothing in this lane is within a factor of 5 of the 1.03 bar, and every surviving lever is under the A/A null half-width 0.0298.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/081148/laneB/proposal.json\", \"filed_clock\": \"08:20:22\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}]",
+ "filed": "[\"laneE\", \"laneA\", \"laneH\", \"laneD\", \"laneF\", \"laneG\", \"laneC\", \"laneB\"]",
+ "lane_count": 8,
+ "not_filed": "[]",
+ "late_filed": "[]",
+ "filed_after_decision": "[]",
+ "approved": "laneF-081148-estimator-pooled-not-round-median",
+ "approved_lane": "laneF",
+ "record": "每份提案的完整 JSON 在 /data/home/lucasbai/dsh_output/081148/<lane>/proposal.json；本文件只留 id、单变量与裁决。",
+ "note": "8 个只读 worker 各写 1 份，全部早于裁决（最晚 08:20:22，裁决 08:21:40）；TL 只批 1 个。",
+ "proposals": {
+  "laneE": {
+   "lane": "laneE",
+   "id": "laneE-081148-tail-closed",
+   "title": "greedy 路径在 LM head 之后的 tokenizer/采样/postprocess 尾巴（0.42-0.51 ms/step）不可能再提供一个可施工变量：其中 0.235-0.288 ms 是 argmax 本身不可省，可删部分独立实测只有 0.13-0.28 ms，折算 perf_index 上界 1.0024；本 lane 结构性关闭，不是'还没找到'。",
+   "single_variable": {
+    "file": "mini_vllm/engine/model_runner.py",
+    "function": "ModelRunner.prepare_sample (574-598)，被 run() 在 748 行无条件调用",
+    "line": "576-578",
+    "change": "唯一还剩的可施工单文件变量：全 greedy 批（所有 seq.sampling_params.greedy）时不构造 top_ks/top_ps 两个张量（直接传 None），因为 sampler.py:150-152 的 greedy 短路在用到它们之前就 return logits.argmax(dim=-1)。量化上界：省 2/4 个 per-step 张量 ≈0.010 ms（实测 4 个共 0.019-0.021 ms）⇒ r_b1=1.000158、r_b8≈1.000089、index ≈1.00009。这是本 lane 的天花板级别，登记为'已量到界、不施工'，不占门禁。",
+    "measured_ceiling": "index 1.00009（该变量）；整个可删尾巴 1.00241（实测上界）"
+   },
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneE/proposal.json",
+   "filed_clock": "08:15:50",
+   "failure_reason": "removable sampling tail is 0.13-0.28 ms/step -> <= 1.0024; reopens at 3.4 ms/step"
+  },
+  "laneA": {
+   "lane": "laneA",
+   "id": "laneA-081148-closure-reaudit",
+   "title": "通道 (b)：复核上一轮 laneA（scheduler+batching）的关闭结论。结论成立，且成立的理由是算术不可达而不是测量缺项：perf_index 是三个 case 比值的几何平均（scripts/run_gate.py:418 `(r_b1 * r_b8 * r_pre) ** (1/3)`，阈值 default 1.03 在 scripts/run_gate.py:117），而 gate 的解码比值是纯每步量（benchmarks/bench_gate.py:187-192：decode_tok_s = (n_out-n_seqs)/(末 token 时刻 - 首 token 时刻)，即 1/ITL，所以每步省 s ms 就恰好贡献 r = T/(T-s)，与步数无关）。把整块 scheduler+batching 归零只有 1.002262，连 sampler 一起白送（1.00548）也只到 1.00548，两者都低于 1.03、也低于 baseline 口径 1.00250 与 MDE 1.0382。",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneA/proposal.json",
+   "filed_clock": "08:16:09",
+   "failure_reason": "measured ceiling 1.002262 on the all-zero scheduler+batching block, which is 0.325%/0.352% of the step; reopens only if that block becomes 12.8x bigger or the step drops to 6.89 ms"
+  },
+  "laneH": {
+   "lane": "laneH",
+   "id": "laneH-081148-audit-073056",
+   "title": "上一轮 073056 的发布证据逐条可复算：提交/树/numstat、账本第 1197 行与 rejected+no_gate+1.0、pytest 4854/1 与 published 盖章、one_variable 逐字相同、两处 timed 交集为空、19 文件规则、§7.367.L 表格、2297/2298 两档计数、v011 11 快照全部与仓库实测一致。",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "AUDIT",
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneH/proposal.json",
+   "filed_clock": "08:17:47",
+   "failure_reason": "audit only: 19/19 checks PASS, 0 FAIL, no artifact to change"
+  },
+  "laneD": {
+   "lane": "laneD",
+   "id": "laneD-081148-alloc-ceiling-closed",
+   "title": "The memory-allocation lane is arithmetically closed, not merely unmeasured: per-step decode allocation/free is 0.54 ms against a 61.64 ms b1 step and a 100.16 ms b8 step, so even a bit-exact, allocation-free decode caps perf_index at 1.0048 (cube root of 1.00884 x 1.00542), 6.3x short of the 1.03 gate; no single-file allocation or memory-layout edit left in this lane can cross it.",
+   "single_variable": {
+    "file": "mini_vllm/engine/model_runner.py",
+    "function": "ModelRunner.prepare_decode (allocation-pair site for the decode step)",
+    "line": 531,
+    "change": "none -- verdict closed. The screened variable is 'per-step allocation count/bytes in decode' (1533 alloc+free, 0.54 ms); no source edit is proposed because the entire addressable budget is 6.3x below the gate."
+   },
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneD/proposal.json",
+   "filed_clock": "08:17:48",
+   "failure_reason": "all-zero decode allocations still cap at 1.0048; marginal alloc is 0.324-0.387 us"
+  },
+  "laneF": {
+   "lane": "laneF",
+   "id": "laneF-081148-estimator-pooled-not-round-median",
+   "title": "`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` states the gate's estimator as `median of the per-round perf_index inside one draw`; the implemented estimator is a two-step POOLED one (per-case median over all rounds x 2 samples, then geometric mean of the three case ratios). The wrong sentence is not cosmetic: the same mislabel propagates into the doc's §3 model, its §4 SD table and its §5 cross-check, so a reader takes 1.65% as the gate's own dispersion and takes §1's 'rounds 4->8 buys 4.9%' as a statement about `perf_index`. On the 69 archived gates the two centres differ by up to 3.13pp and disagree about the 1.03 verdict on 3 of them.",
+   "single_variable": {
+    "file": "docs/ANALYSIS_ROUNDS_VS_REPEATS.md",
+    "function": null,
+    "kind": "prose only; no .py, no threshold, no gate semantics, no timed path",
+    "scope_note": "ONE variable: the definition of the gate's decision statistic on this page, plus the label of every derived quantity that inherits it. All edits are inside this one file. Editing the runbook's historical §7.26/§7.53/§7.x entries is NOT part of the variable (append-only log); the fix round appends its own §7.<n> section instead.",
+    "line_numbering": "Instruction line numbers are as of HEAD a92f6045 (file is 135 lines). All replacements are 1:1 in physical line count except the one insertion after line 104, so lines <= 104 keep their numbers and the runbook's cross-references to this file's line 26 (CYCLE_RUNBOOK.md:37176 and :37198) keep pointing at the corrected sentence. A54 only checks that the cited line exists, not what it says.",
+    "edits": [
+     {
+      "line": 26,
+      "action": "replace",
+      "before": "门禁的实际估计器是**一次 draw 内 `rounds` 轮 `perf_index` 的中位数**。",
+      "after": "门禁的实际判据是**池化**的两步，不是逐轮汇总：每个 case 先把**全部** `rounds × 每轮每侧 2 发` 样本放在一起取中位吞吐（`scripts/run_gate.py:708-714` → `collect()`，`scripts/run_gate.py:298-320`），再对三个 case 的比值取几何均值（`scripts/run_gate.py:406-418`）；逐轮 `rounds[].perf_index` 的中位数**只用于一致性检查**（`CONSISTENCY_RULE=\"median\"`，`scripts/run_gate.py:434-448`）。",
+      "why": "This is the error itself. Keeps one physical line so line 27+ do not move."
+     },
+     {
+      "line": 13,
+      "action": "replace",
+      "before": "`4 → 16` 只压低 **8.4%**；而**多跑几次独立 draw** 能压低 **29%**（2 次）和 **42%**（3 次）。",
+      "after": "`4 → 16` 只压低 **8.4%**；而**多跑几次独立 draw** 能压低 **29%**（2 次）和 **42%**（3 次）。这里的 SD 是**逐轮中位**统计量的 SD，**不是**门禁 `perf_index` 的 SD——门禁走的是池化（§2），两者差多少见 §4.1。",
+      "why": "§1 is the sentence reviewers quote from this page; it inherits the mislabel."
+     },
+     {
+      "line": 36,
+      "action": "replace",
+      "before": "| draw | perf_index | 四轮值 |",
+      "after": "| draw | 行级 `perf_index`（池化） | 四轮 `rounds[].perf_index` |",
+      "why": "The left column is the ledger/artifact row value (pooled) and the right is per-round; the header currently makes them look like the same quantity. Data itself needs no change."
+     },
+     {
+      "line": 53,
+      "action": "replace",
+      "before": "（带上 `e_ij`），统计量 = `m` 次独立 draw 的中位数的平均。",
+      "after": "（带上 `e_ij`），统计量 = `m` 次独立 draw 的中位数的平均；这个统计量仍然是**逐轮中位**，与门禁的池化 `perf_index` 是两个量（§2、§4.1）。",
+      "why": "The resampling model legitimately models the per-round-median statistic; it must say that it is not the gate's estimator."
+     },
+     {
+      "line": 54,
+      "action": "replace",
+      "before": "这样保留了中位数这个非线性估计器，也不需要假设正态。",
+      "after": "这样保留了中位数这个非线性估计器，也不需要假设正态；代价是它描述的是那份统计量，不是门禁的池化估计。",
+      "why": "Second half of the same sentence; keeps 2 lines so nothing below moves."
+     },
+     {
+      "line": 70,
+      "action": "replace",
+      "before": "| 方案 | 中位数的 SD | 相对现行 | 零效应越 bar | 零效应过中位数一致性 | MDE90 |",
+      "after": "| 方案 | 逐轮中位统计量的 SD | 相对现行 | 零效应越 bar | 零效应过中位数一致性 | MDE90 |",
+      "why": "§4's headline column is the quantity most likely to be quoted as 'the gate's SD'. Relabel it; the numbers themselves stand."
+     },
+     {
+      "line": 72,
+      "action": "replace",
+      "before": "| **现行：1 draw × 4 轮** | **1.65%** | 1.000 | 3.00% | 72.8% | **5.11%** |",
+      "after": "| **现行协议（1 draw × 4 轮）的逐轮中位统计量** | **1.65%** | 1.000 | 3.00% | 72.8% | **5.11%** |",
+      "why": "The word 现行 is what makes a reader think this row is the gate. Only the row label changes."
+     },
+     {
+      "line": 86,
+      "action": "replace",
+      "before": "**读法**：",
+      "after": "**读法**（以下每个 SD / 百分比都是逐轮中位统计量的性质，不是门禁 `perf_index` 的）：",
+      "why": "One-line caveat in front of the four read-out bullets that get cited."
+     },
+     {
+      "line": 104,
+      "action": "insert_after",
+      "before": "",
+      "after": "### 4.1 §4 的 SD 不是门禁 `perf_index` 的 SD：两种中心的实测差\n\n上表的 SD 描述的是**逐轮 `rounds[].perf_index` 取中位**这个统计量；门禁的行级 `perf_index`\n走的是**池化**路线（§2）。两者不可互换，差多少可以直接量：把档案里 69 份\n`benchmarks/results/gates/*/comparison.json` 各重放一遍，比较「行级 `perf_index`」与\n「同一文件 `rounds[].perf_index` 的中位数」：\n\n| 量 | 实测值 |\n|---|---|\n| 池化减逐轮中位，取绝对差，最大 | **3.13pp** |\n| 同上，均值 | 0.87pp |\n| 同上，p90（序统计量 `index = ⌊0.90 × 69⌋ = 62`；线性插值口径为 1.86pp，两种不改结论） | 2.51pp |\n| 绝对差 > 1pp 的 gate | **21 / 69** |\n| 绝对差 > 2pp 的 gate | 7 / 69 |\n| 1.03 结论不一致的 gate | **3 / 69** |\n\n翻转的三行（都判 `rejected`，所以历史结论不变；但它们说明「过没过线」取决于读哪一列）：\n\n| `run_id` | 归档目录 | 池化 `perf_index` | 逐轮中位 | 过 1.03 的列 |\n|---|---|---|---|---|\n| `20261202-211047` | `benchmarks/results/gates/210135` | **1.0311** | 0.9999 | 只有池化 |\n| `20261203-111233` | `benchmarks/results/gates/111224` | **1.0316** | 1.0205 | 只有池化 |\n| `170725` | `benchmarks/results/gates/170725` | 1.0278 | **1.0312** | 只有逐轮中位 |\n\n所以 §1/§4 那些「加轮数只买 4.9%」的百分比是**逐轮中位统计量**的性质：用来说明「多轮共享同一个\n200 s 窗口、互相不能当独立证据」是成立的，但**不能**当作门禁 `perf_index` 的散布引用。\n门禁自己的口径以 `docs/RELEASE_STANDARD.md` §4.2 第 3 步、`docs/CYCLE_RUNBOOK.md` §7.26 与\n§7.53 为准（后者用四轮的均值与几何均值数出同一组三行翻转，说明这组结论不依赖挑哪个汇总）。\n\n复算：`benchmarks/results/gates/<本轮>/estimator_centers.py` 写 `estimator_centers.json`，\n只读 `comparison.json`，0.1 s 量级，不跑 benchmark、不写其它路径。\n\n",
+      "why": "The '一张表' the queued decision asked for: turns the mislabel into a measured, reproducible delta. Inserts after line 104 (the blank line before the `---` at 105), so lines <= 104 keep their numbers. Ends with a blank line so the inserted section and the following `---` stay separated."
+     },
+     {
+      "line": 109,
+      "action": "replace",
+      "before": "- 本轮的 `k=4, m=1` 重抽样 SD = 1.65%，与重标定文档实测的 **1.58%（4 轮池，含第 9 次）–1.63%（4 轮+干净树）**",
+      "after": "- 本轮的 `k=4, m=1` 重抽样 SD = 1.65%（同样是**逐轮中位**统计量，见 §4.1），与重标定文档实测的 **1.58%（4 轮池，含第 9 次）–1.63%（4 轮+干净树）**",
+      "why": "§5 cross-checks this number against the recalibration doc; the label must travel with it."
+     }
+    ]
+   },
+   "gate_required": false,
+   "verdict": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneF/proposal.json",
+   "filed_clock": "08:18:10",
+   "failure_reason": null
+  },
+  "laneG": {
+   "lane": "laneG",
+   "id": "laneG-081148-a198-span-owner-msg",
+   "title": "A198 的 flag 分支判定用的是 span owner（`_a198_span_owner` 的返回值；flag 不在任何 inline-code span 内时用整行引用的 owners 集合），但 WARN 文案仍插值行内**第一个** `scripts/<name>.py`（`check_evidence.py:17590` 的 `A198_SCRIPT.search(line).group(1)`，约 :17593）。把消息改成插值「实际判它的 parser」并在与行首脚本不同时显式标出分歧，可让文案与判定同口径，不触碰谓词、severity、id、docflag 路径/行号与 docflag_counts。",
+   "single_variable": {
+    "file": "scripts/check_evidence.py",
+    "line": "17616-17620（替换为 17616-17623，净 +3 行；`judged` 赋值插在 17615 `docflag_counts[2] += 1` 之后）",
+    "change": "只替换 `add(...A198-doc-cli-flag...)` 的消息分支：新增本地变量 `judged`（span owner，或 flag 不在 span 内时退回行首脚本 `name`），与行首脚本不一致时在括号里写出「the span's parser; the line's first cited script is scripts/<name>」；f-string 由 `for scripts/%s` + `name` 改成 `for %s` + `judged`。谓词（`:17605-17614`）、severity（WARN）、id（A198-doc-cli-flag）、`path, number`、`docflag_counts` 全部不动。",
+    "before": [
+     "                add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\",",
+     "                    \"%s:%d quotes %s for scripts/%s, but that script's argument parser defines no \"",
+     "                    \"such flag; the page is the command an operator copies, so the quoted line \"",
+     "                    \"would exit on an unknown argument -- the page and the parser are both \"",
+     "                    \"committed, so the drift stays advisory\" % (page, number, flag, name), path, number)"
+    ],
+    "after": [
+     "                judged = \"scripts/\" + (span_owner or name) + (",
+     "                    \"\" if span_owner in (None, name) else",
+     "                    \" (the span's parser; the line's first cited script is scripts/%s)\" % name)",
+     "                add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\",",
+     "                    \"%s:%d quotes %s for %s, but that parser defines no such flag; the page is the \"",
+     "                    \"command an operator copies, so the quoted line would exit on an unknown \"",
+     "                    \"argument -- the page and the parser are both committed, so the drift stays \"",
+     "                    \"advisory\" % (page, number, flag, judged), path, number)"
+    ],
+    "diff": "--- a/scripts/check_evidence.py\n+++ b/scripts/check_evidence.py\n@@ -17615,10 +17615,12 @@\n                 docflag_counts[2] += 1\n+                judged = \"scripts/\" + (span_owner or name) + (\n+                    \"\" if span_owner in (None, name) else\n+                    \" (the span's parser; the line's first cited script is scripts/%s)\" % name)\n                 add(rep, \"docs\", \"WARN\", \"A198-doc-cli-flag\",\n-                    \"%s:%d quotes %s for scripts/%s, but that script's argument parser defines no \"\n-                    \"such flag; the page is the command an operator copies, so the quoted line \"\n-                    \"would exit on an unknown argument -- the page and the parser are both \"\n-                    \"committed, so the drift stays advisory\" % (page, number, flag, name), path, number)\n+                    \"%s:%d quotes %s for %s, but that parser defines no such flag; the page is the \"\n+                    \"command an operator copies, so the quoted line would exit on an unknown \"\n+                    \"argument -- the page and the parser are both committed, so the drift stays \"\n+                    \"advisory\" % (page, number, flag, judged), path, number)\n",
+    "notes": "`span_owner or name`：span_owner 为 None（flag 在 span 外，如 :33744 的反引号只包住 `--no-prefix-cache`）时退回行首脚本，与旧行为一致，且此时 candidates == owners 而 `name == owners[0]`（:17593 已确认 `name in accepted`，A198_SCRIPT 的 finditer 先于 A198_BARE），文案不会指错「第一个」脚本。新消息 4 个占位符 / 4 个实参。全部行宽 ≤100（实测 95/100/94/97）。"
+   },
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneG/proposal.json",
+   "filed_clock": "08:18:19",
+   "failure_reason": "queue head for the next cycle: message-only A198 span-owner clarification, WARNINGS stay 491 and the 12 unknown rows are unchanged"
+  },
+  "laneC": {
+   "lane": "laneC",
+   "id": "laneC-081148-rowsaware-panel-closure",
+   "title": "复审 rows-aware panel 的关闭结论：门已由测量关闭（170725 gate perf_index 1.027783，四轮全 >1.0，product 1.0859 vs 需 1.0927）；重开条件按同一变量算不出来——b8 head 必须到 184.7-193.1 GFLOP/s，而 M=8 fp32 sgemm 平台实测 175.1",
+   "single_variable": {
+    "file": "mini_vllm/layers/linear.py",
+    "function": "_panel_plan（签名在 :50，决策在 :59-63）与 _linear 的面板缓存键（:109）",
+    "line": "38 (_BMM_PANELS=8) / 46 (_LARGE_WEIGHT_ELEMS=64_000_000) / 47 (_BMM_PANELS_LARGE=4) / 50-65 (_panel_plan) / 59-63 (只按 numel 选面板数) / 99 (0<rows<=8) / 109 (key=(weight.data_ptr(), bias is None)) / 114-120 (bmm + transpose/reshape) / 121-127 (rows==1 padding 与 F.linear 落穿)",
+    "change": "本轮不作为候选提交，仅登记该变量的形状：把大权重（numel >= _LARGE_WEIGHT_ELEMS）的面板数从常量 4 改成 rows==1 -> 8、rows>1 -> 4（body 维持 8，或按 170725 的 16），并必须同时把 rows 的桶加进 _linear 的缓存键（否则 b1 的 8-panel 视图会被 rows==8 的步复用）。守卫必须恰好是 rows==1：rows=2/4 未测，rows>=4 用 8p 实测慢 1.55-1.70x。该变量的实测 ceiling 是 1.027783（170725），机制 ceiling 1.025444，纯 b1 形态 1.01019，全部 < 1.03，故 verdict=closed、不烧门。",
+    "status": "reviewed-closed, not proposed for a gate"
+   },
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneC/proposal.json",
+   "filed_clock": "08:19:03",
+   "failure_reason": "8-panel b1 head is 99.6% of its 9.008 ms floor, family ceiling 1.0278 < 1.03 bar"
+  },
+  "laneB": {
+   "lane": "laneB",
+   "id": "laneB-081148-kvwrite-dispatch-ceiling",
+   "title": "Attention/KV-cache lane stays CLOSED. Re-measured on the real gate shape, the only remaining non-quantization, non-layout, single-file variable is per-layer dispatch overhead inside store_kvcache (rebuilt flat views + repeated int32->int64 index casts). Its hard measured ceiling is 0.63 ms/step on b8 (0.633%), giving perf_index <= 1.0023; even deleting 100% of the KV scatter (impossible: the write is required semantics) is only <= 1.0226, and zero-cost attention is the already-known 1.0455. Nothing in this lane is within a factor of 5 of the 1.03 bar, and every surviving lever is under the A/A null half-width 0.0298.",
+   "single_variable": {
+    "file": "mini_vllm/layers/attention.py",
+    "function": "store_kvcache / _store_kvcache_torch / _store_kvcache_mirror / _step_memo / Attention.forward",
+    "line": "61-84, 87-104, 254-269, 404-429",
+    "change": "Two value-identical metadata hoists, single file: (a) cache the four flat cache views (k_cache/v_cache/k_mirror/v_mirror .view(-1,H,D)) once, keyed by data_ptr, instead of rebuilding them on every one of the 28 layers per step; (b) cast slot_mapping and mirror_index from int32 to int64 once per step into the existing context.decode_memo (the same mechanism already used for slots_nonneg at :410-417) and pass the long tensors into both scatter helpers. No dtype, no layout, no copy, no math change: .to(torch.long) and .view are exact re-interpretations, and the written rows are bit-identical.",
+    "measured_component_cost": "b8: 4 flat views 6.7 us/layer + 2 int32->int64 casts 7.0 us/layer + per-call branch/attribute overhead ~8.8 us/layer = 22.5 us/layer paired (61.1 -> 38.4 us/layer). b1: 0.0 us/layer (19.3 -> 19.2).",
+    "status": "bound-only; do not build. Filed to price the lane's last constructible remainder, not as a candidate."
+   },
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/081148/laneB/proposal.json",
+   "filed_clock": "08:20:22",
+   "failure_reason": "constructible max index <= 1.0023 even after deleting every KV write; nothing to build"
+  }
+ },
+ "verdicts": {
+  "laneA-081148-closure-reaudit": "REJECTED_CLOSED",
+  "laneB-081148-kvwrite-dispatch-ceiling": "REJECTED_CLOSED",
+  "laneC-081148-rowsaware-panel-closure": "REJECTED_CLOSED",
+  "laneD-081148-alloc-ceiling-closed": "REJECTED_CLOSED",
+  "laneE-081148-tail-closed": "REJECTED_CLOSED",
+  "laneG-081148-a198-span-owner-msg": "REJECTED_QUEUED",
+  "laneH-081148-audit-073056": "AUDIT"
+ },
+ "verdict_vocabulary": {
+  "APPROVED": "本轮唯一施工的变量",
+  "REJECTED_NEEDS_INFO": "提案自身的事实基础有错或与已批准变量争同一个值的判定，须收窄/重测后再提",
+  "REJECTED_QUEUED": "提案成立且可施工，但本轮已批了别的变量（一轮一变量），排进下一轮队列",
+  "REJECTED_MEASUREMENT_ONLY": "本轮只交付度量与`删除上界`算术，不构成可提交的性能变量",
+  "REJECTED_CLOSED": "本轮用算术把自己的假设关死，这条线从候选池划掉"
+ },
+ "verdicts_note": "裁决原文逐条在 proposals_decision.json 的 `verdicts` / `failure_reasons` / `notes`；本字段只做词表解释，不新增判断。"
+}

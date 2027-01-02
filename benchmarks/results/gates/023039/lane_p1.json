@@ -1,0 +1,34 @@
+{
+ "id": "023039-r1",
+ "agent": "lane-r1",
+ "role": "scheduling",
+ "proposal": null,
+ "measured_ceiling": {
+  "perf_index": 1.0033,
+  "derivation": "All that scheduling/batching still controls in a b8 step is 0.94 ms of redundant paged KV scatter (store_kvcache paged-only 0.96 ms vs 1.90 ms with mirror, micro-measured over 28 layers) plus <=0.05 ms of uncovered host glue (plan_kv_mirror 0.0015, postprocess 0.003, set/reset_context 0.0013, 6 tensor builds 0.031, prepare_seeds/bans/step-sum <=0.01); deleting 100% of that is 0.99 ms of 101.57 ms = r_b8 1.0099, and with r_b1 at most 1.0004 (0.02 ms of 63.4455 ms) perf_index = cbrt(1.0099*1.0004*1.0) = 1.0033, against the 1.0927 the gate requires.",
+  "confidence": "derived"
+ },
+ "reason_if_null": "The two decode read paths are already on their optimal branches and were verified, not assumed: (1) b1 already gets `_cache_view`'s zero-copy slice - replaying the real BlockManager through the exact gate block sequence (warm b1/b8/prefill, then reps of b1/b8/prefill) gives b1 block tables [62,63,64,65,66] and [123,124,125,126,127], both contiguous ascending, so the 2.80 ms/step `_gather_cached` fallback never fires; (2) b8 already gets the dense mirror (rows=8 fits 8 seqs exactly, uniform 128-token prompts, end<=stride 160), whose slice path measures 0.17 ms/28 layers versus 43.98 ms for the paged gather it replaces - a 43 ms/step win already banked. What remains in my lane is <=1.0 ms/step of host glue and the redundant paged mirror-side write, i.e. a hard ceiling of perf_index 1.0033, so any proposal here is unmeasurable in a --rounds 4 harness (min detectable 1.0423) and cannot approach 1.03. The step is weight-streaming arithmetic: lm_head alone is 32.3 ms at M=8 of 101.57 ms and 16.0 ms at M=1 of 63.4455 ms (measured `_linear` on [151936,1024]), and the 28-layer GEMM stack is 85.5/13.3 ms in isolation.",
+ "new_findings": [
+  "b1's decode read is already zero-copy: replaying the gate's exact allocation order through the real BlockManager(256,32,prefix_cache=False) yields contiguous ascending block tables in both timed reps ([62-66], [123-127]); the `_gather_cached` fallback that would cost 2.80 ms/step is never taken, so the free-list-contiguity idea is worth 0.0 ms.",
+  "The dense KV mirror is load-bearing for b8 and only just fits: per_token = 2*28*8*128*4 = 229376 B, row = 160*229376 = 35 MB, so 300 MB budget / 35 MB = 8.57 -> mirror_seqs = 8 == len(seqs); at a 250 MB budget it becomes 6 rows and b8 falls back to the paged gather, which measures 43.98 ms per 28-layer step versus 0.173 ms for the mirror slice. Any lane touching MIRROR_BUDGET/MIRROR_MAXLEN, max_num_seqs, or length-uniformity risks a ~43 ms/step b8 regression.",
+  "The mirror's duplicate write is the only remaining batching-controlled cost: store_kvcache is 0.96 ms/step paged-only and 1.90 ms/step with the mirror scatter (28 layers, b8 shape), i.e. 0.94 ms = 0.9% of the step; still far below the 4.376 ms the gate needs off b8.",
+  "The prefill case has no hidden lm_head waste: embed_head.ParallelLMHead.forward already slices hidden states to `cu_seqlens_q[1:] - 1` before the head (mini_vllm/layers/embed_head.py:78-81), so prefill computes 1 logits row (~16-35 ms) instead of 512 (measured 510.6 ms for an m=512 [1024x151936] GEMM) - that 58%-of-prefill lever is closed.",
+  "Host glue not covered by the previous round's decomposition totals ~0.02 ms/step: plan_kv_mirror shadow-copy+loop over 8 rows 0.0015 ms, postprocess-equivalent (8 seqs, hash_blocks early-out, append_token, finish_reason) 0.0029 ms, set_context+reset_context 0.0013 ms, prepare_decode's 6 `_to_device` tensor builds 0.031 ms (already inside the closed 0.082 ms), prepare_bans early-outs without allocating because min_tokens=0.",
+  "Step-time breakdown measured in isolation (8 threads): b8 attention SDPA 28 layers 4.22 ms vs b1 0.95 ms; layer GEMM stack 85.5 ms (M=8) / 13.3 ms (M=1); lm_head 32.3 ms (M=8) / 16.0 ms (M=1) - the b1->b8 delta is arithmetic (head + attention), not batch assembly."
+ ],
+ "closed_doors_rechecked": [
+  "host step tail (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 incl. 0.217 argmax + tolist 0.006 + schedule 0.024 ms) = 1.00452 arithmetic, legal subset 1.00256 - reconfirmed, and the residual sites I timed above add only 1.0005 on top of it",
+  "hash_blocks / preemption / fairness guard zero-execution - reconfirmed in code: BlockManager.hash_blocks returns before computing hashes when enable_prefix_caching is False (gate uses --no-prefix-cache); Scheduler._schedule's streak guard requires `self.running and self.waiting` and `waiting` is empty for the whole timed b8 decode; can_append never fails so preempt() is never reached",
+  "b1 paged-gather -> free-list contiguity (proposed as the last plausible scheduling lever) - closed by replay: tables are contiguous, `_cache_view` already hits",
+  "prefill lm_head over all 512 rows - closed: already sliced to last token per sequence",
+  "block size 32 / max_num_seqs 16 / max_num_batched_tokens 2048 / 256 blocks / mirror stride and row count - all fixed by benchmarks/bench_gate.py build_engine() or, for the mirror, already exactly sized to the batch; none is a legal single variable and none changes the timed work",
+  "decode-window metric definition - re-read run_gate.py collect(): decode cases score on decode_tok_s (15 ITLs between first and last token, prefill excluded), prefill_512 on ratio_ttft, so no prefill work can be moved into or out of the r_b1/r_b8 totals by scheduling"
+ ],
+ "lane": "scheduling/batching",
+ "verdict": "NO-PROPOSAL",
+ "transcribed": false,
+ "raw_text": "lanes/lane_r1_raw.txt",
+ "cycle": "023039",
+ "record": "benchmarks/results/gates/023039/lane_p1.json"
+}

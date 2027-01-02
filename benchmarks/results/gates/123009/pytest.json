@@ -1,0 +1,9 @@
+{
+  "summary": "1295 passed, 1 warning in 48.53s",
+  "total": 1295,
+  "passed": 1295,
+  "failed": 0,
+  "warnings": 1,
+  "note": "Full suite green after appending 123009 to MEASURED_UNSTABLE and regenerating benchmarks/results/gate_registry.json (370 entries). Append-only record of a measured G4=false run; no threshold, golden case or measurement rule touched.",
+  "command": "python -m pytest -q"
+}

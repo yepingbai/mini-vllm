@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-143722-agent1",
+ "cycle": "143722",
+ "filed_at": "2026-12-30T14:56:35+08:00",
+ "proposals": [
+  {
+   "binds": 2,
+   "breaks": 0,
+   "detail": "本轮用「run 级速率曲线 vs 逐探针读数」的机械扫描挖放置探针（顶层 `values` 对每行 `decode_tok_s`），量到 2 个 run 同时带这两样、2 个都对得上（20 个和 12 个速率）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`placement_changes_at` 与移动读数是否对得上已在臂 610-622 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2，全 0 破），十四句话不同。加第 623 条臂 `_a_placement_run_files_the_rates_its_probes_read_unbound`：`values` 必须逐位等于各探针的 `decode_tok_s`；同时按 AST 重生成臂索引 622→623 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T14:56:35+08:00",
+   "filed_clock": "14:56:35",
+   "id": "143722-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置 run 的 `values` -> 逐位等于各探针的 `decode_tok_s`",
+   "title": "第 623 条臂：线程放置 run 落盘的曲线就是它各条探针读到的解码速率（143722，只读）",
+   "why": "曲线和逐探针读数对不上，等于 run 画了一条它自己没测到的速率曲线。"
+  }
+ ],
+ "run_id": "143722"
+}

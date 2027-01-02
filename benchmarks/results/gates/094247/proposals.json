@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-094247-agent1",
+  "cycle": "094247",
+  "filed_at": "2026-12-26T09:45:45+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T09:45:45+08:00",
+      "filed_clock": "09:45:45",
+      "id": "094247-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 438,
+        "breaks": 149,
+        "detail": "本轮实测 438 行 unlanded_commits / ahead：149 行把领先的提交全部记成未落地，而大多数行只压着一两支，等号不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-26T09:45:45+08:00",
+      "filed_clock": "09:45:45",
+      "id": "094247-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 16,
+        "breaks": 7,
+        "detail": "本轮实测 16 个数值 confidence：7 个低于 0.8（0.42、0.62 等），自报置信度没有下限，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-26T09:45:45+08:00",
+      "filed_clock": "09:45:45",
+      "id": "094247-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 1311,
+        "breaks": 63,
+        "detail": "本轮实测 1311 行带 id 的提案：63 行没有 single_variable，留空是允许的，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-26T09:45:45+08:00",
+      "filed_clock": "09:45:45",
+      "id": "094247-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 48,
+        "breaks": 1,
+        "detail": "本轮实测 48 份写 rank 的文档：1 份的名次从 2 起（121851），名次不要求从 1 起或连续，不能把 1..n 当不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，同一张排行榜里的名次必须两两不同，撞号的会在提交前被拦下来。",
+      "filed_at": "2026-12-26T09:45:45+08:00",
+      "filed_clock": "09:45:45",
+      "id": "094247-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 48,
+        "breaks": 0,
+        "detail": "48 份文档写了 rank，没有一份在自己的表里重复过同一个数字（351 个名次，0 份重复）；不是整数的不判、不写名次的不判；名次不要求从 1 起或连续（归档里有一张表从 2 起，那是顺序不是计数器坏了）"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/*.json 里同一文档内的 rank 值 -> 两两不相同",
+      "title": "一张排行榜里，两行不能占同一个名次",
+      "why": "排行榜在每一行写着它排到的名次 rank。名次是一个位置，一个位置只放一行：两行写成同一个数字，不是表格想报告的并列，而是表格丢掉了它本来要承载的区分——把名次当顺序读的人会把两行放在同一个位置上，再也说不出表格把哪一行排在前面。"
+    }
+  ]
+}

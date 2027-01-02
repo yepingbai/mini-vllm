@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "052754",
+  "created_at": "2026-12-24T05:29:12+0800",
+  "branch": "bench-dev-improved-052754-agent1",
+  "proposal_id": "052754-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:052754-p1",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "只读工具轮：新增发布标准条款号读取臂，无 perf 主张（timed path 已测穷）",
+  "notes": "新增 1 臂 + 17 用例；切片 378 -> 379 文件，6055 -> 6072 项。p2（16 个被引脚本 5 个不在树上）/p3（2104 处 § 引用无可判定基准）被自己的测量否掉，见 decision 记录。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/052754/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-160440-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-29T16:23:18+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/160440/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读臂：套件记录列的都是测试模块（32 份列了文件的套件记录、共 4176 条路径，全部落在 tests/ 下且以 .py 结尾、0 条例外，不需要在案表；旁边的臂只把每条解析成树里现存的文件，没有一条读它是什么文件）；同轮否掉套件记录不重复列同一路径（32 份 0 重复，但同一关系已在另外四张清单上读着）、回执列的条数是提案记录里的条数（377 份里 1 份对不上，且已被两条读 id 的臂传递地定住）、一份记录里每条 lane 只交一条（591 份里 345 份同 lane 多条）、提案自己记的时刻就是封面的时刻（1148 条里 3 条对不上，已有臂读着）；本轮为只读工具轮，计时路径未动，未跑门禁，perf_index 为空",
+ "perf_index": null,
+ "proposal_id": "160440-p1",
+ "proposals_record": "benchmarks/results/gates/160440/proposals.json",
+ "provenance": null,
+ "reason": "no_perf_claim: read-only tooling round -- one checker arm (a suite record lists test modules: 32 records read, all 4176 entries are tests/ modules) plus 18 tests, green at 16:06:25 and committed at 16:06:32, inside the T+6 box from the 16:04:40 lock; the timed path is untouched, so no gate was run and there is no perf_index to judge",
+ "rounds": null,
+ "run_id": "160440",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm, its wiring line and its report message.",
+ "tl_approval": "APPROVED:160440-p1",
+ "tl_signoff": "REJECTED"
+}

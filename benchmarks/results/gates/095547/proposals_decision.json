@@ -1,0 +1,30 @@
+{
+ "cycle": "095547",
+ "tl_approval": "APPROVED:lead-assertline",
+ "approved": {
+  "id": "lead-assertline",
+  "title": "read tests/test_gate_registry.py's MEASURED_UNSTABLE assertion line (pin_assert_line) instead of printing a frozen ':265', with a falsifiable two-number test",
+  "landed": {
+   "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_pin_hint.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "l1spec/l2tests/l3risk/l5mirror/l6e2e (out-dir guard)",
+   "why": "executed this round: 3 failed / 11 passed, and the harness that keeps end-to-end coverage of the main()->hint print path is a copied-mini-repo test, not a 6-minute edit"
+  },
+  {
+   "id": "l8alt (make_trend null created_at)",
+   "why": "real and reproduced, one line, but it is a second item in a one-item round; filed with the exact fix and test"
+  },
+  {
+   "id": "A198 citation rule",
+   "why": "edits scripts/check_evidence.py, the checker whose PASS judges this cycle"
+  }
+ ],
+ "note": "No gate spent; no timed-path file changed; no number on any published page moved."
+}

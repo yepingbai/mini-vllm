@@ -1,0 +1,53 @@
+{
+ "lane": "l7qaudit",
+ "task": "refs, archive consistency and box audit",
+ "verdict": "NO_ADMISSIBLE",
+ "proposal": null,
+ "measurements": {
+  "refs": {
+   "HEAD": "1c7b0ef5",
+   "prerelease": "1c7b0ef5",
+   "origin/prerelease": "1c7b0ef5",
+   "main": "882232ae",
+   "branch": "bench-dev-improved-052240-agent1",
+   "status_porcelain": "",
+   "main_touched": false
+  },
+  "archive": {
+   "ledger_050019_decision": "rejected",
+   "accuracy": "12/12 exact",
+   "gates_050019_artifacts": 21,
+   "runbook_last_section": "7.519",
+   "check_evidence": "ERRORS: 0 (0 baselined, 0 new); WARNINGS: 620; RESULT: PASS"
+  },
+  "recomputed_from_comparison_json": {
+   "perf_index": 1.029170774781,
+   "ratio_b8": 1.0989162994,
+   "ratio_b1": 0.9982662126,
+   "ratio_prefill": 0.9936909811,
+   "median_4round": 1.027900799133,
+   "discrepancy": "ledger reason string says prefill 0.99363 where the artifact says 0.99369 -- a 5th-digit transcription slip that does not move the verdict (it would raise the index to 1.02919, still < 1.03)"
+  },
+  "rejected_branch": {
+   "branch": "bench-dev-improved-050019-agent1",
+   "tip": "7a0fd8be",
+   "code_commit": "0b299163",
+   "is_ancestor_of_prerelease": false,
+   "linear_py_at_prerelease_equals_050019_baseline": true
+  },
+  "box": {
+   "loadavg_at_audit": [
+    14.2,
+    13.09
+   ],
+   "attribution": "contaminated by 6 concurrent sibling lane benchmarks, not by the machine",
+   "forbidden_resident": "no pytest, no run_gate.py, no unbounded find/fd",
+   "serve_processes": "8311/8312 loopback-only, idle 0.3-0.4% CPU, 17 days old, cannot collide (bench_gate builds LLMEngine in-process and binds no socket)"
+  },
+  "anchors": "same-run paired, 8 samples/side, ABBA/BAAB; golden.json holds only prompt ids, no frozen tok/s denominator"
+ },
+ "why": "Ground state is clean and the archive is internally consistent: HEAD == prerelease == origin/prerelease == the claimed base 1c7b0ef5, main untouched, tree clean, 050019's code properly isolated on its rejected branch (merge-base check exits 1), check_evidence PASS with 0 errors, and every archived 050019 number reproduces from comparison.json except the prefill ratio's 5th digit. No proposal; certifies the state a later gate would run against.",
+ "confidence": "high",
+ "cycle": "052240",
+ "run_id": "052240"
+}

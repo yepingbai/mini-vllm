@@ -1,0 +1,119 @@
+[
+  {
+    "id": "api-307-location-path-relative-20261211-063828",
+    "agent": "agent1+w1",
+    "lane": "client surface",
+    "status": "approved",
+    "title": "trailing-slash 307 的 Location 必须相对化，不能回显客户端的 Host 头",
+    "claim": "**缺陷（e271036e 上实测）**：Starlette 的补齐斜杠 307 用 `URL(scope=redirect_scope)` 构造目标，scope 里带的是**请求自己的 Host**，所以 `GET /health/` 带 `Host: evil.example:8080` 会回 `Location: http://evil.example:8080/health`。本服务 13 条路由**全部**注册为无斜杠，因此它发出的**唯一**一类 307 就全部在回显调用方的 Host（host 头注入 / 被当成开放重定向的跳板）。**修法（一个变量）**：在既有 `log_requests` 中间件（`api_server.py:280`）里，把**同源绝对** `Location` 改写成 path-only 引用（RFC 7231 §7.1.2 允许，任何客户端都会按请求 URL 解析），**跨源** `Location` 原样保留（那是别人设的）。+14 行，含 `from urllib.parse import urlsplit, urlunsplit`。**A/B（53 请求 × 13 路由，`follow_redirects=False`，`Host: evil.example:8080`）**：无斜杠 13/13 仍 200 且无 Location；带斜杠 13/13 仍 307，Location 由 `http://evil.example:8080/health` → `/health`；带 query 13/13 → `/health?x=1`；百分号编码 2/2 保留 `%20`；**Host 回显 28/28 → 0/28**；**状态码改动 0**、**非 Location 响应头差异 0**。**否证**：题面字面的配方（请求**不带**斜杠的路径）**根本复现不了** —— 只有带斜杠那一臂会重定向；备选 (a) `redirect_slashes=False` → 13/13 变 404 且暴露 envelope 缺陷（不是同一变量）；备选 (c) 复制路由 → 4 条内置 doc 路由仍漏 8 处（它们是 `starlette.routing.Route`，不是 `APIRoute`）；starlette 1.10.0 **没有**相对重定向开关（`routing.py:719-731` → `URL(scope=…)` → `responses.py:218`）。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/api307",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/api307/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/api307/candidate_b.patch",
+      "/data/home/lucasbai/dsh_output/063828/api307/before_after.json",
+      "/data/home/lucasbai/dsh_output/063828/api307/probe.py"
+    ]
+  },
+  {
+    "id": "api-error-envelope-router-20261211-063828",
+    "agent": "agent1+w2",
+    "lane": "client surface",
+    "status": "deferred",
+    "title": "路由级 404/405 落到 FastAPI 默认的 {\"detail\":…}，与全站 {\"error\":{…}} 不一致",
+    "claim": "**缺陷**：baseline 注册了 6 个 handler key —— `starlette.exceptions.HTTPException` 那条是 FastAPI `applications.py:1029` 的 setdefault 默认处理器，而项目的 envelope 处理器注册在 **`fastapi.HTTPException`**（子类，路由抛出的是基类，**永不命中**）。所以未知路径 404 / 错误方法 405 回的是 22-31 B 的 `{\"detail\":…}`。**关键机制（把两个常见误修法都否掉了）**：只删 FastAPI 那个 key **不够**，404/405 仍是 `{\"detail\":…}`；两个 key 都删则落到 `ExceptionMiddleware` 内置兜底 —— `text/plain` 的 `Not Found` / `Method Not Allowed`（Allow 仍在）。正解是**覆盖基类那个 key** 并把 `exc.headers` 透传下去。**A/B**：只变 4 个 body（未知路径 404、错方法 405、OPTIONS 405、Starlette 418 探针）；7 个静态用例 + 4 个动态 200 用例（mask id/created/uptime）**逐字节相同**；`Allow: POST/GET` **保留**；`/v1/models/nope` 的 FastAPI 404 envelope **逐字节相同**。**降级为下一轮**：它一次改 4 个 body 形状，与本轮已批准的 Location 变量同处一个文件，按「一轮一个变量」不并做。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/envelope",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/envelope/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/envelope/proposal.patch",
+      "/data/home/lucasbai/dsh_output/063828/envelope/before_after.json",
+      "/data/home/lucasbai/dsh_output/063828/envelope/probe.py"
+    ]
+  },
+  {
+    "id": "cli-port-range-validation-20261211-063828",
+    "agent": "agent1+w3",
+    "lane": "client surface",
+    "status": "deferred",
+    "title": "`--port` 是裸 `type=int`：70000 打印 70000 却绑 4464，65536 绑临时端口",
+    "claim": "**缺陷**：`cli.py:55 serve.add_argument(\"--port\", type=int, default=8000)`，范围不校验；CLI 在 `:99-101` **先**打印 `args.port`，`:102` 才 `uvicorn.run`，于是越界值被**广告**出去却没被绑。**9 例前后实测（真子进程，`bound` 取 /proc/net/tcp LISTEN）**：`0`→日志 0、绑 41567（合法，必须保留）；`1`→exit 3 Errno 13（合法范围，只是没特权）；`65535`→绑 65535；**`65536`→日志 65536、实际绑 34447**；**`70000`→日志 70000、实际绑 4464**；**`-1`→Errno −8、exit 3**；`abc`/`8000.5`→exit 2；`8000`→绑 8000。**修法**：`type=_port` 的 15 行校验（`0..65535`，含 ValueError 分支），越界 → argparse `exit 2`、**不绑定**；`0` 仍合法。**诚实的下限**：exit 2 仍要 4.5-4.9 s，因为 `import mini_vllm` 拉 torch（`-X importtime` 3.98 s），argparse 本身 0.37 ms —— 省掉的是 6.3-7.2 s 的模型加载与绑定尝试，不是 import 税。`1` 在非 root 下不可绑是**另一个**（绑定期）变量。**降级为下一轮**：与本轮 Location 变量不同文件但不同变量类。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/port",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/port/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/port/port_validation.patch",
+      "/data/home/lucasbai/dsh_output/063828/port/port_probe.json",
+      "/data/home/lucasbai/dsh_output/063828/port/probe.py"
+    ]
+  },
+  {
+    "id": "init-error-cause-in-message-20261211-063828",
+    "agent": "agent1+w4",
+    "lane": "engine lifecycle",
+    "status": "deferred",
+    "title": "`failed to initialize the engine` 把真实原因（ValueError 文本）吞在 `__cause__` 里",
+    "claim": "**缺陷路径**：`cli.py:128` argparse 接受 `--dtype int8` → `_serve:87` → worker `async_engine.py:283` → `llm_engine.py:37` → `config.py:110,133` 抛 `ValueError` → worker 记 block #1 存 `_init_error` → 主线程 `async_engine.py:65` 抛通用 `RuntimeError` from cause → 未捕获 → 3 个 traceback block、exit 1。**修法（一行）**：把 `self._init_error` 插进消息文本（`from` 保留）。**4 例前后（末行 stderr）**：不存在的模型目录 / `--dtype int8` / `--max-model-len -5` / `--num-kvcache-blocks 1` 四种，**exit 码、行数、3 个 traceback block、链式 `ValueError` 全不变**，只有末行从 `RuntimeError: failed to initialize the engine` 变成带上具体原因的文本（如 `…: unsupported dtype: 'int8'`、`…: num_kvcache_blocks=1 cannot hold … (needs at least 160 blocks)`）。**顺带证否**：第 5 例 `--max-model-len 999999` **不失败** —— 静默 clamp 到 40960 后正常起服务（`/v1/models` 与 Config 探针一致），任何日志里都没有解析后的值（这条归 w7）。tests/ 里该文本 0 处命中，只断言 `RuntimeError`（`test_async_engine.py:75,100,117,120`）。**降级为下一轮**：它改的是诊断文本，和本轮「HTTP 头形式」不同变量；且与 w7 的 clamp 警告同属「静默值」类，宜成组设计。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/cause",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/cause/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/cause/candidate.patch",
+      "/data/home/lucasbai/dsh_output/063828/cause/report.md"
+    ]
+  },
+  {
+    "id": "perf-lane-closed-arithmetic-20261211-063828",
+    "agent": "agent1+w5",
+    "lane": "perf",
+    "status": "refuted",
+    "title": "「存在一条 1.03 的单变量性能通道」—— 用算术证否",
+    "claim": "**结论：没有。** `perf_index = (r_b1·r_b8·r_pre)^(1/3)`（`scripts/run_gate.py:418`，门槛 1.03 在 `:117`），在**全部 88 个 measured gate** 上复核，**公式不符 0 例**。单 case 过线需 **r = 1.03³ = 1.092727**：b1 要减 **5.3839 ms**（分母 63.4455）、b8 减 **8.4595 ms**（99.69）、prefill 减 **74.3868 ms**（876.6）。两 case 同进 → r = 1.045336；三 case 同进 → r = 1.03。**实测能拿到的最好比值是 1.0901**（b8 KV 镜像，`gates/133419`，交错 A/B，n=28），距 1.0927 差 **0.24%** → index **1.0292 raw / 1.0278 去偏**。16 个编号门 + `prec` 的天花板全落在 **1.003-1.0278**；**唯一**越过 1.03 的界（b8 gather+store 全删，**1.0523**）要求把分页 KV 路径整个删掉 —— 不是单变量，其零拷贝形式实测 **0.78-0.83x**。历史上有 >1.0927 的比值（091641 prefill 1.5233、011820 b1 1.4926），但都**已 accepted 并烘进当前分母**。**计数**：88 measured · 28 过 1.03 · 11 accepted · 17 过线仍被拒（CV 0.08）· 最后一次接受 `033005`@2026-12-03T03:37:06（1.0995）· 最后一次 measured gate `130001`@2026-12-03T13:06，其后 **766 个 no_gate 周期**（9 天零新证据）。**未闭合候选：无** —— `mini_vllm/` 里 `TODO/FIXME/XXX/HACK` = **0**；CLOSED_DOORS 「not measured」行 = **0**；deferred 提案全是非 perf（dashboard/HTTP/CLI）；唯一的 timed-path defer（235932 prefill 饥饿）不可能出现在门禁的三个顺序 case 里。**仪器**：4 轮 MDE **1.0423**（8 轮 1.0393；t3 1.0382），单轮 sd 2.63%，P(pass|1.03) = **0.5014**，A/A 空带 **0.9695-1.0316**（111224 在**零代码 delta** 下打到过 **1.0316**）→ **最小可证效应 ≈ 1.042，高于门槛**。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/lane",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/lane/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/lane/calcs.py",
+      "/data/home/lucasbai/dsh_output/063828/lane/gate_inventory.tsv"
+    ]
+  },
+  {
+    "id": "rope-theta-latent-hardening-20261211-063828",
+    "agent": "agent1+w6",
+    "lane": "attention/math",
+    "status": "deferred",
+    "title": "`qwen3.py` 的 `getattr(config,\"rope_theta\",1000000)` 是死字面量，但脆弱",
+    "claim": "**055559 的证否成立**：那个 `1e6` 字面量**确实执行了**，但下游把它救回来了，**没有任何门禁数字会动**。**新证据（真 0.6B 权重、fp32、固定 8 token prefill）**：gate config **没有**顶层 `rope_theta`，`rope_parameters == rope_scaling == {'rope_theta': 1000000, 'rope_type': 'default'}`；28/28 次字面量查表 `has_attr=False` → 返回 1000000，base 再经 `qwen3.py:54-55` 解析为 1000000。**前后完全一致**：base 1000000、`cos_sin_cache` sha256 `03fab4befc1f5904…`、输出 sha256 `09f2f05b62605a6a…`、sum `196.0491485595703`。哨兵 `rope_theta=12345` 仍解析成 base 1e6 —— 证明该字面量在此 config 上是死的。**脆弱点**：只有 canonical `{rope_parameters:{rope_theta:500000}}` 且别名缺失时，旧码静默用 1e6、新码用 500000（cache 最大差 2.0）；若两处都无信息，旧 1e6、新 1e4。**注意默认值是 1e4 不是 1e6**（`Qwen3Attention(rope_theta=10000)`；1e6 是 checkpoint 数据）。**降级为下一轮**：位精确、无门禁影响，属加固而非修 bug。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/rope",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/rope/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/rope/hardening.diff",
+      "/data/home/lucasbai/dsh_output/063828/rope/hashes.json"
+    ]
+  },
+  {
+    "id": "config-clamp-warning-and-log-level-choices-20261211-063828",
+    "agent": "agent1+w7",
+    "lane": "config/entrypoint",
+    "status": "deferred",
+    "title": "两处独立静默：`max_model_len` 静默 clamp、`--log-level` 裸字符串（bogus → KeyError）",
+    "claim": "**面 1**：`config.py:77-81` 用 `min(requested, max_position_embeddings)` 且 `config.py` **不 import logging**。真 CLI（Qwen3-0.6B，max_pos 40960）：`999999`→exit 0、静默 40960、**0 条警告**；`40961`→40960 静默；`2048`/`40960`/`16`→原值静默；`0`/`-5`→exit 1 `max_model_len must be positive…`（config.py:88）。**面 2**：`cli.py:64` 裸字符串，`:102` 透传。`bogus`→exit 1 `KeyError: 'bogus'`、`\"\"`→`KeyError: ''`，**都在 uvicorn/config.py:420**（← config.py:302 ← cli.py:102），且发生在 **18.4/21.3 s 之后**（引擎+tokenizer 已建、`serving …` 已打印）；`TRACE`→exit 0 真出 TRACE 行（uvicorn 接受）；`warning`→exit 0 但**0 字节日志**，解析后的 `max_model_len` 行消失。**修法**：面 1 加一条 warning（40960 必须继续合法，所以是警告不是拒绝）；面 2 `type=str.lower` + `choices=[critical,error,warning,info,debug,trace]`（保住文档里的 `WARNING` 大写写法）。**修后**：`999999`→40960 + 1 条点名两个数字的 warning、exit 0；`bogus`/`\"\"`→**exit 2**、4.8 s、不绑定。**影响面**：零测试钉住（`log_level` 0 命中；测试里的 Config 全是 ≤129 对小 max_pos）。**降级为下一轮**：它其实是**两个**变量（clamp 警告改 `Config` 34 个调用点；log-level 只改 parser），必须分开报。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/clamp",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/clamp/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/clamp/REPORT.md",
+      "/data/home/lucasbai/dsh_output/063828/clamp/probe.json",
+      "/data/home/lucasbai/dsh_output/063828/clamp/patches"
+    ]
+  },
+  {
+    "id": "verify-cycle-055559-claims-20261211-063828",
+    "agent": "agent1+w8",
+    "lane": "verification",
+    "status": "recorded",
+    "title": "独立复核 §7.309 / 055559 的 8 条主张：核心数字复现，散文九处过宽",
+    "claim": "**结论 MIXED。** 核心行为与数字**全部复现**（用 `git show e271036e:` 与存下的 `dashboard.e271036e.json`）：pre-fix `latest_accepted` 零调用；改后 accepted-first + measured 回落；`130001` rejected 0.98876 / b1 16.44 / b8 82.38 与 `033005` accepted 1.09955 / 15.936 / 78.764 / v011；deltas `+189.7/+106.1/-35.0`；cumulative `2.8371683108159402` = 11 个 accepted index 之积；三臂 `A24 [1,60,60,0]`、`A27 [1,5,5,0]`、`A34 [1,8,8,0]` 零发现；锁步 0/3/0 错误、480 警告、12 行计数器 diff；测试计数 49/145/4498-4491+7；§7.308 九处订正与三条 RMSNorm 文档；`PERF_TREND.md` 修前就印 15.94/78.76。**但散文九处过宽或错误**（订正见 runbook §7.310.J）：（1）`summary.cycles` 实际 **1139** 而非 1138；（2）变的是 8 个键但成员错——**`prefill_delta` 未变**；（3）「只有 dashboard.json+index.html 变」只对 `make_dashboard.py` 自己的输出成立，发布提交 `02f9b1a9` 改了 **22 文件 677+/59-**，被点名「不变」的六个产物全变了；（4）「没有测试钉住 82.38/16.44/130001」过泛——`test_dashboard.py:361` 仍断言 82.38，`130001` 在 `test_dashboard.py:338` 与 `test_check_evidence_index_kpis.py:138`；（5）「8 文件 219+/31-」不符，整体 22/677/59；（6）§7.308 F6「(2,2) 恒 RuntimeError」**错**——2 token 静默返回 `(2,2,2,128)`，`(4,1)`+4 token 给 `(4,4,2,128)`；（7）F7 bool mask 只在 `#True == token 数` 时静默，否则 RuntimeError / IndexError；int32/int64 被接受、float IndexError；（8）055559 账本引 `make_dashboard:839`，改后选择器在 `:846`；（9）G2 计时小数不可复现（今测 814.9/856.2/1098.0 µs/673.9 µs 1T/437.1 µs 32T），定性结论成立、小数不成立。",
+    "probe": "/data/home/lucasbai/dsh_output/063828/verify",
+    "artifacts": [
+      "/data/home/lucasbai/dsh_output/063828/verify/proposal.json",
+      "/data/home/lucasbai/dsh_output/063828/verify/arms.out",
+      "/data/home/lucasbai/dsh_output/063828/verify/rope_edge.out",
+      "/data/home/lucasbai/dsh_output/063828/verify/g2_timing.out"
+    ]
+  }
+]

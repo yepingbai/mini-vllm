@@ -1,0 +1,15 @@
+{
+ "note": "本轮改的是证据校验器自身（`scripts/check_evidence.py`）与两个测试文件，三者都不在计时路径上：门禁的三个 case 只经过 `benchmarks/bench_gate.py` 与 `mini_vllm/`，`scripts/` 与 `tests/` 一个字节都没进 forward 或采样。对出厂基线（`frozen_at: null`、`known: []`）新判定是空操作：整档扫描 1221 个 gate 目录，改前改后 stdout 逐字节相同（`ERRORS: 0 (0 baselined, 0 new)`）。没有计时结论（证据链修复，perf 中性），未跑门禁；B8 复用 v011 的冻结值 78.7643590802359 tok/s（源行 benchmarks/ledger/033005.json 的 candidate decode_b8）。",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "scripts/check_evidence.py"
+ ],
+ "changed_outside_timed_path": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence.py",
+  "tests/test_check_evidence_ledger.py"
+ ],
+ "numeric_delta": "0"
+}

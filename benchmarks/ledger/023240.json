@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "run_id": "023240",
+ "cycle": "023240",
+ "created_at": "2026-12-24T02:36:31+08:00",
+ "branch": "bench-dev-improved-023240-agent1",
+ "proposal_id": null,
+ "agent": "agent1",
+ "tl_approval": "NO_LANE_APPROVED_TIMEOUT",
+ "tl_signoff": "",
+ "decision": "timeout",
+ "reason": "construction timeout: the box closed with nothing landable. The perf route is measured exhausted, so the window went to the runbook's own numbering, and the reader that was built there turned out to bind a relation the archive already binds. A duplicate was written, tested and then withdrawn rather than filed: see the runbook section for the measurement.",
+ "notes": "Filed in the 011019/164848 timeout shape: ledger decision=timeout, failure_reasons=[construction_timeout], artifact decision=rejected, schema_version 1, no test_suite key, because no gate and no full-suite run were performed this window. One construction commit was made and then reset: the arm duplicated `_runbook_sections_are_numbered_once_and_in_order_unbound`. Archive still reads problems: [].",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/023240/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "060481f2ea02d718286f4eaf513bb7a60ff4498e",
+ "changed_files": [
+  "benchmarks/ledger/023240.json",
+  "benchmarks/results/gates/023240/no_gate.json",
+  "benchmarks/results/gates/023240/proposals.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "none: the window's only construction bound a relation the archive already binds, so it was withdrawn.",
+ "passed": false,
+ "proposals": {
+  "approved": 0,
+  "filed": 3,
+  "record": "benchmarks/results/gates/023240/proposals.json"
+ }
+}

@@ -1,0 +1,22 @@
+{
+  "run_id": "013007",
+  "branch": "bench-dev-improved-013007-agent1",
+  "agent": "agent1",
+  "gate": "not_run",
+  "artifact": "/tmp/scope013007.txt",
+  "command": "python -m pytest -q @/tmp/scope013007.txt",
+  "passed": 1134,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1119,
+  "note": "Suite 1134 = 1119 + 15 new cases; the pre-publish run reds only the known A6 scan-scope case until the ledger row exists.",
+  "published": {
+    "final_head": "66871e7d64332efea6a86bda17d294521ed32bd2",
+    "final_tree": "085f0dd7015b8337ec773f7fd63469766b4ae374",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-013007-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

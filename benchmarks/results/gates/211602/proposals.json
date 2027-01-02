@@ -1,0 +1,108 @@
+{
+ "schema_version": 1,
+ "cycle": "211602",
+ "filed": [
+  "211602-lane1-attn-scale-passthrough",
+  "211602-lane2-zero-copy-panel-guard",
+  "211602-lane3-physical-core-probe",
+  "211602-lane4-no-variable",
+  "211602-lane5-output-vocab-bound",
+  "211602-lane6-terminal-kv-release",
+  "211602-lane7-stamp-resolve-containment",
+  "211602-lane8-g1-anchor-must-resolve-inside-archive"
+ ],
+ "lane_count": 8,
+ "approved": "211602-lane7-stamp-resolve-containment",
+ "record": "benchmarks/results/gates/211602/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/211602/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 21:25:47，本轮无迟到登记）。approved 恰好 1 条（lane7：stamp 先 resolve 再判仓内）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.326.E。",
+ "proposals": [
+  {
+   "id": "211602-lane1-attn-scale-passthrough",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Naive CPU attention: route Attention.scale into SDPA (dead config knob on both prefill and decode)",
+   "one_variable": "让 `Attention.scale` 真正到达 naive 后端的 SDPA：`_sdpa` 透传 `scale`，`_naive_prefill` 转发它已有的死形参、`_naive_decode` 新增末尾默认 None 的 scale 并把它交给 SDPA —— 只改「scale 是否生效」这一件事，不改任何 index/掩码/布局。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane1/proposal.json",
+   "filed_clock": "21:22:50"
+  },
+  {
+   "id": "211602-lane2-zero-copy-panel-guard",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Pin the panel operand as a zero-copy view of the weight: the 2.38 GB / KV-budget contract behind the decode fast path has no test",
+   "one_variable": "只新增一个测试文件，把「面板操作数必须是权重的零拷贝视图」钉死在 plan / 每步 / 模块缓存三个面上；mini_vllm/ 一个字节不改。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane2/proposal.json",
+   "filed_clock": "21:22:11"
+  },
+  {
+   "id": "211602-lane3-physical-core-probe",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Derive the prefill physical-core count from the real CPU topology of the schedulable set, not from os.cpu_count() // 2",
+   "one_variable": "How the physical-core count behind both prefill widths is obtained: a topology+affinity probe (threads-per-core from thread_siblings_list over the schedulable CPU set) instead of the hardcoded os.cpu_count() // 2.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane3/proposal.json",
+   "filed_clock": "21:20:28"
+  },
+  {
+   "id": "211602-lane4-no-variable",
+   "lane": "lane4",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "no variable worth a round",
+   "one_variable": false,
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane4/proposal.json",
+   "filed_clock": "21:25:39"
+  },
+  {
+   "id": "211602-lane5-output-vocab-bound",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Sampler: cut the LM head down to the ids the tokenizer can name (the output-side twin of token_id_upper_bound)",
+   "one_variable": "在采样出口把 LM head 的最后一维限制为 tokenizer 能命名的 id（token_id_upper_bound），即入口侧 `token_id_upper_bound` 的出口侧对偶",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane5/proposal.json",
+   "filed_clock": "21:23:58"
+  },
+  {
+   "id": "211602-lane6-terminal-kv-release",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "shutdown/crash 退役请求不释放 KV 块：把释放点收敛到 _finish/_fail",
+   "one_variable": "把 KV 释放收敛到请求退役点：_finish 与 _fail 各自在摘除 state 之前调用 engine.abort_request(seq.seq_id)，并把 _abort_request/_submit 里的预释放移入 _finish，使每条退役路径恰好释放一次；除这条释放接线外不改任何调度、分配、哈希或 finish 逻辑。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane6/proposal.json",
+   "filed_clock": "21:24:54"
+  },
+  {
+   "id": "211602-lane7-stamp-resolve-containment",
+   "lane": "lane7",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "C2 anchor: resolve the cited stamp before trusting it (close the three path-level fail-opens in check_release_state)",
+   "one_variable": "把 C2 anchor 里「引用 stamp 的路径判据」从纯词法标签（:136 的 `stamp.is_relative_to(root)`）改成先 `resolve()` 再要求位于 `root.resolve()` 之内，非仓内即记 problem；公式、常量、写端、C1 判据一律不动。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane7/proposal.json",
+   "filed_clock": "21:19:13"
+  },
+  {
+   "id": "211602-lane8-g1-anchor-must-resolve-inside-archive",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "C2 G1 anchor: resolve the stamp and require it inside the archive root (closes 3 fail-opens)",
+   "one_variable": "The G1 witness must resolve inside the archive root -- one containment predicate added to the already-composed stamp path, nothing else changes (no constant, no message rewrite, no new field).",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/211602/lane8/proposal.json",
+   "filed_clock": "21:21:21"
+  }
+ ]
+}

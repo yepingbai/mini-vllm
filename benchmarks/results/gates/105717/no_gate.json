@@ -1,0 +1,59 @@
+{
+ "base_sha": "f173e5865a5a7c380b145fb7287c5dc8d5ce2257",
+ "branch": "bench-dev-improved-105717-agent1",
+ "changed_files": [
+  "benchmarks/ledger/105717.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/105717/no_gate.json",
+  "benchmarks/results/gates/105717/proposals.json",
+  "benchmarks/results/gates/105717/proposals_decision.json",
+  "benchmarks/results/gates/105717/pytest.json",
+  "docs/CHECKER_ARM_INDEX.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_comparison_accuracy_beside_sweep.py"
+ ],
+ "cycle": "105717",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "一条只读臂读比较产物里的精度块与旁边那份扫描是否同一份答案：720 组字段全一致（只读，105717）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "one variable: the checker gains one arm comparing a comparison's embedded accuracy block with the sweep archived beside it, field by field; no engine file, gate clause or threshold moved",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "105717-p1",
+  "filed": [
+   "105717-p1"
+  ],
+  "record": "benchmarks/results/gates/105717/proposals_decision.json"
+ },
+ "reason": "construction landed a read-only checker arm with no performance claim: a gate directory that ran an accuracy sweep keeps the answer twice -- the standalone accuracy.json the sweep wrote, and the accuracy block the comparison embeds -- and the arms beside this one read the sweep's own cases, its verdict and its counts, and read the comparison's case list as a list, but none reads the two copies against each other: the embedded block can say the sweep passed while the sweep beside it says it failed, or name another checkpoint, and every square is still internally consistent. The round lands arm 699, _a_comparison_accuracy_block_is_the_sweep_beside_it_unbound: 72 gate directories keep both copies, 720 field pairs agree, 0 breaks; the two clocks the comparison stamps when the timing pass ran (git_commit, duration_s) are left alone, since a sweep can be re-run on another commit and the embedded copy records the moment the timing pass saw, not the sweep's own duration. No gate was burned: the branch keeps its construction and the suite records the standing counts plus this round's module",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "rule7_note": "T0 10:57:17. construction was committed at 10:59:18, inside the T+6 box 11:03:17 -- T+2:01 -- and the round carries no perf claim and burned no gate.",
+ "runbook_heading": "比较产物里的精度块必须就是它旁边那份扫描（只读，105717）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/105717/pytest.json",
+  "failed": 0,
+  "files": 734,
+  "passed": 11631
+ },
+ "timed_path_proof": "`git diff --stat` against base f173e5865 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

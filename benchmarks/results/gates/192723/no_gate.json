@@ -1,0 +1,34 @@
+{
+ "cycle": "192723",
+ "run_id": "192723",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (the duration a ledger row files must be the duration its gate recorded), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_duration_is_the_rows_duration.py",
+  "benchmarks/results/gates/192723/proposals.json",
+  "benchmarks/results/gates/192723/proposals_decision.json",
+  "benchmarks/results/gates/192723/no_gate.json",
+  "benchmarks/results/gates/192723/pytest.json",
+  "benchmarks/ledger/192723.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 3524,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/192723/pytest.json"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

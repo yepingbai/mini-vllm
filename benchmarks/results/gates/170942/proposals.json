@@ -1,0 +1,48 @@
+{
+ "run_id": "170942",
+ "agent": "agent1",
+ "base_sha": "c1443a158bb79a5b4c84417d1a35c8406049e9c0",
+ "proposals": [
+  {
+   "id": "ledger-gate-model-echo-170942",
+   "lane": "read-only-checker",
+   "claim": "the model a ledger row records is the model its gate timed",
+   "measured": {
+    "rows_stating_a_model_path_and_a_digest": 63,
+    "paths_equal_to_the_gate_model": 63,
+    "digests_equal_to_the_gate_accuracy_model_sha256": 63,
+    "pairs_that_disagree": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_gate_model_echo.py"
+   ],
+   "note": "no timed file is written; the arm reads model.path/model.sha256 from benchmarks/ledger/<run>.json and compares them with comparison.json model and accuracy.model_sha256"
+  },
+  {
+   "id": "ledger-model-path-only-170942",
+   "lane": "read-only-checker",
+   "claim": "a ledger row's model.path names the checkpoint its gate timed",
+   "measured": {
+    "path_pairs": 63,
+    "paths_that_differ": 0
+   },
+   "outcome": "rejected",
+   "why": "the path alone is not the identity of the weights: a row naming the right directory but a different digest passes, so the approved arm binds both fields",
+   "files": []
+  },
+  {
+   "id": "accuracy-started-before-comparison-170942",
+   "lane": "read-only-checker",
+   "claim": "a gate's accuracy run starts after its comparison file is written",
+   "measured": {
+    "paired_gates": 72,
+    "violations": 0
+   },
+   "outcome": "rejected",
+   "why": "the ordering is an accident of the writer emitting comparison.json before the accuracy block, not a fact about the measurement; a writer that emits the file last would red the arm with nothing wrong",
+   "files": []
+  }
+ ]
+}

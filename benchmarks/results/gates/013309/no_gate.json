@@ -1,0 +1,59 @@
+{
+  "base_sha": "e8fc0a8a08e2cb7b779b99ca402a9372b609ad59",
+  "branch": "bench-dev-improved-013309-agent1",
+  "changed_files": [
+    "benchmarks/ledger/013309.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/013309/no_gate.json",
+    "benchmarks/results/gates/013309/proposals.json",
+    "benchmarks/results/gates/013309/proposals_decision.json",
+    "benchmarks/results/gates/013309/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_summary_date.py"
+  ],
+  "cycle": "013309",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂读趋势页头条上的日期：2026-12-03 对 033005 的创建日，0 破（只读，013309）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding the trend summary's printed date to the created_at date of the round it names; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "013309-p1",
+    "filed": [
+      "013309-p1"
+    ],
+    "record": "benchmarks/results/gates/013309/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads the date on the history page's headline: the last bullet under PERF_TREND.md's summary names the latest accepted round and the day it ran, and the arm that binds these bullets stops at the run id -- the index and the three readings are bound, the day beside them is not. A rebuild that leaves the date stale, prints the day the chain was rebuilt, or copies a neighbour's day keeps the run id, the index and every row below correct while the page says the release shipped on a day it did not. The round lands _the_trend_summary_s_date_is_the_day_its_round_ran_unbound: the printed day is the date half of that round's created_at, the same prefix the table's own time cell prints -- one print, no break. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 01:33:09. construction committed at 01:34:29, inside the T+6 box (01:39:09): no perf claim and no gate burned.",
+  "runbook_heading": "摘要上的日期就是那一轮跑的日期（719）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/013309/pytest.json",
+    "failed": 0,
+    "files": 754,
+    "passed": 12010
+  },
+  "timed_path_proof": "`git diff --stat` against base e8fc0a8a08e2cb7b779b99ca402a9372b609ad59 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

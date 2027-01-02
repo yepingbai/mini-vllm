@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-181642-agent1",
+ "cycle": "181642",
+ "filed_at": "2026-12-28T18:38:01+08:00",
+ "proposals": [
+  {
+   "binds": 320,
+   "breaks": 10,
+   "detail": "本轮实测 320 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T18:38:01+08:00",
+   "filed_clock": "18:38:01",
+   "id": "181642-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "320 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 499,
+   "breaks": 59,
+   "detail": "本轮实测 499 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T18:38:01+08:00",
+   "filed_clock": "18:38:01",
+   "id": "181642-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "499 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 180,
+   "breaks": 1,
+   "detail": "本轮实测 180 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 179 份写的是同一个 id",
+   "filed_at": "2026-12-28T18:38:01+08:00",
+   "filed_clock": "18:38:01",
+   "id": "181642-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "180 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 41,
+   "breaks": 0,
+   "detail": "本轮实测 41 份 no_gate/gate 的 correctness_evidence 里 regression_matrix 是列表，41 份都点了两条以上，且每一条都是非空字符串，0 破",
+   "filed_at": "2026-12-28T18:38:01+08:00",
+   "filed_clock": "18:38:01",
+   "id": "181642-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "41 份写了 regression_matrix 的记录都点了两条以上、条条非空：判这一块的臂只读 before_after 与 red_first 这两段散文，从不读那张写着“试了哪些变异”的列表，于是一行（或一行空话）也能叫回归矩阵、也照样被当成那轮的证据",
+   "rel": "correctness_evidence.regression_matrix -> 至少两条非空用例",
+   "title": "41 份 correctness_evidence 的 regression_matrix 至少得点到两条用例（181642，只读）",
+   "why": "`regression_matrix` 这个键在本文件里 0 次出现：`correctness_evidence` 只被读过 `before_after`（前后对比）与 `red_first`（先红），那张“试了哪些变异、各自被什么拒绝”的列表从没人读；于是一份只有一条、甚至一条空话的矩阵也照样算证据。"
+  }
+ ],
+ "run_id": "181642"
+}

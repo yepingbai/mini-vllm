@@ -1,0 +1,37 @@
+{
+ "approved": {
+  "id": "224227-p1",
+  "landed": {
+   "commit": "8732c3c50f832706f3c1879d6bd727392f38b2ba",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_suite_stamp_offset.py"
+   ]
+  },
+  "title": "套件记录的时间戳要带时区"
+ },
+ "approved_proposal": "224227-p1",
+ "base_sha": "2df4f94ad4d7592dd4fa40547d8f4e148295010d",
+ "branch": "bench-dev-improved-224227-agent1",
+ "cycle": "224227",
+ "decided_at": "2026-12-29T22:58:31+08:00",
+ "filed": [
+  "224227-p1",
+  "224227-p2",
+  "224227-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "224227-p2",
+   "reason": "1907 份里 1733 份没写 recorded_at，关系不成立"
+  },
+  {
+   "id": "224227-p3",
+   "reason": "174 份 0 例外，但套件戳对决策戳的先后已有臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

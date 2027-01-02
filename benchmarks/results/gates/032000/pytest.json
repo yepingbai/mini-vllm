@@ -1,0 +1,22 @@
+{
+  "run_id": "032000",
+  "branch": "bench-dev-improved-032000-agent1",
+  "agent": "agent1",
+  "gate": "not_run",
+  "artifact": "/tmp/scope032000.txt",
+  "command": "python -m pytest -q @/tmp/scope032000.txt",
+  "passed": 1224,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1209,
+  "note": "Suite 1224 = 1209 + 15 new cases; the pre-publish run reds only the registry tests until publish regenerates them.",
+  "published": {
+    "final_head": "5eb33a125d24efefdc83db89715336408b9a0d15",
+    "final_tree": "fc9e0e7f7f232a1d64edb269ae67dc3c6857f73d",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-032000-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

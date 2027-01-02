@@ -1,0 +1,208 @@
+{
+ "schema_version": 1,
+ "id": "050019-l1p16",
+ "lane": "l1p16",
+ "agent": "specialist-l1p16",
+ "read_only": true,
+ "source": "closing message of subagent session 541e8615-3d06-4c31-b5b1-2875ea93e9b8 (extracted verbatim)",
+ "verdict": "NO_ADMISSIBLE",
+ "single_variable": null,
+ "proposal": null,
+ "measurements": {
+  "env": {
+   "weights": "real Qwen3-0.6B layer-0 safetensors, bf16->fp32, q/k/v and gate/up fused",
+   "torch": "2.15.0+cpu",
+   "threads": 16,
+   "cores": 32,
+   "loadavg_1m": 3.87,
+   "reps": "3 warmup + min of 6 (sweep) / 3 warmup + min of 15 interleaved A/B"
+  },
+  "per_matrix": {
+   "qkv": {
+    "P2": {
+     "ms": 0.4424,
+     "GBps": 37.9
+    },
+    "P4": {
+     "ms": 0.4268,
+     "GBps": 39.3
+    },
+    "P8": {
+     "ms": 0.4511,
+     "GBps": 37.2
+    },
+    "P16": {
+     "ms": 0.4745,
+     "GBps": 35.4
+    },
+    "P32": {
+     "ms": 0.3856,
+     "GBps": 43.5
+    }
+   },
+   "o_proj": {
+    "P2": {
+     "ms": 0.2292,
+     "GBps": 36.6
+    },
+    "P4": {
+     "ms": 0.2287,
+     "GBps": 36.7
+    },
+    "P8": {
+     "ms": 0.2228,
+     "GBps": 37.7
+    },
+    "P16": {
+     "ms": 0.2481,
+     "GBps": 33.8
+    },
+    "P32": {
+     "ms": 0.2516,
+     "GBps": 33.3
+    }
+   },
+   "gate_up": {
+    "P2": {
+     "ms": 0.6227,
+     "GBps": 40.4
+    },
+    "P4": {
+     "ms": 0.6592,
+     "GBps": 38.2
+    },
+    "P8": {
+     "ms": 0.6344,
+     "GBps": 39.7
+    },
+    "P16": {
+     "ms": 0.6571,
+     "GBps": 38.3
+    },
+    "P32": {
+     "ms": 0.6421,
+     "GBps": 39.2
+    }
+   },
+   "down": {
+    "P2": {
+     "ms": 0.3213,
+     "GBps": 39.2
+    },
+    "P4": {
+     "ms": 0.3273,
+     "GBps": 38.4
+    },
+    "P8": {
+     "ms": 0.2954,
+     "GBps": 42.6
+    },
+    "P16": {
+     "ms": 0.3414,
+     "GBps": 36.9
+    },
+    "P32": {
+     "ms": 0.3596,
+     "GBps": 35.0
+    }
+   }
+  },
+  "per_matrix_note": "M=8, exact shipped arithmetic (bmm(x.expand(P,-1,-1), weight.view(P,N/P,K).transpose(1,2)) + transpose/reshape), ms / GB/s on weight bytes only. Flat 33-43 GB/s at every P, no monotone trend: panel count does not move bandwidth at M=8.",
+  "rows1": {
+   "qkv": {
+    "P8": {
+     "ms": 0.1256,
+     "GBps": 133.6
+    },
+    "P16": {
+     "ms": 0.079,
+     "GBps": 212.5
+    }
+   },
+   "o_proj": {
+    "P8": {
+     "ms": 0.0711,
+     "GBps": 118.0
+    },
+    "P16": {
+     "ms": 0.0515,
+     "GBps": 162.8
+    }
+   },
+   "gate_up": {
+    "P8": {
+     "ms": 0.2055,
+     "GBps": 122.5
+    },
+    "P16": {
+     "ms": 0.1156,
+     "GBps": 217.7
+    }
+   },
+   "down": {
+    "P8": {
+     "ms": 0.0955,
+     "GBps": 131.8
+    },
+    "P16": {
+     "ms": 0.0623,
+     "GBps": 201.9
+    }
+   }
+  },
+  "rows1_note": "M=1, interleaved A/B, 15 reps, min. P16 is 1.5-1.8x faster; layer-sum delta -0.1892 ms/layer x28 = -5.30 ms on the 58.42 ms b1 step (-9.1%). So P16 does not regress b1, it improves it.",
+  "bit_exact": {
+   "qkv": {
+    "equal_16_vs_8": true,
+    "max_abs_diff_16_vs_8": 0.0,
+    "equal_4_vs_8": true
+   },
+   "o_proj": {
+    "equal_16_vs_8": true,
+    "max_abs_diff_16_vs_8": 0.0,
+    "equal_4_vs_8": true
+   },
+   "gate_up": {
+    "equal_16_vs_8": true,
+    "max_abs_diff_16_vs_8": 0.0,
+    "equal_4_vs_8": true
+   },
+   "down": {
+    "equal_16_vs_8": true,
+    "max_abs_diff_16_vs_8": 0.0,
+    "equal_4_vs_8": true
+   }
+  },
+  "step_estimate_ms": 0.11,
+  "step_estimate_detail": {
+   "layer_sum_ms": {
+    "P8": 1.604,
+    "P16": 1.721
+   },
+   "delta_per_layer_ms": {
+    "sweep_run": 0.117,
+    "interleaved_ab": -0.004
+   },
+   "x28_layers_ms": {
+    "sweep_run": 3.29,
+    "interleaved_ab": -0.11
+   },
+   "lm_head_delta_ms": 0.0,
+   "needed_ms": 8.62,
+   "fraction_of_needed": 0.013,
+   "perf_index_denominator_reading": {
+    "now": 1.0543,
+    "after": 1.0555
+   },
+   "perf_index_anchor_reading": {
+    "now": 1.0,
+    "after": 1.0004,
+    "note": "1.03 calibrated at 8.62 ms saved, linear"
+   }
+  }
+ },
+ "why": "On the real shipped shapes at M=8 the panel count is irrelevant: all four matrices sit at 33-43 GB/s for P in {2,4,8,16,32} with no monotone trend (gate_up 0.6227/0.6592/0.6344/0.6571/0.6421 ms, o_proj 0.2228 ms at P8 vs 0.2481 ms at P16, qkv 0.4511 vs 0.4745). Summing the four matrices per layer gives 1.604 ms at P8 vs 1.721 ms at P16 = +0.117 ms/layer x28 = +3.29 ms (a regression), while an interleaved 15-rep A/B on the same weights gives -0.004 ms/layer x28 = -0.11 ms saved; the sign flips between runs, so the true b8 effect is a null within +-1.6 ms, at best 0.1% of the 96.34 ms step and 1.3% of the 8.62 ms the 1.03 bar demands. This reproduces the earlier 'flat on real shapes' lane and refutes the 32.33 GB/s-at-P16 synthetic number: the M=8 limiter is thread-scaled streaming bandwidth, not panel parallelism (gate_up scales 5.7 -> 17.9 -> 19.7 -> 37.4 GB/s at 1/4/8/16 threads, with P8 and P16 within 1% of each other at every thread count). Bit-exactness is confirmed (torch.equal True for P16 vs P8 and P4 vs P8 on all four real matrices, max abs diff 0.0), so the edit is safe but worth nothing on b8. It is a genuine b1 win instead: at M=1 P16 beats P8 by 1.5-1.8x (qkv 0.126->0.079, gate_up 0.206->0.116, o_proj 0.071->0.052, down 0.096->0.062 ms), -0.189 ms/layer x28 = -5.30 ms on 58.42 ms (-9.1%), so _BMM_PANELS=16 must be argued on b1, not b8. Run-to-run noise from other lanes on this box is +-40% on absolute M1 timings, so only interleaved A/B deltas are used for the verdict.",
+ "confidence": "high",
+ "filed": false,
+ "approved": false
+}

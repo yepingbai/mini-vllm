@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "稠密解码镜像的准入是六条拒收路径加一个行数阶梯：预算 300MB/窗口 160 只换来 8 行，混合长度批被显式拒收",
+  "id": "dense-kv-mirror-admission-and-budget",
+  "measured": "per_token 229376 字节；64MB 只够 1 行、rows<2 直接不分配；300MB 得 8 行 293601280 字节；2000MB 与 100000MB 都被 max_num_seqs 截到 32 行；六条拒收条件全部保持 _mirror_plan 为 None；等长批计划每行只写最后一位",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.155",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "预算给多少就分配多少行",
+  "id": "dense-kv-mirror-admission-and-budget-w2",
+  "measured": "行数被 min(max_num_seqs, ...) 截住：2000MB 与 100000MB 都只得到 32 行（1174405120 字节），不是按预算线性增长",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "只要 rows>=1 就会分配镜像",
+  "id": "dense-kv-mirror-admission-and-budget-w3",
+  "measured": "64MB 算出 1 行，代码在 rows<2 处直接 return，kv_mirror 保持 None；理由注释说单行只服务批 1，而批 1 已走 _cache_view 零拷贝",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "镜像在混合长度批上只是慢一点，结果由 context_lens 掩码兜住",
+  "id": "dense-kv-mirror-admission-and-budget-w4",
+  "measured": "代码在 :418-427 直接拒收混合长度解码，注释引 cycle 130141：长度 16/6/18 在镜像上解出 [15,0,0,0]，分页路径是 [15,21,80,44]",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "写镜像失败会留下半张镜像供后续读",
+  "id": "dense-kv-mirror-admission-and-budget-w5",
+  "measured": "六条拒收路径都在写之前 return，_mirror_plan 保持 None，注意力的写与读同时关闭；重建失败（无块表）也返回 False 让整步放弃",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "行缺口不需要补历史，镜像只装本步新算的 KV",
+  "id": "dense-kv-mirror-admission-and-budget-w6",
+  "measured": "_rebuild_mirror_row 把 [0,start) 从分页缓存抄进来，实测与 _gather_cached 逐位相等、[start:] 仍为零，随后计划为 (row,2,4)",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "行只能等序列完成后才能回收",
+  "id": "dense-kv-mirror-admission-and-budget-w7",
+  "measured": "_take_mirror_row 在空行用完时淘汰 last_use 最小且不在本批的行；两行场景下第三条序列直接淘汰第一行",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "28 层各自分配一份镜像",
+  "id": "dense-kv-mirror-admission-and-budget-w8",
+  "measured": "allocate_kv_mirror 只分配一张 [2,28,rows,stride,H,D] 张量，28 层的 k_mirror 与 kv_mirror[0,layer] 共享同一 storage",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,51 @@
+{
+ "schema_version": 1,
+ "run_id": "013815",
+ "created_at": "2026-12-17T02:19:49+0800",
+ "branch": "bench-dev-improved-013815-agent1",
+ "proposal_id": "013815-p7",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:013815-p7",
+ "tl_signoff": "REJECTED",
+ "decision": "timeout",
+ "reason": "no_gate: the approved variable (013815-p7) makes the accuracy-admission check in scripts/check_evidence.py report under its own arm id A16 instead of A17, which is the id the ledger-approval check (check_ledger_approval, A273) owns; it touches no file under mini_vllm/, so perf_index is 1.0 by construction and no gate was applicable. All seven perf/methodology lanes self-priced strictly below the 1.03 bar (highest 1.0176, and p2's carried 1.0182 was refuted to a 1.00603 absolute ceiling this round), so burning a gate would have violated the appendix rule. The round is recorded as timeout because the construction commit landed at 01:59:24, T+21min after the 01:38:15 lock, past the T+6min box of step 7; nothing was merged and prerelease was left at 4c2a597b.",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/013815/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "construction_timeout: the eight read-only lanes filed their closing proposals between T+5min and T+7min, but the construction commit landed at 01:59:24 (4a66833f), i.e. T+21min after the 01:38:15 lock, well past the T+6min construction box the prompt sets in step 7; the round is recorded as a timeout rather than as a construction that ran inside its budget. No gate was burned and nothing was merged."
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

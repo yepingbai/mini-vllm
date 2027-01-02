@@ -1,0 +1,58 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "llm_engine.generate 端到端契约十五条（只读探针：真实 Qwen3-0.6B、CPU/bf16、门禁几何 16/2048/32/256，15 个观测点）：（1）冷加载 7.122 s、热加载 1.553–1.712 s，eos 由 tokenizer 覆盖为 151645，served_model_name=Qwen3-0.6B；（2）SamplingParams() 默认 temperature=1.0、greedy=False，同引擎同参数两次 generate 输出不同（12095… vs 7436…）；（3）RNG 只在构造时 seed_everything(0) 一次，不写 temperature=0 的两次调用不可互为基线；（4）temperature=0 时同引擎重复与关缓存的独立引擎三次输出逐 token 完全一致；（5）关缓存引擎 blocks_with_hash=0，输出一致不是缓存未生效的侥幸；（6）81 token prompt → 3 块、登记 2 条哈希，第二次只 prefill 17 个 token（81−64）；（7）命中缓存那次与首次输出 token 相同（缓存不改变贪心结果）；（8）5 token prompt 跑完 hash_to_block_id 为空、0 块带 hash（hash_blocks 的 start==end）；（9）批量 2 个 prompt：顺序保持、prompt_token_ids 与 tokenizer.encode 一致、各自 max_tokens 6/3 独立生效；（10）stop=['.'] 在 28 token 处提前结束，finish_reason=stop，停止符不进入 text；（11）3000 token prompt 在 add_request 抛 ValueError，未入队未占块；（12）越界 id 上界是 tokenizer 词表 151669，严于 embedding 表 151936；（13）abort_request 对未 step 的请求即刻生效（waiting 归零、reason=abort、is_finished=True）；（14）trace 回调 7 字段形状稳定：prefill n_tokens 为正、decode 为负，forward 占 step 的 99.9%，schedule/postprocess 在 0.02–0.03 ms 量级；（15）跑完后 free=256、ref_count 全 0、哈希保留 3 条、preemptions=0。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "文档记录：真实 0.6B 上 generate() 全链路契约——默认温度 1.0 下同参数两次输出不同、temperature=0 时同引擎与关缓存引擎三次逐 token 一致、81 token prompt 第二次只 prefill 17 个 token、短于块大小的 prompt 永不建哈希、批量顺序与独立 max_tokens、stop 提前结束、两条准入门禁与 abort、trace 七字段形状与收尾账本守恒",
+    "verdict": "approved",
+    "id": "generate-end-to-end-integration"
+  },
+  {
+    "agent": "w2",
+    "claim": "默认 SamplingParams 就是贪心，同参数重跑应当一致",
+    "measured": false,
+    "variable": "temperature=1.0",
+    "verdict": "refuted",
+    "id": "default-params-greedy-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "开前缀缓存会让输出偏离关缓存的基线",
+    "measured": false,
+    "variable": "三次逐 token 相同",
+    "verdict": "refuted",
+    "id": "cache-changes-output-b2"
+  },
+  {
+    "agent": "k4",
+    "claim": "短 prompt 也能命中前缀缓存",
+    "measured": false,
+    "variable": "0 条哈希",
+    "verdict": "refuted",
+    "id": "cache-helps-short-prompt-k3"
+  },
+  {
+    "agent": "k5",
+    "claim": "越界判据应当用 embedding 表 151936",
+    "measured": false,
+    "variable": "上界 151669",
+    "verdict": "refuted",
+    "id": "prompt-limit-is-embedding-k4"
+  },
+  {
+    "agent": "k6",
+    "claim": "Python 调度是 CPU 推理的主要开销",
+    "measured": false,
+    "variable": "forward 占 99.9%",
+    "verdict": "refuted",
+    "id": "scheduler-is-the-bottleneck-k5"
+  },
+  {
+    "agent": "k7",
+    "claim": "stop 字符串应留在输出文本里",
+    "measured": false,
+    "variable": "被扣住不回显",
+    "verdict": "refuted",
+    "id": "stop-string-in-text-k6"
+  }
+]

@@ -1,0 +1,32 @@
+{
+ "run_id": "223016",
+ "agent": "agent1",
+ "base_sha": "dcabd39d4aaad9366811f4e482665a3ea2faa993",
+ "proposals": [
+  {
+   "id": "223016-reader-artifact-own-round",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a ledger row must cite a gate artifact filed under its own round",
+   "why": "gate_artifact is read for resolution but never for which round the resolved file belongs to, so a row can cite a neighbouring round's real artifact and every reader stays green",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_artifact_names_the_rows_own_round.py"
+   ]
+  },
+  {
+   "id": "223016-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "223016-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

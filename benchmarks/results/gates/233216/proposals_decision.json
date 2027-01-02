@@ -1,0 +1,34 @@
+{
+ "approved": {
+  "id": "233216-p1",
+  "title": "一轮把产物再读一遍、量到的关系四条已读或成片不成立，按 timeout 记（只读）"
+ },
+ "approved_proposal": "233216-p1",
+ "base_sha": "7265a6b0a277c2d8616ae1eeadf463625d67b02d",
+ "branch": "bench-dev-improved-233216-agent1",
+ "cycle": "233216",
+ "decided_at": "2026-12-29T23:33:49+08:00",
+ "filed": [
+  "233216-p1",
+  "233216-p2",
+  "233216-p3",
+  "233216-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "233216-p2",
+   "reason": "1851 行里 1241 行 perf_index 非空，关系不成立"
+  },
+  {
+   "id": "233216-p3",
+   "reason": "1058 个 0 例外，但 base_sha 可解析已经有臂读着，重复"
+  },
+  {
+   "id": "233216-p4",
+   "reason": "175 份 0 空白，但 gist 与 timed_path_untouched 都已经有臂读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

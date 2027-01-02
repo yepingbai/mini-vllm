@@ -1,0 +1,84 @@
+{
+ "run_id": "182307",
+ "cycle": "182307",
+ "branch": "bench-dev-improved-182307-agent1",
+ "base_sha": "1e6205fb0bca65c8534ae59b3f2618c98bf33281",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Five perf lanes stay closed by arithmetic rather than by restatement: the host tail is 0.62 ms of a 102.70 ms step (index 1.00404 both decode cases), decode attention including KV is 7.56 ms of the step (1.02582, and the one-case bar 1.09273 is higher than that case's entire attainable 1.07946), the prefill GEMM deficit is 8.46% of TTFT against a bar of 8.48% (1.02989, short by 0.00011), the head-major KV mirror ceiling is 1.80 ms/step (1.01185, with the shipped mirror lever already measured at 1.0278) and the whole output path is 0.109 ms/step (1.00071) -- and the gate never detokenizes. None of them can reach 1.03 or the 1.0423 four-round MDE, so no gate is run and no microbenchmark is repeated. The attention lane this round challenged the 7.56 ms closure itself as a bandwidth projection contradicted by the block-granular gather at attention.py:342-346 (its own arithmetic would put the block at 23.07 ms, index 1.0683); that is a measurement question, and a no_gate round cannot adjudicate it, so it was rejected for this round and recorded as a measurement-worthy candidate rather than landed as an errata. The correctness lane's A35 (7374 comparisons, 1.20x A29's 6146, 200x A28's 40) was approved; the release lane's new docstring-code arm (which would print exactly the 7 known fail-open arms as WARN, 521 -> 528) was rejected so that it can land later as a regression net at 0 findings instead of as a to-do list. TL approved 182307-correctness only.",
+ "lanes": [
+  {
+   "id": "182307-scheduler",
+   "role": "scheduling / batching / host tail (read-only)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The lane's perf side is closed by arithmetic, so it hunted in the arm that is supposed to police that tail: A186 (`check_step_decomposition`, scripts/check_evidence.py:16898-16940) counts a trace as read at :16907 before it has recomputed a single claim, and gates its wall-budget half on `if claims` at :16927. A steps record that carries entries but no readable phase keys therefore yields [32, 0, 0] -- 32 traces 'read', 1186 claims and both duties gone, zero warnings -- and the corpus already contains 2 such traces (S9_C1.jsonl, S9_C8.jsonl, steps: [], 5.88% of raw traces) that today are dropped without being counted or mentioned.",
+   "arithmetic": "Measured on HEAD bytes: counts [32 traces read, 1218 claims, 0 problems] and 0 A186 warnings; the 2 S9 traces are not in the 34-trace corpus view at all. After the fix the same corpus reads [32, 1218, 2] with 2 warnings, and a renamed phase key turns [32, 0, 0] into 32 warnings instead of silence.",
+   "recommendation": "defer: a real zero-claim hole, but its surface is 2 traces today and the arm is advisory (WARN); it belongs in a later correctness round once the fail-open family is closed, because it shares the 'a count that never reaches a finding' shape that A35 owns this round."
+  },
+  {
+   "id": "182307-attention",
+   "role": "attention / KV cache (lane-closure provenance)",
+   "verdict": "not adjudicable offline",
+   "viable": false,
+   "finding": "The lane argues the recorded decode attention+KV closure is a bandwidth projection, not a measured block: the runbook's '7.56 ms = 262.4 MB/step at 34.7 GB/s -> index 1.02582' cites a one-pass read, while mini_vllm/layers/attention.py:342-346 gathers block-granular [B, 5, 32, H, D] per layer (10.49 MB/layer written and read back, ~880 MB/step = 3.35x the projected bytes). It asks to file a DD2-E1 errata plus a new arm A187-attention-block-provenance that rejects any ms/step quote not backed by a decomposition artifact.",
+   "arithmetic": "Its own arithmetic: 23.07 ms of a 128.2 ms step (paged gather 12.83 + KV store 5.33 + SDPA 5.11, gates/133419) gives r_b8 1.2195 -> index 1.0683 rather than 1.02582, i.e. the closure's ceiling is understated by ~60% and the case's reachable gain would no longer be 'below the bar'.",
+   "recommendation": "reject: it contradicts a recorded closure that was settled by an in-situ A/B, and this round is the one round forbidden to measure -- a no_gate cycle cannot adjudicate 7.56 vs 23.07 ms, and landing the errata on the proposal's own arithmetic would be exactly the failure mode it complains about. Recorded as a measurement-worthy candidate for a future round that may run the gate or a microbench, not as an offline edit."
+  },
+  {
+   "id": "182307-linear",
+   "role": "linear / GEMM / LM head (documentation truth)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "mini_vllm/layers/linear.py:40-45 states the M-dependence of `_BMM_PANELS_LARGE` backwards for the regime the constant governs: it quotes '8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB reach ~52 GB/s' with no measurement-M label, while at rows==1 -- the branch the guard at linear.py:99 admits -- the same 622 MB object measures the opposite ordering (8 panel 64.6-65.0 GB/s vs 4 panel 52.4-53.5 GB/s, docs/CLOSED_DOORS.md row #5, gates/115006). The stale sentence is copied into docs/CYCLE_RUNBOOK.md:19027 as the 64M threshold's rationale, with a line citation (`:22-27`) that commit 05bb829f moved to `:40-45`; A54 cannot see it because it compares line counts only (scripts/check_evidence.py:6021-6024).",
+   "arithmetic": "No executable byte moves, so perf_index is 1.0000 by construction. Value is preventive: CLOSED_DOORS #5 prices trusting the current comment at 2.0-3.42 ms of a 63.4455 ms b1 step (index 1.0085-1.0147, ceiling 1.0374*).",
+   "recommendation": "defer: comment + propagated doc sentence + one structural coupling test, so it cannot be a perf variable. It needs a documentation-truth round with room for the 8 stale `linear.py:NNN` citations, which is a different variable from this round's evidence arm."
+  },
+  {
+   "id": "182307-memory",
+   "role": "memory / allocator / KV capacity (device probe)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "mini_vllm/platform.py:255 guards the CUDA branch of `available_memory_bytes()` with an argument-less `if is_cuda():`, and `is_cuda(device=None)` is `str(None).startswith('cuda')` (platform.py:22-23) -- False in every process, so the branch is unreachable dead code and the probe always reports host RAM. The docstring at :248-254 documents the CUDA behaviour the code cannot reach; no test under tests/ stubs `torch.cuda.mem_get_info`.",
+   "arithmetic": "Constructed probe: 46080 MiB returned vs 123 MiB free = 374.63x over-report. Zero effect on this CPU box (`is_cuda()` is already False), and the only production caller (:251) sits in the non-CUDA sizing branch, so the gate cases are bit-identical before and after.",
+   "recommendation": "defer: a genuine 'guard that cannot fire plus an unasserted branch', but strictly latent -- a one-line fix whose whole value is a future GPU host, and this round's variable is the largest reachable silent surface."
+  },
+  {
+   "id": "182307-sampling",
+   "role": "sampling / tokenizer (accuracy harness contract)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "A131 is worse than recorded: the producer benchmarks/check_accuracy.py:148 already sums `max(len(expected), len(actual))` as its denominator while the auditor re-derives agreement with `width = min(len(want), len(got))` (scripts/check_evidence.py:12226) and `compared += width` (:12227). A truncated but matching prefix therefore scores 1.0 (fail-open), and an honest max-width scalar draws a false WARN. tests/test_check_evidence_token_agreement.py:50-54 pins the fail-open today (`assert rep == []`, counts [1,1,0]).",
+   "arithmetic": "Archive-inert: 129 `accuracy.json` files, 1548 cases, 0 with unequal vector lengths, so min == max == the stated denominator for 129/129 archived files; the docstring's '122 archived files' is stale at 129.",
+   "recommendation": "defer: fix is one operator (min -> max) plus docstring corrections, and by the lane's own measurement it changes no archived number, so it is a correct but zero-reading variable -- a worthy next round, not this one."
+  },
+  {
+   "id": "182307-benchmark",
+   "role": "methodology / gate estimator / dashboards",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The board's recorded `max CV` and every frozen `manifest.cv_max` re-derive only 6 of the 12 CV cells that scripts/run_gate.py:372-387 actually judges (3 cases x 2 sides x {primary_tok_s_cv, ttft_cv}); 16 of 90 CV-bearing rows print at or below the board's own 8% bad line while the same row's reason names a CV above 8% as decisive, and 8 of 11 frozen manifests understate at their own 2dp (max +1.38pp). It proposes a per-row `cv_max_cells` marker so 1229 archived rows keep verifying while new rows record 12.",
+   "arithmetic": "6 vs 12 cells: 51 of 90 raw rows disagree (49 at 1dp), 16 flip the `bad` class, 4 rows today render a non-red CV that contradicts their own failure reason; 0 of 1229 decisions and 0 perf_index values move.",
+   "recommendation": "defer: it touches five writers of the same number (renderer, version_snapshot, A13, A31/A41 replay, the live page's JS) plus an anti-forgery binding -- a large multi-file variable that needs its own round; bundling it with an evidence-arm repair would break one-variable."
+  },
+  {
+   "id": "182307-correctness",
+   "role": "correctness / tests / evidence integrity (A35)",
+   "verdict": "approved",
+   "viable": true,
+   "finding": "A35 (`check_index_timeline`, scripts/check_evidence.py:4241) is the largest remaining fail-open surface and the previous round's recorded first pick: on the base tree it compares 1 page + 1229 chips + 7374 values (7380 after this round's own row) and emits nothing, and it declared `A35-index-timeline-unreadable` in its docstring (:4258) while no path could emit it. Four independently reachable faces: a non-UTF-8 index.html raised `UnicodeDecodeError` out of the arm (the page read caught `OSError` only); an empty chips div was turned into a fabricated `A35-index-timeline-drift` ('the strip has 0 chip(s) for 2 ledger row(s)'); a ledger row that could not be parsed, or whose JSON was not an object, was `continue`d and then the shortened projection produced positional drift -- somebody else's bad file billed as board drift; and a failed `os.listdir` of the ledger directory returned without even counting.",
+   "arithmetic": "Surface 7374 cell-by-cell comparisons on the base tree (1229 chips x 6 values; 7380 after this round's own row), 1.20x A29's 6146 and 200x A28's 40 -- the ordering the previous round's queue had already computed. Zero perf claim: no executable timed-path byte moves.",
+   "recommendation": "approve: one function, one variable (what A35 may report and what it must abstain from), red-first witnesses for every face, a byte-identical real-tree reading (7380 matched, 0 unreadable, ERRORS 0, WARNINGS 521, RESULT PASS), and it shrinks the AST fail-open family from 7 arms to 6."
+  },
+  {
+   "id": "182307-release",
+   "role": "release engineering / publish tooling / docs provenance",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The meta-audit blind spot is the cause of the growing fail-open family, and it is narrower than recorded: A278 (scripts/check_evidence.py:21644-21649) and A266 (:22458) both throw away the code suffix before comparing and accept on the bare arm prefix (:21663), so a docstring that promises a companion `A##-code` the body never emits is structurally invisible. Measured on HEAD: 304 reporting arms, 36 promised codes, 29 emitted, and exactly 7 promised-but-never-emitted, in exactly A24/A28/A30/A31/A32/A35/A38. It proposes a new WARN arm A318 that compares the full promised-code set against the emitted tag set.",
+   "arithmetic": "It would print 7 true-positive WARN rows today, i.e. WARNINGS 521 -> 528, RESULT stays PASS and the exit code stays 0 (the exit code is ERROR-only at :30806-30807, and baselining a new WARN after frozen_at is refused at :30804-30805). The publish-guard alternative was measured too: RUN_DIR_RE (:87) masks 191 of 1192 evidence-bearing dirs and widening it yields 0 new refusals.",
+   "recommendation": "reject this round: the arm is correct but its 7 findings are this round's own subject, and landing it with A35 un-repaired would have meant a new detector whose first act is to enumerate the defect it cannot fix -- and it would have moved the recorded WARNINGS total in a round whose evidence contract is a byte-identical reading. Recorded as the natural follow-up AFTER the family's repairs (A318 becomes landable at 0 findings, i.e. as a regression net rather than as a to-do list)."
+  }
+ ]
+}

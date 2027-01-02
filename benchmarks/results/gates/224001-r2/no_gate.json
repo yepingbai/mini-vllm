@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "224001-r2-suite-summary-quote",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "e8fe95c3",
+ "branch": "bench-dev-improved-224001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_suite_summary_quote.py",
+  "README.md",
+  "benchmarks/results/gates/224001-r2/no_gate.json",
+  "benchmarks/results/gates/224001-r2/pytest.json",
+  "benchmarks/results/gates/224001-r2/proposals_decision.json"
+ ],
+ "cycle": "224001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A255, which requires a suite artifact's summary line to appear inside its own raw output; no timed path is touched",
+ "one_variable": "suite-summary-quote",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/224001-r2/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/224001-r2/pytest.json",
+  "baseline": 3663,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A255",
+  "passed": true,
+  "raw": "3677 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and this gate dir only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

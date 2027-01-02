@@ -1,0 +1,57 @@
+{
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "agent": "agent1",
+  "approved_proposal": "engine-cold-start-ledger",
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "b8_tok_s": 78.76,
+  "base_sha": "b2cd0ae38fb6379b79c9f617ec4c7f40df14cd7d",
+  "baseline": null,
+  "branch": "bench-dev-improved-055630-agent1",
+  "candidate": null,
+  "changed_files": [
+    "benchmarks/results/gates/055630/no_gate.json",
+    "benchmarks/results/gates/055630/proposals.json",
+    "benchmarks/results/gates/055630/proposals_decision.json",
+    "benchmarks/results/gates/055630/pytest.json",
+    "benchmarks/results/gates/055630/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "config": null,
+  "cycle": "055630",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "gate_duration_s": null,
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "note": "release-safety record: no perf lane is open; runbook §7.202 added",
+  "one_variable": "文档记录：LLMEngine() 构造的四段耗时分解与 CPU warmup 的实际形状",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": 8,
+  "reason": "release-safety record: no perf lane is open",
+  "rounds": 0,
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/055630/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning",
+    "suite_size": 4490
+  },
+  "timed_path_proof": "benchmarks/results/gates/055630/timed_path_proof.json",
+  "timed_path_untouched": true,
+  "tl_approval": "APPROVED:engine-cold-start-ledger",
+  "tl_approved": true,
+  "tl_proposal_id": "engine-cold-start-ledger",
+  "tl_signoff": "SIGNED:055630"
+}

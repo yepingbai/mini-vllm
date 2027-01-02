@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "080625",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-080625-agent1",
+  "base_sha": "a8e0cb59fb87bd9fb13046f9a4b4571cc09621cd",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:http-n-fanout-and-usage-accounting",
+  "tl_signoff": "SIGNED:080625",
+  "tl_approved": true,
+  "tl_proposal_id": "http-n-fanout-and-usage-accounting",
+  "approved_proposal": "http-n-fanout-and-usage-accounting",
+  "one_variable": "文档记录：HTTP 层把 n 扇出成 n 条独立序列（引擎侧 prompt token ×n、响应 usage 只记一次）；max_tokens 缺省 256 且超上下文被静默夹紧；stop/stop_token_ids 超限 400；未知字段静默接受；流式 usage 需显式开启",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/080625/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/080625/no_gate.json",
+    "benchmarks/results/gates/080625/proposals.json",
+    "benchmarks/results/gates/080625/proposals_decision.json",
+    "benchmarks/results/gates/080625/timed_path_proof.json",
+    "benchmarks/results/gates/080625/pytest.json",
+    "benchmarks/ledger/080625.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/080625/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1033.83s (0:17:13)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.260",
+  "runbook_heading": "HTTP 层把 n 扇出成 n 条独立序列：引擎侧 prompt token 是 n 倍，但响应 usage.prompt_tokens 只记一次（实测 5 个请求/8 条序列：响应合计 20 vs 引擎 32）；max_tokens 超上下文被静默夹到 28 而不是报错",
+  "probe_dir": "/data/home/lucasbai/dsh_output/080625/http",
+  "note": "release-safety record: no perf lane is open; runbook §7.260 added（HTTP 层 n 扇出、参数翻译与 usage 口径）。（1）扇出（桩引擎）：n=1/2/3 → 1/2/3 次 generate，request_id 形如 cmpl-…-0-j；batch 2 prompt × n=2 → 4 次、indices 0..3；n=2 时响应 usage.prompt_tokens=16 而引擎侧 prompt 合计 32，n=3 时 16 vs 48，batch 时 32 vs 64。（2）seed：n=3 seed=7 → 候选 seeds 7/8/9，重放同请求仍 7/8/9；seed=None → 全 null；真引擎 greedy n=2 两份候选文本完全相同（w65 w65），温度 1 + seed 两份不同且重放 choices 一致。（3）max_tokens：缺省填 256；chat 的 max_completion_tokens 覆盖 max_tokens（3 胜 5）；请求 100 与缺省 256 在只剩 28 token 时都返回 200、completion 28、finish_reason=length（静默夹紧）。（4）上限：stop 4 条通过、5 条 400 'stop must contain at most 4 sequences, got 5'；['','a','','b','c'] 过滤后 3 条通过；stop_token_ids 128 通过、130 → 400。（5）未知字段：logprobs=5/best_of=3/suffix/echo → 200，choices[0].logprobs 为 null。（6）流式：无 include_usage 时 5 帧（4 delta + [DONE]）且无 usage；打开后 6 帧，多一个 choices:[] 的 usage 块（prompt 16 记一次、completion 8），再 [DONE]。（7）口径：真引擎 5 个 HTTP 请求 / 8 条序列，/metrics 的 prompt_tokens_total=32、requests_total=8，而响应 usage 合计 20；做容量看 /metrics、做计费看响应。（8）机制：job 列表 i*n+j 与 _candidate_params 的 seed+j（api_server.py:190-200）；_build_sampling_params 的 raw_max_tokens or default_max_tokens（:165-187）；上限检查在空串过滤之后（sampling_params.py:201-213）；4xx 由 value_error_handler 统一成 error 对象（:711-713）。探针落 /data/home/lucasbai/dsh_output/080625/http/{http_contract.py,http_contract.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1033.83s (0:17:13), EXIT=0。"
+}

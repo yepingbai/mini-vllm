@@ -1,0 +1,116 @@
+{
+  "id": "141009-c4",
+  "lane": 4,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "The batch-1 decode path is documented as reading the paged KV cache zero-copy: plan_kv_mirror bails for len(seqs)<2 with the reason 'batch-1 decode already reads the paged cache zero-copy through _cache_view'. In the gate's own configuration that premise is false. _cache_view requires the block table to be one contiguous ascending run, and under enable_prefix_caching the gate's decode_b1 sequence gets a fragmented table [0,1,2,55,56] (a 96-token prefix-cache hit at blocks 0-2, then two fresh blocks 55-56), so the view returns None on every layer of every step and the batch-1 branch falls through to _gather_cached, a full advanced-index copy of the sequence's K and V per layer. Giving batch 1 the same dense mirror row that batch 8 already uses should recover that copy. This is the one allocation/copy item on a timed path that is NOT in the already-closed 0.664 ms residual surface: it is a read-side copy (a 28-per-step KV copy) that the closed budget counted only as 'duplicate KV scatter', never as a decode read.",
+  "single_variable": "The batch-1 decode KV read path only: paged _cache_view/_gather_cached (status quo) vs reading the dense mirror row (row planned in plan_kv_mirror + read in _naive_decode's batch==1 branch). The mirror holds a copy of the same KV values and the slice k_mirror[row, :length] is contiguous with the same shape/strides as the gather result, so bit-exactness is an asserted property, not an estimate. NOTE: the change touches two edit sites (the plan bail and its consumer), which is one behavioural variable but not literally one edit; that alone is a strike against filing it.",
+  "files": [
+    "mini_vllm/engine/model_runner.py:479 (plan_kv_mirror: 'if not is_prefill and len(seqs) < 2: return' - the bail resting on the false zero-copy premise)",
+    "mini_vllm/layers/attention.py:293-309 (_naive_decode batch==1 branch: _cache_view -> _gather_cached, never consults k_mirror/v_mirror)",
+    "mini_vllm/layers/attention.py:209-238 (_cache_view: single-contiguous-run precondition that the gate's b1 table violates)",
+    "mini_vllm/layers/attention.py:325-350 (the batch>1 branch that does have the mirrored read, for comparison)"
+  ],
+  "expected_effect": "Measured, not modelled: 4.91 ms/step (mean of 12 drift-cancelled ABBA quads over 3 replicates; sd 1.83, se 0.53, range +0.44 to +7.17, 11 of 12 positive). That is 7.55% of a ~65 ms b1 decode step. At case level (the gate metric primary_tok_s is whole-run wall, so it also dilutes through the ~230-270 ms cached prefill) the same patch measured b1 tok/s x1.07867 (run C, 4 quads, range 1.06133-1.09437) and x1.02577 (run B, 4 quads). decode_b8 and prefill_512 are untouched by construction: the bail condition only fires for len(seqs)<2, and b8 already plans the mirror (15/15 decode steps, no rebuild) while prefill is not guarded by the bail at all.",
+  "risk": "Correctness: batch-1 mirror rows would newly rely on _take_mirror_row/_rebuild_mirror_row for the hottest, most-fragmented sequence shape, which is the code path the runbook (~line 25440) records as having silently produced wrong tokens once (KV torch.empty + 0*NaN + greedy-before-finiteness). Mitigation is cheap - the mirror carries identical bytes, so exact token equality across arms is a hard assert, and it passed over 16 blocks. Performance risk: the win is not free - a batch-1 step now pays 28 mirror index_copy_ writes plus a one-time rebuild of the existing context, and that write cost is inside the 4.91 ms net figure, not on top of it. Measurement risk is the real problem: sd 1.83 ms/step, one quad at +0.44 ms, one replicate whose case-level delta was NEGATIVE (0.968), and the hot microbenchmark (82-86 us/layer => 2.3 ms/step) under-predicts the in-step cost by ~2.1x because the paged cache is cold in a real step. Blast radius: b1 only; no lock, threshold, golden or ledger change needed; single-threaded path unchanged.",
+  "test_plan": "1) Replicate bench_gate.main() exactly (one engine, device=cpu fp32 8 threads, max_num_seqs=16, kvcache_block_size=32, num_kvcache_blocks=256, enable_prefix_caching=True, warm() over all three cases at max_tokens=8, then the three cases with 16/16/1 tokens). 2) Assert the generated token_ids are identical across every arm and equal to the unpatched build (16-token b1 run); also re-anchor sanity with golden accuracy case acc-01 (exact match confirmed on the pristine build: [12095,13,576,6722,315,15344,374,21718,13,576,6722,315,17689,374,24081,13]). 3) Time with drift-cancelling ABBA quads g,m,m,g and report per-quad deltas, never a single pooled median, because machine drift over one 4-block run reached 75.1 -> 62.0 ms/step and would otherwise be mistaken for the effect. 4) Count _cache_view/_gather_cached calls per arm as a load-immune structural check (gather arm 476 = 420 decode + 56 prefill; mirror arm 56 = prefill only). 5) Re-measure the gate's three cases on the patched copy and require perf_index >= 1.03 before any filing.",
+  "ceiling_estimate": "perf_index: 1.0085 to 1.0256 across replicate means (run C case ratio 1.07867 -> 1.02556; run B 1.02577 -> 1.00852). Best single quad of 12 would be 1.03052, but that is the max of a distribution with sd 1.83 ms/step and it is not a claimable number. The bar needs a single-case ratio of 1.09273; the best replicate mean closes 84.8% of that required win. WHY it cannot reach the bar: the whole fragmented-gather cost is only 7.55% of a b1 step, the fix must hand back part of it as mirror writes, and dilution through the case's ~250 ms prefill cuts the case-level ratio to ~1.06-1.08. Reaching 1.0927 at case level would need ~9.5 ms/step off b1, i.e. roughly twice the entire gather, and there is no other copy/allocation item on that step. Since r_b8 = r_pre = 1.000 by construction, perf_index = cbrt(r_b1) caps at 1.0256 < 1.03.",
+  "measurements": {
+    "environment": {
+      "repo": "/data/home/lucasbai/code/mini-vllm @ bench-dev-improved-141009-agent1, base f52af287",
+      "repo_git_status_porcelain": "empty (verified at end of lane)",
+      "probe_build": "/data/home/lucasbai/dsh_output/l4-141009/repo_m (rsync copy + flag-gated patch, outside repo)",
+      "loadavg_during_quads": "5.08 - 8.10 on 32 cores (other lanes running)",
+      "threads": 8,
+      "dtype": "fp32",
+      "device": "cpu",
+      "prefix_caching": true
+    },
+    "red_core_fact": {
+      "probe": "probe/red_b1_view.py",
+      "output": "decode_b1: steps=15 layers=28 expected_branch_calls=420 | _cache_view ok=0 none=420 gather=476 | live b1 block tables: [[0,1,2,55,56] x 6] | distinct tables: 1 | lengths 129..143 | per-layer gather=82.4us view=1.2us",
+      "reading": "the documented batch-1 zero-copy read never happens in the gate: 420/420 decode branch calls gather. This is a real assumption-vs-reality defect, and it is outside the closed 0.664 ms budget."
+    },
+    "end_to_end_abba_quads": {
+      "design": "g,m,m,g per quad in ONE process, same engine, same prompt; per-quad delta is drift-free to first order",
+      "replicate_A_step_deltas_ms": [
+        4.92,
+        5.67,
+        7.17,
+        5.81
+      ],
+      "replicate_B_step_deltas_ms": [
+        4.77,
+        3.05,
+        3.39,
+        0.44
+      ],
+      "replicate_C_step_deltas_ms": [
+        5.97,
+        6.04,
+        6.24,
+        5.42
+      ],
+      "pooled": {
+        "n": 12,
+        "mean_ms": 4.9075,
+        "sd": 1.8265,
+        "se": 0.5273,
+        "min": 0.44,
+        "max": 7.17
+      },
+      "replicate_C_step_ratios": [
+        1.10121,
+        1.10426,
+        1.10603,
+        1.08955
+      ],
+      "case_level_tok_s_speedup": {
+        "run_C_mean": 1.07867,
+        "run_C_range": [
+          1.06133,
+          1.09437
+        ],
+        "run_B_mean": 1.02577,
+        "run_B_range": [
+          0.96844,
+          1.04883
+        ]
+      },
+      "tokens_identical": true,
+      "tokens_identical_scope": "all 16 blocks of run C, compared as out['token_ids']",
+      "structural_counter": "gather calls per b1 case run: 476 baseline vs 56 mirror (420 decode gathers eliminated; 56 are prefill-side and remain)"
+    },
+    "falsified_cheaper_variant": {
+      "name": "hoist the per-call int64 index tensor out of _gather_cached (strictly one edit site)",
+      "measured": "index_select with a prebuilt tensor 68.9 us vs 85.7 us list-index gather at L=143, i.e. 16.8 us/layer => 0.94 ms/step hot, and the cold-cache inflation factor makes the real prize ~2 ms/step at best",
+      "ceiling": "perf_index <= 1.0043 (0.94 ms off a 65 ms step, b1 only) - rejected on arithmetic"
+    },
+    "falsified_b8_angle": {
+      "name": "b8 decode reads the mirror correctly",
+      "measured": "plan_kv_mirror planned=True for 15/15 measured b8 decode steps with filled[row]==start each step, no rebuild; the 448 gather calls seen in the b8 window are 2 prefill forwards x 8 seqs x 28 layers",
+      "reading": "no reuse defect on b8; replacing its mirror with the paged gather would ADD ~8.1 ms/step"
+    },
+    "gate_anchor": {
+      "source": "benchmarks/results/gates/225740/gate.json",
+      "primary_tok_s": {
+        "decode_b1": 15.8355,
+        "decode_b8": 82.7785,
+        "prefill_512": 1.1066
+      },
+      "step_attribution": "results/gates/151003/step_attribution.json: b8 step 101.335 ms = body_linear 54.345 + lm_head 17.196 + attention 13.187; bmm share 70.6%"
+    }
+  },
+  "evidence": [
+    "probe/red_b1_view.py output (quoted above): _cache_view ok=0 none=420 gather=476 on the gate's decode_b1",
+    "probe/quads.py + probe/quads.json: 4 drift-cancelling ABBA quads per run, 3 runs; tokens asserted identical",
+    "probe/timing.py + probe/timing.json: b1 median decode step 74.62 ms and b8 107.69 ms at loadavg 8.27, plus the per-layer hot gather/index_select/view microbenchmarks (85.7/68.9/12.1 us at L=143)",
+    "probe/rebuild.py: b8 mirror planned=True, filled[row]==start on 15/15 measured decode steps (no every-step rebuild)",
+    "probe/acc_check.py on the pristine copy: acc-01 tokens exactly equal to golden expected_token_ids",
+    "mini_vllm/engine/model_runner.py:479 and mini_vllm/layers/attention.py:293-309 (the premise and its consumer)",
+    "docs/CYCLE_RUNBOOK.md line ~46423 (0.664 ms residual copy surface) and ~25440 (mirror silent-wrong-token history)",
+    "results/gates/135001-r2/step_profile.json (top_ops: index 8.22 ms/449, copy_ 43.67/6450, index_copy_ 77.35/1792)"
+  ],
+  "patch_sketch": "# measured on the copy only (repo_m); NOT filed\n--- mini_vllm/engine/model_runner.py\n@@ plan_kv_mirror @@\n-        if not is_prefill and len(seqs) < 2:\n-            # Batch-1 decode already reads the paged cache zero-copy through\n-            # ``_cache_view``; a mirror row could not speed that up ...\n-            return\n+        if not is_prefill and len(seqs) < 2 and not B1_MIRROR:\n+            return\n--- mini_vllm/layers/attention.py\n@@ _naive_decode, batch == 1 @@\n-        cached = _cache_view(k_cache, v_cache, block_ids, length)\n-        if cached is None:\n-            cached = _gather_cached(k_cache, v_cache, block_ids, length)\n+        if (B1_MIRROR and k_mirror is not None and k_mirror.numel() > 0\n+                and context.mirror_index is not None and length <= k_mirror.size(1)):\n+            row = 0 if context.mirror_rows is None else int(context.mirror_rows[0])\n+            cached = (k_mirror[row, :length], v_mirror[row, :length])\n+        else:\n+            cached = _cache_view(k_cache, v_cache, block_ids, length)\n+            if cached is None:\n+                cached = _gather_cached(k_cache, v_cache, block_ids, length)\n(B1_MIRROR is a module flag in the copy so both arms run in one process; the flag is inert at default False)",
+  "red_first": "No fix is filed, so there is no red->green filing pair; what this lane has is a red on the ASSUMPTION and a falsification on the BAR. The assumption red (probe/red_b1_view.py, exact output): 'decode_b1: steps=15 layers=28 expected_branch_calls=420 / _cache_view ok=0 none=420 gather=476 / live b1 block tables (per decode step): [[0, 1, 2, 55, 56], ...] / distinct tables: 1 / RED: batch-1 decode did NOT take the zero-copy view; it gathered. none-example block_ids,length = ([0, 1, 2, 55, 56], 129) / per-layer gather=82.4 us view=1.2 us'. The measured green on the patched copy outside the repo is real but small: 4.91 ms/step (12 ABBA quads, 3 replicates, 11/12 positive, tokens identical), i.e. b1 case tok/s x1.07867 in the best replicate. The filing-level assertion fails instead: perf_index 1.02556 < 1.03 and the single-case requirement 1.09273 was never reached by any replicate mean, so the patch stays in /data/home/lucasbai/dsh_output/l4-141009/repo_m and the repo is unmodified (git status --porcelain empty).",
+  "transcribed": false
+}

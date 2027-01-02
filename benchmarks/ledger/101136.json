@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "101136",
+  "created_at": "2026-12-02T10:23:37+0800",
+  "branch": "bench-dev-improved-101136-agent1",
+  "proposal_id": "none-101136-no-qualifying-proposal",
+  "agent": "agent1",
+  "tl_approval": "REJECTED:all-8-lanes",
+  "tl_signoff": "REJECTED:none approved - best ceiling 1.0296 (corr) is 0.1044% below the bar",
+  "decision": "rejected",
+  "reason": "No lane produced a lever above the bar (highest ceiling 1.0296) and the cycle's headline hypothesis was falsified before a proposal was written: embed_head.py:47-52 already slices the LM head to the last prefill token, so prefill pays M=1 logits (14.4 ms) not M=512 (306.8 ms). No gate was burned on an unchanged tree.",
+  "notes": "8 read-only lanes, 0 approved, 0 production lines, 994 tests green. Durable products: closed the prefill LM-head row-waste hypothesis; mem's #9 ceiling errata (1.004 -> 1.0177 per 231304); corr's proof that #14's T=128/512 equivalence gap is phantom and the merge is 0.1044% short; rel's verified in-flight sentinel patch awaiting a bundle.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/101136/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

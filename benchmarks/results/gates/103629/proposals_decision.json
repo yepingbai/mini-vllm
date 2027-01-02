@@ -1,0 +1,50 @@
+{
+ "cycle": "103629",
+ "base_sha": "a4f3c17e835df525eebde92f6dfb7d0ff56b2ec5",
+ "approved": {
+  "id": "103629-lane6-readme-s8-stale-row",
+  "lane": "benchmark / method",
+  "cycle": "103629",
+  "tl_approval": "APPROVED:103629-lane6-readme-s8-stale-row",
+  "why": "it is the queue head 094245 explicitly named ('the first item that should follow this round's fix'), it is fully specified down to the replacement text, and it is falsifiable from shipped bytes: README.md:374-375 quotes 37.6 s / 76 s from the superseded row 37630.01 / 76068.62 that 7b388d4d removed, while benchmarks/results/summary.csv:19 and RESULTS.md:86-88 publish ttft_p50 32893.01, ttft_p99 53243.27 and e2e_p99 56920.36 for the same point, so the bullet overstates its own linked report by 1.14x / 1.34x. It is one variable -- one published S8 latency bullet -- and it cannot interact with the 094245 writer fix because those three numbers are percentiles (bench_cpu.py:486-492), not the wall-derived rates 094245 corrected. It is deliberately narrow: the 7 stale rate rows at README.md:359-365 stay for the core-tier regeneration round that owns the A183 decimals. No timed byte moves, so this is a no_gate round with perf_index 1.0 meaning NOT MEASURED.",
+  "changed_files_expected": [
+   "README.md"
+  ]
+ },
+ "tl_approval": "APPROVED:103629-lane6-readme-s8-stale-row",
+ "one_variable": "one published S8 latency bullet: README.md:374-377 quotes the percentiles the linked report publishes (TTFT p50 32.9 s, p99 53.2 s, e2e p99 56.9 s) and names the pinned 128 x 32 = 4096-token pool instead of reading it as the engine ceiling",
+ "lanes": 8,
+ "filed": [
+  "103629-lane1-gather-hole-parity",
+  "103629-lane2-host-tail-ceiling-erratum",
+  "103629-lane3-head-rows-pin",
+  "103629-lane4-kv-pool-arithmetic-erratum",
+  "103629-lane5-vocab-tail-clip",
+  "103629-lane6-readme-s8-stale-row",
+  "103629-lane7-unknown-kwarg",
+  "103629-lane8-ledger-core-schema"
+ ],
+ "viable": [
+  "103629-lane6-readme-s8-stale-row",
+  "103629-lane7-unknown-kwarg",
+  "103629-lane8-ledger-core-schema"
+ ],
+ "abstained": [
+  "103629-lane1-gather-hole-parity",
+  "103629-lane2-host-tail-ceiling-erratum",
+  "103629-lane3-head-rows-pin",
+  "103629-lane4-kv-pool-arithmetic-erratum",
+  "103629-lane5-vocab-tail-clip"
+ ],
+ "rejected": {
+  "103629-lane7-unknown-kwarg": "viable with a clean census (0 offending keywords), but it introduces a behaviour change (TypeError on unknown kwargs) and a new test module; it is queued behind the shipped-number fixes because it cannot be validated in the same round as a README edit without two variables.",
+  "103629-lane8-ledger-core-schema": "the best of the test-only units because it needs no name allowlist (17 exempt rows are all rejected), but it adds an audit arm and would move the WARN/ERROR baseline in the same round as a docs fix; queued as the first release-engineering unit after the queue head."
+ },
+ "abstain_notes": {
+  "103629-lane1-gather-hole-parity": "perf impossible: b8 whole-attention block 6.63-6.68 ms vs 8.72 needed; zero-cost prefill SDPA bound index 1.04069 < 1.0423 MDE. Filed zero-tok/s unit; latent, unreachable today.",
+  "103629-lane2-host-tail-ceiling-erratum": "no timed byte moves; four inconsistent published values plus a self-inconsistent gate row. Correct arithmetic: 1.00454/1.00151 (argmax kept) vs 1.00801/1.00266 (illegal all-delete).",
+  "103629-lane3-head-rows-pin": "lane mass bound index <= 1.0291 < 1.0927 single-case requirement. Test-only pin of rows 2/3/4 with the existing tolerance branch.",
+  "103629-lane4-kv-pool-arithmetic-erratum": "docs only; shipped block_size=32 gives 7,340,032 B / 4,096 slots / 1 sequence / 3.1%, not the runbook's 256-slot figures. Archived raw line proves it.",
+  "103629-lane5-vocab-tail-clip": "index bound 1.000184, far under the MDE; latent sampler correctness unit, queued six rounds without landing."
+ }
+}

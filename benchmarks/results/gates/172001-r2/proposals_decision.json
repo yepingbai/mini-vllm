@@ -1,0 +1,34 @@
+{
+ "run_id": "172001-r2",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:gate-artifact-resolution",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_artifact.py"
+ ],
+ "approved": {
+  "id": "gate-artifact-resolution",
+  "landed": {
+   "commit": "5d4ac014"
+  }
+ },
+ "rejected": [
+  {
+   "id": "temp-citations-red",
+   "reason": "two rows predate the repo-artifact convention and are already published; exempted by run id instead"
+  },
+  {
+   "id": "citation-presence",
+   "reason": "95 rows predate the field; presence would red well-formed rows"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+  }
+ ],
+ "one_variable": "every ledger row's gate_artifact is resolved instead of only accepted rows': 1295 citations checked for existence and containment, 95 fieldless rows untouched, two /tmp-era rows grandfathered by run id",
+ "gate": null,
+ "protocol_note": "Tooling round: one checker function, one constant, one problems-tuple entry, one test module; no engine file, no gate file, no golden case. Construction 5d4ac014 at 17:20:29 inside the box (start 17:20:01, T+6 17:26:01). No perf claim, so no gate run."
+}

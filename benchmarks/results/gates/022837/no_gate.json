@@ -1,0 +1,58 @@
+{
+  "base_sha": "c8b02ffc28e03bf0e1684a2a0b3d10a87713a0ce",
+  "branch": "bench-dev-improved-022837-agent1",
+  "changed_files": [
+    "benchmarks/ledger/022837.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/022837/no_gate.json",
+    "benchmarks/results/gates/022837/proposals.json",
+    "benchmarks/results/gates/022837/proposals_decision.json",
+    "benchmarks/results/gates/022837/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_new_tests_name_tree_modules.py"
+  ],
+  "cycle": "022837",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 586 条臂：记录说这轮加了哪些用例，就得点名树里真有的模块（022837，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the tests a pytest record says it added -- every module the list names must be a file the tree holds -- so a round can no longer quote a test module its own record names but the tree does not carry",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "022837-p1",
+    "filed": [
+      "022837-p1"
+    ],
+    "record": "benchmarks/results/gates/022837/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the other artifact families with probe_relation.py --mine --unread (gate.json 394 leaf columns with none unread, versions 35 with none, ledger 240 with none above 40 records, pytest.json 285 with four) and took pytest.json's new_tests_this_cycle, a list 25 records state and no checker arm reads. Beside it the checker already reads new_tests (a count), new_tests_count (the difference of two totals) and the scope sentence, never the list itself, so a record can name a module that was renamed, moved or never landed while every reader of the round's own suite stays green -- the round then quotes tests nothing in the tree can run. The round lands arm 586, _a_new_tests_list_names_modules_the_tree_holds_unbound, which requires every entry in that list to name a tests/<module>.py the tree holds; measured on the archive, 25 records state the list, 74 entries between them, every entry names a module the tree holds, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 586 条臂：记录说这轮加了哪些用例，就得点名树里真有的模块（022837，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/022837/pytest.json",
+    "failed": 0,
+    "files": 621,
+    "passed": 9653
+  },
+  "timed_path_proof": "`git diff --stat` against base c8b02ffc2 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -1,0 +1,122 @@
+{
+  "cycle": "181440",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-181440-agent1",
+  "base_sha": "2090df6",
+  "approved_proposal": "t174321 (tooling / evidence lane, carried from 174001, top of the carry queue): run_gate.py split an odd `--rounds` with `first = (rounds + 1) // 2`, which hands the extra round to the baseline-first pass. A/A calibration (the comment right above the line) says the server started *second* is ~2% faster even with identical code, and in the baseline-first pass the candidate is the second server, so an unequal split leaves the leftover of the bias on the candidate: ~+0.67% at `--rounds 3`, in the direction that turns a failing gate into a passing one. Recorded live in gates/010008. Fix: `first = args.rounds // 2`, extracted into a `pass_windows(rounds)` helper so the arithmetic is pinned by a test instead of duplicated inline.",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in how a gate divides its rounds between the two start orders: which pass gets the odd remainder. The pass labels, the opposite start orders, the per-round ABBA/BAAB plan, the pooled-median decision, the burn-in, the cooldown and the even-round geometry are untouched; `--rounds 4` produces byte-identical windows ([(0,2),(2,4)]).",
+  "changed_files": [
+    "scripts/run_gate.py",
+    "tests/test_gate_pass_split.py",
+    "benchmarks/results/gates/181440/no_gate.json",
+    "benchmarks/results/gates/181440/pytest.json",
+    "benchmarks/ledger/181440.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 898b0fd (cherry-picked to prerelease as d22c237) touches two files: scripts/run_gate.py (+30/-9: the new pass_windows() helper with its reasoning, and main() calling it instead of computing the split inline) and the new tests/test_gate_pass_split.py.",
+    "run_gate.py is the harness that compares two checkouts; it is never imported by the engine and never runs inside a measured step. The change moves a boundary between the two passes of the harness, not the work either side does: each pass still starts both servers in the order it declares and runs the same cases with the same reps.",
+    "`git diff 2090df6 HEAD -- benchmarks/golden/ benchmarks/bench_gate.py mini_vllm/` is empty: no golden input, no engine file, no threshold, no accuracy check and no measurement convention was touched.",
+    "full suite on d22c237: 1186 passed, 1 warning in 42.98s -- the base's 1180 plus the six new cases; the ten gate-related test files stay green (139 passed)."
+  ],
+  "reason": "A tooling/correctness landing off the timed path, so the 1.03 bar is not in play and no gate was burned. The defect is an estimator that could certify the thing it is least able to certify: the gate exists to decide whether a ~3% speedup is real, and on an odd `--rounds` its own de-biasing scheme leaked a ~+0.67% advantage to the candidate. The direction matters more than the size -- a gate that overstates the candidate is the only failure mode that can ship a regression, and the 1.03 bar sits close enough to typical round-to-round movement that 0.67% of estimator bias is a real share of the decision margin. Floor division makes the documented `--rounds 4` geometry byte-identical and, on odd runs, puts the leftover on the baseline, so an odd run now errs against the candidate instead of for it. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "six cases pin the split. On an odd count the two window lengths must differ by exactly one and the extra round must sit on candidate-first (`cand_len - base_len == 1`), which is the pass where the baseline is the second server; on an even count the split must stay the documented equal halves; the windows must tile [0, rounds) with no gap or overlap and the two start orders must be exact reverses; a non-positive round count must be refused; and a source-level assertion requires main() to call `pass_windows(args.rounds)` and forbids `(args.rounds + 1) // 2` from reappearing in it.",
+    "red_first": "`python3 -m pytest tests/test_gate_pass_split.py -q` with scripts/run_gate.py reverted to 2090df6 (git stash push -- scripts/run_gate.py): 5 failed, 1 passed -- the source-level assertion fails first ('run_gate.main must build its passes from pass_windows()'), and the other four fail because the plan function does not exist on base; the arithmetic-only documentation case passes on both trees. With the patch: 6 passed.",
+    "positive_control": "the ten gate and ledger test files stay green (139 passed), so the consistency gate, the finite guard, the min-samples contract, the provenance block, the registry and the in-flight marker are undisturbed; `pass_windows(4) == [(0,2),(2,4)]` proves the release-standard geometry is unchanged.",
+    "adjacent_regression": "full suite on the patched prerelease tree: 1186 passed, 1 warning in 42.98s."
+  },
+  "rule7_note": "T0 18:14:40, T+6 = 18:20:40. The construction commit 898b0fd was made at 18:17:30 = T+2:50, inside the box, and cherry-picked to prerelease as d22c237 immediately after; the red run (5 failed / 1 passed) and the quick gate-file suite (139 passed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried t174321 from the 174001 queue: its arithmetic was re-derived in-repo rather than trusted, and the first version of the test file imported the plan function at module scope, which turned the base run into a collection error and hid the actual assertion failure -- the import was moved inside the helpers and a source-level case added so the old line fails on a real assertion. The eight lanes filed between 18:17 and 18:20, after the construction commit: six produced landable findings (c181440, k181502, l181440, m181923, r181440, t181440) recorded as post-decision deferrals, and a181810 / s181440 are explicit nulls naming what they measured. k181502 and l181440 are the same root (config.eos = tokenizer.eos_token_id unvalidated) seen from the crash side and the silent-overrun side; they should be landable as one variable.",
+  "proposals": [
+    {
+      "id": "t174321",
+      "lane": "tooling / gate harness (carried from 174001, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "the odd-round split gave baseline-first the extra round; because the second server is ~2% faster, the leftover bias landed on the candidate (~+0.67% at --rounds 3, live in gates/010008). Fix: floor division, extracted into pass_windows() and pinned by six tests.",
+      "red_count": 5
+    },
+    {
+      "id": "c181440",
+      "lane": "client surface",
+      "verdict": "rejected this cycle, queued",
+      "gist": "generate() types its argument as list[str]|list[list[int]] but never checks the container: a bare str is sized and zipped off len(prompts), so LLM.generate(\"Hi\") admits two one-character requests and returns two results instead of refusing, and bytes/dict do the same. Fix: a two-line container guard beside the existing sampling_params length check.",
+      "red_count": 2
+    },
+    {
+      "id": "l181440",
+      "lane": "loader / config / tokenizer",
+      "verdict": "rejected this cycle, queued",
+      "gist": "llm_engine.py:44 copies tokenizer.eos_token_id into config.eos unvalidated; that is the engine's only stop sentinel. A checkpoint that declares eos in generation_config (never read anywhere in mini_vllm) or nowhere either never stops (finish_reason 'length', silent overrun to max_tokens) or dies in prepare_bans with TypeError. Tests/tiny_model always sets eos_token, so the suite is blind.",
+      "red_count": 2
+    },
+    {
+      "id": "k181502",
+      "lane": "kernel / sampler / linear",
+      "verdict": "rejected this cycle, queued (same root as l181440, crash-side view)",
+      "gist": "prepare_bans:631-634 hardens for the -1 sentinel and out-of-range ids but compares eos itself with 0 <= token_id < vocab_size, so eos=None raises TypeError inside run_model after the scheduler already charged KV blocks; eos as a list does the same. Fix: an isinstance(eos, int) guard, or normalise at llm_engine.py:44 where l181440 lands it.",
+      "red_count": 3
+    },
+    {
+      "id": "r181440",
+      "lane": "release / ledger / publishing",
+      "verdict": "rejected this cycle, queued",
+      "gist": "record_ledger.py:416 builds the row path as Path(out_dir)/f\"{run_id}.json\" with no shape check: an absolute --run-id writes to /tmp/x.json with exit 0, 'sub/nested' or '../escaped' writes outside the ledger dir where ledger_integrity's non-recursive glob never sees it (the cycle vanishes from trend, dashboard and registry), and --run-id '' writes benchmarks/ledger/.json, which hard-fails every later reader and can never be re-recorded under os.link.",
+      "red_count": 3
+    },
+    {
+      "id": "t181440",
+      "lane": "tooling / evidence arms",
+      "verdict": "rejected this cycle, queued",
+      "gist": "make_report.py:88 load_raw_dir() swallows every unparseable raw/*.jsonl line (the comment names the truncated-final-record case it hides), so main() publishes RESULTS.md from a step stream short by one batch with exit 0 -- while the same run refuses to publish when hw.json/env.json is merely absent. It is the only loader in main() with no fail-closed preflight.",
+      "red_count": 2
+    },
+    {
+      "id": "m181923",
+      "lane": "memory / KV cache / threads",
+      "verdict": "rejected this cycle, queued as soft (thread setup, not value corruption)",
+      "gist": "platform.py:82 prefill_threads() derives the prefill intra-op width from os.cpu_count() and ignores the affinity mask, so a job pinned to 8 of 32 CPUs gets 16 threads; the value is unchanged on the unpinned gate host, so it is perf-adjacent rather than a wrong-result defect. A 300-trial BlockManager fuzz (prefix cache + preemption + re-admission) and the mirror's filled[row] != start rebuild rule both came back clean.",
+      "red_count": 2
+    },
+    {
+      "id": "a181810",
+      "lane": "attention / model math / dtype",
+      "verdict": "null result, no defect (ninth consecutive; lane declared exhausted)",
+      "gist": "the one unprobed seam -- the memoised slots_nonneg KV-write fast path -- is bit-exact against the masked path in both directions including the -1 slot, and a stale memo raises IndexError rather than mis-writing; Attention.scale and the clamp_ on block_tables reproduce but are the already-queued a161020/a155012/a164147 and a163412, so they were not re-filed. Lane a is retired for this scope; the only live item left there is the barred rope_scaling finding.",
+      "red_count": 0
+    },
+    {
+      "id": "s181440",
+      "lane": "scheduler / sequence / block_manager",
+      "verdict": "null result, no defect",
+      "gist": "five seams closed by source walk plus one probe: abort/finish race (abort only deallocates a non-empty block table and deallocate clears it, and abort_request scans only waiting/running), mid-prefill preemption with a partial table (unreachable -- a chunked head stays waiting), the requeue path, EOS/stop vs min_tokens ordering, and duplicate prefix-cache registration. The unpickled Sequence does lack sampling_params but rank>0 never reads it (model_runner.py:717-719), and it overlaps queued s175013.",
+      "red_count": 0
+    }
+  ],
+  "deferred_findings": [
+    "c181440 (2 red, filed this cycle): llm_engine.py:145-173 -- generate()/__init__ type the prompt argument as a list but never check it, and every downstream use is sized off len(prompts) and zipped: line 155 `sampling_params = [sampling_params] * len(prompts)`, line 162 `total: len(prompts)`, line 172 `zip(prompts, sampling_params)`. A bare str is iterated character by character, so LLM.generate(\"Hi\") becomes two one-character prompts and returns two results; bytes and dict do the same, and a dict iterates its keys. The existing sampling_params length check right there shows the guard was meant to exist. Fix: a two-line container guard (reject str/bytes/dict/Mapping) beside it.",
+    "l181440 + k181502 (2 and 3 red, filed this cycle, ONE root): llm_engine.py:43-44 sets config.eos = tokenizer.eos_token_id with no validation, and that field is the engine's sole stop sentinel -- scheduler.py:183 compares each finished token to it and model_runner.py:622 feeds it to prepare_bans. A checkpoint that declares its eos in generation_config.json (which mini_vllm never reads; grep finds no reference) yields eos=None: _finish_reason never matches so generation runs to max_tokens and reports 'length', and any request with min_tokens > 0 dies in prepare_bans:634 with `TypeError: '<=' not supported between instances of 'int' and 'NoneType'` after the sequence was scheduled and charged KV. A list-valued eos does the same. tests/tiny_model.build_tokenizer always sets eos_token, so the suite cannot see it. Fix in one place: resolve eos from generation_config when in-vocab, fall back to the tokenizer, refuse when neither, and add the isinstance guard in prepare_bans for defence. Land as one variable.",
+    "r181440 (3 red, filed this cycle): record_ledger.py:416 `out = Path(args.out_dir) / f\"{args.run_id}.json\"` uses --run-id as both identity key and path component with no shape check, and :417 mkdir(parents=True) creates whatever the string names. Probed on base 2090df6: an absolute id writes /tmp/x.json with exit 0; 'sub/nested' and '../escaped' write outside benchmarks/ledger/, where ledger_integrity.load_entries' non-recursive glob('*.json') never sees the row, so the cycle silently disappears from PERF_TREND, the dashboard, index.json and the registry; '--run-id \"\"' writes benchmarks/ledger/.json, which hard-fails every later reader and can never be re-recorded because _write_entry links to an existing path. Fix: a stem regex plus a resolved-parent check, two lines.",
+    "t181440 (2 red, filed this cycle): make_report.py:88-100 load_raw_dir() `continue`s past any line that is not valid JSON, and it is the only loader in main() with no fail-closed preflight -- the comment names the truncated-final-record case it hides. main():1111-1116 then publishes RESULTS.md from a step stream short by one batch (every phase bucket uses a smaller denominator) and returns 0, while the same function refuses to publish when hw.json/env.json is merely absent. Probed: a two-batch raw dir reports len(steps) == 1 with nothing signalled to the caller. Fix: a per-file damage count and a refusal before build_figures().",
+    "m181923 (2 red, filed this cycle, soft): platform.py:82-83 prefill_threads() is `physical = (os.cpu_count() or 8) // 2; return max(1, min(16, physical))`, blind to the affinity mask the way /proc/meminfo is blind to a memory cgroup, while its own docstring promises one thread per physical core up to a cap. Probed with cpu_count mocked to 32 and sched_getaffinity {0..7}: base returns 16 where the mask supports 4. Bit-identical on the unpinned gate host, so this is thread hygiene, not a wrong result. Fix: len(os.sched_getaffinity(0)) with an os.cpu_count() fallback. Same round, lane m's 300-trial BlockManager fuzz and the mirror rebuild rule came back clean.",
+    "a181810 and s181440 are nulls. Lane a is on its ninth consecutive null and declared its surface exhausted this round: the memoised slots_nonneg KV-write fast path is bit-exact against the masked path for k and v including the -1 slot, a stale memo raises IndexError rather than mis-writing, and everything else it could still reproduce is already queued (a161020/a155012/a164147, a163412). Retire lane a for attention/model-math/dtype; the only live item is the barred rope_scaling finding. Lane s closed five seams clean and its one live-looking candidate is dead because rank>0 never reads sampling_params; lanes c, k, l, r, t and m all produced landable findings this round.",
+    "t171158 second finding (still recorded, still not landed: fixing it rewrites the committed gate_registry.json / GATE_REGISTRY.md bytes, i.e. more than one variable): record_ledger.reproducibility() (:99-151) validates every present metrics item's CVs but never requires the three gate cases, so a one-case metrics block earns G4=true and gate_registry publishes it as measured_clean.",
+    "m165440 remains REJECTED (debunked twice; do not resurrect without a scheduler-order reproducer). a165253 stays deferred at zero delta.",
+    "Tooling hazard, still standing: a stale /tmp/mini_vllm shadows imports for `python3 /tmp/*.py`; every lane that probed this cycle pinned sys.path.",
+    "carried queue unchanged, in rank order: r180159 (3 red, check_release_state.py:46-51 load() guards only JSONDecodeError/OSError, so a valid non-object file dies on the first .get() at :102/:169/:176 with 0 bytes of the promised JSON report; fix `return data if isinstance(data, dict) else {}`), t180159 (3 red, check_evidence.py:169-170 rebases an absolute gate_artifact against the checker's own ROOT instead of the archive, so an absolute citation falls outside and a forged perf_index 9.99 behind it exits 0; fix: keep the tail after the last /benchmarks/), l180159 (3 red, config.py:69 overwrites a caller-supplied hf_config in __post_init__; fix `if self.hf_config is None:`), c175020 (3 red, /v1/detokenize does not bound client ids: [-1] is a 500, [len(tok)] a silent 200 with ''), l175014 (3 red, llm_engine filters kwargs against Config's fields so a misspelled knob is dropped), r175021 (2 red, --check --no-dashboard never runs stale_derived_paths), t175004 (4 red, A10 skips an unreadable ledger row and defers to a module it never imports), s175013/s165423 (3 red, Sequence.__getstate__ omits seq_id/status), r173157 (3 red, record_ledger.py:349 awards G0 for any non-empty --tl-approval; fix startswith('APPROVED:') + non-empty id), t173148 (3 red, prelease_publish --check never re-derives versions/index.json), r171146 (3 red, prelease_publish only pushes inside --commit and inside the else of `if not changed`, so --push alone is a silent no-op), m171200 (3 red, write_shm length word unbounded, peer ranks hang), l172145 (2 red, tokenizer trust_remote_code asymmetry), r172202 (3 red, pushed dashboard cumulative unbound), c172309 (3 red, /health and the stream door test only is_fatal(), so a shut-down engine reports healthy), t172308 (3 red, A11 sample volume unbound), t163002 (3 red, A13 never reads a frozen bundle's own declared file contract), t164002 (3 red, an accepted row may record an unapproved G0 scope; superseded in spirit by r173157, land r173157 first), l174231 (3 red, llm_engine.py:72-101 accepts bytes prompts as token ids and wedges the engine), k174245 (3 red, linear.py:176-177 uses bare `//` instead of divide()), m174211 (2 red, allocate_kv_mirror never clears _mirror_row_of), c174326 (2 red, chat streaming n>1 emits the role frame only for choice 0), l165211 (5 red / 4 on base, api_server.py:139-142 blanket except Exception around apply_chat_template serves an injected transcript), l164001 (4 red, Config accepts any non-floating torch.dtype), c163612 (5 red, unserved model name admitted on all five POST doors), c164257 (3 red, chat content-part text 500 + dropped vision parts), c165118 (3 red, ChatMessage.name admitted then dropped), r164332 (3 red, check_release_state never binds a bundle's own perf_index), r165318 (6 red, dashboard summary fields unbound), r163430 (4 red, accepted row's perf_index not bound to its own ratios), r170410 (3 red, _index_from_ratios guards only None), c170331 (2 red, streaming n>1 include_usage drops prompt_tokens when candidate 0 fails), m170256 (2 red, allocate_kv_mirror env knobs parsed with unguarded int()), a163412 (3 red, attention.py:325 clamp_(min=0) wipes -1 sentinels), m164509 (3 red, the engine never sets torch's intra-op thread count), m163700 (3 red, dense KV mirror sized from a fixed 300 MiB budget), k163002 (3 red, finalize() strips a trailing U+FFFD), s164531 (3 red, unchecked queue membership -- latent), s162001 (3 red, admission reservation granularity, needs protocol ack), c161020 (5 red, --default-max-tokens), t162001 (3 red, invalid_token_ids unread), r162001 (4 red, run_id uniqueness), k160003-r2 (4 red, event-loop tokenizer), c162001 (7 red, seed domain), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, A20 raw.json), r161020 (4 red, remote arm), m162001 (2 red, RLIMIT), m160003-r2 (3 red, prefill_threads vs affinity -- overlaps m181923, land that first), meth-160003-r2 (3 red, Z1 id/date), rel-160003-r2 (4 red, versions/index.json), l161020 (2 red, quantised as fp32), l160003-r2 (2 red, skipped keys), s161020 (2 red, preemption counter), m161020/m153001 (3 red, allocate_kv_cache layer count), a160003-r2 (2 red, sentinel read semantics), a161020/a155012 (3 red, Attention.scale dead on naive path; a164147 duplicate), s155012 (2 red), rope_scaling silence (5 red), c155012 (2 red), k155012 (2 red), k165430 (null), t155012 (A18), r155012 (A19), m155012 (cgroup v1), plus tail: mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1186,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/181440/pytest.json",
+    "result": "1186 passed, 1 warning in 42.98s",
+    "note": "full suite on the patched prerelease tree (d22c237): python3 -m pytest tests -q -> 1186 passed, 0 failed. That is the base commit's 1180 plus the six new cases in tests/test_gate_pass_split.py; the ten gate and ledger test files are green (139 passed) and no existing test needed a fixture change."
+  }
+}

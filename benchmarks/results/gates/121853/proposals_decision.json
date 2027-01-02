@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "121853-p1",
+  "landed": {
+   "commit": "b0b82940",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_sha_citations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "回放章节引到的提交必须是本仓能打开的对象"
+ },
+ "base_sha": "52656918522f185699c3dd8bbcc27d5eb810504c",
+ "branch": "bench-dev-improved-121853-agent1",
+ "cycle": "121853",
+ "decided_at": "2026-12-24T12:19:36+08:00",
+ "filed": [
+  "121853-p1",
+  "121853-p2",
+  "121853-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "121853-p2",
+   "reason": "只有 4 处引用、零破例，覆盖面太小"
+  },
+  {
+   "id": "121853-p3",
+   "reason": "已由 `_gate_registry_tally_unbound` 覆盖，重复立臂"
+  }
+ ],
+ "run_id": "121853",
+ "tl_approval": "APPROVED:121853-p1",
+ "tl_signoff": "APPROVED"
+}

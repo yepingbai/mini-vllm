@@ -1,0 +1,84 @@
+{
+ "id": "054855-y3",
+ "lane": "y3-linear",
+ "verdict": "closed",
+ "hypothesis": "There is no bit-exact way to move the b8 decode GEMM block from its 56.0 ms (2383.9 MB = 42.6 GB/s) toward the 56.9 GB/s read wall for >=8.46 ms, because at M=8 the block is not bandwidth-bound at all: it is bound by the M=8 fp32 sgemm kernel rate. The decisive control is an L3-resident operand: the same panel bmm at M=8 with a 16.8 MB weight runs at 205 GFLOP/s / 51.3 GB/s, and at 32 MB (still < 64 MiB L3) 190 GFLOP/s / 47.6 GB/s, but as soon as the operand exceeds L3 (67 MB) it collapses to 153 GFLOP/s and for 134-268 MB stays at 142-148 GFLOP/s. Zeroing DRAM traffic entirely therefore buys at most 45-51 GB/s at M=8, i.e. the shipped 42.6 GB/s is already 84-95% of the zero-DRAM ceiling, and the bar's 47.54 ms needs 50.1 GB/s AND 200.7 GFLOP/s (1.09-1.45x every DRAM-sized M=8 rate measured, and only reachable when the whole working set is L3-resident, which 2.3839 GB never is). Sub-questions answered: (1) avoiding the weight read for some layers is not bit-exact - every one of the 8 rows needs all 28 layers and all 151,936 logits, so any skipped layer/column changes the arithmetic; (2) cache-blocked layouts that stay bit-exact do exist (panel counts 2..64 are bitwise identical on the body, and bmm==mm==addmm bitwise), but their measured ceiling for L3-busting operands is 142-153 GFLOP/s = no gain over shipped; (3) summation order DOES change when the row dimension is split: at M=1 mv/mm/addmm/bmm are all bitwise identical, at M=8 bmm==mm bitwise but 8 per-row mv differs by 6.87e-05, so row-splitting is not bit-exact (and the head loses bit-exactness at 64/128 panels, maxdiff 7.15e-07); (4) torch's pthread pool is NOT under-saturating during the 622 MB head read: 8 threads measure cpu/wall = 8.0-8.1 and 16 threads give 17.19 ms vs 17.00 ms at 8 threads (0 to -5%), with 15.6-15.9 threads busy, matching the archived in-situ 16-thread-scoped A/B at 0.9206 (-8% whole step).",
+ "single_variable": "none - no bit-exact single variable survives. The candidate variable was 'any bit-exact layout/threading of the existing panel bmm that raises the aggregate weight-read rate to 51 GB/s while still doing 9.54 GFLOP'; every bit-exact variant measured (panel count 2..64, mm/addmm/bmm, 8 vs 16 threads) lands within +0 to +3 ms of the shipped block and none reaches 50.1 GB/s at M=8.",
+ "files": [
+  "mini_vllm/layers/linear.py:34-47 (panel constants _BMM_PANELS=8, _BMM_PANELS_LARGE=4, _LARGE_WEIGHT_ELEMS)",
+  "mini_vllm/layers/linear.py:50-65 (_panel_plan: pure transpose view, no copy)",
+  "mini_vllm/layers/linear.py:99-127 (_linear: panel bmm at 1<=rows<=8, batch-1 pad fallback, plain F.linear otherwise)",
+  "mini_vllm/layers/embed_head.py:64-72 (LM head calls _linear with cache=None, i.e. the 622 MB head re-plans each step)",
+  "docs/CLOSED_DOORS.md:12,13,14,26 (rows #3, #4, #5, #16) and :98-106 (DW1-E1)",
+  "no repo file was modified; only this JSON was written"
+ ],
+ "expected_effect": "0.0 ms/step, perf_index 1.000. Best bit-exact variant found is <=3.0 ms (index <=1.0102), i.e. <=0.35x of the 8.46 ms bar.",
+ "risk": "Read-only lane: nothing to land, no correctness or numerics exposure. The only risk is re-opening a measured door with a stale denominator, so the evidence below is all same-process micro-measurement plus the round's established in-situ numbers, never mixed into one interval.",
+ "test_plan": "Done (each <20 s, single process, 8 threads unless stated, machine loadavg 2.5-7.5 drifting, so only same-run ratios are used): (a) re-anchor the 8-thread read wall (torch.sum, 0.6223 GB and 1.762 GB); (b) M-scaling of the head panel bmm at M=1/2/4/8 to price the extra rows; (c) thread-saturation via os.times() cpu-seconds per wall second at 8 and 16 threads; (d) L3-residency control (16.8/33.6/67.1/134/268 MB operands at M=8) to separate DRAM from kernel rate; (e) bit-exactness matrix: panel counts 2..64, mm vs bmm vs addmm vs mv at M=1 and M=8; (f) full 28-layer cold pass at M=8 as a kernel-rate bound. To re-open this door one would need a bit-exact M=8 sgemm that sustains >200 GFLOP/s while streaming 2.3839 GB from DRAM - i.e. a kernel-efficiency result, not a layout result - demonstrated in-situ with a paired A/B >=8.46 ms on the 99.69 ms b8 step.",
+ "ceiling_estimate": "Bar: 8.46 ms off 56.0 ms => 47.54 ms for 2383.9 MB => 50.1 GB/s aggregate at 200.7 GFLOP/s (still 9.54 GFLOP). Measured M=8 kernel rates: 205 GFLOP/s only when the operand is 16.8 MB and L3-resident; 188-190 at 33.6 MB; 153 at 67.1 MB (just over the 64 MiB L3); 142-148 at 134-268 MB; in-situ shipped block 170 GFLOP/s (9.54/0.056). Since the 2.3839 GB working set cannot be made L3-resident by any bit-exact layout, the achievable ceiling is the L3-busting rate: 2.3839 GB at 45-51 GB/s (the M=8 zero-DRAM control) = 46.8-53.0 ms, i.e. 3.0 ms at best and most likely 0 ms; that is index 99.69/96.7 = 1.0309 raw -> cbrt = 1.0102, 2.8x short of 8.46 ms. The only world that clears the bar is the impossible one where all 9.54 GFLOP run at the 205 GFLOP/s L3-resident rate (46.5 ms, 9.5 ms saved) while streaming 2.38 GB from DRAM - measured fact says the two are mutually exclusive on this host.",
+ "measurements": [
+  {
+   "what": "8-thread pure streaming read wall (re-anchor of the round's 56.9 GB/s)",
+   "value": "0.6223 GB torch.sum: 11.04 ms = 56.4 GB/s; 1.762 GB torch.sum: 32.03 ms = 55.0 GB/s",
+   "how": "torch.set_num_threads(8), min of 10 (0.6223 GB) / 5 (1.762 GB) reps, fp32 contiguous tensors, loadavg 5.3-5.7"
+  },
+  {
+   "what": "The bar in rate terms",
+   "value": "8.46 ms off the 56.0 ms block => 47.54 ms for 2383.9 MB = 50.1 GB/s while still executing 9.54 GFLOP = 200.7 GFLOP/s",
+   "how": "arithmetic on the round's established 56.0 ms / 2383.9 MB / 8.46 ms figures"
+  },
+  {
+   "what": "The only fast M=8 configuration is L3 residency: operand-size sweep at M=8, C4/C8 panels",
+   "value": "16.8 MB C8 0.327 ms = 51.3 GB/s / 205 GFLOP/s; 33.6 MB C4 0.716 ms = 188 GFLOP/s; 67.1 MB C4 1.757 ms = 153 GFLOP/s; 134.2 MB C4 3.784 ms = 142; 268.4 MB C4 7.246 ms = 148; C8 at >=64 MB is much worse (117/92/83)",
+   "how": "same-process min of 10 reps of torch.bmm(x.expand(C,-1,-1), W.view(C,-1,1024).transpose(1,2)) at M=8, 8 threads; 64 MiB L3, so 16.8/33.6 MB are DRAM-free controls"
+  },
+  {
+   "what": "622 MB LM head at M=8 with the shipped C4 plan",
+   "value": "17.00-18.06 ms = 34.5-36.6 GB/s = 138-146 GFLOP/s (reproduces the round's 37 GB/s pin)",
+   "how": "min of 5 reps, 8 threads; two runs at loadavg 2.5 and 7.5, hence the range"
+  },
+  {
+   "what": "Same head at M=1 with C8 vs shipped C4",
+   "value": "M=1 C8 11.25-11.30 ms = 55.1-55.3 GB/s (the read wall) vs M=1 C4 13.70-14.44 ms = 43-45 GB/s; M=2 C4 14.79, M=4 C4 15.88, M=8 C4 18.06 ms",
+   "how": "min of 5 reps, 8 threads, same tensor; shows the head is at the wall only when M=1, i.e. when the 2.49 GFLOP of M=8 is absent"
+  },
+  {
+   "what": "Price of the 7 extra rows in the head GEMM",
+   "value": "3.79 ms for 2.18 GFLOP = 575 GFLOP/s marginal, i.e. the extra rows are already billed at ~1.2x the 473 GFLOP/s square-sgemm peak by reuse",
+   "how": "t(M=8) - t(M=1) on the same C4 head tensor, min of 5; so the 17.0 ms is ~11.3 (wall) + 5.7 (rows), and only the 5.7 could in principle be overlapped - it cannot, since it is the same instruction stream"
+  },
+  {
+   "what": "Thread-pool saturation during the 622 MB head read (the job's pthread question)",
+   "value": "8 threads: cpu/wall = 8.0-8.1 (fully busy), 17.0 ms; 16 threads: cpu/wall = 15.6-15.9, 17.19-17.95 ms = 0 to -5%. M=1 does gain at 16 threads (11.48 -> 10.66 ms, +7%) but M=8 does not",
+   "how": "os.times() user+sys divided by wall over 2 back-to-back calls, same process, torch.set_num_threads(8|16)"
+  },
+  {
+   "what": "Bit-exactness across formulations and panel counts",
+   "value": "panels C=2,4,8,16,32,64 on [6144,1024] at M=8: all bitwise equal to C32 (maxdiff 0.0); M=1: bmm == mv == mm == addmm bitwise (maxdiff 0.0); M=8: bmm == mm bitwise, but 8 per-row mv differs from bmm by 6.87e-05",
+   "how": "torch.equal / abs().max() on double-computed outputs, same process, fp32"
+  },
+  {
+   "what": "Cold 28-layer pass at M=8 in a bare harness (kernel-rate bound, deliberately not an in-situ number)",
+   "value": "45.86 ms = 38.4 GB/s = 154 GFLOP/s for 1.7616 GB; body+head 64.81 ms = 36.8 GB/s; head after body 18.95 ms = 32.8 GB/s",
+   "how": "28 distinct layers of the real shapes with the shipped per-shape panels, one pass, min of 3; lower than in-situ (56.0 ms block) because a bare process has cold TLB/THP state - used only as a ceiling on kernel rate, never as a denominator (same pattern as DW1-E1)"
+  },
+  {
+   "what": "8-thread fp32 sgemm peak reference",
+   "value": "2048^3: 36.4 ms = 473 GFLOP/s (16 threads 542 GFLOP/s)",
+   "how": "torch.mm on square L2/L3-friendly operands, min of 3, 8 threads"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/linear.py:38 (_BMM_PANELS=8, the only parallel dimension for decode)",
+  "mini_vllm/layers/linear.py:46-47 (_LARGE_WEIGHT_ELEMS=64M -> _BMM_PANELS_LARGE=4, the 622 MB head plan that measures 36.6 GB/s at M=8)",
+  "mini_vllm/layers/linear.py:116-120 (the panel bmm + transpose/reshape: column order preserved, each logit is the same K-ordered dot, which is why panel counts are bitwise identical)",
+  "mini_vllm/layers/linear.py:121-126 (the batch-1 pad fallback: the only other decode path and it doubles FLOPs)",
+  "mini_vllm/layers/embed_head.py:72 (head routed through the same _linear, cache=None: 622 MB re-read every step)",
+  "docs/CLOSED_DOORS.md:12 (#3: M=8 panel/oneDNN/transpose closed at 1.019; '33-35 GB/s is M=8 sgemm efficiency')",
+  "docs/CLOSED_DOORS.md:13 (#4: resident packed weights +7.6% on b8 linear but +2.38 GB resident, ceiling ~1.025)",
+  "docs/CLOSED_DOORS.md:14 (#5: 8/16/32 panels bit-exact, 64/128 lose bit-exactness at maxdiff 7.15e-07 - the summation-order limit)",
+  "docs/CLOSED_DOORS.md:26 (#16: 16-thread GEMM scoping in-situ 0.9206, i.e. the isolated 1.28-1.76x kernel gain does not survive in the engine)",
+  "docs/CLOSED_DOORS.md:98-106 (DW1-E1: single-layer reads are L3-resident; full-stack 1.7616 GB is 30.75 GB/s cold; M=8 sgemm peak measured 139.2 GFLOP/s; head 0.66x / body 0.56x from M=1 to M=8, 'all from arithmetic intensity')"
+ ],
+ "transcribed": false
+}

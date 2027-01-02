@@ -1,0 +1,56 @@
+{
+ "run_id": "165005",
+ "agent": "agent1",
+ "base_sha": "d8312d2097ec20ad49cc8196106cf5ba15bcb80d",
+ "proposals": [
+  {
+   "id": "gate-golden-set-165005",
+   "lane": "read-only-checker",
+   "claim": "a gate certifies the golden set the tree actually holds",
+   "measured": {
+    "gates_recording_a_golden_digest": 72,
+    "digests_equal_to_benchmarks_golden_golden_json": 72,
+    "digests_that_differ": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_golden_set.py"
+   ],
+   "note": "no timed file is written; the arm reads benchmarks/results/gates/*/comparison.json accuracy.golden_sha256 and hashes benchmarks/golden/golden.json"
+  },
+  {
+   "id": "scope-file-naming-165005",
+   "lane": "read-only-checker",
+   "claim": "a pytest artifact files its scope under its own run id",
+   "measured": {
+    "artifacts_naming_a_scope_file": 32,
+    "named_after_another_run": 2
+   },
+   "outcome": "rejected",
+   "note": "105130 and 112445 name /tmp/scope103158.txt and /tmp/scope110539.txt, earlier rounds' scopes, so the naming rule already fails twice"
+  },
+  {
+   "id": "no-gate-refusals-listed-165005",
+   "lane": "read-only-checker",
+   "claim": "a no-gate artifact lists the candidates it measured and refused",
+   "measured": {
+    "no_gate_artifacts": 1368,
+    "without_a_refusal_list": 1350
+   },
+   "outcome": "rejected",
+   "note": "1350 of 1368 no_gate files record no candidates_measured_and_refused at all, so the field is recent practice rather than an archive rule"
+  },
+  {
+   "id": "published-suite-green-165005",
+   "lane": "read-only-checker",
+   "claim": "an artifact is only published after a green slice",
+   "measured": {
+    "published_artifacts_with_integer_counts": 214,
+    "recording_a_non_green_slice": 1
+   },
+   "outcome": "rejected",
+   "note": "160143 is published with passed 5360 / failed 1, so a green-only rule would red on the archive"
+  }
+ ]
+}

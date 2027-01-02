@@ -1,0 +1,16 @@
+{
+ "id": "022954-p4",
+ "lane": "memory/residency",
+ "agent": "q4-mem-22954",
+ "hypothesis": "The proposed 'delete the duplicate mirror append' is not a duplicate: that append IS the mirror's write, and removing it alone costs 10.10 ms/step (r_b8 0.9180, index 0.9719) because the mirror read then reads rows nobody wrote. The only copy left in the lane is 2.643 ms of a mirror append that the read consumes.",
+ "single_variable": "none proposed; the premise is unsound.",
+ "perf_index_max": 1.0088,
+ "below_bar": true,
+ "ceiling_basis": "1.0088 = cbrt(101.3/100.35) for the copy-class bound (2.643 ms); the as-written variant is 0.9719, i.e. a regression. Bar needs 8.619 ms.",
+ "measurements": [
+  "mirror append 2.643 ms/step",
+  "deleting it: 10.10 ms/step cost -> index 0.9719"
+ ],
+ "risk": "landing it as specified is a silent-corruption change invisible at the gate (--no-prefix-cache)",
+ "transcribed": true
+}

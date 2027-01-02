@@ -1,0 +1,90 @@
+{
+  "id": "183422-c4",
+  "lane": 4,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "One b1 decode step already streams its 2,383,937,536 weight bytes at 47.17 GB/s against a 46.2-50.8 GB/s same-process pure-read floor, so the linear/GEMM layers hold no byte headroom at b1 and the only admissible lever left is to reduce bytes or delete non-read work. I measured the three such levers. (a) Reading only the part of a weight a step needs is impossible in decode: every body row feeds the residual stream and all 151,936 logit rows are needed for argmax, while prefill already narrows the head to the last token of each sequence (embed_head.py:63-67). (b) The [C,rows,P] -> [rows,N] epilogue at linear.py:119 is a real materialisation costing 1.216 ms/step at b8 and 0.442 ms at b1, i.e. r_b8=1.0121 and r_b1=1.0072 -> perf_index 1.0064, a fifth of the 1.03 bar. (c) Throughput at identical byte count via the panel/thread partition does not exceed the host's +-3-5% discard band at engine level (three same-engine palindromes gave 1.034-1.081 by min, but a fresh-engine A/B/A control returned 0.974-1.001), and that knob is already door #3 at 1.0044. The lane therefore cannot reach the bar on any single variable.",
+  "single_variable": "Delete the one epilogue materialisation at mini_vllm/layers/linear.py:119 by making the decode panel bmm write its [C,rows,P] result straight into [rows,C,P] memory, so out.transpose(0,1).reshape(rows,out_features) becomes a view instead of the per-step copy that moves 31.74 MB at b8 and 3.97 MB at b1.",
+  "files": [
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/layers/embed_head.py"
+  ],
+  "expected_effect": "b8 decode 101.57 -> 100.35 ms/step (r_b8 = 1.0121, +1.2%); b1 decode 61.63 -> 61.19 ms/step (r_b1 = 1.0072, +0.7%); prefill_512 unchanged at 919.9 ms because M=512 never enters the panel path (linear.py:99 admits only 0 < rows <= _BMM_PANELS). perf_index = cbrt(1.0072 * 1.0121 * 1.0) = 1.0064, against a gate bar of 1.03 (product 1.0927). Even stacked on the best panel-count reading this lane produced (b8 +3.4% by min, itself inside the discard band and already door #3 at 1.0044) the composite is cbrt(1.0072 * 1.0121 * 1.034) = 1.0177, still short of 1.03.",
+  "risk": "Numerics are untouched: the panel decomposition keeps the same K-ordered dot product per logit, so greedy output stays bit-identical (verified across panel counts: tokens_identical_8_vs_32 = true, tokens_identical_16 = true). The risk is that the lever does not exist as sketched: torch.bmm(out=...) is only contractual for a contiguous [C,rows,P] destination, so a permuted out= buffer may be rejected or silently fall back to an internal copy, returning exactly zero. The only other route, teaching the four decode consumers (residual add, RMSNorm, RoPE, Silu) to read a [C,rows,P]-ordered tensor, buys 1.2% on the linear layer while risking a larger loss on the elementwise ops that touch the same 15.87 MB with worse access patterns. Second-order risk: the measurement that makes this lever look worth writing down is 1.2 ms on a host whose step-to-step spread is 3-5%, so any follow-up must be an engine-level paired A/B or it will not be believed.",
+  "test_plan": "Red first, then engine level. (1) Probe: for every decode linear, assert torch._C._is_alias_of(out.transpose(0,1).reshape(rows,N), out) is False and time 112 body + 1 head epilogues -> currently 1.216 ms at rows=8 (31.74 MB traffic) and 0.442 ms at rows=1 (3.97 MB); after the change the same probe must report alias True and ~0 ms. (2) Engine A/B at the gate's own case: one LLMEngine, warm, then palindromic arms A/B/B/A with the change toggled in-process, dropping every layer's _linear_cache between arms (the plan cache keys on weight.data_ptr() only, so a stale entry would silently no-op the experiment), min and median over the 15 decode steps, loadavg recorded per arm. (3) Control that decides it: repeat as fresh-engine arms A/B/A, which is what exposed the panel-count reading as drift (same-engine 1.054 vs fresh-engine 1.001). (4) G2: greedy 8x128/max_tokens=16 token lists must be equal across arms. (5) G3: paired perf_index over >=5 engine repetitions with CV <=8%, and the lever lands only if cbrt(r_b1*r_b8*r_pre) >= 1.03.",
+  "ceiling_estimate": "Computed, not guessed. Gate needs r_b1*r_b8*r_pre >= 1.03^3 = 1.0927. Epilogue fold: measured removable copy is 1.216 ms/step at b8 (101.57 ms baseline) and 0.442 ms at b1 (61.63 ms), prefill unaffected -> r_b8 = 101.57/100.354 = 1.0121, r_b1 = 61.63/61.188 = 1.0072, product 1.01943, ceiling perf_index = 1.0064. Closing the b8-only gap from this lever would require r_b8 = 1.0927 alone, i.e. removing 8.62 ms of the 71.55 ms b8 linear phase (12.0%) or 8.5% of the whole step, which is 7.1x what the epilogue copy is worth. Identical-bytes throughput: the b8 linear phase runs at 2.3839 GB / 71.55 ms = 33.3 GB/s against a same-process 52.13 GB/s pure-read wall (64%), and the whole remaining gap is worth at most r_b8 = 1.45 if it were free, but the one knob that moves it (panel count/width/split) returned 1.0044 engine-level in door #3 and 0.974-1.001 in my own fresh-engine control. Lane ceiling: 1.0064 from the only un-swept variable, 1.0177 if a noise-level panel gain is also booked; the 1.03 bar needs 1.0927.",
+  "measurements": [
+    {
+      "what": "b1 decode linear phase vs the pure-read wall, same process, all 2.38 GB of weights resident so every arm streams DRAM",
+      "how": "probe_step_wall.py: 112 body linears (4 shapes x 28 layers) + LM head, shipped panel bmm with its epilogue vs W.sum() over the identical bytes, interleaved arms, min-of-5, 8 threads",
+      "result": "shipped 47.73 ms (49.94 GB/s) vs sum 46.16 ms (51.65 GB/s) -> ratio 1.034; the b1 linear phase is at 96.7% of the read wall, and 47.73 ms + attention/norms reproduces the frozen 61.63 ms step",
+      "loadavg": "4.38 / 24.71 / 26.73"
+    },
+    {
+      "what": "the same comparison at rows=8, and the discrepancy against the in-situ attribution",
+      "how": "probe_step_wall.py rows=8 arm, identical protocol",
+      "result": "shipped 96.86 ms (24.61 GB/s) vs sum 45.73 ms (52.13 GB/s) -> ratio 2.118. DISCARDED AS A MAGNITUDE: the micro is 1.35x slower than the engine's own 71.55 ms b8 linear phase (54.35 body + 17.20 head, docs/ANALYSIS_STEP_PROFILE_2026.md), so only the direction is used: at b8 the linear phase is 33.3 GB/s against a 52.13 GB/s same-process wall",
+      "loadavg": "4.38 / 24.71 / 26.73"
+    },
+    {
+      "what": "cost of the only removable work in the lane: the [C,rows,P] -> [rows,N] epilogue at linear.py:119",
+      "how": "probe_epilogue.py: build the exact bmm outputs (N = 4096/6144/1024/1024 x 28 layers + 151936 head), time only out.transpose(0,1).reshape(rows,N) over one full step, subtract an empty-loop control, min-of-15, 8 threads",
+      "result": "rows=8: 1.251 ms copy vs 0.035 ms control = 1.216 ms net for 15.87 MB copied / 31.74 MB of traffic (26 GB/s); rows=1: 0.475 vs 0.034 = 0.442 ms for 1.98 MB / 3.97 MB; the reshape is a real copy, not a view (data_ptr differs)",
+      "loadavg": "6.05 / 29.09 / 28.18"
+    },
+    {
+      "what": "is the b8 linear phase at the machine's read wall, and is the shipped decomposition already the fast path",
+      "how": "probe_b8.py: exact shapes at rows=8, shipped 8-panel bmm vs F.linear, min-of-7, weights DRAM-cold",
+      "result": "bmm 103.9-200.0 GF/s (26.0-50.0 GB/s) vs F.linear 56.7-120.3 GF/s; predicted step body 56.1 ms against the in-situ 54.35 ms, i.e. the micro reproduces the engine, while F.linear would be 110.7 ms. The shipped panel path is already 2x the fallback; the remaining gap to 47 GB/s is the M=8 sgemm microkernel (13-26 GF/s per core against an 83 GF/s core peak)",
+      "loadavg": "6.41 / 29.55 / 28.32"
+    },
+    {
+      "what": "prefill_512 linear layers vs a same-process dense sgemm of the same thread count",
+      "how": "probe_ceiling.py: exact 4 body shapes (N,K) = (4096,1024),(6144,1024),(1024,2048),(1024,3072) at M=512, interleaved with a dense 2048x2048x2048 sgemm, min-of-7, at 8/16/24 threads (24 = what platform.py:100-113 gives a 512-token single-sequence prefill)",
+      "result": "24 threads: 685.4-747.9 GF/s per shape (708.1 GF/s summed, 636.9 ms for 28 layers) vs 804.5 GF/s dense -> 85-93% of the platform; 16 threads: 516-555 vs 583 GF/s (88-95%); 8 threads: 425-476 vs 478 GF/s (89-99%). Prefill's GEMMs are at the platform, so no 1.09x hides behind 'prefill is compute-bound'",
+      "loadavg": "9.39 / 34.62 / 29.78"
+    },
+    {
+      "what": "engine-level A/B of _BMM_PANELS 8 -> 16 and 8 -> 32 at b8 (the one identical-bytes throughput knob), including the control that killed it",
+      "how": "probe_ab2.py / probe_ab3.py: single engine, warm, palindromic arm order (8,16,16,8 and 8,16,32,32,16,8), every layer's _linear_cache cleared per arm, min and median over 14 decode steps; then probe_ab4.py rebuilt the engine per arm in A/B/A order",
+      "result": "same engine: P8 med 101.55/103.98/106.12 vs P16 med 96.35/98.68 and P32 med 98.78 -> 1.053-1.054 by median, 1.034-1.081 by min; greedy tokens identical. Fresh-engine control A/B/A: P8 95.62/100.72 vs P16 98.21/100.61 -> 0.974 by min, 1.001 by median. CONCLUSION: the effect is inside the +-3-5% discard band and does not survive the control, consistent with closed door #3 (1.0044 engine-level); not claimed as a lever",
+      "loadavg": "5.09-10.0 (arms recorded individually in the JSON artifacts)"
+    },
+    {
+      "what": "sanity check that the probes were not measuring L3 instead of DRAM",
+      "how": "probe_wall.py with a 67 MB working set vs probe_step_wall.py with 2383.9 MB resident",
+      "result": "the 67 MB set gave 216.8 GB/s at rows=1 and 76.6 GB/s for a pure sum, both impossible from DRAM on this host -> DISCARDED; every number quoted above comes from the 2.38 GB-resident runs where the pure-read control sat at 51.6-52.1 GB/s",
+      "loadavg": "5.09 / 27.38 / 27.64"
+    },
+    {
+      "what": "the earlier in-situ/micro window of this session",
+      "how": "probe_linear.py micro arms",
+      "result": "DISCARDED IN FULL: loadavg 51-52 produced internally inconsistent arms (body_m8_shipped 847.63 ms vs body_m8_Flinear 307.68 ms for the same 112 linears, and prefill arms 10.5x the frozen baseline); no number from that run is used",
+      "loadavg": "51.03-52.91"
+    }
+  ],
+  "evidence": [
+    "mini_vllm/layers/linear.py:38 - _BMM_PANELS = 8, the decode column-panel count",
+    "mini_vllm/layers/linear.py:41-47 - the head's own measured panel tradeoff: 8 panels of 78 MB reach ~34 GB/s, 4 panels of 155 MB reach ~52 GB/s at 8 threads (M=8 27.7 -> 16.7 ms), so the head is already at the read wall",
+    "mini_vllm/layers/linear.py:50-65 - _panel_plan returns weight.view(n_panels, panels, K).transpose(1,2), a strided view whose panel c is one contiguous block read in contiguous K-runs: each weight byte is touched exactly once, so there is no strided waste to recover",
+    "mini_vllm/layers/linear.py:99-100 - the fast path admits only 2-D input with 0 < rows <= _BMM_PANELS, which is why M=512 prefill never pays the epilogue",
+    "mini_vllm/layers/linear.py:116 - torch.bmm(x.expand(n_panels,-1,-1), weight_panels), the 113 calls per decode step",
+    "mini_vllm/layers/linear.py:119 - out.transpose(0,1).reshape(rows, out_features): the materialisation this lane's only lever would delete",
+    "mini_vllm/layers/linear.py:120-124 - the rows==1 padded F.linear fallback, i.e. what a removal of the panel path would strand",
+    "mini_vllm/layers/embed_head.py:63-67 - prefill keeps only cu_seqlens_q[1:]-1 rows before the head, so the 512-token prefill already reads the 622 MB head once for one row",
+    "mini_vllm/platform.py:62-70 and :100-113 - prefill_threads: narrow = min(16, physical), wide = min(24, logical, physical*3//2) = 24 on this host, with the 32-thread cliff documented",
+    "mini_vllm/engine/model_runner.py:761-782 - wide_prefill_applies needs >= 256 tokens and strictly +1 positions, so the gate's 512-token prefill gets the 24-thread pool",
+    "mini_vllm/engine/model_runner.py:786 - is_prefill routes to _run_prefill, so prefill M=512 goes through F.linear, never the panel bmm",
+    "mini_vllm/engine/model_runner.py:824-832 - the thread widening and its finally-restore, which pins the prefill GEMM to 24 threads",
+    "mini_vllm/models/qwen3.py:170 - the tied LM head shares embed_tokens' storage, so the 622 MB head and the embedding are one 2.3839 GB per-step read",
+    "docs/CLOSED_DOORS.md row #3 - b8 linear panel/oneDNN/transpose: best micro composite 1.042, engine-level 1.0044, ceiling 1.019",
+    "docs/CLOSED_DOORS.md row #4 - resident packed weights: b8 +7.6% but +2.38 GB resident, net -371 ms, ceiling ~1.025",
+    "docs/CLOSED_DOORS.md row #5 - b1 LM-head panels 4->8/16 were bit-exact for 1.0085-1.0147, and bmm16 ran at 65.3 GB/s vs a 67.5 GB/s sum, i.e. b1 is at the wall",
+    "docs/CLOSED_DOORS.md row #12 - prefill non-GEMM rest is 1.0280* of the step, with GEMM at 610.3 GFLOP in 0.799 s",
+    "docs/CLOSED_DOORS.md row #16 - 16-thread GEMM in-place measured 0.9206, which is why the decode pool stays at 8",
+    "docs/CLOSED_DOORS.md DW1-E1 - b8 in-step linear 32.5-34.9 GB/s, and M=1 -> M=8 costs 0.66x (head) / 0.56x (body) per byte because of arithmetic intensity",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md - corrected b8 attribution 101.3 ms = body linear 54.35 + LM head 17.20 + attention 13.19 + RMSNorm 6.63 + RoPE 3.53 + Silu 1.97, with aten::mm = 0 in decode and 112 bmm per step"
+  ],
+  "patch_sketch": "",
+  "red_first": "Red today: for each decode linear, t = out.transpose(0,1).reshape(rows,out_features) is NOT an alias of the bmm output (torch._C._is_alias_of(t, out) is False) and 113 of them cost 1.216 ms/step at rows=8 and 0.442 ms at rows=1 on a loadavg-6 host. Green after: the same probe must see alias True and ~0 ms, because the bmm wrote into [rows,C,P] memory. The probe is deliberately written against the epilogue, not against the model, so it fails before the change even when the engine is not built.",
+  "transcribed": false
+}

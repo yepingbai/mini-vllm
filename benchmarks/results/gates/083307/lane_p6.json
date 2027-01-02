@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 6,
+ "role": "bench-methodology",
+ "proposal_id": "083307-r6",
+ "verdict": "new_lever",
+ "tl_decision": "rejected",
+ "hypothesis": "The published power model omits the CV hard-fail arm, so the MDE and pass probability it prints are conditional on a rule the gate does not use.",
+ "evidence": "docs/RELEASE_STANDARD.md:214 prints P(pass|1.03)=0.501 at 4 rounds and :219 prints MDE 1.0423 (4-round) / 1.0393 (8-round); the model behind those numbers draws a ratio and compares it with the bar only. scripts/run_gate.py:381 additionally hard-fails a draw whose primary_tok_s_cv or ttft_cv exceeds 0.08, and the archive shows that arm firing: 7 of 15 same-code draws were killed by CV alone, which caps realized power at 0.533 and makes the printed MDE unattainable. The doc's own sd line (:226) also prints the mean of the per-draw sds (1.31pp) where the median 4-round draw-to-draw sd is 1.2533x = 1.62pp.",
+ "perf_index_upper_bound": 0,
+ "why": "Correct as a statistic and rejected as this round's variable: the correction needs a new sidecar artifact, a new arm and doc prose (three artifacts, one of them prose-matching, the weakest check class in this scanner), while A325 already pins the printed table cell-by-cell to gates/065005/gate_resolution.json -- so the drift the lane wants named is already mechanically bound where it is machine-readable. The 7/15 kill rate is a 15-draw sample, and the sd correction is a second, unrelated statistic.",
+ "files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/results/gates/065005/gate_resolution.json"
+ ],
+ "title": "The power model must include the CV hard-fail arm it is quoted beside",
+ "change_scope": [
+  "docs/RELEASE_STANDARD.md",
+  "scripts/check_evidence.py",
+  "tests/"
+ ],
+ "expected_effect": "no perf_index; a documentation/model correction plus an advisory arm.",
+ "accuracy_risk": "none.",
+ "risk": "the correction rests on 15 same-code draws, and the sidecar would have to be regenerated whenever the rule changes.",
+ "test_plan": "sidecar replay of the archive's draws with and without the CV arm, a new advisory arm, and prose assertions.",
+ "rollback": "delete the sidecar and the arm.",
+ "estimated_minutes": 25,
+ "depends_on": [],
+ "conflicts_with": [
+  "083307-r7"
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "122905",
+  "id": "batched-token-budget-scope",
+  "note": "文档记录：max_num_batched_tokens 只在 prefill 一侧生效（预算 32 下 4 条 8-token prompt 一步、8 条用 2 步），比块大小小的值被 config.py:70-72 静默抬到 32（请求 1/4/8/16/31 有效值全 32、33 保持 33），decode 侧不读预算（预算 32 配 max_num_seqs 16/64/128 → decode 步 16/64/128 token = 0.5/2/4 倍），九档预算输出 8/8 与对照逐 token 相同；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

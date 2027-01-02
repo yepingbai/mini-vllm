@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "114001-trend-summary",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5f009887",
+ "branch": "bench-dev-improved-114001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/114001/proposals_decision.json",
+  "benchmarks/results/gates/114001/pytest.json",
+  "benchmarks/results/gates/114001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_summary.py",
+  "README.md",
+  ".orchestrator/proposals/114001/",
+  "benchmarks/ledger/114001.json"
+ ],
+ "cycle": "114001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the trend page opens with headline counts that a reader quotes and prints a table the archive can check, and nothing re-read them against each other. 1 page read, 4 claims recomputed, 0 the headline and the table disagree on.",
+ "one_variable": "one variable: the trend page's headline must be the table it prints. A192 re-derives benchmarks/results/PERF_TREND.md's accepted/total counts, latest accepted run_id and its perf_index from the page's own rows, and requires the row count to equal the ledger entry count. The perf_index is compared to 3 decimals; a page without the headline or without a table is skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "114001-trend-summary",
+  "filed": [
+   "114001-trend-summary"
+  ],
+  "record": "benchmarks/results/gates/114001/proposals_decision.json"
+ },
+ "reason": "one variable: the trend page's headline must be the table it prints. A192 re-derives benchmarks/results/PERF_TREND.md's accepted/total counts, latest accepted run_id and its perf_index from the page's own rows, and requires the row count to equal the ledger entry count. The perf_index is compared to 3 decimals; a page without the headline or without a table is skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/114001/pytest.json",
+  "baseline": 2865,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A192 (the trend page's headline must be the table it prints); the rest of the archive is unchanged.",
+  "passed": 2877,
+  "raw": "2877 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trend_summary.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

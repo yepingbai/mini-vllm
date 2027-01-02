@@ -1,0 +1,47 @@
+{
+ "run_id": "170603",
+ "cycle": "170603",
+ "branch": "bench-dev-improved-170603-agent1",
+ "filed_at": "2026-12-23T17:09:22+08:00",
+ "proposals": [
+  {
+   "id": "170603-p1",
+   "lane": "tooling",
+   "title": "GATE_REGISTRY.md 汇总块的每个计数，必须是 gate_registry.json 记的那一次普查",
+   "relation": "summary block counts (entries, 4 statuses, metrics, metrics-changed, true->false, disagreement) == len(entries)/by_status/entries-derived counts",
+   "measured": {
+    "binds": 9,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T17:09:22+08:00"
+  },
+  {
+   "id": "170603-p2",
+   "lane": "tooling",
+   "title": "figs/s2_batch.svg 每根柱子必须重画 summary.csv 那一行的 out_tok_s",
+   "relation": "svg bar height == summary.csv row out_tok_s",
+   "measured": {
+    "binds": 5,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T17:09:22+08:00"
+  },
+  {
+   "id": "170603-p3",
+   "lane": "correctness",
+   "title": "RESULTS.md §10 分层耗时每格必须能由 raw trace 的阶段之和重算出来",
+   "relation": "section-10 stage ms == sum of per-stage raw record durations",
+   "measured": {
+    "binds": 12,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T17:09:22+08:00"
+  }
+ ]
+}

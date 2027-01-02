@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "AsyncLLMEngine.shutdown() 对在飞/排队请求的客户端观感（合成小模型 + 真实 async 引擎）：（1）worker 的 finally 先 _fail_pending()（无 fatal 时第一行 return，:170-174）再 _abort_all('abort')（:385-388），所以干净关停给每个未完成请求一条正常终态 RequestOutput(finish_reason='abort')，不是异常：3 条 delta 后关停得到 15 字符/4 token、usage 4/3、text==decode(ids)；（2）已排队但一个 token 都没 step 的请求拿到空终态（text=''、token_ids=[]、usage 0/4、prompt_token_ids 保留），max_num_seqs=1 下 running=1/waiting=1、kv_cache_usage=0.1562 时两条都收 abort；（3）终态文本由 finalize(reason='abort') 产出：holdback 23 的请求前两次 delta 全空，终态一次补 11 字符；（4）停止 id 裁剪被 reason 门控、停止串裁剪不门控（abort 时 11 vs 7 字符、fbs 翻 True），但引擎路径上停止 id 那个格子不可达——min_tokens 窗口内 stop_token_ids 被从 logits 屏蔽（model_runner.py:628-646），实测第 3 个 token 从 100 变 97；（5）关停幂等（第二次 0.0002s）、is_fatal=False、之后 generate() 调用不抛而第一次 __anext__ 抛 RuntimeError('engine has been shut down')、已完成请求不补发终态。纯文档记录，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "异步引擎 shutdown/_abort_all 的终态语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "async-shutdown-abort-finalize"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

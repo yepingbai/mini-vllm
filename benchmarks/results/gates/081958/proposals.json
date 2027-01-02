@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-081958-agent1",
+ "cycle": "081958",
+ "filed_at": "2026-12-27T08:34:10+08:00",
+ "proposals": [
+  {
+   "binds": 556,
+   "breaks": 57,
+   "detail": "本轮实测 556 份 pytest 的 published.refs_containing，57 份没有列自己这一轮的分支，立不住",
+   "filed_at": "2026-12-27T08:34:10+08:00",
+   "filed_clock": "08:34:10",
+   "id": "081958-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "556 份里 57 份只列了 prerelease，合并后的分支不在表里",
+   "rel": "pytest.json 的 published.refs_containing -> 本轮 branch",
+   "title": "公布的表里列着自己这一轮的分支",
+   "why": "这一轮的提交只能落在它自己的分支上。"
+  },
+  {
+   "binds": 587,
+   "breaks": 439,
+   "detail": "本轮实测 587 份决策的 approved.landed.files 与 no_gate 的 changed_files，439 份两个集合不同，立不住",
+   "filed_at": "2026-12-27T08:34:10+08:00",
+   "filed_clock": "08:34:10",
+   "id": "081958-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "587 份里 439 份落地清单比 changed_files 窄，后者还含 publish 刷新的看板",
+   "rel": "proposals_decision.json 的 approved.landed.files -> no_gate.json 的 changed_files",
+   "title": "落地文件就是这一轮改动的文件",
+   "why": "批准的就是这一轮全部落地的东西。"
+  },
+  {
+   "binds": 1853,
+   "breaks": 116,
+   "detail": "本轮实测 1853 行台账的 G0_scope 与 main_touched，116 行两者不互补，立不住",
+   "filed_at": "2026-12-27T08:34:10+08:00",
+   "filed_clock": "08:34:10",
+   "id": "081958-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "1853 行里 116 行的 G0_scope 与 main_touched 不是互补关系",
+   "rel": "ledger 的 gates.G0_scope -> not main_touched",
+   "title": "范围门就是没碰 main",
+   "why": "范围那一关问的就是动没动 main。"
+  },
+  {
+   "binds": 3360,
+   "breaks": 0,
+   "detail": "本轮实测 3360 个样本的 ttft_p99_ms 与 wall_s*1000，全对，但两侧恒等，等于已有臂 9870 行读的 e2e 对 wall 的恒等式",
+   "filed_at": "2026-12-27T08:34:10+08:00",
+   "filed_clock": "08:34:10",
+   "id": "081958-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "3360 个全对但差值恒为 0，量的是同一条恒等式，立不住",
+   "rel": "raw.json 的 ttft_p99_ms -> 同一样本的 wall_s*1000",
+   "title": "首 token 的 p99 塞得进这一次的时钟",
+   "why": "最慢的首 token 也不会晚于整个请求。"
+  },
+  {
+   "binds": 3552,
+   "breaks": 0,
+   "detail": "本轮实测 444 个案例块共 3552 个主速率读数，全为正，0 破",
+   "filed_at": "2026-12-27T08:34:10+08:00",
+   "filed_clock": "08:34:10",
+   "id": "081958-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "444 块 3552 个读数全为正，0 破",
+   "rel": "comparison.json 的 primary_tok_s_values 每一项 -> 大于零",
+   "title": "444 个案例块的 3552 个主速率读数都为正：0 破",
+   "why": "一次重复量到的速率不会是零。"
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-035015-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-31T04:12:02+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/035015/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：03:50:15 取锁，03:51:17 就把施工提交 `860864566` 落下（盒 03:56:15 内），然后才跑套件。臂读 `affinity` 去重后的 cpu 是否连续：实测 2 个 run 各 32 个 cpu、都是 0 到 31 的连续段、0 条破；同 record 的 `distinct_cpus` 对放置、`threads_seen` 计数与 run 内恒定性、移动号清单的成员与移动数、`pinned` 对文件名与逐行 pin、`t_s` 顺序、编号连续性、线程数与线程集合、`distinct_cpus` 重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 符号、`values` 对逐探针速率、汇总成员归属与覆盖与自去重与顺序、亲和集自去重与大小、`windows` 对 `rows`、`distinct_cpus` 对`placement` 取值集合、移动计数对相邻映射实际差、`placement` 取值对亲和集的包含、线程数对亲和集大小的上界、变化清单的严格升序、`step` 的索引/幅度/时刻/两侧均值与两侧均值的高低已在臂 610-642 里读着，二十四句话不同。这是第 643 条臂 `_a_placement_run_declares_an_affinity_without_a_gap_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（642→643 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 678 文件 10659 用例（上一轮 677/10642 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "035015-p1",
+ "proposals_record": "benchmarks/results/gates/035015/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a run files the affinity it measured on, the cpus its threads were allowed to sit on, and every placement it files puts a thread on one of those cpus. The set is the ground the measurement was taken on: a set that skips a cpu states a machine wider than the run measured, and a reader who takes the affinity as the span the probe covered counts a move across the gap as an ordinary move between neighbouring cpus, while each cpu in the list is one the run could pin to. The round lands arm 643, _a_placement_run_declares_an_affinity_without_a_gap_unbound, measured on the archive: 2 runs declare 32 cpus each and both are consecutive runs from 0 to 31, 0 breaks, no grandfather set. Arms 610-642 read the same records' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup and size, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order; this one reads the affinity's own continuity, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "035015",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 1cdaed5a4 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:035015-p1",
+ "tl_signoff": "REJECTED"
+}

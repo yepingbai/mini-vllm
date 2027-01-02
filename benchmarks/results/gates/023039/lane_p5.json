@@ -1,0 +1,39 @@
+{
+ "id": "023039-r5",
+ "agent": "lane-r5",
+ "role": "tokenizer-sampling",
+ "proposal": null,
+ "measured_ceiling": {
+  "perf_index": 1.00245,
+  "derivation": "Whole-lane budget measured with the real objects (Sequence+SamplingParams+ModelRunner.prepare_*+Sampler) at bs=1/bs=8: prepare_sample 27.9/32.2 us, prepare_seeds 0.6/1.2 us, prepare_bans 0.6/1.4 us, Sampler forward 236.5/238.4 us, .tolist 4-26 us => 0.271/0.283 ms per step; only ~0.060/0.083 ms of that is removable (nan_to_num 15/31 us, greedy-all 8/9 us, isneginf+any 8 us) because the 151936-wide max reduction (0.163/0.176 ms, row-count independent) is the required output. Even deleting 100% of the lane gives r_b1=63.4455/63.1745=1.00429, r_b8=101.57/101.287=1.00279, r_pre=876.6/876.355=1.00028, cbrt=1.00245; the realistic strip-out (keep the reduction) is 1.00061. The single-case bar 1.0927 needs 5.393 ms/step on b1, 19x the entire lane's 0.283 ms/step.",
+  "confidence": "derived"
+ },
+ "reason_if_null": "The gate path's per-step sampling+staging work is 0.271-0.283 ms against 63.45/101.57 ms steps, and ~78% of it is the mandatory full-vocabulary argmax; the theoretical maximum for the lane (1.00245) is 12x below the 1.03 bar and the constructible part (1.00061) is 48x below it. Nothing in the logit-bias/penaliser/min-tokens/grammar paths is left to zero out on the gate path: logit_bias/response_format are refused at the HTTP layer with no engine-side processor, min_tokens=0 makes prepare_bans return (None,None) after a 0.6-1.4 us pure-Python loop, repetition_penalty=1.0 means prepare_sample never flattens history, seed=None means prepare_seeds allocates nothing, and detokenizer/stop-string matching run only inside generate()/async_engine, which bench_gate.py calls solely in warm() (timed loop is add_request+engine.step at benchmarks/bench_gate.py:159).",
+ "new_findings": [
+  "Per-step lane budget measured on the real classes, not estimated: ModelRunner.prepare_sample = 27.9 us (bs=1) / 32.2 us (bs=8); prepare_seeds = 0.6/1.2 us; prepare_bans = 0.6/1.4 us; Sampler()(logits, ...) with the exact gate kwargs = 236.5/238.4 us; .tolist() = +4 us (bs=1) / +26 us (bs=8); total 0.271-0.283 ms/step = 0.43% of b1, 0.28% of b8.",
+  "The sampler's cost is a per-step constant, not a per-row cost: torch max(dim=-1) over (1,151936) is 0.163 ms and over (8,151936) only 0.176 ms, and the whole Sampler call is 236.5 us vs 238.4 us. Batch size buys nothing, so b1 and b8 pay the same ~0.28 ms and no batching/hoisting trick can amortise it.",
+  "The sampler already uses the cheaper primitive: torch.argmax on the same (1,151936) fp32 tensor is 0.2264 ms vs max(dim=-1) 0.1686 ms (~25% worse), so the obvious 'swap the reduction' idea is negative. The reduction is pathological-slow in absolute terms (0.6 MB in 0.163 ms = 3.7 GB/s) but it is still the cheapest of the available primitives and is irreplaceable (exact greedy token).",
+  "Inside the 236 us Sampler call only ~31-48 us is not the reduction: nan_to_num over the full (bs,151936) tensor 14.9/31.3 us, `bool(greedy.all())` 8.4/9.1 us, isneginf+`bool(any())` 7.4 us, logits.float() 0.5 us. `(penalties-1).abs().le(1e-5).all()` on the all-ones penalty tensor costs 17.2/17.9 us inside the sampler and is removable with a static 'all penalties == 1.0' flag, but 17 us is 0.027% of a b8 step.",
+  "min_tokens=0 (gate params) means `seq.num_completion_tokens + 1 >= params.min_tokens` short-circuits before the `set(params.stop_token_ids)` rebuild for every row, so the known 85 ms/step ban-set catastrophe is already structurally absent on the gate path and the whole call is 0.6-1.4 us; there is no residual 'bias/penaliser' tensor work to hoist to zero.",
+  "No grammar/logit-processor machinery exists to zero out: mini_vllm/server/protocol.py declares logit_bias and response_format only so api_server.py:_refuse_unsupported_logit_bias / the response_format guard can answer 400 ('this server has no logits processor / no grammar, schema or guided-decoding sampler'). There is no per-step hook that could be made free.",
+  "Detokenizer and stop strings are confirmed zero-in-window by call-site graph: IncrementalDetokenizer appears only in llm_engine.generate (mini_vllm/engine/llm_engine.py:223-280) and async_engine; bench_gate.py's timed loop calls engine.add_request + engine.step (bench_gate.py:149-167) and generate only in warm() (:254). The tokenizer SHA-256 check, AutoTokenizer load and lat_eos setup are all in main()/build_engine(), outside the timed window; add_request's token_id_upper_bound call is once per request and cannot touch decode_tok_s or ttft_p50_ms, the two metrics perf_index reads (run_gate.py:405-407).",
+  "Scale check that bounds the whole lane: the panel GEMM for the LM head is 15.85 ms (M=1) / 29.0 ms (M=8) per _linear's own docstring, i.e. the 0.24 ms vocab reduction is 1.5% of the GEMM producing the same row; the gate bar would need an 8.5% step win (5.393 ms on b1) from a lane whose total is 0.28 ms."
+ ],
+ "closed_doors_rechecked": [
+  "sampler-is-its-own-argmax (0.2241 vs 0.2244 ms): reproduced shape-for-shape - full Sampler call 236 us vs torch.argmax 226 us at bs=1; internal trimming ceiling ~31-48 us, cannot reach 1.03",
+  "logits-staging hoist (21-25 us/step): reproduced exactly at 27.9/32.2 us for prepare_sample; that is the largest single removable item and it is 0.03% of a b8 step",
+  "deletable glue 0.021-0.029 ms/step: matches prepare_seeds+prepare_bans+sampler no-op penalty check (0.6+0.6+17.2 us at bs=1)",
+  "detokenizer / stop-string matching execute zero times in the timed window: confirmed by reading bench_gate.run_case (:149-167) and every IncrementalDetokenizer call site (llm_engine.generate only, plus async_engine)",
+  "logit-bias path: no engine-side logits processor exists (protocol declares it only to refuse; api_server.py:246-273 / :321-339 return 400), so nothing per-step to zero out",
+  "penaliser path: repetition_penalty defaults to 1.0 with the gate's SamplingParams(temperature=0.0, max_tokens=16, ignore_eos=True), so prepare_sample's `any(abs(p-1.0)>1e-5)` is False and no history/block is ever flattened; the only residual is a 17.2 us all-ones tensor test inside _apply_repetition_penalty",
+  "min-tokens path: min_tokens=0 => prepare_bans loops and continues on every row (predicate `n+1 >= 0`), returns (None, None) with zero tensor work; 0.6-1.4 us total",
+  "top_k/top_p/vocab-mask/softmax/multinomial/seeded paths: all behind `bool(greedy.all())` early return in Sampler.forward (:227-228), never constructed on the gate",
+  "tokenizer work in the timed window: none - prompts arrive as list[int], the SHA-256 golden check and AutoTokenizer load live in main()/build_engine(), and add_request's token_id_upper_bound is per-request, outside the decode_tok_s and ttft_p50_ms metrics that feed r_b1/r_b8/r_pre (run_gate.py:405-407)"
+ ],
+ "lane": "tokenizer/sampling",
+ "verdict": "NO-PROPOSAL",
+ "transcribed": false,
+ "raw_text": "lanes/lane_r5_raw.txt",
+ "cycle": "023039",
+ "record": "benchmarks/results/gates/023039/lane_p5.json"
+}

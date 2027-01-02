@@ -1,0 +1,82 @@
+{
+ "id": "102835-y4",
+ "lane": "memory/allocator (KV block accounting)",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The previous round's block-table-extent defect is not reachable on the shipped allocator+scheduler, so it is not a memory claim: the extent the decode needs is derived from the very table it is compared against (block_manager.py:191-198: `len(seq.block_table) < (len(seq)-1)//block_size + 1`), so a resident sequence catches up by exactly one block per decode step before the forward runs, and the table never names fewer blocks than the token being written. What the previous round saw is a real *shape* (a short table silently under-gathers: attention.py:188-192 truncates with `[:length]` and returns 2 rows for a 13-position context) but it is produced only by hand-truncating `block_table`, not by any shipped path; and the accounting it would leave behind (one block per request stuck in `used_block_ids` after `deallocate`, which walks only the named table at block_manager.py:183-189) is already caught by the end-of-run assertion `num_free_kvcache_blocks == num_kvcache_blocks` (tests/test_engine_e2e.py:105).",
+ "single_variable": "Block-table extent versus KV rows the decode actually consumes (shipped BlockManager + Scheduler + prepare_decode), held fixed everywhere else -- measured, with no code change proposed.",
+ "files": [
+  "mini_vllm/engine/block_manager.py:191-198 (_needs_new_block: requirement derived from len(block_table), not from num_tokens)",
+  "mini_vllm/engine/block_manager.py:182-189 (deallocate walks only the named table + clears it)",
+  "mini_vllm/engine/block_manager.py:217-231 (hash_blocks indexes block_table[start:end])",
+  "mini_vllm/engine/scheduler.py:152-164 (can_append -> may_append -> append before the forward)",
+  "mini_vllm/engine/model_runner.py:636 (decode write slot = block_table[-1]*bs + last_block_num_tokens - 1)",
+  "mini_vllm/engine/model_runner.py:563-566 (per-batch table padded with -1 to the batch max)",
+  "mini_vllm/layers/attention.py:184-193 (_gather_cached silently returns fewer rows than `length`)",
+  "tests/test_engine_e2e.py:105 (end-of-run free==total assertion)",
+  "mini_vllm/config.py:101-108 (min_blocks guard: max_model_len=128, bs=4 -> >=32 blocks)"
+ ],
+ "expected_effect": "0 B: nothing to recover. Verified refutation, not a fix -- 74 real decode steps and 600 model-free requests show 0 short-table rows, 0 excess blocks held by a decoder, and 0 blocks retained at end of run (free==total, used_block_ids empty, ref_count sum 0).",
+ "risk": "None (no code change). The residual risk is the one this lane cannot fix by accounting: if a future path mutated `seq.block_table` outside allocate/may_append/deallocate, the failure would be silent on the attention side (_gather_cached returns 2 rows for 13 positions instead of raising, measured) while the block side would surface only as a free-count mismatch at the end of the run -- loud in tests, invisible in production logs.",
+ "test_plan": "1) Model-free: drive the shipped BlockManager through 600 full request lifecycles (allocate -> prefill hash -> per-step can_append/may_append/hash_blocks/append_token -> deallocate) over enable_prefix_caching in {False,True} x block_size in {1,2,4,7,16}, 48-block pool; after every request assert free+used==total, free set disjoint from used set, union == all ids, every free block has ref_count 0, and sum(ref_count over used) == sum(len(block_table) over live). 2) Real engine (tiny random Qwen3, CPU fp32, identical allocator code) with prepare_decode/prepare_prefill wrapped to record short_table_rows = ceil(len/bs) - len(table) and excess, on four configs incl. one that preempts (16 blocks, max_model_len 48 -> 1 preemption) and one chunked (max_num_batched_tokens=8). 3) Mutation control: patch deallocate to retain exactly one block per request and re-run both the real engine and tests/test_engine_e2e.py to see whether the existing assertion trips. 4) Control suite: tests/test_block_manager.py (15 passed).",
+ "ceiling_estimate": "0 bytes recovered (refuted). The hypothetical ceiling if the shape were reachable is 1 block per request: 4 tokens x 229_376 B/token (tests/test_kv_mirror_alloc.py:24-27 geometry, fp32/28L/8KVh/128d) = 917_504 B = 0.875 MiB of KV per leaked block, i.e. 1.6% of the 64-block pool used by the real-engine runs -- and that ceiling is already detected by tests/test_engine_e2e.py:105, which failed `assert 62 == 64` under the one-block-per-request mutation.",
+ "measurements": [
+  {
+   "what": "model-free full-loop invariant checks (free+used==total, disjointness, ref_count==table entries)",
+   "value": "600 requests / 10 configs / 48-block pool: 0 violations; every run ends free=48/48, used=0, refsum=0",
+   "where": "dsh_output/l4-102835/probe_blocks.py part A"
+  },
+  {
+   "what": "block-table deficit measured before may_append, i.e. the exact shape the previous round claims",
+   "value": "max deficit = 1 block, seen on 1182 of 3600 decode steps and closed by may_append on every one of them (post-append deficit = 0); max excess = 0 blocks",
+   "where": "probe_blocks.py part A; block_manager.py:191-198"
+  },
+  {
+   "what": "real engine, short-table decode rows",
+   "value": "0 across 4 runs / 74 decode steps (17 with 64 blocks, 23 with 16 blocks + 1 preemption, 17 chunked at 8 batched tokens, 17 mutated control)",
+   "where": "probe_engine.py; model_runner.py:636"
+  },
+  {
+   "what": "real engine, end-of-run accounting",
+   "value": "run1 free 64/64 used 0 refsum 0; run2 free 16/16 used 0 refsum 0; chunked run free 64/64 used 0 refsum 0",
+   "where": "probe_engine.py; scheduler.py:62-70"
+  },
+  {
+   "what": "real engine, blocks named beyond the rows written (the opposite direction, chunked prefill)",
+   "value": "max excess 2 blocks with max_num_batched_tokens=8 vs 0 with 128 (admission reserves the prompt extent at scheduler.py:122-123; transient by design, released at the end of the pass)",
+   "where": "probe_engine.py run3"
+  },
+  {
+   "what": "hand-shortened table (the claimed shape, injected): does the block come back?",
+   "value": "free 8 -> 7 after deallocate: 1 block (4 KV slots) permanently retained because deallocate walks only the named table; and _gather_cached returned 2 rows for a 13-position context with no exception -- silent under-read",
+   "where": "probe_blocks.py part B; block_manager.py:183-189; attention.py:188-192"
+  },
+  {
+   "what": "does a one-block-per-request leak get caught today?",
+   "value": "yes: mutation run end-state free 59/64 with used_block_ids=5 and refsum=5, and tests/test_engine_e2e.py:105 failed with `assert 62 == 64` on the two-request prefix-cache test",
+   "where": "probe_engine.py run4; tests/test_engine_e2e.py:105"
+  },
+  {
+   "what": "shipped control suite",
+   "value": "tests/test_block_manager.py: 15 passed in 0.17s",
+   "where": "tests/test_block_manager.py"
+  },
+  {
+   "what": "smallest legal pool is enforced, so 'tight pool' runs cannot silently under-size",
+   "value": "num_kvcache_blocks=10 with max_model_len=128, bs=4 refused: needs at least 32 blocks",
+   "where": "mini_vllm/config.py:101-108"
+  }
+ ],
+ "evidence": [
+  "block_manager.py:198 -- `_needs_new_block` compares len(seq.block_table) against (len(seq)-1)//block_size + 1: the requirement is read off the table itself, so a table that is short only re-asks for one block on the next step.",
+  "scheduler.py:152-164 -- every decode step calls can_append then may_append before prepare_decode, so the append closes the 1-block gap measured on 1182/3600 steps.",
+  "model_runner.py:636 -- the write slot is block_table[-1]*block_size + last_block_num_tokens - 1; with a table short by one block this lands at a valid offset of the *wrong* block (last_block_num_tokens <= block_size), i.e. silent KV aliasing rather than an IndexError -- the hazard the previous round described, but the state is unreachable.",
+  "attention.py:188-192 -- `ids = [b for b in block_ids[:num_blocks] if b >= 0]` + `[:length]` truncation: a short table yields fewer rows than the context and does not raise (measured 2 rows for length 13).",
+  "block_manager.py:183-189 -- deallocate walks `reversed(seq.block_table)`, so any block that leaves the table without being freed stays in used_block_ids forever; measured free 8->7 after a hand-truncated table.",
+  "tests/test_engine_e2e.py:105 -- `assert stats[\"num_free_kvcache_blocks\"] == stats[\"num_kvcache_blocks\"]`; under a one-block-per-request mutation it fails (`assert 62 == 64`), so the 'no test would catch a one-block leak' premise is false.",
+  "sequence.py:61 (+ tests/test_sequence_block_size_ownership.py) -- the only shipped way to make a live table inconsistent with its geometry (a second engine republishing Sequence.block_size) is already closed by capturing block_size per sequence, which is why the shape cannot be produced through configuration churn either.",
+  "probe_blocks.py part A / probe_engine.py -- raw numbers above; runs are model-free or use the tiny random Qwen3 checkpoint, the allocator code under test is identical to the Qwen3-0.6B path."
+ ],
+ "patch_sketch": "None filed. Two candidate changes were considered and rejected on the measurements: (a) assert `len(seq.block_table) >= ceil(len(seq)/block_size)` at the top of prepare_decode/prepare_prefill and in deallocate -- dead code today (0/74 real decode steps, 0/3600 model-free steps violate it), and adding a dead assert to the hottest per-step path buys only the conversion of a hypothetical silent under-gather into a raise; (b) count-and-compare `len(used_block_ids)`/ref_count sum in `Scheduler.stats()` -- the existing free==total equality already implies both (a leaked block leaves the free list, so free < total), as the mutation run shows. Re-open this lane only with a shipped path that mutates `seq.block_table` outside allocate/may_append/deallocate (precedent: the block_size republishing bug, fixed at sequence.py:61).",
+ "red_first": "Not applicable to a NO-PROPOSAL; the only red I could produce was by mutation, and it was already red: injecting a one-block-per-request retention makes tests/test_engine_e2e.py:105 fail (`assert 62 == 64`) with no test change, and makes the real-engine end state free 59/64 / used 5 / refsum 5. Under the unmodified engine the same instrumentation is green: 0 short-table decode rows, free==total, used 0, refsum 0.",
+ "transcribed": false
+}

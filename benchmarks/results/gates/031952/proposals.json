@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-031952-agent1",
+ "cycle": "031952",
+ "filed_at": "2026-12-25T03:22:55+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T03:22:55+08:00",
+   "id": "031952-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 3,
+    "breaks": 0,
+    "detail": "B1/B8/prefill 三张头牌卡的 delta 字符串都能由 summary 的头牌值与首页那轮同列读数重算；b1_delta/b8_delta/prefill_delta 在 check_release_state.py 里 0 次被读"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "dashboard.json summary.{b1_delta,b8_delta,prefill_delta} -> 自身 summary 值与 cycles[0] 同列读数的百分比",
+   "title": "看板头牌 delta 必须就是它自己那一对读数算出的百分比"
+  },
+  {
+   "filed_at": "2026-12-25T03:22:55+08:00",
+   "id": "031952-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 1796,
+    "breaks": 0,
+    "detail": "1796 条全部成立，但 ledger 文件名与 run_id 的一致性上一轮刚刚被否，同族，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger 文件名 -> run_id",
+   "title": "ledger 文件名等于 run_id"
+  },
+  {
+   "filed_at": "2026-12-25T03:22:55+08:00",
+   "id": "031952-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 11,
+    "breaks": 0,
+    "detail": "11 个 accepted 行的 accuracy.total 都是 12，但这是金标集的常量回显，无判读价值，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "accepted rows[].accuracy.total -> 12",
+   "title": "accepted 行的精度分母为 12"
+  }
+ ]
+}

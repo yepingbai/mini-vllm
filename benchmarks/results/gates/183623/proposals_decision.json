@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "183623",
+    "id": "scheduler-head-split-num-active-lifo-preempt-requeue-ledger",
+    "note": "文档记录：prefill 准入的三重约束与 num_active 起算点、队头独占切块、LIFO 抢占 + KV 池不足的可诊断报错、_requeue_unaccounted 的丢步回退（不计抢占）、_finish_reason 的 length 优先顺序与 max_model_len 收缩"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

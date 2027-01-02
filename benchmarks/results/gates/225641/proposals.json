@@ -1,0 +1,28 @@
+{
+ "run_id": "225641",
+ "agent": "agent1",
+ "base_sha": "da231802ddfc12fedcebd23190d439ef7be95e08",
+ "proposals": [
+  {
+   "id": "225641-reader-version-accepted-round",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a version snapshot comes from an accepted round",
+   "why": "a snapshot cut from a non-accepted round would put an unblessed change into the release history",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_bundle_is_an_accepted_round.py"
+   ]
+  },
+  {
+   "id": "225641-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "paged attention block size 32",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

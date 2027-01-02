@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "run_id": "000158",
+  "kind": "pytest",
+  "authoritative": "pass2",
+  "note": "Authoritative pass: full suite on the code-only tree 2419abc43b2648c4018c1c34827385c0963f0eb7 (HEAD be4e2d6531507b753de808e1df16eb3bd8312e81), clean worktree, EXIT=0. Pass 1 is kept in `history` and stays red on purpose.",
+  "published": {
+    "final_head": "dd59e6df3522d55d93a5efcca64d6c9086a48f12",
+    "final_tree": "2419abc43b2648c4018c1c34827385c0963f0eb7",
+    "refs_containing": [
+      "refs/heads/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  },
+  "published_note": "`published` is stamped by scripts/prelease_publish.py at publish time; `final_head` is then ahead of the commit this suite ran on because the ledger, the gate artifacts and the regenerated registry are added after the suite, never before it.",
+  "history": [
+    {
+      "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+      "duration_s": 995.04,
+      "errors": 0,
+      "exit_code": 1,
+      "failed": 9,
+      "passed": 4938,
+      "skipped": 0,
+      "xfailed": 1,
+      "xpassed": 0,
+      "raw": "9 failed, 4938 passed, 1 xfailed, 1 warning in 995.04s (0:16:35)",
+      "log": "/data/home/lucasbai/dsh_output/000158/verify/pytest_full.log",
+      "green": false,
+      "git_commit": "d626fab0f5aa0e412e951e67f23eb7625f10546e",
+      "git_tree": "196bf3eb4c8c2cc120663fb7d4472f1acbe6192e",
+      "git_dirty": true,
+      "note": "Pass 1, RED FOR A SELF-INFLICTED REASON and kept that way: the cycle's gate directory was written into the tree before its pytest.json existed, so the evidence audit tests saw a no_gate.json citing a missing artifact (A0/A6/A7-class failures), and the pre-existing 225740 registry pin was still unfixed. Re-running the 9 failing node ids after moving the gate directory out of the tree gave 1 failed, 52 passed -- only the registry pin. Pass 2 is on the clean tree with both problems fixed."
+    }
+  ],
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "duration_s": 1248.7,
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "passed": 4947,
+  "skipped": 0,
+  "xfailed": 1,
+  "xpassed": 0,
+  "raw": "4947 passed, 1 xfailed, 1 warning in 1248.70s (0:20:48)",
+  "log": "/data/home/lucasbai/dsh_output/000158/verify/pytest_full_pass2.log",
+  "green": true,
+  "git_commit": "be4e2d6531507b753de808e1df16eb3bd8312e81",
+  "git_tree": "2419abc43b2648c4018c1c34827385c0963f0eb7",
+  "git_dirty": false,
+  "git_dirty_note": "`git status --porcelain -uall` immediately before launch printed nothing: HEAD was be4e2d65 and the suite ran on exactly that tree.",
+  "exit_code_source": "FULL_SUITE_EXIT=0 appended by the launching shell after pytest returned; the summary line carries no failure token."
+}

@@ -1,0 +1,73 @@
+{
+ "schema_version": 1,
+ "run_id": "130444",
+ "created_at": "2026-12-19T13:13:18+0800",
+ "branch": "bench-dev-improved-130444-agent1",
+ "proposal_id": "p4risk",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:p4risk",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. G5_review is the one gate on the release path that no reader re-derives. check_release_state.py re-derives G1_tests from the row's pytest.json and G2/G3/perf_index from the row's own numbers precisely because 'the row's own assertion is not evidence', yet tl_signoff has zero readers in scripts/ (only the writer, record_ledger.py:279-311/:964/:1008) and the receipt collapses to a single boolean G5_review=true. Measured A/B in a /tmp copy of the archive: rewrite an accepted row's tl_signoff to 'yes' and check_release_state.py --root <copy> --ref HEAD reports the SAME problem count and the SAME ok=False as the row with its real SIGNED:<proposal_id> receipt (byte-identical verdict: 1 problem, the pre-existing pytest.json absence), while additionally setting gates.G2_accuracy=false raises the count 1 -> 16 and prints 'G2_accuracy=False'. The blindness is specific to the signature, not to the row. So a truncated, replaced or sibling receipt in the immutable archive is certified as review evidence. Fix: one reader, _accepted_signoff_unbound(), that replays record_ledger.signoff_format_error over each canonically accepted row's own two strings (one definition of the contract, not two that can drift), wired into the existing problems list; non-string receipts are reported instead of crashing; the four pre-contract accepted rows the writer's own docstring names (033005, 082254, 091641, 172002) are grandfathered by run_id. Census: 11 accepted rows, 7 carry SIGNED:<own proposal_id> and 4 carry the legacy prose, so the live tree stays green (problems: []). Not claimed: that any recorded release was actually forged -- this is preventive. tl_approval (G0) is left for a separate round.",
+ "notes": "tooling round, no gate. 463 passed in 132.20s over 124402's 30-file record_ledger scope plus the five check_release_state modules (baseline 456 = 463 - 7 new cases; no case deleted or superseded). Approved scope was two files; the third, tests/test_release_state.py, is the one pre-existing fixture shaped like a row the writer cannot write (proposal_id, no tl_signoff) and gained the receipt string without any assertion or count changing -- recorded in proposals_decision.json as scope_extension. Census: 11 accepted rows, 7 carry SIGNED:<own proposal_id>, 4 are the pre-contract rows record_ledger.signoff_format_error's docstring names (grandfathered by run_id), so the live tree stays green. p3meas's pooled-median bias (+0.65pp, sign disagreement on 6/14 A/A runs) and p2hot's b8-only K/V staging residual (~4-5 ms of a 101.3 ms step) are deferred with their numbers, not discarded.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/130444/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "130444",
+ "base_sha": "4c6cfb9ec45368f42bec18c9d8b9309647cd4d18",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_signoff_binding.py",
+  "tests/test_release_state.py",
+  "benchmarks/ledger/130444.json",
+  "benchmarks/results/gates/130444/no_gate.json",
+  "benchmarks/results/gates/130444/proposals.json",
+  "benchmarks/results/gates/130444/proposals_decision.json",
+  "benchmarks/results/gates/130444/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/130444/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py tests/test_release_state.py tests/test_release_state_load_shape.py tests/test_check_release_state_test_evidence.py tests/test_check_release_state_stamp_containment.py tests/test_check_release_state_signoff_binding.py",
+  "passed": 463,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 456
+ },
+ "one_variable": "the G5 receipt is re-derived on the release path: an accepted row's tl_signoff must be SIGNED:<its own proposal_id>, judged by replaying the writer's own signoff_format_error; no threshold, no golden case, no gate semantic, no benchmark load"
+}

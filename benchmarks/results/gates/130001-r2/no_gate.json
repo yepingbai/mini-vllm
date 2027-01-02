@@ -1,0 +1,46 @@
+{
+ "cycle": "130001-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-130001-r2-agent1",
+ "base_sha": "92f5229",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "",
+ "one_variable": "none built: the T+6 min rule fired while candidate bindings were still being measured against the archive",
+ "reason": "Rule 7 fired: by T+6 min no construction commit existed, so construction stopped and no lane was charged. Three candidate release-safety bindings were measured against the archive and all three had an arm already: the published PERF_TREND.md table against its ledger rows (A23 re-derives it), comparison.json's own accuracy block against gates/<id>/accuracy.json (67 artifacts, 0 contradictions), and each version bundle's README.md against its manifest.json (11 bundles, 0 drift). A fourth idea -- re-reading the row's accuracy claim (A62) -- had landed the previous cycle. No candidate was both unowned and defect-bearing, and the timebox expired; the engine was never touched, run_gate never started.",
+ "proposals": {
+  "filed": [],
+  "approved": null,
+  "approved_round": "",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/130001-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "benchmarks/results/gates/130001-r2/proposals_decision.json",
+  "benchmarks/results/gates/130001-r2/pytest.json",
+  "benchmarks/results/gates/130001-r2/no_gate.json",
+  ".orchestrator/proposals/130001-r2/",
+  "benchmarks/ledger/130001-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/130001-r2/pytest.json",
+  "baseline": 1731,
+  "passed": 1731,
+  "failed": 0,
+  "delta": 0,
+  "raw": "1731 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-130001-r2-agent1, which is the prerelease tree with no edit; equals the base count."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "No file was modified this cycle beyond the ledger row and these artifacts; no timed path was touched and run_gate was never started.",
+ "notes": "Timeout cycle: no construction, no version, branch kept, main untouched. Lane search recorded in the proposal file with archive counts so the next cycle can build a genuinely unowned one without re-measuring."
+}

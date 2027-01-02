@@ -1,0 +1,43 @@
+{
+ "cycle": "060005",
+ "probes": [
+  "outview.py（out= 视图直接写目标布局 vs 转置后 reshape）",
+  "head_m8.py（622 MB LM head 的面板数 4/8/16 vs plain，M=1 与 M=8）"
+ ],
+ "closed_door_out_view": {
+  "what_was_tried": "055007 判定的下一变量：_linear 里 torch.bmm(...).transpose(0,1).reshape(rows,out) 的 reshape 在转置后必然复制输出，改成 out=torch.empty(rows,p,out//p) 再 torch.bmm(..., out=buf.transpose(0,1)) 直接写目标布局。",
+  "correctness": "四个形状 x M=1/8 全部 bit-identical（torch.equal=True, maxdiff=0）。",
+  "performance": "一致更慢：M=8 差 -73%~-82%（[6144,1024] 0.533->0.923 ms，[1024,2048] 0.176->0.320 ms），M=1 差约 -2%。",
+  "why": "bmm 写进转置视图（stride 不连续）会离开 BLAS 的连续输出快路径，代价远大于那一份 reshape 复制。",
+  "verdict": "关闭。该形状的假设错在“复制的代价 > 步幅代价”，实测相反；同时说明 b8 的 linear 时间不是被输出复制撑大的。"
+ },
+ "open_lever_head_panels": {
+  "measurement": "622 MB [151936,1024] 头权重，8 线程，best of 3，同形状同线程：",
+  "M=1": {
+   "plain_ms": 35.47,
+   "panel4_ms": 13.79,
+   "panel8_ms": 10.88,
+   "panel16_ms": 11.07,
+   "best": "panel8 -> 57.2 GB/s（panel4 只有 45.1 GB/s）"
+  },
+  "M=8": {
+   "plain_ms": 55.17,
+   "panel4_ms": 19.16,
+   "panel8_ms": 34.09,
+   "panel16_ms": 33.07,
+   "best": "panel4 -> 32.5 GB/s（panel8/16 翻倍到 ~34 ms）"
+  },
+  "current_code": "_panel_plan 只看权重元素数：numel >= 64e6 -> _BMM_PANELS_LARGE = 4，与 rows 无关，所以 b1 的 head 也在用 4 面板。",
+  "lever": "让 head 的面板数随 rows 变化：rows==1 用 8 面板，rows>1 保持 4。b1 收益约 2.9 ms/step（head 13.79 -> 10.88 ms），约 5% of a 57-60 ms b1 step；b8 不受影响（仍 4 面板 19.16 ms）。",
+  "implementation_note": "_panel_plan 目前是“与步长无关”的计划且缓存键是 (weight.data_ptr(), bias is None)；要按 rows 选面板，需要让键包含 rows（或为同一权重缓存两种计划）。数值完全一致，只是列切分宽度不同，每个 logit 仍是同一 K 顺序点积。",
+  "status": "已由 TL 批准为下一轮的单一变量，本轮未施工（规则 7：06:06 前无法完成编辑+全量 pytest+commit）。"
+ },
+ "round_status": "只读诊断 + 一次被规则 7 回退的施工尝试：关闭 out= 视图杠杆，量化 head 面板随 rows 变化（下一轮唯一变量），源文件已还原、未跑门禁、未合并、无新版本。",
+ "construction_attempt": {
+  "what": "_panel_plan(weight,bias,rows) + 缓存键加 rows：大权重 rows<=1 用 8 面板，rows>1 用 4 面板（15 增 10 删，单文件）。",
+  "correctness": "本机验证 [151936,1024]/[1024,2048]/[6144,1024] x rows=1/2/8 与 F.linear 全部 torch.equal=True、maxdiff=0；面板数按预期 8/4/4（大权重）与 8/8/8（其它）。",
+  "blocker": "5 处实现 pin 测试把“大权重=4 面板”写死：tests/test_linear_layout.py 两条、tests/test_linear_panel_dispatch_pin.py 一条、tests/test_lm_head_last_token.py 一条、tests/test_models.py 一条（该次全量 pytest：5 failed / 1290 passed）。",
+  "outcome": "按规则 7，无法在 T+6min（06:06:05）前完成 pin 更新 + 全量 pytest + commit，于 06:03:49 停手：diff 存为 head_panels_rows.patch，git checkout 还原 mini_vllm/layers/linear.py，工作树恢复干净。",
+  "next_round": "git apply benchmarks/results/gates/060005/head_panels_rows.patch，按新契约更新 5 处 pin，再跑门禁。"
+ }
+}

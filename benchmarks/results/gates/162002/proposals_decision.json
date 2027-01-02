@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "162002-pytest-summary",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "689a690d",
+ "branch": "bench-dev-improved-162002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_pytest_summary.py",
+  "README.md",
+  "benchmarks/results/gates/162002/no_gate.json",
+  "benchmarks/results/gates/162002/proposals_decision.json",
+  "benchmarks/results/gates/162002/pytest.json",
+  ".orchestrator/proposals/162002/",
+  "benchmarks/ledger/162002.json"
+ ],
+ "cycle": "162002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a gate artifact quotes the pytest summary line beside the counts the gate reads; nothing compared the two, so a row could quote another suite's run and still read green. 332 files read, 642 counts compared, 0 disagreement.",
+ "one_variable": "one variable: the pytest summary a gate artifact quotes must be the run it records. Each gates/<id>/pytest.json carries the numbers the release gate reads and, on 332 of 574 rows, a raw field holding the summary line pytest printed. A48 binds the recorded numbers to each other and A53 binds the artifact's citation of the file, but nothing re-read that line, so a row could quote a summary from a different suite, an earlier cycle or a hand-written string while the numbers beside it still read as one green run. A219 parses the quoted line and requires the counts it names to be the counts the file records: a passed count equal to passed, and, where the row records failed, no failure when that number is zero and that number when it is not. Measured on 332 files / 642 counts with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over cycle-run-id-join, gate-registry-clean-count, dashboard-title-run, snapshot-mtime, ledger-notes-prose, accuracy-suite-list, fig-svg-axis-labels and branch-tip-containment, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "162002-pytest-summary",
+  "filed": [
+   "162002-pytest-summary"
+  ],
+  "record": "benchmarks/results/gates/162002/proposals_decision.json"
+ },
+ "reason": "one variable: the pytest summary a gate artifact quotes must be the run it records. Each gates/<id>/pytest.json carries the numbers the release gate reads and, on 332 of 574 rows, a raw field holding the summary line pytest printed. A48 binds the recorded numbers to each other and A53 binds the artifact's citation of the file, but nothing re-read that line, so a row could quote a summary from a different suite, an earlier cycle or a hand-written string while the numbers beside it still read as one green run. A219 parses the quoted line and requires the counts it names to be the counts the file records: a passed count equal to passed, and, where the row records failed, no failure when that number is zero and that number when it is not. Measured on 332 files / 642 counts with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over cycle-run-id-join, gate-registry-clean-count, dashboard-title-run, snapshot-mtime, ledger-notes-prose, accuracy-suite-list, fig-svg-axis-labels and branch-tip-containment, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/162002/pytest.json",
+  "baseline": 3177,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A219 (the quoted pytest summary must name the recorded run); the rest of the archive is unchanged.",
+  "passed": 3190,
+  "raw": "3190 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_pytest_summary.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

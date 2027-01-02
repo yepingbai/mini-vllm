@@ -1,0 +1,28 @@
+{
+ "run_id": "175646",
+ "tl": "lead",
+ "approved": {
+  "id": "row-after-gate-completion-175646",
+  "landed": {
+   "commit": "c6871f3e1cb7a2abd8761dc06420f4cc20d04816",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_after_gate_completion.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "accuracy-dirty-agrees-with-candidate-175646",
+   "why": "32 of 72 disagree; the two halves sample different moments"
+  },
+  {
+   "id": "accuracy-repo-equals-candidate-repo-175646",
+   "why": "72 of 72 agree, but one process writes both halves"
+  },
+  {
+   "id": "accuracy-tree-must-be-clean-175646",
+   "why": "35 of 72 archived gates record git_dirty true, so the rule would red on real history"
+  }
+ ]
+}

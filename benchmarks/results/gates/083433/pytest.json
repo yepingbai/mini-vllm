@@ -1,0 +1,23 @@
+{
+ "passed": 14,
+ "failed": 0,
+ "raw": "14 passed in 0.44s",
+ "summary": "14 passed in 0.44s",
+ "suite": [
+  "tests/test_check_evidence_basis_citations.py"
+ ],
+ "red_first": {
+  "base": "4ad12f0c4f68db858b8fa76f77c018d9abf73bc8",
+  "run": "Copied `git show <base>:scripts/check_evidence.py` into a temp tree beside the new test file and ran it: `2 failed, 12 passed`, the failures being `test_a_full_path_is_a_provenance_claim` (the path form contributed no provenance claim, so the unitless row passed) and `test_a_full_path_to_a_row_with_a_unit_is_clean` (the claim count stayed at zero). The shipped tree then runs `14 passed in 0.44s`. The third new case pins that one row cited in two spellings is read once and is green either way.",
+  "why_it_mattered": "The arm was written to catch a provenance that cannot be opened, and the longer spelling of that provenance was the one form it never read: 77 artifacts -- more than the 71 the bare forms contributed this round -- cite their unit as a full path."
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1, `-p no:cacheprovider`. The archive scan was run separately as the integration proof: same WARN count as before the edit.",
+ "published": {
+  "final_head": "9d46aada71f7328438c15dc4d10add2fe65bc1a4",
+  "final_tree": "46064f9f8e33820af0ae17f785f2ec94d4135d40",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-083433-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

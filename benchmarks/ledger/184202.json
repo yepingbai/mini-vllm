@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-184202-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T18:42:02+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/184202/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "§4.2 named only accuracy_failed, but the gate's accuracy branch has a second reason string: accuracy_missing (scripts/run_gate.py:774-775), emitted when check_accuracy.py exits 0 yet leaves no accuracy.json at --out. Because the script writes the payload (:183-185) before it decides to SystemExit(1) (:191), rc=0 guarantees a file existed, so the only way to get accuracy_missing is another process deleting it -- which the gate itself does at :757 when a reused --out dir still holds the previous run's passed:true. The section now says why it exists, that it is a shared-directory race rather than a measurement, that a unique --out is the only prevention, and that accuracy is null in the payload for all three shapes (flag off / failed / missing) so a green passed:true with accuracy:null proves G2 was never verified. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "accuracy-missing",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: §4.2 named only accuracy_failed, but the gate's accuracy branch has a second reason string: accuracy_missing (scripts/run_gate.py:774-775), emitted when check_accuracy.py exits 0 yet leaves no accuracy.json at --out. Because the script writes the payload (:183-185) before it decides to SystemExit(1) (:191), rc=0 guarantees a file existed, so the only way to get accuracy_missing is another process deleting it -- which the gate itself does at :757 when a reused --out dir still holds the previous run's passed:true. The section now says why it exists, that it is a shared-directory race rather than a measurement, that a unique --out is the only prevention, and that accuracy is null in the payload for all three shapes (flag off / failed / missing) so a green passed:true with accuracy:null proves G2 was never verified. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "184202",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:accuracy-missing",
+ "tl_signoff": "SIGNED:accuracy-missing"
+}

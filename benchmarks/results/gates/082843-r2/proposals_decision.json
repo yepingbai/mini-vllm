@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "082843-r2",
+    "id": "paged-kv-index-numerics",
+    "note": "文档记录：分页 KV 索引在 float64 下与手写参考逐元素相等（6.7e-16），block_size 1–32、乱序块表、GQA/MQA/MHA 全覆盖；ragged decode 按 max_len 统一 gather + mask（读放大 2.3 倍），NaN 在 padding lane 会把该行输出打成 NaN（KV cache 是 torch.empty）；clamp_ 对 int64 块表就地改写 -1 → 0"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

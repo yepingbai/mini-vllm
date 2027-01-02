@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "094529",
+ "passed": 4858,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4858 passed, 1 xfailed, 1 warning in 1176.62s (0:19:36)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/094529/prod/pytest_full.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "b9e5cd7a",
+ "run_head": "b9e5cd7a",
+ "note": "实测：`4858 passed, 1 xfailed, 1 warning in 1176.62s (0:19:36)`，`FULL_SUITE_EXIT=0`（日志末行自己写出退出码）。这是本轮**唯一**一遍全套件，跑在干净的已提交树上（`HEAD=b9e5cd7a8427bc32a77cc37f6fc0ab3fc8d4443a`，树 `971fe6f07a2fd3465c33fb915e624ca093009946`，`git status --porcelain` 为空），且跑之前 `benchmarks/results/gates/094529/` 尚不存在。`4858 = 4855 + 3` 正好是本轮在 `tests/test_check_evidence_b8_provenance.py` 新增的三条用例（正例、把 baseline 当 candidate、所引行单元格矛盾），其余节点数与 085743 逐位相同；`xfailed` 仍是那 1 条。日志：`/data/home/lucasbai/dsh_output/094529/prod/pytest_full.log`。",
+ "exit_code": 0,
+ "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one run, green; no test node failed and then passed with the tree unchanged. The suite ran on the final construction tree, so no re-run was needed"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是 A121 谓词的一条正则与它的测试，套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T09:56:35+0800",
+ "published": {
+  "final_head": "f0095810e00b6758848947755af589b902eb0b62",
+  "final_tree": "0379d049b096abd0567dcae485a3f1615598b523",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-094529-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

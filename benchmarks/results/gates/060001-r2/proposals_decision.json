@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "060001-r2",
+  "id": "trend-points-chronological-rank",
+  "note": "trend.json points are the created_at-rank prefix frozen at publish (11/11 manifests carry cycle == rank, 316 points equal their ledger rows, cumulative multiplies accepted only); manifest.cycle is a rank, not a filename ordinal"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "51311759",
+ "branch": "bench-dev-improved-060001-r2-agent1",
+ "cycle": "060001-r2",
+ "decision": "rejected",
+ "filed": [
+  "trend-points-chronological-rank",
+  "trend-points-chronological-rank-w2",
+  "trend-points-chronological-rank-w3",
+  "trend-points-chronological-rank-w4",
+  "trend-points-chronological-rank-w5",
+  "trend-points-chronological-rank-w6",
+  "trend-points-chronological-rank-w7",
+  "trend-points-chronological-rank-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/060001-r2/proposals.json",
+ "run_id": "060001-r2"
+}

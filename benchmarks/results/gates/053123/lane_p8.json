@@ -1,0 +1,93 @@
+{
+ "id": "053123-y8",
+ "lane": "y8-docs",
+ "verdict": "proposable",
+ "hypothesis": "README.md is now fully true (A119: exactly one `个测试` match = 5253 = freshly collected), but docs/RELEASE_STANDARD.md:430 still tells the reader that `ls benchmarks/ledger/*.json` counts 772 cycles \"today\"; the tree today holds 1296 ledger rows, so the release standard understates its own stated command by 524 rows.",
+ "single_variable": "One number on one line of docs/RELEASE_STANDARD.md (772 -> 1296); no other number, sentence or file changes.",
+ "files": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "RELEASE_STANDARD.md:430 stops understating `benchmarks/ledger/*.json` by 524 files: 772 -> 1296 measured rows (1100 plain `<HHMMSS>.json` + 195 `-rN` retries + 1 date-form row `20261130-004831.json`); the neighbouring claim `版本仍是 11 个` stays true (v001-v011). README.md stays at 5253 个测试 / 5,253 个用例 / 509 test_*.py / 约 21 分钟, so A119 keeps exactly one match equal to 5253 and emits no WARN.",
+ "risk": "LOW",
+ "test_plan": "1) `ls benchmarks/ledger/*.json | wc -l` -> 1296 (the doc names this very command). 2) `grep -rn '\\b772\\b' README.md docs/*.md scripts/*.py tests/*.py` -> only RELEASE_STANDARD.md:430 and an unrelated `run_gate.py:772-773` line ref, so no checker or test pins the literal. 3) After the edit re-run the doc-reading arms: `python -m pytest -q tests/test_check_evidence_document_references.py tests/test_check_evidence_a64_summary_row.py tests/test_check_evidence_standard_contract.py tests/test_check_evidence_readme_test_count.py` (all build their own fixture docs; none parses the ledger-count sentence). 4) `python -m pytest --collect-only -q | tail -2` must still be `5253 tests collected`. 5) A183 unaffected: 1296 carries no decimal digits.",
+ "ceiling_estimate": "1 line, 1 token, ~2 minutes; no code, no test, no archive touched.",
+ "measurements": [
+  {
+   "what": "collected tests",
+   "value": "5253",
+   "how": "python -m pytest --collect-only -q 2>&1 | tail -2"
+  },
+  {
+   "what": "test files",
+   "value": "509",
+   "how": "ls tests/test_*.py | wc -l"
+  },
+  {
+   "what": "A119 regex matches in README (all equal 5253)",
+   "value": "1 match: '5253 个测试'",
+   "how": "grep -oE '[0-9][0-9,]*[[:space:]]*个测试' README.md | wc -l"
+  },
+  {
+   "what": "README 个用例 line",
+   "value": "'5,253 个用例' (consistent)",
+   "how": "grep -oE '[0-9][0-9,]*[[:space:]]*个用例' README.md"
+  },
+  {
+   "what": "ledger rows (the command RELEASE_STANDARD:430 names)",
+   "value": "1296 (doc says 772)",
+   "how": "ls benchmarks/ledger/*.json | wc -l"
+  },
+  {
+   "what": "ledger composition",
+   "value": "1100 plain + 195 -rN + 1 date-form",
+   "how": "ls benchmarks/ledger | grep -c -- '-r[0-9]' ; grep -c '^[0-9]\\{6\\}\\.json$'"
+  },
+  {
+   "what": "released version dirs / newest",
+   "value": "11 (v001-v011); no doc claims a different newest",
+   "how": "ls benchmarks/results/versions | grep -c '^v'; grep -n '11 个版本' docs/RELEASE_STANDARD.md"
+  },
+  {
+   "what": "gate/no_gate artifacts (RS:485 claims 744, 254 str / 196 count / 294 missing, 490 unvalidated)",
+   "value": "1220 = 484 str + 203 count + 533 missing; unvalidated 736",
+   "how": "python3 json scan of benchmarks/results/gates/*/{gate,no_gate}.json"
+  },
+  {
+   "what": "RS:474/502 template suite numbers",
+   "value": "4490 vs collected 5253 (stale, but the sentence is explicitly historical: '这份模板原来写 4489，本轮套件是 4490' and the block is a field-shape template)",
+   "how": "grep -rn '4490' docs/RELEASE_STANDARD.md + collect-only"
+  },
+  {
+   "what": "README benchmark/CI claims",
+   "value": "10 scenarios S0-S9 true; 2 CI jobs true; python 3.10/3.11/3.12 true",
+   "how": "sed -n 1176,1190p benchmarks/bench_cpu.py; grep -n -A4 matrix .github/workflows/ci.yml"
+  },
+  {
+   "what": "branch-name claim",
+   "value": "current branch bench-dev-improved-053123-agent1 matches TEAM_PROTOCOL:190 pattern",
+   "how": "git rev-parse --abbrev-ref HEAD"
+  }
+ ],
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:430",
+  "docs/RELEASE_STANDARD.md:429",
+  "docs/RELEASE_STANDARD.md:485",
+  "docs/RELEASE_STANDARD.md:474",
+  "docs/RELEASE_STANDARD.md:502",
+  "README.md:252",
+  "README.md:284",
+  "README.md:253",
+  "README.md:254",
+  "docs/TEAM_PROTOCOL.md:190",
+  "scripts/check_evidence.py:29446"
+ ],
+ "edit_list": [
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 430,
+   "from": "是 772 轮",
+   "to": "是 1296 轮"
+  }
+ ],
+ "transcribed": false
+}

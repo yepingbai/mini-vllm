@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "034002",
+  "created_at": "2026-12-03T03:42:14+0800",
+  "branch": "bench-dev-improved-034002-agent1",
+  "proposal_id": "verified-e1-activation",
+  "agent": "agent1",
+  "tl_approval": "REJECTED_ALL",
+  "tl_signoff": "REJECTED_ALL",
+  "decision": "rejected",
+  "reason": "No lane filed a variable above the archive null (0/12 identical-arm runs reach 1.03; decode-only lever needs b1*b8>=1.0926 vs 1.019 best measured); round charged to a read-only activation audit of the landed E1 predicate instead of a gate.",
+  "notes": "E1 (v011) audit on prerelease 1124e04: 512-token single sequence -> wide=True/24 threads; 255 tokens -> 16; 256 (floor) -> 24; batched 2x256 (numel 512) -> 16; decode_b1 128 and decode_b8 1024-flattened both -> 16. So the shipped pair is what the gate measured and the decode steps after a batched prefill never see 24. No gate charged, no version, branch kept, main untouched. Also strikes carry-queue item 5 (MKL_NUM_THREADS) as a non-lever: torch.set_num_threads already drives MKL.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/034002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

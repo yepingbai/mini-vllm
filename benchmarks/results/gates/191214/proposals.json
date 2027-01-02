@@ -1,0 +1,47 @@
+{
+ "run_id": "191214",
+ "cycle": "191214",
+ "branch": "bench-dev-improved-191214-agent1",
+ "filed_at": "2026-12-23T19:14:34+08:00",
+ "proposals": [
+  {
+   "id": "191214-p1",
+   "lane": "tooling",
+   "title": "页面写「每点重复 N 次」时，raw 归档里那个点必须真的躺着 N 份 run",
+   "relation": "stated repeat count -> number of raw/<stem>_rN.jsonl runs the archive holds for that point, and the page's core count -> env.json extra.reps",
+   "measured": {
+    "binds": 17,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T19:14:34+08:00"
+  },
+  {
+   "id": "191214-p2",
+   "lane": "tooling",
+   "title": "RESULTS.md §12.2 的 E_T 列必须能由同表 tok/s 列按公式重算",
+   "relation": "thread-scaling efficiency -> tok/s column of the same table",
+   "measured": {
+    "binds": 6,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T19:14:34+08:00"
+  },
+  {
+   "id": "191214-p3",
+   "lane": "tooling",
+   "title": "figs/s2_batch.svg 的两条线必须重画 summary.csv 里 S2 两列",
+   "relation": "plotted vertex -> tok/s and ITL == summary.csv S2 row",
+   "measured": {
+    "binds": 10,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T19:14:34+08:00"
+  }
+ ]
+}

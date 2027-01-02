@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-061002-r2-agent1",
+ "cycle": "061002-r2",
+ "filed_at": "2026-12-30T06:10:48+08:00",
+ "proposals": [
+  {
+   "binds": 160,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 lane_p<N>.json 的 lane 字段（544 份写了它，检查器读了 verdict / proposal_id / tl_decision / accuracy_risk，没读它自己的编号；160 份写成整数，384 份写成题目名），并量掉四个不成立的候选（patch_sketch 空串/列表，274 份里 20 份；below_bar 对 perf_index_max，88 份里 20 条对不上；transcribed 对 ceiling_estimate，33 份自述已转录却没有数；timed_path_untouched 与 timed_path_evidence 共现），加第 604 条臂 `_a_lane_number_is_the_number_in_its_file_name_unbound`：文件名是 lane_p<数字>.json 且 lane 写成整数时，该整数必须等于文件名里的数字；实测 160 条 lane，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 603→604 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T06:10:48+08:00",
+   "filed_clock": "06:10:48",
+   "id": "061002-r2-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "lane_p<N>.json 的 lane 字段（整数） -> 文件名里的 N",
+   "title": "第 604 条臂：lane 自己写的编号，就是文件名里的编号（061002-r2，只读）",
+   "why": "一份叫 lane_p5.json 的记录里写着 lane 3，记录和路径各指一条 lane，各自读都通顺，引用时就对不上号。"
+  }
+ ],
+ "run_id": "061002-r2"
+}

@@ -1,0 +1,133 @@
+{
+  "run_id": "010304",
+  "cycle": "010304",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-010304-agent1",
+  "base_sha": "105e60f100b95ca032c33a4502c0bcf7aa1256ae",
+  "decided_at": "2026-12-13T01:30:09+08:00",
+  "decided_clock": "01:30:09",
+  "decided_at_note": "`tl/decision.json` 的 `decided_at` 与文件 mtime 同源（都是 01:30:09），写入前取时、立刻写盘，两者相差不到 1 秒。",
+  "decision_precedes_b1": true,
+  "proposals_written_after_b1": false,
+  "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 01:29:02，B1 `0a024694` 在 01:31:52 提交：8 份提案全部早于施工（最晚一份也早 2 分钟以上），所以这一项写 false。",
+  "decision_precedes_b1_note": "裁决文件落盘 2026-12-13T01:30:09+08:00（mtime），B1 提交 01:31:52，`tl/decision.json` 之后再没被改写过（本轮全程只写一次）。",
+  "proposals_written_after_decision": [],
+  "proposals_written_after_decision_note": "最新提案 01:29:02 < 裁决 01:30:09，所以这一项是空列表。",
+  "decision_conditions_quote_implementation": true,
+  "code_existed_at_decision_time": false,
+  "approved": {
+    "id": "lane1-010304-contract-usability",
+    "lane": "lane1",
+    "title": "refuse to freeze a contract whose writer-literal key is present but unusable",
+    "why": [
+      "The previous round closed 'the contract must state all four keys' and left its own next step in writing: presence is not usability. That gap is not theoretical -- measured on a pristine tree, `--backfill` freezes `dtype: \"\"` into an immutable `v001` (exit 0), and A20 then reports it as matched ([1,1,1,0,0], no finding). Two independent readers therefore accept a bundle that states a dtype no measurement could have run under, and the artifact cannot be corrected afterwards. The fix is one predicate at the only pre-write point, shared by both callers, and it refuses nothing the archive can produce (11/11 real bundles, byte-identical contracts, 0 new refusals)."
+    ],
+    "single_variable": "The predicate `_freeze_preconditions` applies to the two contract keys the writer itself supplies (`dtype`, `device`): from presence (`contract.get(key) is None`, HEAD `scripts/version_snapshot.py:603`) to usability (`isinstance(value, str) and value.strip()`), with the new `CONTRACT_LITERAL_KEYS` tuple next to `CONTRACT_KEYS` at `:618`. The absent-keys clause, `_contract()`, the manifest layout, the staging/rename write, `model`/`threads` handling, A20 and `prelease_publish.py` are unchanged.",
+    "expected_effect": "A contract whose dtype or device is blank, whitespace-only or a non-string can no longer be published: the CLI exits 1 from the write-free pre-pass, names the key and its repr, and leaves no `vNNN`/`.tmp-*` behind, whereas at HEAD the same input freezes the bad value. Every bundle the real ledger can produce is unaffected.",
+    "assertion_sites_expected_to_flip": [
+      "tests/test_version_snapshot_contract_usability.py::test_blank_dtype_is_refused_before_anything_is_written",
+      "tests/test_version_snapshot_contract_usability.py::test_whitespace_device_is_refused_and_named",
+      "tests/test_version_snapshot_contract_usability.py::test_non_string_literal_is_refused",
+      "tests/test_version_snapshot_contract_usability.py::test_refusal_names_every_unusable_key_at_once",
+      "tests/test_version_snapshot_contract_usability.py::test_the_refusal_does_not_refresh_frozen_boards",
+      "tests/test_version_snapshot_contract_usability.py::test_real_archive_still_freezes_every_bundle (pass-to-pass guard)",
+      "tests/test_version_snapshot_contract_usability.py::test_legacy_rows_still_freeze_from_the_literal_fallback (pass-to-pass guard)"
+    ]
+  },
+  "filed_clocks": {
+    "lane1": "01:07:47",
+    "lane2": "01:06:55",
+    "lane3": "01:09:51",
+    "lane4": "01:09:45",
+    "lane5": "01:08:46",
+    "lane6": "01:19:44",
+    "lane7": "01:16:58",
+    "lane8": "01:29:02"
+  },
+  "not_filed": [],
+  "late_filed": [],
+  "b1": "0a0246940753b8bbefda56efac6078a05e971e7d",
+  "b1_clock": "01:31:52",
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "lane1-010304-contract-usability",
+      "verdict": "approve",
+      "reason": "The one clause the previous round deliberately left open. `_freeze_preconditions` refuses a contract whose keys are absent (`scripts/version_snapshot.py:603-610`, presence-only since 232842), but `dtype: \"\"` passes: measured on a pristine `git archive HEAD` tree, `--backfill` exits 0 and writes `v001/manifest.json` with `contract = {..., \"dtype\": \"\", ...}`, and feeding that bundle to A20 yields counts [1,1,1,0,0] with no finding -- the immutable bundle is invisible to the reader too (measured). With the clause the same input exits 1 from the write-free pre-pass, names `dtype=''`, and creates neither a `vNNN` nor a `.tmp-*` directory. It refuses nothing the archive can actually produce: `--backfill` over the real `benchmarks/ledger` still creates 11/11 bundles with contracts byte-identical to the pristine run (measured, 0 new refusals). Cost is one predicate in one file plus one test file, no engine, no timed path, no reader change. Its honest limit is stated by the worker and kept: only `dtype`/`device` are judged by value (they are this writer's own literals at `:351`), `model`/`threads` stay presence-only because a value rule there would audit a fallback for the seven legacy rows; and 2 of the 7 new tests are pass-to-pass guards, so the RED is 5 failed / 2 passed, not 7 failed."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-010304-lock-busy-lease-ttl",
+      "verdict": "defer",
+      "reason": "Measured clean (8 failed / 1 passed at HEAD, 9 passed patched, holder payload `lease_ttl_min 12 / lease_source holder / lease_remaining_s 599.9` quoted from a real CLI run) and it is the same shape as the 232842 arm that landed in the lock, but it is operator convenience on a refusal message: nothing false is frozen and no invariant becomes enforceable. It also carries a TOCTOU the worker names itself (`acquire()` and the payload each read the age). Queue position 2: the payload is worth adding the next time a round is already touching `cycle_guard.py`."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-010304-linear-anchor-repoint",
+      "verdict": "defer",
+      "reason": "The measurement is better than the proposal: 55 anchors examined, 36 wrong (the queue said 7), and the root cause is structural -- `05bb829f` inserted 16 lines, so the shift is +18 above ~L140 and +26 below it, i.e. no uniform offset can repair them. But 33 of the 36 sit in the append-only `docs/CYCLE_RUNBOOK.md` and 1 in the self-governing `docs/SCHEDULED_CYCLE_PROMPT.md:137`, so the only in-place repair covers the 2 anchors in `docs/ANALYSIS_STEP_PROFILE_2026.md`; the proposal's own vehicle for the rest is a NEW runbook section, which is a second variable. Deferred until the anchor-debt vehicle is its own round; the old->new table it produced is the artifact to carry."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-010304-kvcache-sentinel-encoding",
+      "verdict": "defer",
+      "reason": "Deferred, and its RED is refused as stated: at HEAD `Config(model=..., num_kvcache_blocks=-5)` raises `ValueError: num_kvcache_blocks must be -1 or >= 0, got -5` (`mini_vllm/config.py:93-100`, verified by this TL), so the claimed 'v=-5 -> 1000 silent auto' cannot be produced through construction; if it was produced by mutating the field after `__post_init__`, that is not an input path. Its 'refuse a negative non-sentinel' clause also already exists at `:93`. What is left is real but smaller: `config.py:94-95` says 0 means 'size the pool exactly from max_model_len' while `mini_vllm/engine/model_runner.py:233` treats `<= 0` as the auto branch, so the comment names a semantics the engine does not implement, and the sentinel predicate is restated in two places. Re-file as a comment/predicate-consistency round (no `wants_auto_kvcache` refactor, no new alias tuple) and it is cheap."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-010304-kv-scatter-tripwire",
+      "verdict": "defer",
+      "reason": "The tripwire is honest and cheap (script runs in 6.6 s, negative control exits 1, not collected by pytest), and its bound is the useful part: store+mirror 1.669 ms on a 101.574 ms B8 step gives `perf_index <= 1.00554`, and even freeing the store in B1+prefill+B8 gives 1.01252 -- 3.6x short of the 1.03 bar. But it is a new script whose numbers (0.763/1.669) are isolated-call measurements below lane8's (1.012/1.811), and the worker says itself they must not be re-quoted as canonical. Two incompatible probes of the same path in the same round is exactly how the 5.33 ms number survived; the next step is one agreed probe, not two. Deferred behind lane8's retraction appendix."
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-010304-sampler-column-invariants",
+      "verdict": "defer",
+      "reason": "The strongest coverage datum of the round: 14 independently re-counted mutations of the `top_ks`/`top_ps` column path, all 14 caught by the new 7-test file, 13 of 14 surviving the entire pre-existing sampler/runner set (45 files / 446 tests), and the one pre-existing hit only catches a dtype crash. It is also tests-only: no defect exists today, so it makes an invariant enforceable but freezes no wrong value. That is a real queue item (position 3) and cheap, but this round's one variable is a write-gate clause that prevents an immutable artifact. The `gate_required` flag is correct this time (false) -- the previous round's defect was not repeated."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-010304-ledger-provenance-unavailable-class",
+      "verdict": "defer",
+      "reason": "Deferred on its own arithmetic plus an environment discrepancy that has to be settled first. The design works (marker rows get a non-accusing code, the four old rows keep accusing, 8 failed -> 8 passed), but every future `no_gate` row would then cost one visible WARN forever: the worker measured WARNINGS 3742 -> 3743, i.e. it turns last round's marker into a permanent per-cycle warning -- the same treadmill the marker was meant to stop, only quieter. Its baseline is also not comparable to this repo: at HEAD the TL measures `WARNINGS: 503`, not 3742, so its run was almost certainly a bare clone where the git-dependent arms all warn; before any arm change is judged, that has to be re-measured on a full checkout. The idea (a counted, non-accusing class instead of a warning) is the right direction -- re-file it as a census cell, not a WARN."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-010304-greedy-config-fuzz",
+      "verdict": "defer",
+      "reason": "It found no defect, and it says so: 288 sweep cases green at HEAD, two injected mutants (silent K/V swap, preempt keeping blocks) both already caught by pytest (9 failed / 1 failed), so the script is breadth without a caught defect. Its perf measurement is the useful negative result -- B8 ~113 ms/step, `compute_logits` 18.3 ms/step reading a 622 MB head, SDPA 161 ms: weight-bandwidth bound, consistent with `CLOSED_DOORS.md`. Do not add an uncollected fuzz script whose mutants pytest already kills; the retraction appendix (lane5's bound, one probe) is the better carrier."
+    }
+  ],
+  "verdict_field_note": "`approved` 是**对象**（含 `id`），不是字符串：`scripts/prelease_publish.py:442` 的 `proposal_approval_mismatch()` 要求审批记录的 `approved` 能被当成决策记录读出 `id`，写成裸字符串会让发布检查报 `is not a decision record`（200748 踩过这个坑，205219 起固定写成对象）。",
+  "queue_carried": "收的是上一轮 §7.360.L 与 `/data/home/lucasbai/dsh_output/001411/tl/decision.json` 的 `next_round_queue` 写下的顺序，本轮取「写侧契约判据」这一项（lane1）：§7.359 把「四个键必须写出」补上时，它自己的收尾句就写着 presence is not usability，本轮把这句话变成判据。被跳过的 lane7（把 marker 变成计数的 census 格）、lane6（sampler 列不变量）、lane8（附录与撤回）仍在下一轮队列里，顺序见 `next_round_queue`。",
+  "note_process": "8 份提案都是只读 worker 写的（禁改仓库、禁 git 变更、禁 pytest/bench），本轮 TL 在裁决前没有写过任何源码；裁决是单次写入，之后再没改。",
+  "census": {
+    "proposals_received": 8,
+    "lanes": {
+      "lane1": "In `_freeze_preconditions`, the predicate applied to the two writer-literal contract keys (`CONTRACT_LITERAL_K",
+      "lane2": "The presence and values of exactly three new keys -- lock_ttl_min, lease_source, lease_remaining_s -- in cmd_s",
+      "lane3": "The two anchor numbers on line 28 of docs/ANALYSIS_STEP_PROFILE_2026.md, and nothing else: `mini_vllm/layers/l",
+      "lane4": "The set of num_kvcache_blocks values that mean 'size the pool from available memory' lives in exactly one plac",
+      "lane5": "The provenance/form of the KV-store cost figure: replace the retracted prefill-shaped '5.33 ms per decode step",
+      "lane6": "Add tests/test_sampler_columns.py pinning prepare_sample's top_ks/top_ps column construction (shape/order, gre",
+      "lane7": "A315 gains a second classification of the provenance value it already reads: a stated provenance dict whose \"k",
+      "lane8": "Add scripts/fuzz_greedy.py (new file only; no engine, gate or test file is modified)."
+    },
+    "gate_required_true": 0,
+    "gate_required_mislabels": [],
+    "timed_path_intersections": 0,
+    "note": "8/8 proposals filed before this decision and before any B1 edit. No proposal touches the timed tuple (benchmarks/bench_gate.py, mini_vllm/engine/llm_engine.py, mini_vllm/engine/async_engine.py, mini_vllm/layers/, mini_vllm/models/): lane4 edits mini_vllm/config.py and mini_vllm/engine/model_runner.py, neither of which is in the tuple (only the two named engine files are). All 8 flags are false and correct this round.",
+    "valid_ids": 8,
+    "read_only_workers": 8
+  },
+  "notes": "本轮只批准 1 个变量：lane1-010304-contract-usability。8 份提案里 7 份 deferred，全部写明了理由与下一轮队列位置。裁决列了 7 个预期翻转的断言点（5 条新行为 + 2 条 pass-to-pass 守卫），实测在 HEAD 上是 5 failed / 2 passed——**数量与分工对上，用例名一条都没对上**（裁决写的是预期名，落地文件用了另一套名字），且「一次点名两个不可用键」那条没有落地。漂移如实记在这里和账本行里，不回改裁决。",
+  "next_round_queue": [
+    "1 lane7 re-filed: name provenance `kind=unavailable` rows as a counted census cell, not a new WARN (re-measure on a full checkout; HEAD is 503 warnings, not 3742)",
+    "2 lane6 sampler column invariants (14/14 mutations caught, 13/14 survive 446 existing tests; tests-only, cheapest enforceable contract in the round)",
+    "3 lane8 retraction appendix: one agreed probe for the KV-store cost + the arithmetic bound (1.00554), replacing the 5.33 ms quote",
+    "4 lane4 re-filed narrow: `config.py:94-95` says 0 sizes exactly from max_model_len while model_runner.py:233 treats <=0 as auto -- comment/predicate consistency only",
+    "5 lane2 lock_busy lease payload (3 keys, measured holder/caller payloads, TOCTOU disclosed)",
+    "6 lane3 anchor debt: the old->new table for 36 wrong linear.py anchors, as its own runbook-section round (2 in-place fixes in ANALYSIS_STEP_PROFILE_2026.md are the only safe part)",
+    "7 lane5's probe merged into lane8's appendix, or dropped -- two probes of one path is how 5.33 ms survived"
+  ]
+}

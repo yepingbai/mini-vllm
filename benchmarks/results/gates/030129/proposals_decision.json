@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "030129",
+    "id": "generate-end-to-end-integration",
+    "note": "文档记录：真实 0.6B 上 generate() 全链路（默认温度不可复现、贪心可复现且缓存中立、前缀缓存命中使 prefill 从 81 降到 17 token、短 prompt 不建哈希、stop/准入/abort、trace 形状与账本）"
+  },
+  "filed": 7,
+  "record": "no_gate",
+  "refuted": 6
+}

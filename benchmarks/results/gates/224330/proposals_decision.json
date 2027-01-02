@@ -1,0 +1,86 @@
+{
+ "schema_version": 1,
+ "cycle": "224330",
+ "run_id": "224330",
+ "agent": "agent1",
+ "base_sha": "194072256a4fc222b9f788ff068e2879a4b6695a",
+ "branch": "bench-dev-improved-224330-agent1",
+ "filed": [
+  "224330-c1",
+  "224330-c2",
+  "224330-c3",
+  "224330-c4",
+  "224330-c5",
+  "224330-c6",
+  "224330-c7",
+  "224330-c8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:224330-c8",
+ "one_variable": "One variable: whether a ledger row may cite a decision transcript as the gate artifact it was measured against -- load_comparison refuses proposals_decision.json by basename, before reading it, so a row can only cite the sibling no_gate.json (sentinel round) or the gate's own comparison.json. One file (scripts/record_ledger.py), one variable (the kind of file a row may cite), no change to which rows are accepted, to the ledger's schema, its G0-G6 gates, or to any reader of the archive.",
+ "approved": {
+  "id": "224330-c8",
+  "approval": "APPROVED:224330-c8",
+  "landed": {
+   "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_comparison_guard.py"
+   ],
+   "commit": "2c66269bfabd57542aca8fde63c08a2a4f27acdf"
+  },
+  "why": "Every perf lane closed itself with a measured ceiling instead of a story, and the ceilings are not close: deleting 100% of the host-side step tail is worth 1.0081 (b1) / 1.0044 (b8); the whole write path is 7.973 ms of a b8 step and the best implementable pair in it is 1.0541 on that case alone (1.0176 as an index); the joint product of every bit-exact linear change the lane could measure is 1.09008, i.e. 1.02917 through the cube root, under the product bar itself; and the KV auto-sizing branch is dead on the gate path because benchmarks/bench_gate.py:227 pins num_kvcache_blocks=256, so its over-allocation is capacity-only (280.0 MiB / 40 blocks) with an index of exactly 1.0000. The measurement lane could have narrowed the noise floor (4-round MDE 1.0423 -> 1.0310 by using the paired per-round index run_gate.py already computes at :719 instead of the pooled medians it recomputes at :725-727) but no archived lever (best 1.028) crosses either bound, so its only real effect would be to make the gate easier to pass -- a TL/standard-reserve decision, and forbidden as a way through this cycle. The remaining two lanes were subtraction: c5 proposed re-landing last round's single-encode fix, which is present on its own round branch by convention and absent from prerelease only because a rejected round keeps its code there, and c7's stop-string holdback claim was falsified by its own probe (update2 frozen=True, finished_by_stop=True, finalize='') against a fix that landed two cycles ago. So the one variable this round takes is correctness of the record itself. scripts/record_ledger.py trusted whatever file --comparison named: load_comparison refused an unreadable file and a non-object top level, but benchmarks/results/gates/<cycle>/proposals_decision.json is a well-formed JSON object with no kind, no index, no timed_path_untouched, no test_suite and no changed_files, so citing it produced a row that certified a decision transcript and then changed_files_gaps() declined to judge it (it returns None when the declared list is absent, scripts/record_ledger.py:476-517, called at :619) -- exactly the one shape RELEASE_STANDARD.md 10.1 cannot reach from the writer. Ten archived rows already have that shape (153245, 160143, 172712, 183422, 224009, 225006, 230007, 231008-r2, 232007, 233007), all ten with changed_files absent, and 183422 is the row whose null index had to be explained a cycle later. The refusal is by basename and pre-write: nothing is read, no row and no artifact is touched, the immutable archive stays byte-identical, and every one of the ten witnesses has a real no_gate.json beside its transcript, so no cycle loses a citation it was entitled to make. Red-first on the base: 2 failed, 1 passed; with the guard 15 passed in 0.28 s, and the CLI case shows the refusal exiting 1 with empty stdout and an untouched out-dir. Zero gate impact: no product bytecode, no timed path, no kernel."
+ },
+ "rejected": [
+  {
+   "id": "224330-c1",
+   "why": "量到整条 host 侧步内尾巴是 0.504 ms/步：占 b1 的 0.79%、b8 的 0.50%，删掉 100% 的单例指数只有 1.0081 / 1.0044，单例门槛是 1.0927，连这条通道全部预算的十分之一都不到。没有可拆的单变量实现，无提案。"
+  },
+  {
+   "id": "224330-c2",
+   "why": "把一步里的每一次写都逐个定价：整条写路径是 b8 每步 7.973 ms，其中可实施的最大一组改动合起来在 b8 上是 1.0541，折成指数 1.0176，单例门槛 1.0927 仍差 4 倍多的预算；而且最大的那一项喂给采样器的拷贝必须保持 fp32 逐位一致，可实施性进一步收窄。无提案，候选留债。"
+  },
+  {
+   "id": "224330-c3",
+   "why": "不做猜测，直接算上界：把所有能测的逐位一致 GEMM 改动按每个门禁用例的最优比值相乘，联合乘积是 1.09008，开立方 1.02917 —— 低于 1.03 的乘积门槛本身，而且这些改动并不能同时作用在同一个形状上。同时它推翻了归档里一直引用的 523.1 GFLOPS 八线程 sgemm 峰值：本仓库自己的 prefill 在同一进程里跑到 694-744 GFLOP/s，凡是用 523.1 论证「prefill 已被算术关死」的结论都偏悲观 1.3-1.4 倍，以后不能再当墙用。"
+  },
+  {
+   "id": "224330-c4",
+   "why": "缺陷为真但本轮不可达：benchmarks/bench_gate.py:227 显式传 num_kvcache_blocks=256，自动定容分支在门禁路径上是死代码，改块数进不了任何计时步；CUDA 分支不减镜像计划的那处（mini_vllm/engine/model_runner.py:248-255，对照 CPU 的 :272）只是容量问题，280.0 MiB / 40 blocks，没有每步成本，残余扰动上界 1.0011。指数恰好 1.0000，留债务队列，等一条正确性/容量轮次。"
+  },
+  {
+   "id": "224330-c5",
+   "why": "提议把上一轮的单次编码修复在本轮重新落地。逐条查过：prerelease 上 `git merge-base --is-ancestor 99f75001 HEAD` 为假是**预期**的 —— 被拒轮次的代码留在自己的分支上，prerelease 只吃了产物 cherry-pick 44f9c34c；修复本身在基线树上是完整的，守护测试也在。这不是缺陷，是同一条变量的第二次落地，不构成新变量。此发现值得写进 runbook（前向引用的第三种形态），但不占一轮。"
+  },
+  {
+   "id": "224330-c6",
+   "why": "给出的是「仪器还能怎么改」，不是杠杆：改用 run_gate.py:719 已经算出来的配对逐轮指数（目前 :725-727 用池化中位数重算并丢弃它）能把 4 轮 MDE 从 1.0423 压到 1.0310，但归档里最好的杠杆只有 1.028，两代 MDE 之间没有任何一轮能因此改变结论；同时 :446 的 `median(...) > 1.0` 与 docs/RELEASE_STANDARD.md:260 的「每轮都 > 1.0」不一致，而那份文件是 TL 保留区。改仪器让它更容易通过，在归档里与「为了过而改门禁」不可区分，因此归类为 TL/标准保留，不在本轮。"
+  },
+  {
+   "id": "224330-c7",
+   "why": "假设被自己的探针证伪：base 19407225 上 update1 delta='xxx' emitted='xxx' text='xxxA'，update2 frozen=True finished_by_stop=True，finalize=''，CLAIM_c7_RED: False。_safe_prefix（mini_vllm/utils/detokenizer.py:125-136）已经把 holdback 记在剥掉停串后的末端（这就是修复），_commit（:172）拒绝提交以 U+FFFD 结尾的文本，tests/test_detokenizer_safe_prefix_holdback.py 把这段算术钉死。它提的补丁会把一个已落地的修复回退，真做下去下一轮就是它自己那套 pin 测试变红。"
+  }
+ ],
+ "merge_mode": "artifacts-only cherry-pick (rejected round: the code stays on bench-dev-improved-224330-agent1, prerelease takes only the gate artifacts)",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "approved_proposal": "224330-c8",
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "filed": [
+   "224330-c1",
+   "224330-c2",
+   "224330-c3",
+   "224330-c4",
+   "224330-c5",
+   "224330-c6",
+   "224330-c7",
+   "224330-c8"
+  ],
+  "approved": "224330-c8",
+  "record": "benchmarks/results/gates/224330/proposals_decision.json"
+ }
+}

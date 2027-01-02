@@ -1,0 +1,84 @@
+{
+ "run_id": "011755",
+ "cycle": "011755",
+ "branch": "bench-dev-improved-011755-agent1",
+ "base_sha": "3c187f6e651b2e842045cbdaba127d4abed860de",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals. Five lanes closed on their own arithmetic (host path index 1.00039-1.000737, attention residual 1.0252 for deleting all 7.98-8.06 ms of it, linear product 1.0239 against a required 1.0927 with a 1.0225 byte floor, memory 1.0199 for deleting every copy byte, sampling 1.00366), one filed the cycle's best defect (`bench_cpu` repetitions are not independent and the published row is a max-of-two chimera) that is zero tok/s and needs a quiet-host re-baseline, one filed a real constructor silent-drop defect whose fix is a public-API behaviour change, and one filed the approved proposal: A83 now derives `per_case_null` from the file's own per-run draws instead of trusting it. TL approved exactly one.",
+ "lanes": [
+  {
+   "id": "011755-l1-sched-hostpath-floor",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The gate geometry switches off every O(context) term this lane owns (`--no-prefix-cache` short-circuits `can_allocate`/`hash_blocks`, `_needs_new_block` is one comparison, the block table is an 8x5 int32 tensor), so what is left is the per-step host path this project priced at 0.0082-0.0280 ms.",
+   "arithmetic": "The lane's ceiling for deleting its entire cost is index 1.00039-1.000737, three orders of magnitude below the 1.0927 single-case product the bar needs, and below the 1.0423 four-round MDE.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "011755-l2-attn-post-mirror-residual",
+   "role": "attention/KV (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "After the shipped dense mirror the gate's b8 case takes no paged gather, so the residual is one fused SDPA call plus the KV store; the mirror's own budget and the clamp that bounds it are closed doors.",
+   "arithmetic": "Residual 7.977-8.062 ms = 7.21% of a 110.718 ms step, i.e. index 1.0252 for deleting 100% of it; the bar needs 8.619 ms removed from a 101.569 ms gate step, more than the whole residual, and 88% of the residual is the one fused call whose measured alternatives are slower.",
+   "recommendation": "abstain; the prefill-SDPA arm carried from gates/230536 still needs re-measuring against the real ~876.6 ms TTFT, not the stale 1336 ms one."
+  },
+  {
+   "id": "011755-l3-linear-byte-floor",
+   "role": "linear/GEMM (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "Prefill is structurally immune to `linear.py` (`rows <= 8` gates the panel branch), so a linear candidate must satisfy r_b1*r_b8 >= 1.0927 out of decode alone, against a body that is already at its measured stream roof.",
+   "arithmetic": "Best legal product 1.0239 versus the required 1.0927; the lane's byte floor is index 1.0225 (595.98 M params = 2.3839 GB/step, b1 linear at 67.3 GB/s against a 67.5 GB/s wall), i.e. both are inside the harness's own A/A envelope.",
+   "recommendation": "abstain; what is left is prose -- `linear.py:38-46`, `:101-105` and `:82-83` still contradict their own measurements."
+  },
+  {
+   "id": "011755-l4-copy-byte-ceiling",
+   "role": "memory/allocation (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "Every remaining byte is an unavoidable op output or already priced: the whole decode copy volume is 9.0 MB/step (b1) and 72.1 MB/step (b8), and the only genuinely removable duplicate is the b8 packed-GEMM output re-layout at `linear.py:117-124` (~16 MB/step for 113 bmm/step).",
+   "arithmetic": "Delete ALL copies: 0.600 ms on b1 (r 1.00955) and 4.807 ms on b8 (r 1.05066) at a pessimistic 15 GB/s -> index 1.0199 (1.0042 at the measured 70.3 GB/s wall). The removable 16 MB alone: 1.067 ms -> r_b8 1.0109 -> index 1.0036. The bar would need 127 MB at 15 GB/s of removable traffic against a 72.1 MB total, so it is arithmetically impossible in this lane.",
+   "recommendation": "abstain; the remaining >=3% copy shape is the b8 paged KV scatter, which is closed door #1 and already priced at 1.0278 in situ."
+  },
+  {
+   "id": "011755-l5-sampling-tail-ceiling",
+   "role": "sampling/tokenizer (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The timed path is `run()`'s tail only (bench_gate drives `engine.step()` directly, so the detokenizer and the API layer are not in the window); the tail is 0.504 ms/step.",
+   "arithmetic": "Deleting the whole tail including the irreducible argmax gives index 1.00366; the bar would need 2.295 ms, 4.6x the entire tail.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "011755-l6-bench-rep-independence",
+   "role": "benchmark methodology (read-only)",
+   "verdict": "measurement-only",
+   "viable": true,
+   "finding": "`bench_cpu` publishes numbers no single run produced. `build_prompts()` runs once per point outside the rep loop, one engine lives for all reps, and `Ctx.enable_prefix_caching` defaults True, so rep 1 measures a warm prefix cache; `median_row` then takes `values[len(values)//2]`, which at R=2 is the maximum, so the published row splices rep 0's cold latency with rep 1's warm throughput. Proof is phase-resolved on the archived traces: S3/B1/L2048 prefill forward_ms 3999.54 -> 289.08 ms and S2/B16 2513.17 -> 1004.50 ms at identical step counts and identical decode, and 11 of 18 published numeric rows fail `out_tok_s ~= n_requests*output_len/wall_s` at 2%. `BENCHMARK.md:130`'s 'R independent runs, report the median' is false at the source, while the gate harness already documents and passes `--no-prefix-cache`.",
+   "arithmetic": "Zero tok/s by construction (the gate path is cache-off, one rep, and its ratio is immune). If published := rep 0: S2/B16 42.28 -> 37.32, S1/B8/T8 32.54 -> 26.40, S3/B1/L2048 4.04 -> 2.75 tok/s, with 12 of 14 two-rep rows moving; if only the median is fixed the spliced numbers become 39.80 / 29.47 / 3.40, averages of a cold and a warm run that no run produced -- which is why the two hunks must ship together.",
+   "recommendation": "deferred, not refused: the cycle's most valuable defect, but its landing unit is two co-dependent hunks plus a full re-baseline of summary.csv, RESULTS.md, raw/, env.json, hw.json, figs/, README and BENCHMARK.md, and its precondition is a quiet host that this round's own eight lanes had been using for 13 minutes. Next in the queue, as a dedicated quiet-host round."
+  },
+  {
+   "id": "011755-l7-engine-kwarg-silent-drop",
+   "role": "correctness/tests (read-only)",
+   "verdict": "viable-not-selected",
+   "viable": true,
+   "finding": "`LLMEngine.__init__` filters the caller's kwargs through the `Config` field names and forwards only the survivors, so an unknown keyword builds a fully functional but differently-configured engine with no exception: reproduced in ~1 s, `num_kvcache_block=16` [singular] yields the default 512 blocks and `prefix_cache=False` leaves `enable_prefix_caching` True. It is the same failure family as the decided bool-token guard -- a config-shaped claim the code neither honours nor refuses -- and an AST scan of every `*.py` in tree finds zero call sites passing a non-Config engine kwarg.",
+   "arithmetic": "No throughput variable: the check runs once per engine build, before the first tensor op, so r = 1.0000 exactly for all three cases and the index is the 1.0 sentinel. Landing obligations are static: the diff confined to `llm_engine.py` plus one test file, no changed path in the gate timing tuple, and 12/12 token-exactness untouched.",
+   "recommendation": "not selected this round: it is a public-API behaviour change (out-of-repo callers start raising) with no measurement behind it, and the approved proposal has an invariant instead of a policy. First in line behind the bench re-baseline."
+  },
+  {
+   "id": "011755-l8-aa-per-case-null-replay",
+   "role": "release/evidence (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "`per_case_null` is the machine-readable provenance of three of the calibration file's own findings and of the prose that calls b8 the noise source and the 1.03 bar ineffective, yet A83 never replayed it: a hand-edited mean or spread would keep every argument intact while the number under it moved.",
+   "arithmetic": "Index exactly 1.000 and 0 new audit rows: all 12 cells reproduce against the file's own per-run draws (worst delta 6.9e-18 against a 1e-9 tolerance), so the reading (517 warnings / 0 errors) must not move; 12 new identities per run, 47 -> 59.",
+   "recommendation": "APPROVED: the only proposal this round that turns a quoted number into a replayed one, opens at 0 findings, and cannot move a measured number or the audit reading."
+  }
+ ]
+}

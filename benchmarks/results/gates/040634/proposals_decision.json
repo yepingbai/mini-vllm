@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "040634-p1",
+  "title": "第 592 条臂：说自己在计时路径外改过什么，就得是树里真有的路径（040634，只读）"
+ },
+ "approved_proposal": "040634-p1",
+ "base_sha": "4c02839a8a39b7f0e1165dad8663636126fcaeb3",
+ "branch": "bench-dev-improved-040634-agent1",
+ "cycle": "040634",
+ "decided_at": "2026-12-30T04:07:54+08:00",
+ "filed": [
+  "040634-p1"
+ ],
+ "landed": {
+  "commit": "a14ec62af",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_declared_change_on_tree.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

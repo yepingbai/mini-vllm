@@ -1,0 +1,62 @@
+name: perf-gate
+
+# 只允许人工触发：真实 CPU 数字必须跑在固定基准机上，不能被普通 PR 的
+# 共享 runner 污染。触发后在 Actions 页面选择 branch 和 rounds。
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "ABBA rounds (each round = 2 processes per side)"
+        required: false
+        default: "2"
+      min_perf_index:
+        description: "merge threshold"
+        required: false
+        default: "1.03"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-gate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  perf:
+    # 需要一台带 Qwen3-0.6B 权重、固定 CPU 配额的自托管 runner。
+    # 注册时打上这两个 label；没有该 runner 时 job 会一直排队，不会误用云端机器。
+    runs-on: [self-hosted, mini-vllm-perf]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Environment
+        run: |
+          python -V
+          python -c "import torch; print('torch', torch.__version__)"
+          test -f /data/home/lucasbai/models/Qwen3-0.6B/model.safetensors
+          git rev-parse HEAD
+          git status --porcelain
+
+      - name: Unit tests
+        run: pytest -q
+
+      - name: Paired ABBA performance + golden accuracy
+        run: |
+          python scripts/run_gate.py \
+            --baseline-ref prerelease \
+            --candidate-repo . \
+            --model /data/home/lucasbai/models/Qwen3-0.6B \
+            --reps 1 --rounds "${{ inputs.rounds }}" \
+            --min-perf-index "${{ inputs.min_perf_index }}" \
+            --accuracy \
+            --out perf-gate-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-gate-${{ github.run_id }}
+          path: perf-gate-out
+          if-no-files-found: warn

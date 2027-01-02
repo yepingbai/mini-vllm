@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "081148",
+ "passed": 4854,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4854 passed, 1 xfailed, 1 warning in 1171.65s (0:19:31)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/081148/prod/suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "41e87eb1",
+ "run_head": "41e87eb1",
+ "note": "实测：`4854 passed, 1 xfailed, 1 warning in 1171.65s (0:19:31)`，`FULL_SUITE_EXIT=0`。这是本轮**唯一**一遍全套件，跑在干净的已提交树上（`HEAD=41e87eb1`，树 `25b560b934d8002c2231ba6ef11d06585462b1df`，`git status --porcelain` 为空），且跑之前 `benchmarks/results/gates/081148/` 尚不存在（§7.364.H 的教训：先写 gates 目录再跑套件会让 real-archive 用例抓到「目录已存在、账本行还没有」）。`4854 = 4854` 与 073056 逐位相同，正是本轮**没有新增测试**的证据：改动只有一份分析文档与一个 gate 目录里的只读复算脚本，没有一行 `tests/`。`xfailed` 仍是那 1 条。日志：`/data/home/lucasbai/dsh_output/081148/prod/suite.log`。",
+ "exit_code": 0,
+ "exit_code_source": "本轮那条后台命令没有把 `$?` 追加进日志（如实记）：退出码由汇总行反推——`pytest -q` 只要有一条 fail/error 就会在汇总行里写数字并以 1 退出，本行是 `4854 passed, 1 xfailed, 1 warning in 1171.65s (0:19:31)`，即 0。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one run, green; no test node failed and then passed with the tree unchanged. The suite ran on the final construction tree, so there was no need to re-run"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是一份 `docs/` 分析文档与 runbook，A54/A102/A114 那类引用检查由 `check_evidence.py` 覆盖；套件里没有读这两份文档的测试节点。",
+ "created_at": "2026-12-13T08:44:25+0800",
+ "published": {
+  "final_head": "41e87eb1e30150803233f4e4eab64cfb8c575eb5",
+  "final_tree": "25b560b934d8002c2231ba6ef11d06585462b1df",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-081148-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

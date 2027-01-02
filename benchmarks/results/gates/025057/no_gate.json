@@ -1,0 +1,120 @@
+{
+ "cycle": "025057",
+ "run_id": "025057",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-025057-agent1",
+ "base_sha": "edcbd286296f78ac0ba291754c47abfecf3ee24d",
+ "approved_proposal": "025057-p7 -- make A43 check_version_metrics_identity report an unreadable bundle (unknown case name, or a metrics.csv missing label/unit/note) instead of counting it and silently continuing (scripts/check_evidence.py:30454-30457)",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not measured this cycle: no engine file, no gate file, no golden case and no timing harness changed. 78.7643590802359 is v011's frozen decode_b8 (ledger row 033005), quoted so the row has a b8 column, not as a result of this round.",
+ "one_variable": "One branch of one arm: at scripts/check_evidence.py:30454-30457, an unknown case name or a metrics.csv lacking label/unit/note used to increment csvid_counts[3] and `continue` without appending a finding, while csvid_counts[3] is read only by the stdout summary at :32483-32485 -- so the bundle dropped out of the audit and the run still printed PASS. The branch now appends the finding under the arm id it already owns (A43-metrics-identity-drift, ERROR) into the same list, from the same counter cell, with the same control flow. The docstring at :30419-30425 now states the A13 rule the old path broke. No other arm, id, severity, counter or output line is touched, and the label/unit/note drift emission at :30469-30473 is untouched.",
+ "reason": "audit-integrity repair, not a performance change: the bar needs one case at 1.0927x (8.619 ms off b8) and every lane self-priced below it (p1 1.0055 delete-everything host surface, p2 1.04507 delete-everything attention -- a bound that deletes SDPA itself -- with the best real candidate at 1.001489, p3 1.0079, p4 1.003, p5 1.00032, p6/p7/p8 1.0, p4 1.003 in-progress bound), so no gate could honestly be burned. The TL approved the variable that was both fail-closed and verifiable inside the minute it landed: the A43 unreadable-bundle skip. Verified on this tree with the real archive: 11 bundles, 99 values compared, 99 matched, 0 unreadable (identical to the pre-patch measurement, so the change is silent when nothing is wrong) and the whole audit stays ERRORS: 0 (0 baselined, 0 new); WARNINGS: 544; RESULT: PASS. Verified red-first: the two new drift cases fail on edcbd286 and pass after the patch, the two controls pass on both.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_metrics_case_identity.py",
+  "benchmarks/ledger/025057.json",
+  "benchmarks/results/gates/025057/lane_p1.json",
+  "benchmarks/results/gates/025057/lane_p2.json",
+  "benchmarks/results/gates/025057/lane_p3.json",
+  "benchmarks/results/gates/025057/lane_p4.json",
+  "benchmarks/results/gates/025057/lane_p5.json",
+  "benchmarks/results/gates/025057/lane_p6.json",
+  "benchmarks/results/gates/025057/lane_p7.json",
+  "benchmarks/results/gates/025057/lane_p8.json",
+  "benchmarks/results/gates/025057/no_gate.json",
+  "benchmarks/results/gates/025057/pytest.json",
+  "benchmarks/results/gates/025057/proposals.json",
+  "benchmarks/results/gates/025057/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/figs/perf_trend.svg"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat edcbd286 -- mini_vllm/ prints nothing: no engine source changed this cycle",
+  "git diff --stat edcbd286 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ scripts/record_ledger.py prints nothing: harness, thresholds, golden data and the ledger writer are untouched",
+  "the only executable file whose bytes change is scripts/check_evidence.py, and it is the release auditor, not a timed path: it runs after the benchmarks, reads archives, and its diff is 14 insertions / 2 deletions inside one branch of one arm plus its docstring"
+ ],
+ "defect_provenance": [
+  {
+   "arm": "A43-metrics-identity-drift",
+   "site": "scripts/check_evidence.py:30454-30457",
+   "class": "silently skipped witness",
+   "introduced": "with the arm itself; the skip and the emission were added in the same commit, so the arm has always had a path that could not speak",
+   "why_it_matters": "a one-character case drift (decode_b1 -> decode-b1) removed a frozen bundle from the audit with findings 0 and counts [0,0,0,1], i.e. the audit reported PASS while reading nothing"
+  }
+ ],
+ "correctness_evidence": "red-first, new file tests/test_check_evidence_version_metrics_case_identity.py with four cases: (1) a clean 9-row bundle stays clean and counts [1,9,9,0]; (2) a case-name typo is reported, not skipped (base: 0 findings, FAILED; patched: 1 finding naming the case, counts [0,0,0,1]); (3) a metrics.csv missing its `note` column is reported (base: 0 findings, FAILED; patched: 1 finding naming the column); (4) label drift is still reported by the pre-existing emission at :30469-30473 (passes on both, counts [1,9,8,0], so the fix does not double-report or shadow the existing path). Full patch log: /data/home/lucasbai/dsh_output/cycle-025057/red_first.log. Real-archive check: `python scripts/check_evidence.py` on the landed tree prints `metrics-identity: 11 bundle(s), 99 value(s) compared with the case each row names, 99 matched, 0 unreadable` -- the same [11,99,99,0] the lane measured before the patch -- and the run ends `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 544` / `RESULT: PASS` (/data/home/lucasbai/dsh_output/cycle-025057/audit_after.log).",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/025057/pytest.json",
+  "command": "python -m pytest -q tests/test_check_evidence_version_metrics_case_identity.py tests/test_check_evidence_arm_id_ownership.py tests/test_check_evidence_arm_id_emission.py tests/test_check_evidence_row_decision_gate.py",
+  "passed": 40,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": null,
+  "summary": "40 passed in 0.43s"
+ },
+ "unit_evidence": {
+  "command": "python -m pytest -q tests/test_check_evidence_version_metrics_case_identity.py (patch stashed, then restored)",
+  "result": "2 failed, 2 passed on edcbd286 -> 4 passed after the patch",
+  "note": "the stash/restore was byte-verified (cmp against a /tmp copy of the patched file) so the red run was the real base tree, not an edited one."
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 02:50:57 and the T+6min construction box (02:56:57) expired while the eight-lane fan-out was still closing; the approved edit landed at ~03:05, i.e. T+14min, so the round is recorded as a timeout rather than as a construction inside its budget. Nothing was gate-burned, nothing was merged to main."
+ ],
+ "proposals": {
+  "approved": "025057-p7",
+  "filed": [
+   "025057-p1",
+   "025057-p2",
+   "025057-p3",
+   "025057-p4",
+   "025057-p5",
+   "025057-p6",
+   "025057-p7",
+   "025057-p8"
+  ],
+  "record": "benchmarks/results/gates/025057/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  {
+   "id": "025057-p6",
+   "finding": "record_ledger.py:577 binds G3_performance to the run-wide `passed` flag while G4_reproducibility is computed at :598 and never enforced at :580, so a CV/noise breach is charged twice (G4 and G3) and an accepted row can be frozen with G4 false. Corrected counts: 8 genuinely mis-charged rows (011837, 014232, 015313, 021313, 030001, 031012, 111224, plus 023005 inconclusive/kind null), 210135 must NOT flip (rounds_not_consistent is not a reason G4 owns), 1130 no_gate false->null with +1 = row 022954, replay total 1168 = 1160 false->null + 8 false->true, zero true->false and zero decisions flipped; 22 of 1284 rows carry `passed` at all.",
+   "next": "first in queue, own round: performance(comparison) mirroring reproducibility() at :99-151, perf_ok rebound at :577, repro_ok stored at :598 and enforced at :580 in the same commit, PLUS the A150 companion (scripts/check_evidence.py:14178-14194 asserts G3 true exactly when the decision is accepted, so a CV-only rejection would WARN on every future row), plus fixture rewrites in tests/test_ledger_g3_verdict_type.py:74 and tests/test_check_evidence_row_decision_gate.py:33-52 -- three files, red-first anchored on 015313."
+  },
+  {
+   "id": "025057-p8",
+   "finding": "the deferred docs items do not all survive their own audit: docs/CLOSED_DOORS.md:12/:390/:391's 1.019 is NOT stale (it matches ledger/084008.json:12) and must not be touched; the refuted cell is :10's deletion ceiling 1.052 / 18.17 ms (gates/013815/no_gate.json:131 records the measured 1.006032 and :77 shows the 5.33 ms component is a profiler attribution). Separately, the 逐格比对 column is still computed on a 1228-chip basis while the tree now holds 1284, so a blind numeric edit would corrupt a frozen measurement.",
+   "next": "its own variable: annotate :10 in-row as 作废 with the measured 1.006032 and keep the literal 1.052, insert no row, do not disturb :12 or the ledger rows it quotes; the 1228->1284 refresh (A35 7704, A29 6421, A30/A31/A38 3852, A28 relative-to-A29 0.007->0.006) needs the frozen 010934 artifacts moved together and is a third variable."
+  },
+  {
+   "id": "025057-p2",
+   "finding": "attention lane closed on both sides: the dense mirror read shipped 10.10 ms/step; the residual is 7.98 ms/step including SDPA 5.11 ms, and the best remaining idea (head-major mirror layout to stop handing SDPA a strided [B,H,L,D]) recovers only the measured 16.1 us/layer view cost = 0.451 ms/step.",
+   "next": "close the lane; the only >1.03 number in it deletes SDPA itself."
+  },
+  {
+   "id": "025057-p3",
+   "finding": "prefill is 66.5% aten::mm and those GEMMs already run within 3.0-3.5% of bare torch.mm (gate_up 502 vs 517 GFLOP/s, down 514 vs 532); qkv and gate_up are fused, weights are contiguous with no per-call pack, tp=1 makes both all_reduce sites no-ops, and the head already slices to last-token rows.",
+   "next": "close as empty: the entire visible gap is 20.4 ms against the 74.4 ms a prefill-only win would need."
+  },
+  {
+   "id": "025057-p4",
+   "finding": "allocation/copy axis is empty: per-step metadata is <=7 tiny tensor builds, the remaining copies are per-layer hot-pool transients, residency sits at the stream wall (2.38 GB fp32 re-streamed per step; THP merged; affinity axis exactly 1.000; pinned-vs-unpinned identical on CPU-only because the pin_memory gate is CUDA-only), and the paged-gather 264 MB/step and the mirror write are both already gone.",
+   "next": "close the lane: the delete-everything bound is 1.0201 (ledger/072942), 5.4x short of the bar."
+  }
+ ],
+ "note": "no_gate round by construction: the approved variable is a release-audit fail-closed repair with perf_index 1.0, so no gate was burned and no MDE is claimed. Lane p4 closed after the construction box and its record is reconstructed from the worker's closing message (\"transcribed\": true, in-progress read-only bound 1.003). Nothing was stashed at the end, nothing was reset, and the branch is kept."
+}

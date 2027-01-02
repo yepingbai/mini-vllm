@@ -1,0 +1,237 @@
+{
+ "schema_version": 1,
+ "cycle": "152935",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "152935-lane1-bounded-prefill-streak",
+   "verdict": "defer",
+   "filed_clock": "15:32:58",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "152935-lane2-block-table-clamp-dtype-write-through",
+   "verdict": "defer",
+   "filed_clock": "15:34:20",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "152935-lane3-doc-linear-panel-citation-repoint",
+   "verdict": "defer",
+   "filed_clock": "15:33:45",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "152935-lane4-kvcache-blocks-zero-sentinel-comment",
+   "verdict": "defer",
+   "filed_clock": "15:31:45",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "152935-lane5-vocab-hole-default-bound",
+   "verdict": "defer",
+   "filed_clock": "15:34:39",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "152935-lane6-bench-gate-sha256-additive-a73",
+   "verdict": "defer",
+   "filed_clock": "15:32:52",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "152935-lane7-arm-two-tautological-assertions",
+   "verdict": "approved",
+   "filed_clock": "15:33:30",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "152935-lane8-a103-warn-to-error",
+   "verdict": "defer",
+   "filed_clock": "15:34:35",
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "152935-lane7-arm-two-tautological-assertions",
+ "approved_lane": "lane7",
+ "record": "benchmarks/results/gates/152935/proposals_decision.json",
+ "note": "8 个车道各 1 份 JSON，全部在裁决之前、也在 B1 之前落盘；TL 恰好批准 1 条（lane7），其余 7 条 deferred（含 1 条 worker 自评 DEFER 的 lane5）。",
+ "proposals": {
+  "lane1": {
+   "id": "152935-lane1-bounded-prefill-streak",
+   "role": "调度/批处理",
+   "worker_verdict": "BUILD",
+   "single_variable": "One new scheduler constant max_consecutive_prefill_only_steps = 1 plus the one counter it guards (num_prefill_only_streak) and the guard at the top of _schedule. Nothing else changes semantics: the token budget, admission rule (num_active at scheduler.py:77-78), preemption and postprocess are untouched; the only structural edit is moving the existing decode branch into _schedule_decode verbatim so the guard and the normal path share it.",
+   "files": [
+    "mini_vllm/engine/scheduler.py:17-30",
+    "mini_vllm/engine/scheduler.py:64-106",
+    "mini_vllm/engine/scheduler.py:108-139",
+    "mini_vllm/engine/scheduler.py:141-164",
+    "tests/test_scheduler.py:1-40",
+    "tests/test_scheduler.py:332-339",
+    ".orchestrator/deferred/110939/pfs-110939-bounded-prefill-streak.patch:1-159",
+    "scripts/run_gate.py:455-478",
+    "scripts/run_gate.py:619",
+    "benchmarks/bench_gate.py:218-228",
+    "benchmarks/bench_gate.py:231-247",
+    "benchmarks/golden/golden.json"
+   ],
+   "declared_timed_path": [
+    "benchmarks/bench_gate.py",
+    "benchmarks/bench_gate.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane1/proposal.json",
+   "filed_clock": "15:32:58"
+  },
+  "lane2": {
+   "id": "152935-lane2-block-table-clamp-dtype-write-through",
+   "role": "Attention/KV cache",
+   "worker_verdict": "BUILD",
+   "single_variable": "One expression, one line: `mini_vllm/layers/attention.py:343` -> `ids = block_tables[:, :num_blocks].to(torch.long, copy=True).clamp_(min=0)`. No other production line changes; the companion artifact is a new test file, not a second code variable.",
+   "files": [
+    "mini_vllm/layers/attention.py:343",
+    "tests/test_block_table_dtype_purity.py:1-96 (new file; 2 tests, 3 parametrised cases)"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane2/proposal.json",
+   "filed_clock": "15:34:20"
+  },
+  "lane3": {
+   "id": "152935-lane3-doc-linear-panel-citation-repoint",
+   "role": "Linear/量化禁区",
+   "worker_verdict": "BUILD",
+   "single_variable": "只把 docs/SCHEDULED_CYCLE_PROMPT.md:137 的 `linear.py:58` 改成 `linear.py:99`：1 个文件、1 行、纯文档指针，语义（「覆盖 rows 1–8 的现役 panel 路径」）与数字（逐位相等 rows=1,2,3,4,8 / 6.1e-5 @ rows=5,6,7）一律不动。fp64 cos/sin 表**不在**本轮，见 self_verdict=DEFER 的说明与 notes。",
+   "files": [
+    "docs/SCHEDULED_CYCLE_PROMPT.md:137",
+    "mini_vllm/layers/linear.py:99",
+    "mini_vllm/layers/linear.py:50-65",
+    "mini_vllm/layers/rotary_embedding.py:32-36",
+    "docs/CYCLE_RUNBOOK.md:33725-33726",
+    "scripts/check_evidence.py:5657-5676",
+    "benchmarks/results/gates/191001/no_gate.json"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/layers/rotary_embedding.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane3/proposal.json",
+   "filed_clock": "15:33:45"
+  },
+  "lane4": {
+   "id": "152935-lane4-kvcache-blocks-zero-sentinel-comment",
+   "role": "内存分配",
+   "worker_verdict": "BUILD",
+   "single_variable": "The documented meaning of the num_kvcache_blocks == 0 sentinel (comment text only, one variable): replace '0 means size the pool exactly from max_model_len' with '0 is an alias of -1 (<= 0 auto-sizes from available memory)' at mini_vllm/config.py:94-95 and the same claim at tests/test_engine_e2e.py:405-406. Executable code, allocation math and all call sites stay untouched; the only arithmetic change permitted is none.",
+   "files": [
+    "mini_vllm/config.py:83-100",
+    "mini_vllm/engine/model_runner.py:233-252",
+    "tests/test_engine_e2e.py:402-411"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane4/proposal.json",
+   "filed_clock": "15:31:45"
+  },
+  "lane5": {
+   "id": "152935-lane5-vocab-hole-default-bound",
+   "role": "Tokenizer/采样",
+   "worker_verdict": "DEFER",
+   "single_variable": "Whether the sampler's admissible upper bound is DEFAULT-ON and equal to token_id_upper_bound(config.vocab_size, tokenizer) = 151669, masking/narrowing the 267 columns [limit, logits.size(-1)) before the greedy short-circuit (sampler.py:144-146), before _apply_top_k/_apply_top_p/softmax (sampler.py:148-153) and inside the degenerate-support fallback (sampler.py:186). It is one variable in BEHAVIOUR and three in MECHANISM, and that is the finding rather than an oversight: the bound does not exist anywhere the sampler can see. `grep -n tokenizer mini_vllm/engine/model_runner.py` prints nothing; there is exactly one Sampler construction, model_runner.py:119 `self.sampler = Sampler()`, and exactly one ModelRunner construction, llm_engine.py:56; Sampler has no __init__ at all (sampler.py:107, confirmed `'__init__' not in Sampler.__dict__`) and forward exposes no length/bound argument (sampler.py:109-122). The tokenizer and the bound only co-exist at llm_engine.py:43-44, which is the file that builds the runner at :56. So publishing the bound is llm_engine.py + model_runner.py + sampler.py. The one-file shape (Sampler(vocab_limit=None)) was already rejected in 135744/130626 as inert by construction and must not be re-proposed.",
+   "files": [
+    "mini_vllm/layers/sampler.py:107-207",
+    "mini_vllm/layers/sampler.py:134-153",
+    "mini_vllm/layers/sampler.py:171-198",
+    "mini_vllm/layers/sampler.py:199-207",
+    "mini_vllm/engine/model_runner.py:119",
+    "mini_vllm/engine/model_runner.py:743-766",
+    "mini_vllm/engine/model_runner.py:617-647",
+    "mini_vllm/engine/llm_engine.py:43-56",
+    "mini_vllm/engine/llm_engine.py:93-104",
+    "mini_vllm/config.py:155-188",
+    "mini_vllm/models/qwen3.py:168-176",
+    "mini_vllm/server/api_server.py:66-87",
+    "mini_vllm/server/api_server.py:124-133",
+    "mini_vllm/sampling_params.py:185-211",
+    "benchmarks/golden/golden.json",
+    "benchmarks/bench_gate.py:181"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/models/qwen3.py",
+    "benchmarks/bench_gate.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane5/proposal.json",
+   "filed_clock": "15:34:39"
+  },
+  "lane6": {
+   "id": "152935-lane6-bench-gate-sha256-additive-a73",
+   "role": "基准方法学",
+   "worker_verdict": "BUILD",
+   "single_variable": "One variable = 'the gate records the bench harness revision, and A73 adjudicates it': 1 emit line in scripts/run_gate.py's provenance literal + A73 reading a field→path table of two entries ({gate_script_sha256: scripts/run_gate.py, bench_gate_sha256: benchmarks/bench_gate.py}), each resolved against its own committed history plus its own live working-tree file, with counts kept per (row, field). No engine code, no benchmarks/bench_gate.py byte, no threshold, no golden, no threads. Replacement semantics (A73 pointed at bench_gate_sha256 INSTEAD of gate_script_sha256) is explicitly NOT this variable and must be rejected: it is a coverage regression, not a retarget.",
+   "files": [
+    "scripts/run_gate.py:725-738 — provenance literal; insert \"bench_gate_sha256\": hashlib.sha256(BENCH.read_bytes()).hexdigest(), immediately after :727 so the two digests sit adjacent",
+    "scripts/run_gate.py:38 — existing BENCH = ROOT / \"benchmarks\" / \"bench_gate.py\" (reused, not added; the emit needs no new constant)",
+    "scripts/check_evidence.py:7547-7593 — _a73_gate_script_digests(repo): parametrize the committed-history walk by repo-relative path (default 'scripts/run_gate.py' so all 7 existing callers/tests are unaffected)",
+    "scripts/check_evidence.py:7597-7674 — check_gate_script_identity: replace the single provenance.get('gate_script_sha256') read at :7644 with a two-entry field→path table; add each field's live file (:7651-7658 currently hardcodes scripts/run_gate.py); WARN text and loc() at :7667-7673 must name the field that actually failed",
+    "scripts/check_evidence.py:7600-7602 — A73 docstring states the field 'is written by run_gate.py hashing its own bytes (run_gate.py:725)'; becomes half-true and must name both fields, or the comment is a false source statement",
+    "scripts/check_evidence.py:105 — A12 comment 'provenance.gate_script_sha256 covers run_gate.py only' is still true about the artifact but must be extended to name the new field for the same reason",
+    "scripts/check_evidence.py:30413-30415 — the 'gate-script-identity: N row(s) with a gate-script digest…' print must stop saying gate-script only once one row carries two digests",
+    "scripts/check_evidence.py:29363-29364 — call site, unchanged (contract of script_counts stays a 3-list)",
+    "tests/test_gate_provenance.py:47-56 and :73-77 — PROVENANCE_KEYS is a containment pin (assert f'\"{key}\"' in source), not an exact-set pin, so adding 'bench_gate_sha256' is a one-line extension that fails first if the emit is dropped",
+    "tests/test_check_evidence_gate_script_identity.py:9-56 — the _repo(tmp_path, versions, rows, git, live) harness writes only scripts/run_gate.py; it needs a bench_versions/bench_live parameter to build benchmarks/bench_gate.py history"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane6/proposal.json",
+   "filed_clock": "15:32:52"
+  },
+  "lane7": {
+   "id": "152935-lane7-arm-two-tautological-assertions",
+   "role": "正确性/测试",
+   "worker_verdict": "BUILD",
+   "single_variable": "Arm the two remaining tautological assertions in tests/ (tests/test_make_report.py:373 and tests/test_sampling_params_finite.py:199); tests-only, zero production-code and zero timed-path change, so the two edits are one coherent variable.",
+   "files": [
+    "tests/test_make_report.py:370-373",
+    "tests/test_sampling_params_finite.py:195-199",
+    "benchmarks/make_report.py:578,663,698",
+    "mini_vllm/server/api_server.py:577-580",
+    "mini_vllm/engine/async_engine.py:512-518"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/engine/async_engine.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane7/proposal.json",
+   "filed_clock": "15:33:30"
+  },
+  "lane8": {
+   "id": "152935-lane8-a103-warn-to-error",
+   "role": "发布工程",
+   "worker_verdict": "BUILD",
+   "single_variable": "The finding level of the A103 arm: `'WARN'` -> `'ERROR'` at its three emission sites (scripts/check_evidence.py:10248 missing-side, :10257 direction, :10266 magnitude). One literal in one arm; no regex, no counts (relth_counts), no message text, no other arm, no doc, no run_gate.py, no ledger entry changes.",
+   "files": [
+    "scripts/check_evidence.py:10241-10268",
+    "tests/test_check_evidence_release_thresholds.py:1-87"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/152935/lane8/proposal.json",
+   "filed_clock": "15:34:35"
+  }
+ }
+}

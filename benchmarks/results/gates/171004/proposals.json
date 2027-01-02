@@ -1,0 +1,35 @@
+{
+ "approved": [
+  "171004-k1-docs"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 2,
+  "rejected": 1,
+  "viable_but_unapproved": 0
+ },
+ "created_at": "2026-12-16T17:11:45+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-171004/proposals/171004-k1-docs.json",
+   "lane": "k1-bench-methodology",
+   "proposal_id": "171004-k1-docs",
+   "title": "BENCHMARK.md:132 still prints the pre-163013 2.43 GB roofline denominator; the measured stream is 2.384 GB",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "1) FALSE. 596,049,920*4 = 2,384,199,680 B = 2.3842 GB = 2.2205 GiB, so 2.43 is 1.9% high and contradicts BENCHMARK.md:51/:59/:61. Origin found: 2.43 was the pre-repair §2.3 value ('2.43 GB / 1.22 GB'), replaced by 163013 (ledger/163013.json:24); :132 is the residual. No param count yields 2.43 (it implies 607.5M); 2.384 GiB misread as GB would give 2.560 GB. The 3.01 GB file-byte reading is excluded at :61-64 (two tensors, one storage after load).\n2) FALSE as written. 28*2*8*128*4 = 229,376 B/token; 128*32 = 4096 tok = 0.9395 GB (0.875 GiB); 4x = 16,384 tok = 3.758 GB = 3.500 GiB; increment = 2.819 GB (2.625 GiB). '3.5' is the 4x pool TOTAL in GiB, not the '多' in GB.\n3) FALSE. 504 is a module count: tests/ has 505 .py (502 test_*.py + conftest + __init__ + tiny_model), i.e. 504 without __init__.py; there are 4,857 'def test_' and 5,113 collected. 15-90 s is false too: measured 1,285.65-1,313.61 s (21+ min, ledger 002955/030427)."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-171004/proposals/171004-k2-kv.json",
+   "lane": "k2-attention-kv",
+   "proposal_id": "171004-k2-kv",
+   "title": "Attention/KV memory-traffic audit at the gate's three cases: the only non-minimal traffic is the b8 paged K/V gather copy, analytically 8.2% of the b8 step and empirically ~2.7% (already-closed dense mirror) - no gap clears the 8.5% bar",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "{'ratio': 1.0, 'ms_per_step': 0.0, 'label': 'analytical', 'note': 'No proposed change, so expected ratio is 1.0. Ceilings computed at 57.5 GB/s (mid of the established 57-58 GB/s): b1 attention K/V read 0.511 ms of 55.9-63 ms = 0.8-0.9% of the step; b8 K/V read 4.08 ms (4.1%) and b8 gather copy an avoidable extra 8.17 ms (8.2%, zero-overlap upper bound, measured 2.7% as the closed dense mirror = ratio 1.0278) of the 99.7 ms step; prefill_512 store 2.04 ms (117.44 MB) which is <0.2% of a 512-token prefill and unmeasurable against its sgemm-bound time. Best case ratio if all b8 gather copy vanished for free: 99.7/(99.7-8.17) = 1.089, still below the single-case 1.0927 needed and far above what the closed mirror actually delivered (1.0278).'}"
+  }
+ ],
+ "run_id": "171004",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and it approves one of the three numbers lane k1 audited, not the proposal wholesale. k1 filed three findings in 171004-k1-docs: BENCHMARK.md:132's `fp32 = 2.43 GB` is 1.9% high against 596,049,920 x 4 = 2.3842 GB; RESULTS.md R3's `容量翻 4× 只需多 ~3.5 GB` is the wrong quantity; README.md:284's `共 504 个` is a module count, not a test count. The R3 repair shipped, because its error is 25% rather than 2% and the wrong quantity is the kind of defect a reader cannot detect without redoing the arithmetic. k1's own derivation: one KV token is 2 x 28 x 8 x 128 x 4 = 229,376 B, a 32-token block is 7.34 MB, the S8 pool of 128 blocks is 0.9395 GB, 4x is 3.758 GB total and the increment is 2.819 GB -- and the old `~3.5` is almost exactly the 4x TOTAL in GiB (3.500 GiB), i.e. the sentence put a total, in the wrong unit, under the word 多. The emitter now prints the increment with its terms inline. The other two findings stay queued: one number per round. Lane k2 closed the perf side by traffic: b1 attention reads K/V once (29.36 MB = 0.51 ms, under 1% of the step, `_cache_view` zero-copy attention.py:196-221), prefill never reads the paged cache when no prefix cache is active (attention.py:240), pad/mask costs zero bytes at the gate shapes, and the only non-minimal traffic -- b8's advanced-indexing gather (attention.py:346-351) copying 234.88 MB read + 234.88 MB write = 8.17 ms -- is an 8.2% zero-overlap upper bound below the 8.5% bar, whose actual implementation (the dense mirror) already measured 1.0278."
+}

@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "011646",
+ "created_at": "2026-12-20T01:20:43+0800",
+ "branch": "bench-dev-improved-011646-agent1",
+ "proposal_id": "row-accuracy-claim",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:row-accuracy-claim",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The row's gates mapping is its own checklist and the accuracy block is the evidence for that tick; the block's numbers were bound to each other but never to the claim.",
+ "notes": "Suite 1119 = 1104 + 15 new cases; timed roots untouched. Pre-publish scoped run: 1118 passed + the known A6 changed-file-missing red; post-publish green.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/011646/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "011646",
+ "base_sha": "e3e1ee1c",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_accuracy_claim.py",
+  "benchmarks/ledger/011646.json",
+  "benchmarks/results/gates/011646/proposals.json",
+  "benchmarks/results/gates/011646/proposals_decision.json",
+  "benchmarks/results/gates/011646/no_gate.json",
+  "benchmarks/results/gates/011646/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/011646/pytest.json",
+  "command": "python -m pytest -q <81 files>",
+  "passed": 1119,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1104
+ },
+ "one_variable": "a row that ticks G2_accuracy states a full accuracy block: 124 rows, 0 without"
+}

@@ -1,0 +1,82 @@
+{
+ "branch": "bench-dev-improved-211208-agent1",
+ "cycle": "211208",
+ "filed_at": "2026-12-26T21:26:12+08:00",
+ "proposals": [
+  {
+   "binds": 20,
+   "breaks": 20,
+   "detail": "本轮实测 20 份 tl_signoff 与 decision，20 份对不上，立不住",
+   "filed_at": "2026-12-26T21:26:12+08:00",
+   "filed_clock": "21:26:12",
+   "id": "211208-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "20 份里 20 份对不上，老 schema 的词表不是这两个词",
+   "rel": "proposals_decision.json 的 tl_signoff -> decision",
+   "title": "TL 的落款与裁定同词",
+   "why": "两边说的是同一个结论。"
+  },
+  {
+   "binds": 918,
+   "breaks": 833,
+   "detail": "本轮实测 918 行台账 reason 与 failure_reasons[0]，833 行不同，立不住",
+   "filed_at": "2026-12-26T21:26:12+08:00",
+   "filed_clock": "21:26:12",
+   "id": "211208-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "918 行里 833 行不同，reason 是折叠过的类别",
+   "rel": "ledger 的 reason -> failure_reasons[0]",
+   "title": "台账的 reason 是失败原因里的第一条",
+   "why": "一条理由就是列表的头一条。"
+  },
+  {
+   "binds": 65,
+   "breaks": 62,
+   "detail": "本轮实测 65 份带 --out 的门禁命令，62 份把记录写到 /tmp/gate<id> 之类的临时路径，立不住",
+   "filed_at": "2026-12-26T21:26:12+08:00",
+   "filed_clock": "21:26:12",
+   "id": "211208-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "65 份里 62 份写到名为 gate<id> 的临时目录，档案是 publish 搬进来的",
+   "rel": "provenance.argv 的 --out -> 所在 gates/<run_id>/ 目录",
+   "title": "门禁的命令把自己的记录写进自己的档案目录",
+   "why": "记录就该是那条命令写下的文件。"
+  },
+  {
+   "binds": 260,
+   "breaks": 8,
+   "detail": "本轮实测 260 份决策的 filed 列表与同目录 proposals 的 id 顺序，8 份不同，立不住",
+   "filed_at": "2026-12-26T21:26:12+08:00",
+   "filed_clock": "21:26:12",
+   "id": "211208-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "260 份里 8 份的列表顺序与提案文件不同，filed 是裁定时的登记序",
+   "rel": "proposals_decision.json 的 filed -> 同目录 proposals.json 的 id 顺序",
+   "title": "决策登记的提案顺序就是提案文件的顺序",
+   "why": "登记就是照抄那份清单。"
+  },
+  {
+   "binds": 420,
+   "breaks": 0,
+   "detail": "本轮实测 70 份 raw.json 的 420 个用例侧格，用例名到出词数的对应处处一致（decode_b1 格 16、prefill_512 格 1、decode_b8 格 128），0 破",
+   "filed_at": "2026-12-26T21:26:12+08:00",
+   "filed_clock": "21:26:12",
+   "id": "211208-p5",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "420 格 0 破，关系成立",
+   "rel": "raw.json 的 case 名 -> 该格每个样本的 out_tokens（跨档案）",
+   "title": "原始读数的用例名在所有档案里量同一种活：三种名字 420 格 0 破",
+   "why": "用例名说的就是跑了哪种实验，同名就该同长度。"
+  }
+ ]
+}

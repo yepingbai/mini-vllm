@@ -1,0 +1,35 @@
+{
+  "approved": {
+    "id": "190001-readme",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "11/11 frozen bundles agree with their own README on every compared value; check_evidence RESULT: PASS with no new ids",
+      "commit": "PENDING",
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_readme.py"
+      ],
+      "predicate": "README.md must name the manifest's version and run_id, restate perf_index/gate/cumulative/accuracy/cv_max at the precision it prints, and reprint the three case triples with their units",
+      "tests_added": 13
+    },
+    "single_variable": "whether a bundle's README is re-read against the manifest beside it, or only proven present by the inventory arm",
+    "tl_approval": "approved as the cycle's single construction; the lane showed README.md is the last immutable document with no reader of its own, that all 11 archived bundles agree on every value so the arm is additive, and that the two existing one-id-per-defect tests caught the first draft's fan-out, which is why both copy arms now run only while the manifest still agrees with its row.",
+    "why": "The bundle is the archive's only immutable artifact. Its prose was the last place a release could quietly describe itself as another release, and the arm turns that into a verdict instead of trusting the file was written once."
+  },
+  "base_sha": "7be5180",
+  "branch": "bench-dev-improved-190001-agent1",
+  "carried": {
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+    "unchecked-contract-halves": "manifest.contract dtype/device remain writer constants, recorded nowhere in the archive.",
+    "unread-dashboard-html": "dashboard.html is the one bundle artifact still proven present but never parsed; its numbers are rendered from the same payloads the arms above now re-read."
+  },
+  "cycle": "190001",
+  "filed": ["190001-readme"],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "190001",
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,56 @@
+{
+  "id": "p-012114-lane-a",
+  "hypothesis": "decode_b1's 63.2 ms is 76% an unavoidable fp32 weight stream (2.3839 GB/step: 1.7616 GB body + 0.6223 GB tied LM head) and 24% glue. The shipped panel bmm is already at 91-105% of the same-window pure-read rate for those exact bytes (paired ratios below), so the only remaining slack inside the dominant block is the kernel-interior gap that mini_vllm/ cannot name as a variable; every glue block large enough to matter is already closed by in-situ measurement (CLOSED_DOORS #1, #5, #6, #8, #10, #11, #14, #15). Consequence: no single code variable in mini_vllm/ can take >=5.6% (3.54 ms) off decode_b1, and none can reach the 1.058 burn bar (which would need 9.84 ms / b1 ratio 1.1843).",
+  "single_variable": "kv-store-dispatch-b1: in mini_vllm/layers/attention.py:_store_kvcache_torch, the int32->int64 cast of slot_mapping (line 78-83) is rebuilt in every one of the 28 layers per step; hoist it into the step memo that Attention.forward already uses for slots_nonneg (attention.py:389-397) and pass the int64 tensor down. This is the last unclosed single variable found by re-deriving the budget; measured worth 0.098 ms = 0.155% of the step (index 1.0005), i.e. below even the 1.018 direction-resolution floor. The proposal is therefore registered as a measured null, not as a gate candidate.",
+  "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py"
+  ],
+  "expected_effect": "Ceiling arithmetic on the archived b1 budget (63.2 ms; gate denominator 1000/decode_tok_s = 63.4455 ms, so all ratios here are ~0.4% optimistic): blocks are proj GEMM 36.20 + lm_head 11.86 + attention/KV 6.00 + norm 2.88 + rope 2.67 + qk_norm 2.16 + silu 0.81 + tail 0.40 = 62.98 ms. Deleting a whole block is the arithmetic ceiling of any single variable aimed at it: attn+KV 6.00 -> r_b1 1.1049 -> index 1.0338; norm 2.88 -> 1.0157; rope 2.67 -> 1.0145; qk_norm 2.16 -> 1.0117; silu 0.81 -> 1.0043; tail 0.40 -> 1.0021. The two GEMM blocks cannot be deleted, only moved toward the read wall: probe1's paired body-GEMM/body-read ratio is 1.1033 median (min 0.9447), so the entire body gap is 36.20*(1-1/1.1033) = 3.39 ms -> index 1.0185, and the head gap 11.86*(1-1/1.2404) = 2.30 ms -> index 1.0124 (already closed: #5 measured 1.0085-1.0147 and 7/7 alternative kernels are slower). Measured block shares (probe2, paired to the body GEMM) say attention+KV is 4.20 ms, not 6.00, and only 0.92 ms of it is the KV write, 2.67 ms is SDPA (#8 caps the recoverable part at 2.6%), 0.60 ms is view/memo glue; the small-op family is 7.35 ms (0.049 norm + 0.070 qk_norm + 0.069 rope + 0.015 silu), which #15 already measured at 1.003 in-situ and #14 showed that cutting dispatches makes it slower. The single last unclosed variable (per-layer slot_mapping cast) is 0.118 ms for 28 casts (share 0.0027 of body GEMM) -> 0.098 ms of the archived step -> index 1.0005; the scatter itself (0.308 ms) is required work. Sum of every recoverable slice that is not already closed by measurement: <0.7 ms = 1.1% of the step = index <=1.006. For the gate: index 1.03 needs r_b1 = 1.03^3 = 1.0927 = 5.36 ms off b1; the burn bar quoted for this lane, index 1.058, needs r_b1 = 1.1843 = 9.84 ms off b1. The largest single-block ceiling is 6.00 ms (1.034) and is not constructible; the largest constructible/plausible one is the body-GEMM read gap at 3.39 ms (1.0185), which is closed by #6/#B (panel 8 is the geometric optimum, 7/7 kernel families slower). Nothing single-variable reaches 5.6% (3.54 ms), let alone 1.058.",
+  "risk": "Zero code risk: no change is proposed for burning. Measurement risk of the lane: absolute ms are not portable on this shared host (loadavg moved 2.7 -> 30 during the probes; the same body GEMM arm read 36.1, 39.3 and 43.3 ms in three windows), so every number is a same-window paired/interleaved ratio or an op count, never a cross-window ms sum. The one transfer assumption is that the paired ratio (GEMM/read, attention/GEMM) is more portable than ms; probe1 vs probe2 reproduce the body GEMM share within 8% while loadavg tripled. Reopen condition for this lane: a paired in-situ measurement that beats the shipped panel bmm by >10% on the same bytes (i.e. reads at or above the same-window pure-read rate) would invalidate the 'no lever' verdict; no such variant is in the archive and the 7 alternative kernel families already measured are slower (0.36-0.99x).",
+  "test_plan": "No gate. Read-only evidence already produced (all under /data/home/lucasbai/dsh_output/012114/lane-a/, nothing written under the repo): probe_b1_ledger.py -> probe1.json (body/head GEMM vs pure read, panel 8 vs 16, whole-stream read, mirrored-order n=9), probe_b1_blocks.py -> probe2.json (attention+KV, KV store, SDPA, norm/qk_norm/rope/silu, share of body GEMM, n=9), probe_b1_kvwrite.py -> probe3.json (per-layer slot cast vs scatter, n=11). If a future cycle wants the last 0.098 ms anyway, the only correct form is: hoist the cast into the existing step memo, prove 12/12 golden exact plus bit-identical tokens, and burn no gate (the effect is far below the MDE50 = 1.0292).",
+  "ceiling_index": 1.034,
+  "measurements": [
+    {
+      "what_was_compared": "b1 body decode GEMM ensemble (28 layers x 4 shipped _linear calls, panel-8 bmm, 112 bmms/step, 1.7616 GB) vs pure read of the identical 1.7616 GB (112 torch.sum calls), same process, mirrored order A..H / H..A, n=9, 8 threads",
+      "paired_ratio": "GEMM/read = 1.1033 median (min 0.9447); per-arm min 39.32 ms vs 36.11 ms = 44.8 vs 48.8 GB/s",
+      "reading": "the shipped bmm is at 91-105% of the same-window read rate; the whole remaining body gap is 3.39 ms of the archived 36.20 ms (index 1.0185), and it lives inside the MKL/oneDNN bmm kernel, not in mini_vllm/"
+    },
+    {
+      "what_was_compared": "b1 LM head decode GEMM (shipped _linear on [1,1024] x [151936,1024], auto 4 panels) vs pure read of the identical 0.6223 GB, same interleave, n=9",
+      "paired_ratio": "GEMM/read = 1.2404 median (min 1.0863); 13.45 ms vs 10.35 ms",
+      "reading": "head gap 2.30 ms of 11.86 -> index 1.0124; already closed (CLOSED_DOORS #5: 1.0085-1.0147 measured in-situ, panel 8/16 platform, 64/128 lose bit-exactness)"
+    },
+    {
+      "what_was_compared": "whole 2.3839 GB/step weight stream read in one arm (112 body sums + 1 head sum) against the body GEMM arm, same window, n=9",
+      "paired_ratio": "40.97 ms for 2.3839 GB = 58.2 GB/s; total stream read / body GEMM = 40.97/36.13 = 1.134",
+      "reading": "the physics floor of a b1 step (weights only, everything else deleted) would be 41.0 ms -> index 1.156, but that deletes attention, norms, rope and the sampler at once, not one variable"
+    },
+    {
+      "what_was_compared": "attention + KV block, real shipped path (Attention.forward -> _store_kvcache_torch, _cache_view, _sdpa) at gate b1 geometry (ctx_len 160, block 32, 8 KV heads, 1 q token), 28 layers, vs the body GEMM anchor; plus sub-arms store-only and SDPA-only, n=9",
+      "paired_ratio": "full block = 0.1179 of body GEMM median (4.19 ms min; archived-equivalent 4.2 ms, not 6.00); store 0.0258, SDPA 0.0723, residual views/memo 0.0198",
+      "reading": "deleting the block would give index 1.0338 and is not constructible; of it only ~0.9 ms (store) + 0.6 ms (views) are removable and both are closed (#8: _cache_view 0 ms at gate config; #1: b1 has 1680/1680 view hits, 0 gathers)"
+    },
+    {
+      "what_was_compared": "small-op family (2 x layer norm with residual add, 2 x qk norm, RoPE on q and k, SiLU) executed with the shipped modules for 28 layers vs the body GEMM anchor, n=9",
+      "paired_ratio": "norm 0.0490, qk_norm 0.0709, rope 0.0704, silu 0.0166 of body GEMM (7.35 ms archived-equivalent for the family); the archive's 2.88/2.16/2.67/0.81 = 8.52 ms is reproduced within 14%",
+      "reading": "largest single small-op is 2.53 ms -> index 1.0137; #15 measured every writing-level rewrite at 1.003 and #14 measured that removing dispatches here is a regression"
+    },
+    {
+      "what_was_compared": "panel geometry re-check: same body weights with _BMM_PANELS 16 vs shipped 8, in-process only, mirrored order, n=9",
+      "paired_ratio": "panel16/panel8 = 0.988 median (min 0.908)",
+      "reading": "confirms CLOSED_DOORS #6 (8 panels is the geometric optimum at 8 threads; 16/32 are identical, 4 is 20-28% worse)"
+    },
+    {
+      "what_was_compared": "last unclosed single variable: the per-layer int32->int64 slot_mapping cast (28x/step) vs the 56 required index_copy_ scatters, vs the body GEMM anchor, n=11",
+      "paired_ratio": "cast 0.1179 ms = 0.0027 of body GEMM; scatter 0.3083 ms = 0.0071; together 0.36 ms = 0.56% of the step",
+      "reading": "the removable half (the cast) is 0.098 ms = 0.155% -> index 1.0005, below the 1.018 direction-resolution floor; nothing here is gate-eligible"
+    },
+    {
+      "what_was_compared": "variance of the body GEMM anchor across the three probe windows (loadavg 2.7, 9.2, 13.4, 30.4)",
+      "paired_ratio": "36.13 / 39.32 / 43.26 ms absolute (1.20x spread) while the GEMM/read paired ratio stayed 1.10-1.13 and attention/GEMM 0.116-0.118",
+      "reading": "absolute ms are not portable, paired ratios are; this is why the lane reports ratios and op counts only"
+    }
+  ],
+  "verdict": "no lever reaches 1.058"
+}

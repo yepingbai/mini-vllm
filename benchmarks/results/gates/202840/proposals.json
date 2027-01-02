@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-202840-agent1",
+ "cycle": "202840",
+ "filed_at": "2026-12-30T20:45:10+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「逐行 `pinned` vs run 顶层 `pinned`」的机械扫描挖放置 run（布尔值不等即破），量到 2 个 run 同时带这两样（20 行和 12 行共 32 行）、32 行全都保持 run 声明的标记、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、`placement_changes_at` 与移动号清单、`pinned` 对文件名、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数、`decode_tok_s` 的符号、`values` 与逐探针速率、汇总成员归属与覆盖、点名 cpu 与 `affinity` 的包含关系、`windows` 与 `rows` 行数、`distinct_cpus` 与 `placement` 取值集合的相等、移动计数与相邻映射实际差的相等、汇总与亲和集各自的自去重、`step.index` 对探针行的归属、`largest_pct` 对序列最陡跌幅的相等、`step.index` 对跌幅起点的归属已在臂 610-634 里读着（32/32/30/32/30/2/32/2/32/32/32/32/2/2/23/32/2/32/30/32/23/64/2/2/2，全 0 破），十七句话不同。加第 635 条臂 `_a_placement_probe_keeps_the_pin_state_its_run_states_unbound`：每行 `pinned` 必须等于 run 顶层 `pinned`（两边都是布尔才判）；同时按 AST 重生成臂索引 634→635 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T20:45:10+08:00",
+   "filed_clock": "20:45:10",
+   "id": "202840-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "逐行 `pinned` -> run 顶层 `pinned`",
+   "title": "第 635 条臂：线程放置探针的 pin 标记就是它所属 run 声明的那个（202840，只读）",
+   "why": "行标记和 run 的不一样，就是把别的 pin 状态下取的探针挂在 run 名下，对比曲线会把漂移算错。"
+  }
+ ],
+ "run_id": "202840"
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "run_id": "151152",
+  "created_at": "2026-11-30T15:17:19+0800",
+  "branch": "bench-dev-improved-151152-agent1",
+  "proposal_id": "sched-151152-max-num-seqs-counts-resident-running",
+  "agent": "agent1",
+  "tl_approval": "sched-151152-max-num-seqs-counts-resident-running",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "gate-inert concurrency-cap fix; all perf lanes structurally closed, no gate burned",
+  "notes": "Gate-inert correctness fix; no gate was run.\n\nDefect (mini_vllm/engine/scheduler.py:69): _schedule()'s prefill admission loop\ngated on len(scheduled_seqs), a list local to the call that restarts at 0 every\nstep, so it never saw sequences already resident in self.running from earlier\ndecode steps. max_num_seqs therefore did not bound admission at all whenever\nrequests arrived mid-run: measured 2.0x the cap (max_num_seqs=2, two residents +\ntwo arrivals) and 3.0x (12 running at cap 4, arrivals in waves of 3), growing\nuntil num_kvcache_blocks refused. The documented concurrency bound was enforced\nonly through KV capacity.\n\nFix: num_active = len(self.running) before the loop; gate on\nnum_active < self.max_num_seqs; increment num_active once per admitted sequence\nin both branches (moved to running, and chunked-prefill head still queued).\nDecode pass untouched (it pops from running, so its counter was already right);\ntoken budget, chunking rule, KV accounting and preemption untouched.\n\nRejected alternative: len(self.running) + len(scheduled_seqs) double-counts a\nsequence appended to self.running inside the same iteration (scheduler.py:88-92);\nmeasured to schedule 1 instead of 2 and fails\ntests/test_scheduler.py::test_max_num_seqs_caps_the_batch.\n\nTests: 2 new model-free, deterministic tests (no threads, no timing), 390 -> 392\npassed in 8.6 s. Bite: with only mini_vllm/engine/scheduler.py reverted and the\nnew tests kept, 2 of 2 fail; with the fix applied, 17/17 in that file pass.\ntest_max_num_seqs_counts_resident_running pins the oversubscription (pre-fix\nrunning reaches 4 at cap 2) and that the newcomers are admitted only after the\nresidents finish; test_chunked_prefill_head_is_charged_against_max_num_seqs pins\nthat a head holding only a chunk of its prompt still occupies a slot, and that a\nfull cap makes the step decode instead of admitting another prefill.\n\nWhy no gate: bench_cpu.py:575 sets max_num_seqs=32 and drive() submits every\nrequest before the first step (:361-369), so for all three gate cases the prefill\npass runs with self.running empty and num_active=0 -- the predicate is then\nliterally the old len(scheduled_seqs) form, and num_active increments exactly as\nscheduled_seqs grows. decode_b8 admits all 8 in one pass (1024 <= 4096 tokens),\nafter which waiting is empty and no prefill pass runs again; the condition the\nfix changes cannot occur in-gate. Total scheduler time is 22 us (b1) / 41 us (b8)\nper step = 0.036%, against a 1.75pp noise band.\n\nTL ruling over 8 read-only lanes: 1 approved and landed (sched-151152). This\nsupersedes sched-150354, which was deferred on the claim that schedule() sits in\nthe timed region and therefore needed a perf gate -- that conflated \"inside the\ntimed region\" with \"moves a metric\". Deferred with recipes: corr-151152 (client\ndisconnect strands the engine sequence: generate()'s finally queues abort then\npops _requests, so _abort_request early-returns and the Sequence decodes to\nmax_tokens holding KV blocks while _seq_to_request leaks), samp-151152 (min_tokens\nenforced only post-hoc in _finish_reason, so EOS still leaks into completions;\nfix belongs in Sampler.forward between :85 and :86 with a separate prepare_bans --\ndo not widen prepare_sample's 6-tuple), meth-151152 (0/62 ledger entries carry\nprovenance although record_ledger.py:131-133 already claims it; 8/9 archived\ncomparison run_ids mismatch their directory; 18/28 metric entries have no gate\ndir; the \"accepted with G4=false\" claim is falsified at this tip -- 7 accepted,\nall G4 true -- leaving decide() silently skipping a None CV while collect() feeds\nthe 1-sample median into the index, a governance item), test-151152 (ref_count>1\ndeallocate has zero coverage), rel-151152 (dashboard head_sha ancestry check, but\nnothing invokes check_release_state.py and wiring it would contradict the\ndocumented non-blocking push), doc-151152 (README:17 still overstates config-stage\nKV validation for the -1 sentinel; its batching finding was folded into this\ncycle's README rewrite). Rejected: perf-151152 (no lever; 100% deletion of the\nb8 attention+residual budget is only 1.0892 < 1.0927, so the family is closed by\narithmetic; its new panel-interleave copy observation at linear.py:82 is 0.53% =\nindex 1.0018).\n\nDocs: README.md:226-232 rewritten to state prefill's early return, that a step is\npure prefill or pure decode, and that the cap counts resident sequences;\nREADME:249,281 and docs/TEAM_PROTOCOL.md:220 and docs/SCHEDULED_CYCLE_PROMPT.md:130\ntest counts 390 -> 392.",
+  "kind": "no_gate",
+  "config": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/151152/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

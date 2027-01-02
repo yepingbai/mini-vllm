@@ -1,0 +1,29 @@
+{
+ "passed": 74,
+ "summary": "74 passed in 0.84s",
+ "suite": [
+  "tests/test_check_evidence_version_dashboard_unreadable.py",
+  "tests/test_check_evidence_version_dashboard.py",
+  "tests/test_check_evidence_version_dashboard_axis.py",
+  "tests/test_check_evidence_version_dashboard_filters.py",
+  "tests/test_check_evidence_version_dashboard_heat.py",
+  "tests/test_check_evidence_version_dashboard_kpis.py",
+  "tests/test_check_evidence_version_dashboard_rows.py"
+ ],
+ "red_first": {
+  "base": "f3746520^",
+  "run": "1 failed in 1.76s on a detached worktree of the pre-patch commit (`git worktree add --detach <dir> f3746520^`, the committed test file copied in): the new case died with `UnicodeDecodeError` at position 0 out of `check_version_dashboard`.",
+  "after": "1 passed in 0.34s (the new file), 74 passed in 0.84s (the seven dashboard suites)",
+  "note": "The red case is the single variable itself: the same undecodable dashboard.html must record its A41 finding and let the run finish instead of raising out of the reader. The six sibling suites are the regression half: the decodable-page drift vector stays [1,26,25,0] with exactly one A41 error, and every heat/kpis/rows/axis/filters assertion is unchanged, so the widened tuple cannot quietly turn a crash into a skip that loses the finding. Red was first measured on a draft of the same assertions outside the repo (1 failed), then re-measured on the worktree above after the commit, which is exact because the worktree is built from the recorded parent sha. No existing test pinned any of the four `except OSError:` clauses, so nothing had to be re-anchored this round."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-040656/pytest.log",
+ "scope_note": "scripts/check_evidence.py is the audit itself; the seven suites are every existing test that reads the version dashboard bundle (main dashboard, axis, filters, heat, kpis, rows, and the new unreadable arm), so a change to any of the four except tuples is exercised against each arm that parses dashboard.html.",
+ "published": {
+  "final_head": "f374652022c9a0779afbd239a4ef230e22fd9384",
+  "final_tree": "da5ee5bfc49298c980d2b539cbb45ab9ea038d82",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-040656-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

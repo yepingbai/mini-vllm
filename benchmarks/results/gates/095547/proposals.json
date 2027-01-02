@@ -1,0 +1,73 @@
+{
+ "cycle": "095547",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "l1spec",
+   "question": "does the pin_hint --out-dir suppression apply cleanly at HEAD, and how many lines is it?",
+   "filed": true,
+   "proposal_id": "l1spec",
+   "finding": "Applicable in 5-7 lines: pin_hint takes no ledger_dir today (record_ledger.py:740), pin_position already accepts one (:712, resolved at call time at :725), and main() has the destination as out.parent (:961) at the single call site (:967). But the guard also silences the metrics-not-measured warning (:766-771), and tests/test_record_ledger_pin_hint.py:123, :194, :207 assert hint stdout for a tmp_path --out-dir."
+  },
+  {
+   "lane": "l2tests",
+   "question": "which tests break under that guard, and what is the minimal migration?",
+   "filed": true,
+   "proposal_id": "l2tests",
+   "finding": "Executed, not reasoned: in a scratch mirror the wired guard gives 3 failed / 11 passed. :123 fails at :131 (hint == ''), :194 at :197 (the contradiction warning is gone because the guard sits above the metrics branch), :207 at :211 (--dry-run silent). Guard added but main() not wired: 13/13 pass. Guard moved below the metrics branch: 2 failed / 12 passed. The omitted line in every prior spec is the test helper itself: _pin_lines (:114-115) has no ledger_dir parameter to forward."
+  },
+  {
+   "lane": "l3risk",
+   "question": "what is the blast radius of the guard?",
+   "filed": true,
+   "proposal_id": "l3risk",
+   "finding": "The hint is stdout only: no raise, no exit code, no JSON field, and check_evidence.py has zero occurrences of 'hint'. The driver is committed_archive at prelease_publish.py:1647 -- which skips an early *refusal* and still enforces unscoped at :1807, so 'mirror the prelease pattern' was never an accurate description. Strict improvement on the advice it removes, with the one avoidable collateral named by l2tests, plus loss of the only end-to-end coverage of the main()->print path."
+  },
+  {
+   "lane": "l4rank",
+   "question": "rank the four open candidates for a 6-minute build window",
+   "filed": false,
+   "finding": "No filed proposal inside the window: (A) out-dir guard needs a copied-mini-repo test to keep coverage, (B) A198 edits the checker that judges the cycle, (C) the pad stack needs 2.4 GiB and a gate, (D) a new decode GEMM does not exist yet. The led change came from construction-time review instead: the hint's provenance citation was a frozen ':265'."
+  },
+  {
+   "lane": "l5mirror",
+   "question": "does prelease_publish.py:1647 really provide the pattern the out-dir fix was said to mirror?",
+   "filed": true,
+   "proposal_id": "l5mirror",
+   "finding": "Refuted. :1647 is `committed_archive = LEDGER.resolve() == (ROOT/'benchmarks'/'ledger').resolve()` guarding an early refusal (0d-ter), documented at :1640-1646 as 'a test pointing --run-id at a fabricated ledger has a legitimately different derived set and must not be told its pin is stale'. It fails open silently and defers to the unscoped write-time check at :1807. Same comparison, opposite polarity and opposite object: it scopes an enforcement, not an advisory."
+  },
+  {
+   "lane": "l6e2e",
+   "question": "what is the strongest small test for the out-dir corruption class?",
+   "filed": true,
+   "proposal_id": "l6e2e",
+   "finding": "A copied mini-repo under tmp_path (scripts/record_ledger.py + approval_binding.py, a 3-member fake pin, a 2-row fake ledger) with two subprocess runs: default --out-dir must print the hint and the literal must exec to the right tuple; --out-dir elsewhere must print exactly the write line. Hermetic -- it never reads benchmarks/ledger. This is the missing half of the out-dir fix, and is why that fix did not land in 6 minutes."
+  },
+  {
+   "lane": "l7comply",
+   "question": "what row and artifact shape does a tooling-only cycle need?",
+   "filed": false,
+   "finding": "Answered from the archive rather than a new proposal: gates/094311's four files are the shape (cycle/kind/decision/reason/perf_index 1.0/timed_path_untouched true/changed_files incl. the row, gates/<run_id>/ and docs/CYCLE_RUNBOOK.md); A243 reads no_gate.json's own perf_index, so the numeric 1.0 plus an empty timed_path_proof is the clean branch."
+  },
+  {
+   "lane": "l8alt",
+   "question": "is there another small defect worth the round?",
+   "filed": true,
+   "proposal_id": "l8alt",
+   "finding": "Yes, and it is filed: benchmarks/make_trend.py:219 does `entry.get('created_at','')[:19]`, so a row whose created_at is present-but-null raises TypeError and leaves a half-rendered out-dir with no PERF_TREND.md; prelease_publish --check then crashes instead of refusing. One-line fix (str(... or '')[:19]) matching the two places the same file already does it correctly (:34, :182). Reproduced. Not landed: it is not this cycle's one item."
+  }
+ ],
+ "filed": [
+  "l1spec",
+  "l2tests",
+  "l3risk",
+  "l5mirror",
+  "l6e2e",
+  "l8alt",
+  "lead-assertline"
+ ],
+ "approved": "lead-assertline",
+ "decision": "One tool supplement, found during construction-time review: the pin hint cites tests/test_gate_registry.py's assertion by a frozen line number. Landed with a falsifiable test. All eight out-dir/A198/pad items recorded above and declined for this round.",
+ "note": "The approved item was observed by the lead at construction time rather than filed by a lane; the eight lanes' findings are recorded verbatim above so the round's evidence is complete. Seven executive minutes were spent refusing the out-dir fix on executed evidence (3 failed / 11 passed) instead of landing it."
+}

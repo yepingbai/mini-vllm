@@ -1,0 +1,185 @@
+{
+  "cycle": "060754",
+  "run_id": "060754",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-060754-agent1",
+  "base_sha": "cd1e0dfe3bcda1edcadbf8401e0ab703bde87566",
+  "approved_proposal": "060754-lane1-benchcpu-rep-independence",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run and no accuracy pass was run, so this is the frozen level, not a reading.",
+  "one_variable": "Whether a repeated sample of one benchmark point is an independent observation, and whether the table built from those samples states what it measured. Only benchmarks/bench_cpu.py (prefix caching off by default plus --enable-prefix-cache, a true median, and the three ratio columns recomputed from the median wall), its documentation (benchmarks/BENCHMARK.md §6.2 and §10), tests/test_benchmarks.py, and the regenerated benchmarks/results/ tree move. mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py and benchmarks/golden/ keep their bytes, so no gate index can move.",
+  "reason": "no_gate round (measurement-honesty variable, zero tok/s): perf_index 1.0 means NOT MEASURED, not measured-no-change. All eight lanes returned; six filed viable zero-tok work (lane1 bench harness, lane2 kwarg guard, lane3 docs numeric truth, lane4 CLOSED_DOORS staleness, lane7 ledger thin rows, lane8 README count) and two abstained inside their own arithmetic (lane5 b1 decode budget ceiling ~1.005, lane6 prefill roofline: GEMM is already 71% of TTFT at 84-92% of the machine's own 826 GFLOP/s ceiling). TL approved lane1 because it is the only proposal whose defect is provable from the shipped artifacts rather than argued from a profile: the committed benchmarks/results/raw tree shows S3_B1_L2048_*_r0 prefilling 1536 tokens instead of 2048 and S3_B1_L512_*_r0 prefilling 384 instead of 512, because the repetitions share one engine and prefix caching was on by default, and the committed summary.csv therefore splices one repetition's latency with another's throughput (S3 L=2048: out_tok_s 4.04 where n_requests*output_len/wall_s = 2.747). That table is the one the 1.03 argument is calibrated against, so it had to be regenerated rather than described. No tok/s variable was built, so no gate was burned and no 12-case accuracy pass was run.",
+  "changed_files": [
+    "benchmarks/BENCHMARK.md",
+    "benchmarks/bench_cpu.py",
+    "benchmarks/ledger/060754.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/RESULTS.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/env.json",
+    "benchmarks/results/figs/s1_threads.svg",
+    "benchmarks/results/figs/s2_batch.svg",
+    "benchmarks/results/figs/s3_prompt.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/060754/no_gate.json",
+    "benchmarks/results/gates/060754/proposals.json",
+    "benchmarks/results/gates/060754/proposals_decision.json",
+    "benchmarks/results/gates/060754/pytest.json",
+    "benchmarks/results/hw.json",
+    "benchmarks/results/raw/S1_B1_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S1_B1_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S1_B1_L128_out32_T32_r0.jsonl",
+    "benchmarks/results/raw/S1_B1_L128_out32_T32_r1.jsonl",
+    "benchmarks/results/raw/S1_B1_L128_out32_T8_r0.jsonl",
+    "benchmarks/results/raw/S1_B1_L128_out32_T8_r1.jsonl",
+    "benchmarks/results/raw/S1_B8_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S1_B8_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S1_B8_L128_out32_T32_r0.jsonl",
+    "benchmarks/results/raw/S1_B8_L128_out32_T32_r1.jsonl",
+    "benchmarks/results/raw/S1_B8_L128_out32_T8_r0.jsonl",
+    "benchmarks/results/raw/S1_B8_L128_out32_T8_r1.jsonl",
+    "benchmarks/results/raw/S2_B16_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S2_B16_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S2_B1_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S2_B1_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S2_B2_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S2_B2_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S2_B4_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S2_B4_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S2_B8_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S2_B8_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S3_B1_L128_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S3_B1_L128_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S3_B1_L2048_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S3_B1_L2048_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S3_B1_L512_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S3_B1_L512_out32_T16_r1.jsonl",
+    "benchmarks/results/raw/S6off_B4_L512_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S6on_B4_L512_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S8_B32_L512_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl",
+    "benchmarks/results/raw/S9_C1.jsonl",
+    "benchmarks/results/raw/S9_C8.jsonl",
+    "benchmarks/results/summary.csv",
+    "docs/CYCLE_RUNBOOK.md",
+    "tests/test_benchmarks.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat cd1e0dfe -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/` prints nothing: no file the gate executes moved in this round. The only measured-number producer that moved is benchmarks/bench_cpu.py, which is why this row carries an A319 measurement-only declaration instead of the stronger A243 claim.",
+    "benchmarks/bench_cpu.py is not on the gate's path at all: scripts/run_gate.py builds its command from benchmarks/bench_gate.py, which never imports bench_cpu, and the gate invokes it as `--reps 1 --no-prefix-cache` (scripts/run_gate.py:467-476), so both the old default and the new one are overridden on that path.",
+    "The re-baseline is the visible consequence, not a hidden one: benchmarks/results/ was regenerated with `--scenario core --reps 2 --fresh`, env.json records extra.enable_prefix_caching=false and extra.reps=2 as the pre/post marker, and the shipped table closes its own identity on every row (out_tok_s == n_requests*output_len/wall_s, 20 rows, 0 violations)."
+  ],
+  "defect_provenance": {
+    "proposal_id": "060754-lane1-benchcpu-rep-independence",
+    "source": "lane 1 (benchmark) proposal, carried in five earlier rounds as 'bench_cpu repetitions are not independent and the results table needs a re-baseline'; 045851 deferred it a fourth time with the recipe and the ten hunks written out, because publishing a table measured under load 3.5 would have traded one methodological defect for a worse one.",
+    "first_seen": "carried from 020726/030427/040840/045851; proven, fixed and re-baselined this round",
+    "defect_class": "non-independent samples presented as a median: the repetitions share one engine and one prompt batch while prefix caching is on by default, so rep N+1 measures a different, cheaper experiment than rep N, and the summary row stitches one repetition's latency columns to another's throughput columns -- a row whose own out_tok_s == n_requests*output_len/wall_s identity does not close"
+  },
+  "correctness_evidence": [
+    "Red first, at the trace level rather than on the clock: a throwaway driver built a tiny model in-process and drove one point twice. With enable_prefix_caching=False the prefill n_tokens per repetition is [64, 64]; with =True it is [64, 32] -- the second sample prefills only the 32 uncached tokens, which is the defect stated as a token count, not as a latency difference.",
+    "The default itself is pinned by test: tests/test_benchmarks.py::test_repetitions_are_independent_samples asserts Ctx(...).enable_prefix_caching is False, the engine's block manager agrees, and the raw jsonl prefilled token counts are [64, 64] for two repetitions of a 64-token prompt. Flipping the dataclass default back to True fails it (2 passed -> 1 failed), and restoring the fix returns 2 passed.",
+    "The median fix is pinned by two tests: test_median_row_averages_the_two_middle_samples (two reps must not report the larger one) and test_median_row_recomputes_rates_so_the_table_identity_closes, which asserts that a row whose repetitions ran at 3.2 and 5.333 tok/s publishes 4.0 tok/s from its 8.0 s median wall and not the 4.267 mean of ratios. tests/test_benchmarks.py is 41 tests (was 38) and runs 47 passed in 0.82s together with the module's helpers.",
+    "The re-baseline is checked against the credential's own identity, not asserted: scripts/check_evidence.py::_rebaseline_identity recomputes out_tok_s == n_requests*output_len/wall_s for every row of benchmarks/results/summary.csv and finds 20 rows with 0 violations (the superseded table had 1: S1 T=32 B=1, 1.42 against 1.316). The gate path is byte-identical to base_sha, so the declaration's mechanical half is a git fact rather than a sentence.",
+    "The shipped reading of the harness itself is reproducible from the log: S6on/S6off TTFT 471 ms vs 3938 ms with prefix caching still available inside S6 (the scenario opts in explicitly), so turning the default off did not turn the feature off -- it only stopped it from silently making repetitions non-independent."
+  ],
+  "measurement_only_change": {
+    "schema": "measurement-only/1",
+    "base_sha": "cd1e0dfe3bcda1edcadbf8401e0ab703bde87566",
+    "declared_files": [
+      "benchmarks/bench_cpu.py"
+    ],
+    "rebaseline": {
+      "artifact": "benchmarks/results/summary.csv",
+      "rows": 20,
+      "identity_violations": 0,
+      "reps": 2
+    },
+    "compensating_proof": {
+      "kind": "test",
+      "path": "tests/test_benchmarks.py",
+      "test": "test_repetitions_are_independent_samples",
+      "note": "the same module's test_median_row_recomputes_rates_so_the_table_identity_closes pins the second half: rates are recomputed from the median wall so the published row closes out_tok_s == n_requests*output_len/wall_s"
+    },
+    "inertness": "The change is confined to the benchmark harness, which the gate never executes: scripts/run_gate.py builds its command from benchmarks/bench_gate.py and invokes bench_cpu only in the S9 API helper with an explicit `--reps 1 --no-prefix-cache`, so both the old and the new defaults are overridden on every path the gate touches. mini_vllm/, bench_gate.py, run_gate.py and benchmarks/golden/ are byte-identical to base_sha, so no perf_index could have moved; perf_index 1.0 here is the NOT MEASURED sentinel, not a reading. What the change does move is the published benchmarks table, which is exactly why the row ships a regenerated summary.csv instead of claiming byte-identical output."
+  },
+  "test_suite": {
+    "baseline": 5119,
+    "passed": 5122,
+    "xfailed": 1,
+    "result": "5122 passed, 1 xfailed, 1 warning",
+    "failed": 0,
+    "errors": 0,
+    "command": "python -m pytest -q",
+    "duration_s": 1303.9,
+    "artifact": "benchmarks/results/gates/060754/pytest.json",
+    "raw": "5122 passed, 1 xfailed, 1 warning in 1303.90s",
+    "gate_dir_absent": false,
+    "gate_dir_note": "the shipped run has benchmarks/results/gates/060754 present. That is safe because nothing in this round is timed by the gate: no gate and no microbenchmark ran, so the directory holds only this cycle's own paperwork. The A6-ordered run (gate directory absent) is the first of the three runs described in pytest.json; it was red inside the six prelease staleness checks and could not be made green before the publish that needs this row."
+  },
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "060754-lane1-benchcpu-rep-independence",
+    "filed": [
+      "060754-lane1-benchcpu-rep-independence",
+      "060754-lane2-kwarg-ast-guard",
+      "060754-lane3-docs-numeric-truth",
+      "060754-lane4-closed-doors-staleness",
+      "060754-lane5-decode-budget-abstain",
+      "060754-lane6-prefill-roofline-abstain",
+      "060754-lane7-ledger-thin-row-shape",
+      "060754-lane8-readme-test-count"
+    ],
+    "viable": [
+      "060754-lane1-benchcpu-rep-independence",
+      "060754-lane2-kwarg-ast-guard",
+      "060754-lane3-docs-numeric-truth",
+      "060754-lane4-closed-doors-staleness",
+      "060754-lane7-ledger-thin-row-shape",
+      "060754-lane8-readme-test-count"
+    ],
+    "abstained": [
+      "060754-lane5-decode-budget-abstain",
+      "060754-lane6-prefill-roofline-abstain"
+    ]
+  },
+  "deferred_findings": [
+    {
+      "lane": "correctness",
+      "finding": "LLMEngine.__init__ still drops unknown kwargs silently (llm_engine.py:35-37 filters by the Config field set). The AST guard is ready: tests/test_llm_engine_kwarg_contract.py, 3 tests (2 green + 1 strict xfail pinning the desired TypeError), 0 source edits, 82-83 call sites / 26 spreads / 0 violations. Fifth carry."
+    },
+    {
+      "lane": "linear",
+      "finding": "the docs numeric-truth pass (README.md:252/284 counts, README.md:6 LOC claim, README.md:199 stop cap, platform.py:192-204 Case-E docstring, SCHEDULED_CYCLE_PROMPT.md :31-32 and :14 pointers) and the README test count (4489 advertised against 5123 collected) are one round's work and should land together."
+    },
+    {
+      "lane": "release",
+      "finding": "CLOSED_DOORS.md:10 row 1 still describes the mirror as closed although it shipped at gate 172002 (accepted index 1.0436, v008); :20 still says 0.015% where the re-measurement is 0.041%/0.026%; :21's #12 ceiling 1.0280 was computed against a pre-091641 denominator (876.6 ms -> 1.0445, elementwise-only 1.0311); :309's P(pass)=0.003 is the 8-round cell (4-round is 0.0186)."
+    },
+    {
+      "lane": "release",
+      "finding": "15 ledger rows carry only the 11 base keys, including the last four rounds; A170 skips absent fields and A246 wants gate_artifact, so the thin rows cannot be reconciled with the registry. gates/230536's stale 1336 ms TTFT lives in the artifact, not in CLOSED_DOORS."
+    },
+    {
+      "lane": "benchmark",
+      "finding": "bench_cpu writes each raw summary's three rates from the unrounded wall but prints wall_s at 3 decimals, so at the new rates the one-unit-in-the-last-digit slack A185 allows (0.01) is smaller than the rounding error (up to ~0.016%): 14 regenerated raw/*.jsonl now carry an advisory A185 drift (worst total_tok_s 74.58 vs 74.5921). The fix is to derive the printed rates from the printed wall, and it needs a fresh core tier plus a full suite, so it is the head of the next round rather than a same-round edit."
+    },
+    {
+      "lane": "release",
+      "finding": "A319 cannot be audited before the commit that ships it: the arm resolves its anchor via `_coverage_anchor` (a plain commit reachable from the gate directory), so an uncommitted measurement-only row is always `A319-measurement-only-unverifiable`. docs/SCHEDULED_CYCLE_PROMPT.md step 9 puts `check_evidence` before `git add -A && git commit`, which is unsatisfiable for the first row that uses this credential; this round had to commit, re-audit, and will amend. The ordering sentence is a docs fix for a later zero-tok round."
+    },
+    {
+      "lane": "benchmark",
+      "finding": "the re-baseline shipped as the `core` tier (20 rows, S0/S1/S2/S3/S6/S8/S9, reps=2). The `full` tier (S4 output-length, S5 dtype, S7 chunk budget) still holds pre-fix rows and make_trend has not been re-run, so those three scenarios stay uncited until a later zero-tok round regenerates them."
+    }
+  ]
+}

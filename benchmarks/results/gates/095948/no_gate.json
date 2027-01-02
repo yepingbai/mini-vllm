@@ -1,0 +1,91 @@
+{
+ "cycle": "095948",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-095948-agent1",
+ "base_sha": "095e67f",
+ "approved_proposal": "corr-095948-prefill-thread-token-identity",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "No timing was run this cycle and none was spent on purpose: the approved change touches only tests/, so the timed path is byte-identical to the accepted prerelease HEAD 095e67f and the honest expectation is exactly 1.000, far inside the documented A/A null band (centre 1.008, sd 1.75pp, 0/8 archived same-sha pairs reach 1.03) - a gate here would have measured the harness, not the change, with an ~18.5% chance of a spurious pass. b8 is therefore the unchanged accepted level: benchmarks/ledger/091641.json metrics.decode_b8.candidate.primary_tok_s = 80.25020714912088, prefill_512 ttft 876.59 ms, decode_b1 16.5890 tok/s.",
+ "one_variable": "Whether the accepted widened-prefill behaviour is pinned at the level a real request observes: one new test file drives a real LLMEngine through LLM.generate twice at the same configured intra-op count, once with MINI_VLLM_PREFILL_THREADS=configured+1 and once with it =configured (the no-widening control), recording torch.get_num_threads() at every forward, and asserts (a) the first, prefill forward ran at the wide count, (b) every later decode forward ran at the configured count, (c) the pool is the configured count again after generate, and (d) the two runs produce identical greedy token ids. No production line changed.",
+ "reason": "No lane found a lever above the bar this cycle, and the one proposal with real value is tests-only, so nothing can be merged under the perf rule and no gate was burned on a guaranteed-null draw.",
+ "speed_pass_skipped": "deliberate: tests-only change, zero timed-path delta, host at loadavg 4.9-26 from co-tenants during the window",
+ "proposals": [
+  {
+   "id": "sched-095948-hosttail-bound",
+   "lane": "sched",
+   "verdict": "rejected",
+   "why": "no lever: whole host-side step path outside the forward and sampler is 0.649 ms/step (b1) / 0.666 ms (b8), so deleting 100% of it is index 1.0059 (reproduces CLOSED_DOORS #11)"
+  },
+  {
+   "id": "kv-095948-no-gather-budget",
+   "lane": "kv",
+   "verdict": "rejected",
+   "why": "no lever: shipped gather is within 1.0-1.3x of the copy wall (44 GB/s vs 120 GB/s memcpy for the same bytes under contention); the only faster alternative (cat of ascending block runs) caps at index ~1.012, and the whole-gather deletion ceiling is 1.0278 as measured in 133419"
+  },
+  {
+   "id": "lin-095948-no-prefill16-tile",
+   "lane": "lin",
+   "verdict": "rejected",
+   "why": "no lever: M=512 never enters the panel branch (linear.py:82 gates on x.size(0) <= 8), so there is no repo-side tile tuned for 8 threads to retune; N-panel bmm at 16 threads is sign-inconsistent across the four prefill shapes (0.79-1.06) and far from the 1.0927 a prefill-only lever needs"
+  },
+  {
+   "id": "mem-095948-kv-store-ceiling",
+   "lane": "mem",
+   "verdict": "rejected",
+   "why": "no lever: the entire KV store (paged index_copy_ + mirror write) is 0.90% of b1, 2.80% of prefill and 8.88% of b8; deleting all of it in all three cases is index 1.0445 and is illegal (the paged write is the backing store, the mirror write is what buys the accepted gather removal); the largest legal sub-change (strided copy_ mirror write, bit-identical, 2.33x on that write) is index 1.004-1.015"
+  },
+  {
+   "id": "samp-095948-fast-greedy-argmax",
+   "lane": "samp",
+   "verdict": "rejected",
+   "why": "no lever: numpy argmax is 14x faster than torch's on b1 (0.240 -> 0.0167 ms) and token-identical, but that is 0.21 ms of a 63.4 ms step; deleting the entire post-head tail is index 1.0041-1.0044"
+  },
+  {
+   "id": "meth-095948-retry-on-cv-invalid",
+   "lane": "meth",
+   "verdict": "rejected",
+   "why": "real defect, wrong cycle: the pre-registered retry-on-CV-invalid rule would raise the null-gate pass rate from 0.185 to 0.247 (by the lane's own arithmetic) and doubles worst-case gate wall time; adjudication policy needs its own cycle with its own A/A re-measurement, and must not ride in on a tests-only round"
+  },
+  {
+   "id": "corr-095948-prefill-thread-token-identity",
+   "lane": "corr",
+   "verdict": "APPROVED",
+   "why": "only proposal whose value survives without a perf claim: the accepted 091641 change alters the prefill reduction tree, and the suite pinned it only through a fake model; the release standard's token-identity clause had no engine-level test at all. Green-first, 2 tests, ~0.2 s"
+  },
+  {
+   "id": "rel-095948-inflight-gate-marker",
+   "lane": "rel",
+   "verdict": "rejected",
+   "why": "real and reproduced defect (an authored-but-unrecorded gate dir reds the whole-archive pytest and `--since` cannot exclude it, which cost this operator a manual staging step in 091641), but it is a second, unrelated tooling variable; kept on the branch's backlog rather than bundled into a tests-only commit"
+  }
+ ],
+ "changed_files": [
+  "tests/test_prefill_threads_engine.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "git diff --stat 095e67f..3af1389 = tests/test_prefill_threads_engine.py only; `git diff --name-only 095e67f..3af1389 -- mini_vllm/ benchmarks/ scripts/` is empty, so no kernel, scheduler, sampler, gate flag or harness line moved.",
+ "correctness_evidence": "996 passed / 0 failed (994 on base + 2 new); the two new assertions were proved load-bearing by mutating the production file (dropping the finally -> both fail; forcing the early return -> the widening assertion fails) and both reverted before the commit; the token-identity half is asserted against the widened path's own output, which is the release standard's granularity (greedy ids, not bit-identical logits).",
+ "test_suite": {
+  "result": "996 passed, 1 warning in 36.87s",
+  "passed": 996,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 994,
+  "delta": 0,
+  "note": "994 on base 095e67f + 2 new engine-level tests; no existing assertion weakened"
+ },
+ "deferred_findings": [
+  "rel-095948-inflight-gate-marker: reproduced failure mode (in-flight gate dir with an authored gate.json reds tests/test_check_evidence_scan_scope.py and `check_evidence.py --since <current>` still judges it); needs its own cycle or a bundle with a perf commit.",
+  "meth-095948-retry-on-cv-invalid: 091641 needed three gate runs on identical code because a CV-invalid attempt was reported as FAIL; the rule is bounded and testable but changes adjudication alpha (0.185 -> 0.247) and must be proposed as an instrument change with fresh A/A evidence."
+ ],
+ "main_touched": false,
+ "defect_provenance": "No defect in shipped code was claimed; the gap is a missing test, disclosed as such rather than dressed as a bug.",
+ "loadavg": [
+  4.9,
+  14.3,
+  12.5
+ ]
+}

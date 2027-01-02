@@ -1,0 +1,32 @@
+{
+ "run_id": "130051",
+ "agent": "agent1",
+ "base_sha": "5fc03a8110514920f5d9eb78c2eed40f961fa2ca",
+ "proposals": [
+  {
+   "id": "130051-reader-gate-factor",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's perf_index must be the geometric mean of its own three ratios",
+   "why": "every downstream copy of a factor is checked against its own copy, but no arm re-derives the artifact's headline from the ratios printed in the same file, so a comparison could publish a factor its samples do not multiply to",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_factor_is_the_product_of_its_own_ratios.py"
+   ]
+  },
+  {
+   "id": "130051-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "prefill attention chunk reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "130051-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate repetition accounting",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

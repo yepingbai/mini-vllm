@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "064322-p1",
+  "landed": {
+   "commit": "33745dfaa7d28e649b845a53c6239a79f9be5106",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_quotes_suite_size.py"
+   ]
+  },
+  "title": "回执自报的套件文件数就是它引用的那份套件记录里的文件数"
+ },
+ "approved_proposal": "064322-p1",
+ "base_sha": "eb345edfab4b7e82ad525943f2c168a5e9b93156",
+ "branch": "bench-dev-improved-064322-agent1",
+ "cycle": "064322",
+ "decided_at": "2026-12-29T07:05:36+08:00",
+ "filed": [
+  "064322-p1",
+  "064322-p2",
+  "064322-p3",
+  "064322-p4",
+  "064322-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "064322-p2",
+   "reason": "只有 7 份两侧都有 new_tests 计数（0 破），样本太小"
+  },
+  {
+   "id": "064322-p3",
+   "reason": "775 条里 1 条是绝对路径/带 ..，要一张 1 行的在案表"
+  },
+  {
+   "id": "064322-p4",
+   "reason": "1356 份里 2 份 command 不含 pytest（早期写法不同），要一张 2 行的在案表"
+  },
+  {
+   "id": "064322-p5",
+   "reason": "1847 份 0 破，但 kind 对文件名的对应已由 31779 的臂读着"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

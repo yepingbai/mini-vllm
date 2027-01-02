@@ -1,0 +1,91 @@
+{
+ "allocator_probe": {
+  "doc": "docs/ANALYSIS_ALLOCATOR_PROBE.md",
+  "script": "benchmarks/results/gates/133009/arena_probe.py",
+  "step_cv_range_pct": {
+   "arena1": [
+    1.33,
+    14.18
+   ],
+   "default": [
+    1.59,
+    11.85
+   ],
+   "trim0": [
+    1.89,
+    11.13
+   ]
+  },
+  "step_ms_min_by_arm": {
+   "arena1": [
+    16.86,
+    16.96,
+    17.02
+   ],
+   "default": [
+    16.65,
+    17.08,
+    17.38
+   ],
+   "trim0": [
+    16.71,
+    17.01,
+    17.14
+   ]
+  },
+  "verdict": "not a lever: arm-to-arm spread is inside the round-to-round spread, and the CV differences move together across arms (external interference)",
+  "worst_round_median_ms": {
+   "arena1": 21.52,
+   "default": 21.96,
+   "trim0": 17.96
+  }
+ },
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; every commit since leaves the engine binary unchanged.",
+ "b8_tok_s": 82.34,
+ "base_sha": "847ef37",
+ "branch": "bench-dev-improved-133009-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_ALLOCATOR_PROBE.md",
+  "benchmarks/results/gates/133009/arena_probe.py",
+  "benchmarks/results/gates/133009/probe_arena1_1.json",
+  "benchmarks/results/gates/133009/probe_arena1_2.json",
+  "benchmarks/results/gates/133009/probe_arena1_3.json",
+  "benchmarks/results/gates/133009/probe_default_1.json",
+  "benchmarks/results/gates/133009/probe_default_2.json",
+  "benchmarks/results/gates/133009/probe_default_3.json",
+  "benchmarks/results/gates/133009/probe_trim0_1.json",
+  "benchmarks/results/gates/133009/probe_trim0_2.json",
+  "benchmarks/results/gates/133009/probe_trim0_3.json",
+  "benchmarks/results/gates/133009/pytest.json",
+  "benchmarks/results/gates/133009/no_gate.json",
+  "benchmarks/ledger/133009.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "133009",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine: the probe times the shipped _linear path in a standalone process; no engine file, threshold, golden case or measurement rule changed; run_gate never started. Extra record: one interference round inflated all three arms to CV 11-14% and pushed the median step from 17.3 to 22.0 ms, which is the single-spike CV mechanism seen from the probe side. No code change; main untouched; branch kept.",
+ "one_variable": "glibc allocator tuning (MALLOC_ARENA_MAX / MALLOC_TRIM_THRESHOLD_) on a b8 decode step -- the one environment dimension the closed-door list had never covered.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate: the closed doors covered thread count, placement, blocking, LM head and precision but never the allocator, and the gate's binding constraint is now spread (sigma_w = 1.08% per round) rather than mean, so arena contention was worth one probe. It is not a lever: the b8 step min is 16.65/17.08/17.38 ms for default, 16.86/16.96/17.02 ms for MALLOC_ARENA_MAX=1 and 16.71/17.01/17.14 ms for MALLOC_TRIM_THRESHOLD_=-1 -- a 2.9% spread across arms inside a 4.4% round-to-round spread of the same arm, with no consistent direction. The CV differences are not attributable either: in one of three rounds all three arms spiked together to CV 11.1-14.2% (median step 17.3 -> 22.0 ms), which is external interference, not allocator behaviour -- the same spike class behind the 46.7% CV false-reject rate. Door closed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/133009/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-133009-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/ANALYSIS_ALLOCATOR_PROBE.md, benchmarks/results/gates/133009/ and the regenerated derived artifacts. Nothing under mini_vllm/ or benchmarks/golden/ is touched and run_gate was never started, so the cases, floors, --max-cv, accuracy set and perf_index formula are all unchanged. The probe imports the shipped _linear but does not modify it.",
+ "timed_path_untouched": true
+}

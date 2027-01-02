@@ -1,0 +1,36 @@
+{
+  "approved": null,
+  "approved_proposal": null,
+  "base_sha": "52aa924aa7738d79dca9e40f9c073a32beab7531",
+  "branch": "bench-dev-improved-101550-agent1",
+  "cycle": "101550",
+  "decided_at": "2026-12-25T11:52:00+08:00",
+  "filed": [
+    "101550-p1",
+    "101550-p2",
+    "101550-p3",
+    "101550-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "101550-p1",
+      "reason": "撤回：同一不变式已由 _regenerated_artifacts_unbound（23643 行）逐条读过——条目须为字符串、可在树里解析、且只出现一次；新增臂与既有测试模块的覆盖范围逐字重合，施工不落地"
+    },
+    {
+      "id": "101550-p2",
+      "reason": "同一文案在两条臂上复用，属历史重复，判它会红整条历史"
+    },
+    {
+      "id": "101550-p3",
+      "reason": "小节编号有 4 处早期空洞，历史不可追改"
+    },
+    {
+      "id": "101550-p4",
+      "reason": "清单口径变过，206/571 不同；集合相等不成立"
+    }
+  ],
+  "run_id": "101550",
+  "tl_approval": "NONE",
+  "tl_signoff": "NONE"
+}

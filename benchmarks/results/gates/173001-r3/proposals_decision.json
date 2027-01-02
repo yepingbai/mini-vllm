@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "173001-r3",
+  "id": "benchmarks-module-split",
+  "note": "w1 独批：6823 行里 72.5% 是产物生成器，门禁本体 8.3%"
+ },
+ "filed": [
+  "benchmarks-module-split",
+  "benchmarks-module-split-w2",
+  "benchmarks-module-split-w3",
+  "benchmarks-module-split-w4",
+  "benchmarks-module-split-w5",
+  "benchmarks-module-split-w6",
+  "benchmarks-module-split-w7",
+  "benchmarks-module-split-w8"
+ ],
+ "record": "benchmarks/results/gates/173001-r3/proposals.json",
+ "refuted": [
+  "benchmarks-module-split-w2",
+  "benchmarks-module-split-w3",
+  "benchmarks-module-split-w4",
+  "benchmarks-module-split-w5",
+  "benchmarks-module-split-w6",
+  "benchmarks-module-split-w7",
+  "benchmarks-module-split-w8"
+ ]
+}

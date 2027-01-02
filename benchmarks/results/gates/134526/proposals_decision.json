@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "cycle": "134526",
+ "run_id": "134526",
+ "agent": "agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "branch": "bench-dev-improved-134526-agent1",
+ "filed": [
+  "134526-r1",
+  "134526-r2",
+  "134526-r3",
+  "134526-r4",
+  "134526-r5",
+  "134526-r6",
+  "134526-r7",
+  "134526-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": null,
+ "approved": null,
+ "one_variable": "none - no lane filed an admissible proposal, so this round spends no variable and no gate run. All eight lanes were read-only falsification probes on c2accc94.",
+ "rejected": [
+  "134526-r1",
+  "134526-r2",
+  "134526-r3",
+  "134526-r4",
+  "134526-r5",
+  "134526-r6",
+  "134526-r7",
+  "134526-r8"
+ ],
+ "reject_notes": {
+  "134526-r1": "REJECTED - ceiling 1.0033 < 1.03 and below the archived r5 1.0036; nothing to spend a variable on",
+  "134526-r2": "REJECTED - falsified; register as closed door (kernel identity), not as a spent variable",
+  "134526-r3": "REJECTED - no bias tensor exists (no-op), counterfactual ceiling 1.011, and not bit-exact at M=8",
+  "134526-r4": "REJECTED - ceiling 1.0071 vs 1.0927 needed, and not a bit-exact single variable",
+  "134526-r5": "REJECTED - 1.0009, and the whole sampler is only 1.0057",
+  "134526-r6": "ACCEPTED AS METHOD - not a variable; used to justify not burning a gate this round",
+  "134526-r7": "REJECTED - adjudicator lane, no variable; confirms the prefill arena is the only surviving bit-exact candidate and that it is already priced out",
+  "134526-r8": "REJECTED - release lane, no variable; no blocker"
+ },
+ "note": "All eight lanes returned NO_ADMISSIBLE, so the TL approves nothing. filed lists the eight lane ids so this record and no_gate.json's proposals.filed describe the same dispatch (A18); it is the filing, not an approval. approved is null rather than an object because there is no proposal id to bind: fabricating one would freeze G0_scope true (record_ledger.py:288-300) on evidence that does not exist. Precedent for the null/no-gate shape is gates/230536/no_gate.json; precedent for filed + approved:null in a proposals_decision.json is gates/130438/proposals_decision.json."
+}

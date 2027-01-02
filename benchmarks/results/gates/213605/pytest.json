@@ -1,0 +1,25 @@
+{
+ "run_id": "213605",
+ "scope_file": "/tmp/scope213605.txt",
+ "files": 148,
+ "command": "python -m pytest $(cat /tmp/scope213605.txt) -q",
+ "baseline": {
+  "passed": 2109
+ },
+ "predicted": {
+  "passed": 2125
+ },
+ "passed": 2125,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: 2125 passed / 0 failed in 299.53s; previous slice (147 files, 2109) plus the new module (+16). No red pre-publish.",
+ "published": {
+  "final_head": "dad00e00e77457f48cbc6d4b0dd09145d01999b2",
+  "final_tree": "986342c88ce7b1435d0de3ff5ee39560b6f99d0c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-213605-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

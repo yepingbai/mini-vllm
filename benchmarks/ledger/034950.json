@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "run_id": "034950",
+  "created_at": "2026-12-20T03:50:33+0800",
+  "branch": "bench-dev-improved-034950-agent1",
+  "proposal_id": "proposal-ttft-summary",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-ttft-summary",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted",
+  "notes": "Suite 1254 = 1239 + 15 new cases; timed roots untouched. Fifteenth reader arm: a case block ttft median and cv must be recomputable from its ttft value list (558 blocks, 0 disagreements, max gap 3.2e-16).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/034950/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "perf route documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+    "a reader arm cannot move perf_index; this round adds no timed change"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "034950",
+  "base_sha": "4c15ba59",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ttft_summary.py",
+    "benchmarks/results/gates/034950/proposals.json",
+    "benchmarks/results/gates/034950/proposals_decision.json",
+    "benchmarks/results/gates/034950/no_gate.json",
+    "benchmarks/results/gates/034950/pytest.json",
+    "benchmarks/ledger/034950.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "/tmp/scope034950.txt",
+    "command": "python -m pytest -q @/tmp/scope034950.txt",
+    "passed": 1254,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 1239
+  },
+  "one_variable": "a fifteenth reader arm: a case block's ttft median and ttft cv must be recomputable from the ttft values listed beside them. No timed file is read or written."
+}

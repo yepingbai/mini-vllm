@@ -1,0 +1,13 @@
+{
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "result": "1 failed, 886 passed, 1 warning in 24.20s",
+ "passed": 886,
+ "failed": 1,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 879,
+ "delta": 7,
+ "new_tests": "tests/test_platform_cgroup.py (+7 tests: scope cap, tightest ancestor, unlimited host bit-identical, tiny limit clamps to 0, missing/unreadable/max handling)",
+ "flake_note": "The single failure is tests/test_models.py::test_llama_batched_generation_is_consistent, the known load/order-dependent flake that fails on pristine 7649a3e at the same load and passes in isolation (1 passed in 0.26 s). Not attributable to this patch: mini_vllm/platform.py's available_memory_bytes() is only read by the KV-cache budget in model_runner, and that test pins num_kvcache_blocks=64 with an explicit pool.",
+ "isolated_recheck": "python -m pytest tests/test_models.py::test_llama_batched_generation_is_consistent -q -> 1 passed in 0.26s"
+}

@@ -1,0 +1,61 @@
+{
+ "run_id": "185332",
+ "agent": "agent1",
+ "base_sha": "3d838feea1392b186d553e4d8913fa49171c2155",
+ "proposals": [
+  {
+   "id": "regenerated-artifacts-exist-185332",
+   "lane": "read-only-checker",
+   "claim": "every path a record names in regenerated_artifacts_by_publish is a distinct file in the tree",
+   "measured": {
+    "records_citing_a_list": 250,
+    "entries": 2346,
+    "entries_missing_from_the_tree": 0,
+    "repeated_entries": 0,
+    "records_without_a_list": 1159
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_regenerated_artifacts.py"
+   ],
+   "note": "no timed file is written; the arm resolves the listed publish outputs against the tree"
+  },
+  {
+   "id": "regenerated-list-requires-all-185332",
+   "lane": "read-only-checker",
+   "claim": "every gate record ships the list of files publish rewrites",
+   "measured": {
+    "gate_records": 1409,
+    "citing_a_list": 250,
+    "citing_none": 1159
+   },
+   "outcome": "rejected",
+   "why": "1159 of 1409 records predate the field, so demanding one would red history for a convention it never had",
+   "files": []
+  },
+  {
+   "id": "regenerated-list-equals-publish-output-185332",
+   "lane": "read-only-checker",
+   "claim": "the listed files are exactly what prelease_publish writes today",
+   "measured": {
+    "distinct_lists_in_the_archive": 56,
+    "records_citing_a_list": 250
+   },
+   "outcome": "rejected",
+   "why": "56 distinct lists exist because the publish step grew over time (dashboard and trend pages were added), so binding every record to today's output set would red most of the archive for being older",
+   "files": []
+  },
+  {
+   "id": "regenerated-list-sorted-185332",
+   "lane": "read-only-checker",
+   "claim": "the listed paths are sorted",
+   "measured": {
+    "records_citing_a_list": 250
+   },
+   "outcome": "rejected",
+   "why": "the list is written in the writer's own order, and that order counts nothing -- the arm that matters is whether the named file exists, which this round adds",
+   "files": []
+  }
+ ]
+}

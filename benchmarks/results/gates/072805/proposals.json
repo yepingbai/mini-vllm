@@ -1,0 +1,129 @@
+[
+ {
+  "id": "cli-port-range-validation-20261211-072805",
+  "agent": "agent1+w2",
+  "lane": "client surface / entrypoint",
+  "status": "approved",
+  "title": "--port 必须只接受进程真能绑定的端口：70000 记 70000 却绑 4464，65536 绑临时端口，-1 报 Errno -8",
+  "claim": "**缺陷（bfbc2ee9 上实测）**：`serve.add_argument(\"--port\", type=int, default=8000)` 把整数原样交给 `uvicorn.run` → `loop.create_server()`；`getaddrinfo` 对端口取模 65536，于是 `--port 70000` **日志写 70000、实际绑 4464、一直服务不退**，`--port 65536` **绑一个临时端口、日志写 65536**，`--port -1` 则要等引擎建完才在 socket 层抛 `OSError: [Errno -8]`。三种都不如启动即报错：日志里没有任何一行说端口被改。**修法（一个变量）**：`mini_vllm/server/cli.py` 新增 `_port(value)` 作为 argparse `type=`，合法域 **0..65535**（0 = 让 OS 选端口，是调用方真实需求，必须保留），非整数与越界都走 `ArgumentTypeError`（`from None`，无 traceback），消息同时给出被拒的值与合法域。+16/−1。**A/B（9 行扫描）**：`0/1/8000/65535` 解析为 int 且值不变；`65536/70000/-1/-65536/abc/8000.5/''/8o00` 全部 argparse 退出 2，在**任何模型加载之前**（`--model /nonexistent` 时 exit 2 且 stderr 无 `Traceback`，4.66–4.83 s 的退出时间全是 import 税，argparse 自身 0.066 ms）。**否证**：`tests/` 里没有一处依赖 `type=int` 的报错文本（唯一的 `--port` 文本引用是 `test_check_evidence_readme_references.py` 的合成 fixture，不读真文件）；20 条新测试 20/20 绿，CLI 相关 40/40 绿。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/port",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/port/before_after.json",
+   "/data/home/lucasbai/dsh_output/072805/port/port_probe_baseline.json",
+   "/data/home/lucasbai/dsh_output/072805/port/port_probe_fixed.json",
+   "/data/home/lucasbai/dsh_output/072805/port/floor.json",
+   "/data/home/lucasbai/dsh_output/072805/port/parse_only_baseline.json",
+   "/data/home/lucasbai/dsh_output/072805/port/parse_only_fixed.json"
+  ]
+ },
+ {
+  "id": "072805-api-router-404-405-envelope",
+  "agent": "agent1+w1",
+  "lane": "api-server / error envelope",
+  "status": "deferred",
+  "title": "路由级 404/405 落到 {\"detail\":…}：envelope 处理器注册在子类 key 上，路由抛的是基类",
+  "claim": "**缺陷（bfbc2ee9 上实测，40 请求矩阵）**：Starlette 路由层抛 `starlette.exceptions.HTTPException`，而 `api_server.py` 的 envelope 处理器注册在 **`fastapi.exceptions.HTTPException`（子类）**，永不命中；FastAPI `applications.py:1029` 又给基类 key 预置了 detail 形状的默认处理器。于是未知路径 404 回 22 B `{\"detail\":\"Not Found\"}`、错方法 405 回 31 B `{\"detail\":\"Method Not Allowed\"}`、任何基类 HTTPException（合成 418）回 19 B。**机制三方求证**：基类 key 那条确实是 FastAPI 的 setdefault；只删子类 key 不够；两个 key 都删则落到 `ExceptionMiddleware` 的 `text/plain` 兜底（`Allow` 仍在）。**正解**：把 key 换成基类并透传 `exc.headers`（`Allow` 不丢）。**A/B**：40 请求里 body 形状变 23、不变 17；状态码与 `Content-Type` 一个都没变；11 条静态/dynamic 200 用例逐字节相同。**降级为首选下一轮**：它一次改 3 类 body 形状，与本轮已批准的 `--port` 不同文件但同属入口面，按「一轮一个变量」不并做；9 条新测试里 5 条在未修版本上失败。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/envelope",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/envelope/proposal.json",
+   "/data/home/lucasbai/dsh_output/072805/envelope/envelope.patch",
+   "/data/home/lucasbai/dsh_output/072805/envelope/probe_baseline.json",
+   "/data/home/lucasbai/dsh_output/072805/envelope/probe_after.json",
+   "/data/home/lucasbai/dsh_output/072805/envelope/probe_del_fastapi.json",
+   "/data/home/lucasbai/dsh_output/072805/envelope/probe_del_both.json"
+  ]
+ },
+ {
+  "id": "072805-cause-async-init-names-its-cause",
+  "agent": "agent1+w3",
+  "lane": "release-safety / diagnostics",
+  "status": "deferred",
+  "title": "引擎初始化失败：把原因写进 RuntimeError 消息，而不是只放在 __cause__ 里",
+  "claim": "**缺陷**：坏 CLI 值过得了 argparse，死在 engine worker 线程的 `Config` 里，`async_engine.py:286` 存进 `_init_error`，主线程 `:65` 再以 `RuntimeError(\"failed to initialize the engine\") from self._init_error` 抛出。CPython 会打 **3 段 traceback**，而操作者真正会读的最后一行**不含原因**：4 个失败用例的 stderr 41/47/41/41 行，只有最后一行变。**修法（一个变量）**：`:65` 的 f-string 把 `_init_error` 插进消息，仍 `from` 保留链，仍 `RuntimeError`；`_fatal_runtime_error`（`:99-104`）早就这么做了，只有这一处没做。**兄弟路径审计**：包内没有第二个 init 包装器；`api_server.py:116 _refuse_fatal_stream` 是另一条流式错误路径，独立变量。**4 条新测试**（断言关系不断言措辞：原因文本被包含、旋钮名可见、仍是 RuntimeError、cause 仍在链上），3 条在未修版本上失败。**降级**：与已批准的入口变量同属「启动期诊断」，本轮只收一个。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/cause",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/cause/proposal.json",
+   "/data/home/lucasbai/dsh_output/072805/cause/report.md",
+   "/data/home/lucasbai/dsh_output/072805/cause/candidate.patch",
+   "/data/home/lucasbai/dsh_output/072805/cause/candidate_pin_test.py",
+   "/data/home/lucasbai/dsh_output/072805/cause/logs/sibling_audit.json"
+  ]
+ },
+ {
+  "id": "072805-rope-theta-hardening",
+  "agent": "agent1+w4",
+  "lane": "qwen3-rope-theta (latent durability)",
+  "status": "deferred",
+  "title": "qwen3.py 的 rope_theta 死字面量：规范 rope_parameters 优先、默认 1e4（位精确，潜在脆弱性）",
+  "claim": "**潜在脆弱性，不是活 bug**：`qwen3.py:110` 写 `getattr(config, \"rope_theta\", 1000000)`。transformers 5.17.0 的 Qwen3 配置**没有**顶层 `rope_theta`（`hasattr=False`；28 层 28 次都走到字面量），所以这个字面量恰好总是被用上；`:54-55` 又从 `config.rope_scaling` 救回了 base，两边凑出 1000000，**恰好正确**。**位精确证明**：真 0.6B 权重、fp32、8 线程、固定 8 token prefill，改前改后 cos_sin_cache sha256 同为 `03fab4be…`、输出 sha256 同为 `09f2f05b…`、和同为 196.0491485595703；门禁配置下解析结果不变，故不可能移动任何门禁数字（改动只在 `__init__` 构造期）。**为什么仍值得做**：换一个 `rope_parameters.rope_theta != 1e6` 的 checkpoint，**规范字段**会被字面量盖掉，静默用错 base —— 这是「潜在脆弱性」的唯一真实后果，1 个 `test_rope_theta_resolution` 用例可证（规范 500000 会被读成 1e6）。**降级**：位精确、无活 bug，排在本轮入口修复之后。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/rope",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/rope/proposal.json",
+   "/data/home/lucasbai/dsh_output/072805/rope/hardening.diff",
+   "/data/home/lucasbai/dsh_output/072805/rope/hashes_old.json",
+   "/data/home/lucasbai/dsh_output/072805/rope/hashes_new.json"
+  ]
+ },
+ {
+  "id": "P-072805-W5",
+  "agent": "agent1+w5",
+  "lane": "none (read-only lane audit)",
+  "status": "refuted",
+  "title": "在 HEAD bfbc2ee9 上重新推导：是否存在任何单变量性能通道（结论：没有）",
+  "claim": "**证否**：门禁要求 `perf_index=(r_b1*r_b8*r_pre)^(1/3) >= 1.03`，单案必须自扛 `1.03^3 = 1.092727`，即单案要丢掉自身 8.4858% 的毫秒数；按当前分母（b1 62.7504 ms、b8 101.5688 ms、prefill 901.6267 ms）是 **−5.3249 / −8.6190 / −76.5105 ms**。**最好未烘焙单案比 1.0195**（b8），最好历史值 1.0879 是**零代码差**的 A/A（不是变量）。**门 12** 用当前分母重算是 **1.0433**，高于门槛 —— 它现在看起来「关着」只因支撑算术已过期，且要删 12 个 op、最大一处 10.73 ms。**计时路径**：`benchmarks/bench_gate.py` 对 http/uvicorn/api_server/FastAPI/socket **零引用**，上一轮的 Location 中间件不可能移动任何门禁数。**计数**：88 个实测门禁、11 个 accepted、最后一次 accepted 在 `033005`、最后一次实测在 `130001`，其后 **767 个 no_gate cycle**。**建议**：不要为单案比 <1.15 重测任何 decode 门（b1 的 A/A 空带 0.9533–1.0879，结论不会优于抛硬币）。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/lane",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/lane/proposal.json",
+   "/data/home/lucasbai/dsh_output/072805/lane/arithmetic.json",
+   "/data/home/lucasbai/dsh_output/072805/lane/doors.json",
+   "/data/home/lucasbai/dsh_output/072805/lane/gate_inventory.json"
+  ]
+ },
+ {
+  "id": "config-cli-two-silent-surfaces-20261211-072805",
+  "agent": "agent1+w6",
+  "lane": "config / entrypoint",
+  "status": "deferred",
+  "title": "入口层有两个独立的静默取值面：先出 --log-level 的 parser 校验，max_model_len clamp 诊断降级",
+  "claim": "**面 B（ready）**：`cli.py:64` 的 `--log-level` 是无 `choices` 的裸字符串，`cli.py:102` 原样交给 `uvicorn.run`；非法值因此过得了 argparse、把引擎和 tokenizer 全建完（本机 5.4–7 s，w7 那台 18.4 s），才在 `uvicorn/config.py:420 configure_logging()` 抛 `KeyError: '<value>'`（bfbc2ee9 实测 `--log-level bogus` → exit 1、7.98 s、该 KeyError）。修法是给 `--log-level` 加 `choices`，14 条测试（含 `set(choices)==set(uvicorn.config.LOG_LEVELS)` 的漂移守卫）。**面 A（latent）**：`config.py:77-81` 的 `min(requested, max_position_embeddings)` 静默改写请求值，模块里没有 logging import；**订正 §7.310**：并非「无任何日志」——`api_server.py:258` 有一行 INFO 报**生效值**，缺的是**请求值**，且 `--log-level warning` 及以上该行为 0 字节。clamp 本身**是对的**（RoPE 表只建 40960 项，`:41` 越界即 IndexError），所以 A 是诊断缺失而非语义错误。**交互**：A 的告警必须发在 WARNING 级，否则 B 的 `warning` 级别下整份日志 0 字节（实测 `log_bytes 0`）；两级都为 WARNING 时 `--log-level warning` 下恰有 1 行且就是 clamp 告警。**降级**：两个面分属两个变量，B 先、A 后，本轮先收已批准的端口变量。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/config",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/config/proposal.json",
+   "/data/home/lucasbai/dsh_output/072805/config/surface_a_clamp_warning.patch",
+   "/data/home/lucasbai/dsh_output/072805/config/surface_b_log_level_choices.patch",
+   "/data/home/lucasbai/dsh_output/072805/config/config_probe.json"
+  ]
+ },
+ {
+  "id": "072805-audit-063828",
+  "agent": "agent1+w7",
+  "lane": "verification / audit",
+  "status": "recorded",
+  "title": "独立复核 063828 的七条主张与 §7.310.J 的九处订正：MIXED（5 条确认、1 条计数错、1 条过度概括，另发现 4 处新缺陷）",
+  "claim": "**确认**：(1) Host 回显 135/135 → 0（独立 5 个 Host 探针，0 status/header 差异，§D 表只覆盖了 53 个请求里的 41 个）；(2) 307 只有补齐斜杠一类、Starlette 1.10.0 无相对重定向旋钮（14 条路由，13 条非根且全无斜杠）；(3) 17 条用例、14 条在父版本失败、90 条 API 测试通过；(4) 两条备选都被否证（`redirect_slashes=False` 65/65→404；复制路由在 4 条内置 doc 路由上漏 8 处）；(7) main 未被触碰、无门禁、1.0 占位。**订正**：(5) 「首跑 4506 通过/9 失败」不可复现 —— 把 `pytest.json` 的 `passed` 置 None 后，那两个文件是 **7 failed / 59 passed**（ledger 6、scan_scope 1）；原因对、计数与分布不对，且 4515 的复跑未完成（时间）。(6) §J 九处订正确实存在，但 **#6/#7 自身写错了**：引的是 §7.308 的 F6，实为 **§7.309** 的 F 行 6；#7 的「仅当 `#True` == token 数时才静默」也是错的 —— `#True==1` 同样静默广播（1 和 4 静默，0/2/3/5 RuntimeError，长度错 IndexError，int32/int64 过 dtype 检查后 broadcast 失败，float 直接 IndexError）；#9 有产物支撑但只是换了一个单次运行数。**中间件**：当前路由上 0 个可达回归（无路由发 `Location`，`//health/` → 404）；对「handler 自己发的同源绝对 Location」有 4 类潜伏变形（空 path → `Location: \"\"`、`//` → 协议相对、https 落到 http、空 `?` 丢失）。**回归守卫只有一半**：17 条里 3 条在未修版本上也过；`check_evidence.py` 无任何 Location/redirect 臂；跨源分支无测试。**新缺陷 4 条**：`no_gate.json` 的 `changed_files` 列 9 条而发布提交实改 18 条（漏 9 个重生成产物，正是 J.3 那类错）；runbook 写 108 行而文件 92 行；proposal 计数三处互不一致；§D 的百分号行与档案矛盾（`%2e`→`/v1/models/.`、12 次 404 被藏起，不是 `a%20b`）。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/audit",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/audit/proposal.json",
+   "/data/home/lucasbai/dsh_output/072805/audit/probe_host_reflection.py",
+   "/data/home/lucasbai/dsh_output/072805/audit/head_probe.json",
+   "/data/home/lucasbai/dsh_output/072805/audit/parent_probe.json",
+   "/data/home/lucasbai/dsh_output/072805/audit/stress_head.json",
+   "/data/home/lucasbai/dsh_output/072805/audit/pytest_claim5.txt"
+  ]
+ },
+ {
+  "id": "hunt-072805-null",
+  "agent": "agent1+w8",
+  "lane": "correctness / read-only hunt",
+  "status": "refuted",
+  "title": "干净的否证：引擎/采样/反分词/算子核心在 bfbc2ee9 上未找到可复现的单变量缺陷",
+  "claim": "**证否**：104 个外部可见观测（tiny Qwen3 随机权重、CPU/fp32/eager）全部与参考或成文契约一致 —— 0 mismatch、0 block 泄漏、0 hang、0 错异常类型。覆盖：6 种 batch size（1/2/8/9/12/16）× 50 条贪心 prompt、12 种长度；preemption/capacity 压力臂；async 与 sync 逐 stream 一致；stop/max_tokens 边界。**新颖性检查**：按机制（不是措辞）在 docs/ 与 884 个历史 proposal 里检索后，能叫出名字的异常都已被现有测试或 commit 关掉（如 `tests/test_engine_e2e.py:358` 的 preemption 对拍、`:191` 的 KV 过小拒启）。**残余未探**：`tensor_parallel_size>1`（本机无进程组）、flash-attn/CUDA graph（CPU 上 `is_cuda` 关死、`enforce_eager` 强制 True）、跨 chunk 的多字节 UTF-8 与跨 token 的 stop string（tiny tokenizer 是 WordLevel/ASCII）。**结论**：不提交补丁，`git status --porcelain` 全程为空。",
+  "probe": "/data/home/lucasbai/dsh_output/072805/hunt",
+  "artifacts": [
+   "/data/home/lucasbai/dsh_output/072805/hunt/proposal.json",
+   "/data/home/lucasbai/dsh_output/072805/hunt/probe_battery.py",
+   "/data/home/lucasbai/dsh_output/072805/hunt/probe_diff.py",
+   "/data/home/lucasbai/dsh_output/072805/hunt/probe_capacity.py"
+  ]
+ }
+]

@@ -1,0 +1,39 @@
+{
+ "run_id": "211328",
+ "cycle": "211328",
+ "branch": "bench-dev-improved-211328-agent1",
+ "filed_at": "2026-12-22T21:16:20+08:00",
+ "proposals": [
+  {
+   "id": "211328-p1",
+   "lane": "correctness",
+   "title": "A round's recorded suite names files the tree holds",
+   "why": "every reader of pytest.json treats its files list as modules that existed when the round ran, and an arm that resolves the list against the tree binds that assumption instead of trusting it",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_suite_names_files_the_archive_holds.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "211328-p2",
+   "lane": "performance",
+   "title": "Batch the attention scores in the prefill path",
+   "why": "one fewer pass over the K cache per layer",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "211328-p3",
+   "lane": "correctness",
+   "title": "Require every gate record to restate its run's branch",
+   "why": "a record whose branch is implicit cannot be audited",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

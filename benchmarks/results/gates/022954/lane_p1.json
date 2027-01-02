@@ -1,0 +1,16 @@
+{
+ "id": "022954-p1",
+ "lane": "scheduling/batching/queueing/step-assembly",
+ "agent": "q1-host-22954",
+ "hypothesis": "The b8 host surface between the last kernel and the next forward is already thin: 0.619 ms/step total across scheduler, detokenizer-free gate path, sampling of 8 rows and step assembly. Three independent archived accountings of the same surface land at perf_index 1.0043-1.0050, i.e. delete-everything bounds, not candidates.",
+ "single_variable": "none proposed; the lane is priced closed.",
+ "perf_index_max": 1.0048,
+ "below_bar": true,
+ "ceiling_basis": "1.0048 = cbrt of the delete-the-whole-host-surface ratio (0.619 ms of 101.3 ms) with both side cases at exactly 1.000 (prefill has no host tail at gate shape; b1 host tail is 0.07 ms). Bar needs 8.619 ms on one case = 13.9x the entire surface.",
+ "measurements": [
+  "whole host surface 0.619 ms/step (b8 gate shape, 28 decode steps, wall-clock differencing)",
+  "three archived accountings: 1.0043, 1.0048, 1.0050"
+ ],
+ "risk": "pricing only, nothing to build",
+ "transcribed": true
+}

@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "version-bundle-file-semantics",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "15d3aa92",
+ "baseline": null,
+ "branch": "bench-dev-improved-211007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/211007.json",
+  "benchmarks/results/gates/211007/no_gate.json",
+  "benchmarks/results/gates/211007/pytest.json",
+  "benchmarks/results/gates/211007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "211007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "versions/vNNN holds six files (version_snapshot.py:63) and the bundle README plus docs/ never state the reading rules: ledger.jsonl is a byte copy of benchmarks/ledger/<run_id>.json (shutil.copyfile at :574), so all 11 bundles hold exactly ONE pretty-printed object across 204-343 lines -- wc -l and line-by-line json parsing are both wrong, only a whole-file json.load works and cmp against the source row is identical; manifest.cycle is the ledger row ordinal (v011 -> 316), accuracy is the string '12/12', agent is '' in all 11. perf_index is the geometric mean of the three case ratios (RELEASE_STANDARD.md:300), so an accepted version can regress on B8: v011 ships perf_index 1.0995 with decode_b8 ratio 0.9808 (78.76 vs 80.30), carried by prefill 1.2837; 3 of 11 accepted versions (v002, v005, v011) have a B8 ratio below 1. metrics.csv has seven columns and its prefill row is ms/lower_is_better. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.11",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "version-bundle-file-semantics",
+  "filed": [
+   "version-bundle-file-semantics",
+   "version-bundle-file-semantics-w2",
+   "version-bundle-file-semantics-w3",
+   "version-bundle-file-semantics-w4",
+   "version-bundle-file-semantics-w5",
+   "version-bundle-file-semantics-w6",
+   "version-bundle-file-semantics-w7",
+   "version-bundle-file-semantics-w8"
+  ],
+  "record": "benchmarks/results/gates/211007/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: versions/vNNN holds six files (version_snapshot.py:63) and the bundle README plus docs/ never state the reading rules: ledger.jsonl is a byte copy of benchmarks/ledger/<run_id>.json (shutil.copyfile at :574), so all 11 bundles hold exactly ONE pretty-printed object across 204-343 lines -- wc -l and line-by-line json parsing are both wrong, only a whole-file json.load works and cmp against the source row is identical; manifest.cycle is the ledger row ordinal (v011 -> 316), accuracy is the string '12/12', agent is '' in all 11. perf_index is the geometric mean of the three case ratios (RELEASE_STANDARD.md:300), so an accepted version can regress on B8: v011 ships perf_index 1.0995 with decode_b8 ratio 0.9808 (78.76 vs 80.30), carried by prefill 1.2837; 3 of 11 accepted versions (v002, v005, v011) have a B8 ratio below 1. metrics.csv has seven columns and its prefill row is ms/lower_is_better. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/211007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 15d3aa92..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:version-bundle-file-semantics",
+ "tl_approved": true,
+ "tl_proposal_id": "version-bundle-file-semantics",
+ "tl_signoff": "SIGNED:version-bundle-file-semantics"
+}

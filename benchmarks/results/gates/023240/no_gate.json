@@ -1,0 +1,38 @@
+{
+  "run_id": "023240",
+  "branch": "bench-dev-improved-023240-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "060481f2ea02d718286f4eaf513bb7a60ff4498e",
+  "changed_files": [
+    "benchmarks/ledger/023240.json",
+    "benchmarks/results/gates/023240/no_gate.json",
+    "benchmarks/results/gates/023240/proposals.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "none: the window's only construction bound a relation the archive already binds, so it was withdrawn.",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "reason": "construction timeout: the box closed with nothing landable. The perf route is measured exhausted, so the window went to the runbook's own numbering, and the reader that was built there turned out to bind a relation the archive already binds. A duplicate was written, tested and then withdrawn rather than filed: see the runbook section for the measurement.",
+  "proposals": {
+    "approved": 0,
+    "filed": 3,
+    "record": "benchmarks/results/gates/023240/proposals.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

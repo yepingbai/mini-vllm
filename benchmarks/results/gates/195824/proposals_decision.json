@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "195824-p1",
+  "landed": {
+   "commit": "5faa5b9c98555c3c0e37d934ee0193212b7b8b02",
+   "files": [
+    "scripts/check_release_state.py",
+    "docs/CHECKER_ARM_INDEX.md",
+    "tests/test_check_release_state_arm_index_numbering.py"
+   ]
+  },
+  "title": "索引页的行号是从一起连着的编号"
+ },
+ "approved_proposal": "195824-p1",
+ "base_sha": "0c03ebd34c2919467d653db0d0bf27730caf5593",
+ "branch": "bench-dev-improved-195824-agent1",
+ "cycle": "195824",
+ "decided_at": "2026-12-29T20:14:36+08:00",
+ "filed": [
+  "195824-p1",
+  "195824-p2",
+  "195824-p3",
+  "195824-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "195824-p2",
+   "reason": "578 行 0 例外，但清单、行号、说明、行序已各有一条臂读着，重复"
+  },
+  {
+   "id": "195824-p3",
+   "reason": "1988 份里 641 份空 notes，关系不成立"
+  },
+  {
+   "id": "195824-p4",
+   "reason": "291 份里 1 份只加用例不加文件，关系不成立"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

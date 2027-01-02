@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "141001-r2-trend-point-rows",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5eae38bd",
+ "branch": "bench-dev-improved-141001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_point_rows.py",
+  "README.md",
+  "benchmarks/results/gates/141001-r2/no_gate.json",
+  "benchmarks/results/gates/141001-r2/proposals_decision.json",
+  "benchmarks/results/gates/141001-r2/pytest.json",
+  ".orchestrator/proposals/141001-r2/",
+  "benchmarks/ledger/141001-r2.json"
+ ],
+ "cycle": "141001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each trend.json publishes the whole history up to that release, and A13 reads only its last point, so an earlier point could name a cycle with no ledger row or print an index or decision the row never stated. 903 points read, 903 resolved, 0 the row does not state.",
+ "one_variable": "one variable: every point on a version snapshot's trend curve must be the ledger row it names. A206 resolves each point's run_id against benchmarks/ledger and requires the point's perf_index and decision to be the row's, counting a point whose run has no row as unresolved. A13 binds only the last point to the manifest beside it, so the earlier points are claims no arm re-reads. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "141001-r2-trend-point-rows",
+  "filed": [
+   "141001-r2-trend-point-rows"
+  ],
+  "record": "benchmarks/results/gates/141001-r2/proposals_decision.json"
+ },
+ "reason": "one variable: every point on a version snapshot's trend curve must be the ledger row it names. A206 resolves each point's run_id against benchmarks/ledger and requires the point's perf_index and decision to be the row's, counting a point whose run has no row as unresolved. A13 binds only the last point to the manifest beside it, so the earlier points are claims no arm re-reads. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/141001-r2/pytest.json",
+  "baseline": 3021,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A206 (a trend point must be the ledger row it names); the rest of the archive is unchanged.",
+  "passed": 3033,
+  "raw": "3033 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trend_point_rows.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

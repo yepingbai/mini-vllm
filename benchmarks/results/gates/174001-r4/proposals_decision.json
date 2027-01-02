@@ -1,0 +1,38 @@
+{
+  "run_id": "174001-r4",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:artifact-identity-binding",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_identifier.py"
+  ],
+  "approved": {
+    "id": "artifact-identity-binding",
+    "landed": {
+      "commit": "584af4be"
+    }
+  },
+  "rejected": [
+    {
+      "id": "textual-equality",
+      "reason": "5 artifacts agree numerically (000002 run_id 2, four bare integers); a textual rule reds them over a type drift"
+    },
+    {
+      "id": "require-identifier",
+      "reason": "1971 records beside the run directories stamp neither field and are not artifacts of this shape"
+    },
+    {
+      "id": "coerce-value",
+      "reason": "coercion would accept true and [\"000002\"] as run ids instead of reporting them"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "an artifact's cycle/run_id is compared with the directory it sits in: 1315 artifacts stamp an identifier and all 1315 denote their own directory, five of them numerically (run_id 2 in 000002 plus four bare integers); 1971 directory-adjacent records stamp neither field and stay unjudged",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module; no engine file, no gate file, no golden case. Construction 584af4be at 17:40:25 inside the box (start 17:40:01, T+6 17:46:01). No perf claim, so no gate run."
+}

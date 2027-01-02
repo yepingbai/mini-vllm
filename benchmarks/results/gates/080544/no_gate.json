@@ -1,0 +1,55 @@
+{
+  "cycle": "080544",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "reason": "DOCS-ONLY ROUND, NO GATE SPENT. TL approved exactly one proposal (c7docs): correct the sixteen defects its fact-check found in the runbook section 7.527 that the previous cycle wrote, and record the one rule that section broke (7.528.2). No timed path was touched (no file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden moved), so no comparison exists and none is claimed: perf_index is pinned at 1.0. Lanes c1/c2/c3/c4 (correctness hunt in scheduler, KV, sampler, server) and c5 (bookkeeping-tooling fix) returned no proposal inside the cycle; lane c6perf re-derived the closed perf candidate space from the committed anchors and again found nothing: the largest unattributed decode bucket is 6.20 ms/step of pure stride/allocation glue (1240 as_strided, 253 view, 338 transpose, 393 slice, 141 reshape; ~0 BRAM bytes, 0 FLOPs, thread-invariant), and deleting 100% of it is index 1.0223 b8-only, still short of the 1.03 bar whose product is 1.092727. The remaining move is the human-reserved bar/admission amendment.",
+  "cycle_note": "no candidate branch content; the only source change is docs/CYCLE_RUNBOOK.md (appended section 7.528 plus thirteen in-place corrections to 7.527, each now citing the artifact that carries the number).",
+  "perf_index": 1.0,
+  "timed_path_untouched": true,
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/080544.json",
+    "benchmarks/results/gates/080544/lane_c1state.json",
+    "benchmarks/results/gates/080544/lane_c2kv.json",
+    "benchmarks/results/gates/080544/lane_c5evid.json",
+    "benchmarks/results/gates/080544/lane_c6perf.json",
+    "benchmarks/results/gates/080544/lane_c7docs.json",
+    "benchmarks/results/gates/080544/lane_c8red.json",
+    "benchmarks/results/gates/080544/no_gate.json",
+    "benchmarks/results/gates/080544/proposals.json",
+    "benchmarks/results/gates/080544/proposals_decision.json",
+    "benchmarks/results/gates/080544/pytest.json"
+  ],
+  "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_gate_registry.py tests/test_check_evidence_doc_line_citations.py tests/test_check_evidence_doc_quoted_decimals.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_doc_cycle_id.py tests/test_check_evidence_doc_gate_ids.py -- 74 passed, 0 failed",
+  "accuracy": {
+    "gate_invoked": false,
+    "why": "no engine code changed; accuracy is a property of the model path, which this round did not touch"
+  },
+  "proposals": {
+    "dispatched": 8,
+    "submitted": 8,
+    "filed": [
+      "c7docs"
+    ],
+    "approved": "c7docs"
+  },
+  "approved_proposal": "c7docs",
+  "no_gate_why": "the approved change is documentation only; running the gate would measure noise and could not certify anything about a docs edit",
+  "spent": {
+    "gate_seconds": 0,
+    "microbench_seconds": 60,
+    "note": "c6perf ran one 60 s pure-torch glue microbenchmark under /tmp; no engine, no gate, no serve"
+  },
+  "changed_files_note": "the source change is docs/CYCLE_RUNBOOK.md; everything else is this round's own record (gate dir + ledger row), declared because the list is written before the artifacts commit",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

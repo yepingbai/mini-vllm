@@ -1,0 +1,92 @@
+{
+ "id": "054855-y5",
+ "lane": "y5-tokenizer-sampling",
+ "verdict": "closed",
+ "hypothesis": "The greedy tie-break could pick different indices when the LM head runs the column-panel bmm (decode, rows<=8) instead of plain F.linear/prefill, and the exact-mode accuracy harness would not catch it because its golden decisions contain no tie. Tested: (i) does an EXACT tie survive the panel path unchanged, (ii) does the frozen golden contain any decision whose margin is small enough for a path-dependent ulp difference to flip it.",
+ "single_variable": "LM head compute path only (panel bmm at M=1 vs M=8 vs plain F.linear) and the frozen-golden margin distribution; sampler, golden data and thresholds untouched, repo unmodified (read-only lane).",
+ "files": [
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py",
+  "benchmarks/check_accuracy.py",
+  "benchmarks/bench_gate.py",
+  "benchmarks/golden/golden.json",
+  "tests/test_sampler_greedy_degenerate_row_bans.py",
+  "tests/test_sampling.py"
+ ],
+ "expected_effect": "0.000% of step time (non-perf covenant). No throughput claim: this closes the tie-break / accuracy-coverage branch so it is not re-proposed as a perf lever.",
+ "risk": "Residual, not a defect: no unit test pushes two equal FINITE maxima through greedy selection (only the degenerate all -inf row is pinned, tests/test_sampler_greedy_degenerate_row_bans.py:28-37; the single tied-max literal in tests/test_sampling.py:142 is a repetition-penalty case). A silent change of the finite tie rule (e.g. logits.max -> topk) would therefore be pinned by nothing except a golden token becoming a tie, which the frozen data does not contain. No fix proposed: golden data and thresholds are out of scope by instruction, and measured reachability is nil (min gated margin 4.3869e-03 = 1840x the largest observed path difference).",
+ "test_plan": [
+  "python -m pytest -q tests/test_sampling.py tests/test_top_k_ties_exact_k.py tests/test_top_k_batch_invariant_ties.py tests/test_sampler_greedy_degenerate_row_bans.py tests/test_min_tokens_pre_draw_ban.py   # 52 passed",
+  "python -m pytest -q tests/test_detokenizer_min_tokens_stop_string.py tests/test_detokenizer_stop_token_ids.py tests/test_detokenizer_finalize_stop_shadow.py tests/test_detokenizer_safe_prefix_holdback.py tests/test_detokenizer_finalize_no_retraction.py tests/test_llm_engine_stop_token_id_bounds.py tests/test_min_tokens_pre_draw_ban.py tests/test_sampler_greedy_degenerate_row_bans.py   # 61 passed (area b)",
+  "read-only probe (no repo write): wrap Sampler.forward in memory, run all 12 golden accuracy cases with check_accuracy.py's exact engine_config (check_accuracy.py:108-124) and record top-2 logit gap per sampler call; also compare _linear(x[:1], W) vs _linear(x, W)[0] vs F.linear(x[:1], W) on the shipped fp32 lm_head.weight, and re-run with a duplicated head column to force an exact tie."
+ ],
+ "ceiling_estimate": "1.00000 (0% of the 9.2727% bar; no step-time lever in this lane)",
+ "measurements": [
+  {
+   "what": "accuracy harness, unmodified path: exact-token result",
+   "value": "12/12 cases exact, 192/192 tokens",
+   "how": "python probe: LLMEngine(Qwen3-0.6B, device=cpu, dtype=float32, max_model_len=2048, max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True, enable_prefix_caching=False) + generate([prompt], SamplingParams(temperature=0.0, max_tokens=16, ignore_eos=True)) for each golden case"
+  },
+  {
+   "what": "batch rows seen by the sampler on the exact-accuracy path",
+   "value": "193 calls, rows = {1}",
+   "how": "same probe; confirms ParallelLMHead.forward collapses prefill to the last token (embed_head.py:66-69) so the head is ALWAYS M=1 here, i.e. the harness never exercises the M=8 panel bmm that bench_gate b8 uses (bench_gate.py:143-159)"
+  },
+  {
+   "what": "tightest greedy decision in the frozen golden: min(top1 - top2) logit over all 192 gated decisions",
+   "value": "4.3869e-03 (median 1.47697; 1% quantile 0.022673)",
+   "how": "torch.topk(logits, 2) on every tensor handed to Sampler.forward in the run above"
+  },
+  {
+   "what": "gated decisions with gap < 1e-4, and exact ties",
+   "value": "0 and 0",
+   "how": "same probe, thresholds applied to the 193 recorded gaps"
+  },
+  {
+   "what": "shipped fp32 lm_head [151936,1024]: panel bmm M=1 vs panel bmm M=8, max |dlogit|, row 0",
+   "value": "2.384e-06 (= 5 ulp at |logit| ~ 4.0, ulp = 4.768e-07)",
+   "how": "_linear(x[:1], W) vs _linear(x, W)[0], x = torch.randn(8,1024, generator=seed 0), torch 2.15.0+cpu, 8 threads"
+  },
+  {
+   "what": "shipped fp32 lm_head: panel bmm M=1 vs plain F.linear M=1",
+   "value": "0.0 (bitwise identical)",
+   "how": "_linear(x[:1], W) vs torch.nn.functional.linear(x[:1], W); the M-dependence is only the bmm batch shape, not the panel split"
+  },
+  {
+   "what": "exact tie: head column duplicated so two logits are mathematically equal; which index wins",
+   "value": "panel M1 7065 / panel M8 7065 / plain 7065 (dup at 7065,8065) and 6065 / 6065 / 6065 (dup at 6065,7065); logits bit-exactly equal in all three paths",
+   "how": "W[q] = W[p].clone() on the shipped head, same three _linear/F.linear calls; lowest id wins in every path, so an exact tie can never pick different indices under panels vs plain"
+  },
+  {
+   "what": "safety factor: tightest gated margin vs largest observed path difference",
+   "value": "4.3869e-03 / 2.384e-06 = 1840x",
+   "how": "ratio of the two measurements above"
+  },
+  {
+   "what": "unit tests that push two equal finite maxima through greedy selection",
+   "value": "0",
+   "how": "regex scan of every tests/*.py importing Sampler for row literals with >= 2 occurrences of the row max; only tests/test_sampling.py:142 ([10,10,10]) is a repetition-penalty case, and the degenerate-row pin covers only all -inf rows"
+  },
+  {
+   "what": "area (b) stop-string / finish_reason coverage",
+   "value": "61 tests passed, 0 failed",
+   "how": "pytest on the 8 detokenizer/stop-token/min_tokens/llm_engine-stop-bounds files; plus bench_gate runs with ignore_eos=True and max_tokens so finish_reason is not observable on the gated path (bin/gate has no stop-string input at all)"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/sampler.py:217",
+  "mini_vllm/layers/sampler.py:220-224",
+  "mini_vllm/layers/linear.py:99-120",
+  "mini_vllm/layers/linear.py:50-65",
+  "mini_vllm/layers/embed_head.py:64-72",
+  "benchmarks/check_accuracy.py:108-124",
+  "benchmarks/check_accuracy.py:133-146",
+  "benchmarks/bench_gate.py:143-159",
+  "benchmarks/golden/golden.json:12",
+  "benchmarks/golden/golden.json:14",
+  "tests/test_sampler_greedy_degenerate_row_bans.py:28-37",
+  "tests/test_sampling.py:142"
+ ],
+ "transcribed": false
+}

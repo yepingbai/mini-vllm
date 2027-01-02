@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "115006-r2",
+  "created_at": "2026-12-03T11:52:23+0800",
+  "branch": "bench-dev-improved-115006-r2-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "8 份提案全 none，不施工、不跑门禁。本轮把挂着的 5 份 DRAFT 提案（GATE_CALIBRATION/CV_DECOMPOSITION/HOST_ADMISSION/DECISION_REPRODUCIBILITY/NON_PERF_LANDING）收成一张可投票的前沿表：它们只共享两个变量——bar 位置与一次判决的独立 draw 数。用 9 次同码 A/A 实测锚定的 SD（m=1 1.65%/2 1.17%/3 0.95%/4 0.83%/6 0.67%）算 7×5 网格：加 draw 不动 bar 只会更确定地说不（1.030 行 m1→m6：假通过 3.5%→0%，+2% 功效 27%→7%，因为 3% 的 bar 偏移让 +2% 期望落在 bar 下方）；降 bar 不加 draw 只是把漏判换成误判（m=1 列 1.030→1.015：功效 27%→62%，假通过 3.5%→18.2%）；要假通过 ≤5% 且 +2% 功效 ≥80% 只有 m≥4 且 bar≈1.013（bar=1.013/m=4：5.9%/80%，800 s）。对历史真实提升的功效曲线：+4.4%（已落地最小）80%、+3% 50%、+2% 27%、+1% 11%——现行门禁对 ≥4% 称职、对 1-2% 是抛硬币偏反面。选择压缩为 A 维持 1.030/1draw（只追 ≥4%）、B 1.013/4draw（可追 2%，800s）、C 1.015/3draw（70% 功效，性价比最差），建议 A 或 B。同时锁定四条不需再议的结论：CV 不能只读（111224）、等安静主机无用（122003）、加轮数无用（rounds 4→8 仅 −5.4%）、bar 在空假设带内（1/9 越线）。只钉数，不改 run_gate/阈值/CASE_FLOORS/--max-cv/golden/口径，不把任何方案写成已批准，未合并，无新版本。",
+  "notes": "决策件 docs/DECISION_PACKET_GATE.md；证据 benchmarks/results/gates/115006-r2/decision_frontier.{py,json}；pytest 1295 passed；timed path 未动。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/115006-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

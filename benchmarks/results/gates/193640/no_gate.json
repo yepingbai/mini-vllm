@@ -1,0 +1,51 @@
+{
+  "cycle": "193640",
+  "run_id": "193640",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-193640-agent1",
+  "base_sha": "d145238a",
+  "approved_proposal": "one-verdict-file",
+  "tl_approval": "APPROVED:one-verdict-file",
+  "tl_signoff": "SIGNED:193640",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_both_verdicts.py",
+    "benchmarks/ledger/193640.json",
+    "benchmarks/results/gates/193640/proposals.json",
+    "benchmarks/results/gates/193640/proposals_decision.json",
+    "benchmarks/results/gates/193640/no_gate.json",
+    "benchmarks/results/gates/193640/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/193640/pytest.json",
+    "command": "python -m pytest -q <56 files>",
+    "passed": 752,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 741
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "a run directory holds at most one of no_gate.json and gate.json: 1367 run directories, 1325 hold one, 42 hold neither, none holds both",
+  "reason": "tooling, zero tok/s. no_gate.json and gate.json are the two answers to whether a round gated, and every reader walks both lists in one loop; a directory holding both would give one round two verdicts, and a reader could disagree with itself depending on iteration order.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 752 = 741 (192425 post-publish) + 11 new cases; timed roots untouched."
+}

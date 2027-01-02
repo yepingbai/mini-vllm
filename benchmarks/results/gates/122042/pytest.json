@@ -1,0 +1,11 @@
+{
+ "baseline": 2901,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "12 new tests for A196 (env.json's CPU and KV geometry must close); the rest of the archive is unchanged.",
+ "passed": 2913,
+ "raw": "2913 passed, 1 warning",
+ "skipped": 0
+}

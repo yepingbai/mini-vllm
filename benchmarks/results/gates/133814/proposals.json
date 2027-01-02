@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-133814-agent1",
+ "cycle": "133814",
+ "filed_at": "2026-12-30T13:57:03+08:00",
+ "proposals": [
+  {
+   "binds": 32,
+   "breaks": 0,
+   "detail": "本轮用「速率符号」的机械扫描挖放置探针（每条 record 都有 `decode_tok_s`），量到 32 条探针都带这样的速率、32 条都大于零（14.65 到 18.18 tok/s）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数已在臂 610-620 里读着（32/32/30/32/30/2/32/2/32/32/32，全 0 破），十二句话不同。加第 621 条臂 `_a_placement_probe_reads_a_positive_decode_rate_unbound`：`decode_tok_s` 必须大于零；同时按 AST 重生成臂索引 620→621 行并加 17 个用例的测试模块",
+   "filed_at": "2026-12-30T13:57:03+08:00",
+   "filed_clock": "13:57:03",
+   "id": "133814-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "放置探针的 `decode_tok_s` -> 大于零（不许为零或负）",
+   "title": "第 621 条臂：线程放置探针报的解码速率大于零（133814，只读）",
+   "why": "速率不为正，等于声明这一轮没产出 token 或把 token 还了回去。"
+  }
+ ],
+ "run_id": "133814"
+}

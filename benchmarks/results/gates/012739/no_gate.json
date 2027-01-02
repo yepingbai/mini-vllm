@@ -1,0 +1,56 @@
+{
+  "base_sha": "2299577437019ec13c275133de94ca9f8625d1e1",
+  "branch": "bench-dev-improved-012739-agent1",
+  "changed_files": [
+    "benchmarks/ledger/012739.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/012739/no_gate.json",
+    "benchmarks/results/gates/012739/proposals.json",
+    "benchmarks/results/gates/012739/proposals_decision.json",
+    "benchmarks/results/gates/012739/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/probe_relation.py"
+  ],
+  "cycle": "012739",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一轮把「这一列是不是已经被臂读着」并进量法工具：破口数之外再报检查器里提到该字段的行数（012739，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the probe now answers both questions a candidate round has to ask before it proposes anything -- does the relation hold, and is the column already read -- so a round stops measuring columns the arms have carried for hundreds of rounds",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "012739-p1",
+    "filed": [
+      "012739-p1"
+    ],
+    "record": "benchmarks/results/gates/012739/proposals_decision.json"
+  },
+  "reason": "construction landed a tooling round with no performance claim: scripts/probe_relation.py grew a --unread flag that reports, beside how many records were read, how many state the field and how many break the check, how many lines of scripts/check_release_state.py already name the field's last segment -- the other half of a round wasted on a candidate is a column the arms read long ago; re-measured on the suite records: 1916 read, 696 state suite_size, 0 break the whole-number check, and 29 checker lines already mention it. Nothing under mini_vllm/ or tests/ moved and no test module was added, so there is no gate to run and no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "一轮把「这一列是不是已经被臂读着」并进量法工具：破口数之外再报检查器里提到该字段的行数（012739，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/012739/pytest.json",
+    "failed": 0,
+    "files": 618,
+    "passed": 9599
+  },
+  "timed_path_proof": "`git diff --stat` against base 229957743 lists only docs/CYCLE_RUNBOOK.md, scripts/probe_relation.py and this round's own artifacts and boards: no file under mini_vllm/ or tests/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

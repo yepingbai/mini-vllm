@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "005007",
+  "created_at": "2026-12-08T00:50:40+0800",
+  "branch": "bench-dev-improved-005007-agent1",
+  "proposal_id": "version-lives-in-manifest-not-ledger",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:version-lives-in-manifest-not-ledger",
+  "tl_signoff": "SIGNED:version-lives-in-manifest-not-ledger",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: ver=vNNN is not a ledger field, since version is null in all 861 rows including the 11 accepted ones, and the version-to-cycle mapping exists only as manifest.run_id inside benchmarks/results/versions/vNNN. That mapping is a clean bijection, the 11 manifest run ids equal the accepted set exactly and their perf_index values match the ledger to 1e-12, but the same file records accuracy as the string 12/12, agent as an empty string, cv_max as a percentage 2.56 to 12.8 against config.max_cv 0.08, and cycle as a created_at rank rather than the run id. Recomputed against the current 0.08 limit, 10 of the 11 accepted rows pass and 011820 does not: its decode_b8 baseline primary_tok_s_cv is 0.128 and candidate 0.115 while its failure_reasons is empty, the same breach that rejected 023005 at 0.123. So an accepted row is a historical mark, not a certificate under today's standard.",
+  "notes": "docs-only variable; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/005007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

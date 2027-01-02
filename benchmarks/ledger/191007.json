@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-191007-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T19:10:07+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/191007/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The runbook listed start's refusal reasons and the lock TTL, but not two mechanics that decide what the next cycle sees. First, the three refusals that happen after acquire() (dirty_worktree, run_id_exhausted, bootstrap_failed) release the lock they just took (_release_failed_start -> release_checked(None)); if that release cannot verify ownership the payload grows an undocumented `lock_warning` key with released/reason/holder/restored, whose reason is one of detach_failed, run_id_mismatch or owner_unverifiable, plus held_as when the lock could not be put back -- so a refused start can leave the tree locked and this key is the only place that says so, while the next cycle only reports lock_busy. Second, start exits 0 for lock_busy alone and non-zero for every refusal (the docstring at :273-281 explains that a bare return would let a `&&` chain continue on a branch that was never cut). Both the base refusals run before acquire(), so they can never carry the warning. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "start-refusal-lock",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The runbook listed start's refusal reasons and the lock TTL, but not two mechanics that decide what the next cycle sees. First, the three refusals that happen after acquire() (dirty_worktree, run_id_exhausted, bootstrap_failed) release the lock they just took (_release_failed_start -> release_checked(None)); if that release cannot verify ownership the payload grows an undocumented `lock_warning` key with released/reason/holder/restored, whose reason is one of detach_failed, run_id_mismatch or owner_unverifiable, plus held_as when the lock could not be put back -- so a refused start can leave the tree locked and this key is the only place that says so, while the next cycle only reports lock_busy. Second, start exits 0 for lock_busy alone and non-zero for every refusal (the docstring at :273-281 explains that a bare return would let a `&&` chain continue on a branch that was never cut). Both the base refusals run before acquire(), so they can never carry the warning. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "191007",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:start-refusal-lock",
+ "tl_signoff": "SIGNED:start-refusal-lock"
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "001222",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-001222-agent1",
+  "base_sha": "16ad886781231fcf68e2126c5693ecc462627ec5",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:sequence-geometry-and-pickle-contract",
+  "tl_signoff": "SIGNED:001222",
+  "tl_approved": true,
+  "tl_proposal_id": "sequence-geometry-and-pickle-contract",
+  "approved_proposal": "sequence-geometry-and-pickle-contract",
+  "one_variable": "文档记录：Sequence 的构造期校验与几何冻结、block(i) 裸断言、append_token 无校验、pickle 8 元组与旧 6 元组兼容",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/001222/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/001222/no_gate.json",
+    "benchmarks/results/gates/001222/proposals.json",
+    "benchmarks/results/gates/001222/proposals_decision.json",
+    "benchmarks/results/gates/001222/timed_path_proof.json",
+    "benchmarks/results/gates/001222/pytest.json",
+    "benchmarks/ledger/001222.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/001222/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1052.07s (0:17:32)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.296",
+  "runbook_heading": "sequence.py：几何在构造期冻住，append_token 一路不设防，pickle 只带 8 个字段",
+  "probe_dir": "/data/home/lucasbai/dsh_output/001222/sequence",
+  "note": "release-safety record: no perf lane is open; runbook §7.296 added（engine/sequence.py）。（1）空 prompt 与三类非整型 token 都在 __init__ 报 ValueError，消息含 repr 与类型名。（2）校验走 numbers.Integral：bool 与 numpy 整型被放行，float/str/None 被拒。（3）block_size 构造期从类属性拷进实例并冻住，set_block_size 只影响新实例且返回 None。（4）num_blocks/last_block_num_tokens 都是 ceil 公式，10 token bs4 得 3 块、末块 2 token。（5）block(i) 只有 assert，越界给裸 AssertionError。（6）append_token 只动 token_ids/last_token/num_tokens，对 3.7 与 None 一律静默接受。（7）pickle 8 元组：prefill 期 last_state 是全量 token_ids，decode 期是 last_token 标量。（8）unpickle 后 token_ids 为空、seq_id/status/sampling_params/finish_reason 全丢、block_table 被复制。（9）__setstate__ 兼容旧 6 元组：按列表性反推 is_prefill，block_size 重新读类属性。探针落 /data/home/lucasbai/dsh_output/001222/sequence/{sequence_probe.py,sequence_probe.json}（27 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1052.07s (0:17:32), EXIT=0。"
+}

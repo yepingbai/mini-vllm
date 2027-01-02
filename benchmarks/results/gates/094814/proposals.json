@@ -1,0 +1,39 @@
+{
+  "run_id": "094814",
+  "cycle": "094814",
+  "branch": "bench-dev-improved-094814-agent1",
+  "filed_at": "2026-12-22T09:49:45+08:00",
+  "proposals": [
+    {
+      "id": "094814-p1",
+      "lane": "lane1-readonly",
+      "title": "Add a read-only arm: the pytest record and the verdict in one directory must name one round",
+      "why": "each record's run_id is only checked against its directory name, never against its sibling, so a directory can hold this round's pytest record and the previous round's verdict while both read correctly. Measured: 257 directories state a run id on both sides and every pair agrees.",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_run_id_is_the_round_its_verdict_names.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "094814-p2",
+      "lane": "lane2-perf",
+      "title": "Widen the fused attention tile from 32 to 64 keys",
+      "why": "Halves per-tile loop overhead in the AVX2 decode attention inner loop; needs a gate to price it.",
+      "files": [
+        "mini_vllm/attention.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "094814-p3",
+      "lane": "lane3-bench",
+      "title": "Carry the per-repetition first-token series in raw.json",
+      "why": "Lets the accuracy artefact and the latency spread be audited from one file.",
+      "files": [
+        "benchmarks/bench_serving.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

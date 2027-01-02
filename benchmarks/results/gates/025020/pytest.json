@@ -1,0 +1,11 @@
+{
+ "passed": 1291,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1291 passed, 1 warning in 46.02s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "No code change this cycle: the branch bench-dev-improved-025020-agent1 is at base_sha 54cb5cf with only docs/FINDING_THREAD_REACHABILITY.md modified, so the suite count equals the base count. Full suite run on the cycle tree, exit 0."
+}

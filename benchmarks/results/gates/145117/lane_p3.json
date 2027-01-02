@@ -1,0 +1,37 @@
+{
+ "id": "145117-g3",
+ "lane": "layer-chain-stall",
+ "kind": "no_admissible",
+ "hypothesis": "The 28-layer GEMM -> attention -> GEMM -> MLP chain idles the memory system between layers because each GEMM ends in an OpenMP join barrier, and cross-op overlap could recover part of the gap.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": "none claimed: no timing was produced",
+ "risk": "Unverified hypothesis: the chain/flat comparison and the p4/p8/p16/p32 sweep were scripted and equality-checked but never printed.",
+ "test_plan": "Re-run /tmp/r145117/g3/measure.py (one ~15 s process) on an idle box.",
+ "measurements": {
+  "status": "harness interrupted before printing; every field null rather than estimated",
+  "chain_ms": null,
+  "flat_ms": null,
+  "ratio": null,
+  "chain_gb_s": null,
+  "flat_gb_s": null,
+  "stall_ms": null,
+  "variant_ms": null,
+  "variant_equal": null,
+  "shipped_bmm_panels": 8,
+  "shipped_bmm_panels_large": 4
+ },
+ "bound": "No bound is stated, and none is needed: lane g1 measured the same question directly and answered it, 58.414 ms chained vs 57.859 ms independent over the identical 112 GEMMs and 1.76 GB (ratio 1.0096), i.e. the chain and the flat list are within noise and there is no inter-layer stall to recover. This lane therefore contributes no independent claim; it is recorded as an interrupted duplicate of g1 with zero numbers.",
+ "verdict": "no_admissible",
+ "note": "Read-only: repo imported with PYTHONDONTWRITEBYTECODE=1, scratch under /tmp/r145117/g3/. The first run died on a data_ptr aliasing bug in the lane's own panel cache (a narrowed q slice shares the parent's data_ptr) and the patched rerun was interrupted. One code fact is worth keeping: _BMM_PANELS = 8 for the four body weights while _BMM_PANELS_LARGE = 4 applies only to weights >= 64M elements, i.e. only the 622 MB lm_head - so the 'shipped 4-panel control' is the head path and the layer path has always been 8-panel.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:38",
+  "mini_vllm/layers/linear.py:46-47",
+  "mini_vllm/layers/linear.py:99-127",
+  "benchmarks/BENCHMARK.md:44"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}

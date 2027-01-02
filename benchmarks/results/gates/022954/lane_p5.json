@@ -1,0 +1,17 @@
+{
+ "id": "022954-p5",
+ "lane": "tokenizer/sampling",
+ "agent": "q5-sampling-22954",
+ "hypothesis": "The glue left in sampling is 26.8 us/step: a penalty guard (17.6 us) and a greedy test (9.2 us). The gate never enters generate(), and the detokenizer is never constructed on the gate path, so its carried cost is 0.000 ms.",
+ "single_variable": "none proposed; 26.8 us is 322x short of the 8.619 ms requirement.",
+ "perf_index_max": 1.000247,
+ "below_bar": true,
+ "ceiling_basis": "1.000247 = cbrt(101.3/101.29997) for 26.8 us; the detokenizer component is structurally 0 because the gate path has no detokenizer.",
+ "measurements": [
+  "penalty guard 17.6 us/step",
+  "greedy early-return test 9.2 us/step",
+  "detokenizer 0.000 ms on gate path"
+ ],
+ "risk": "none",
+ "transcribed": true
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 2041,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2033,
+ "raw": "2041 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_docs_commands.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-193002-agent1: 2041 = 2033 baseline (A77-A101 included) + 8 new tests for the docs-commands arm."
+}

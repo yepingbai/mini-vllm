@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "102351",
+    "id": "layer-numerics-shape-contract-ledger",
+    "note": "文档记录：norm 权重永远 fp32 使半精度输入输出 fp32、1e19 输入整行静默变 0、SwiGLU 不检查偶数宽度、面板 bmm 与 F.linear 逐位相同、空序列在词表头借最后一行"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

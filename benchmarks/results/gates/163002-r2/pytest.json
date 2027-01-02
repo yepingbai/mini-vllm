@@ -1,0 +1,13 @@
+{
+ "passed": 1897,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1887,
+ "raw": "1897 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_aa_calibration.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-163002-r2-agent1: 1897 = 1887 baseline (A77-A82 included) + 10 new tests for the A/A-calibration arm."
+}

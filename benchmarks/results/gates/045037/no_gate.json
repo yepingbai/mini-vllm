@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "045037",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-045037-agent1",
+  "base_sha": "2f2a98ef7289d7ee0bdc9bb94426f082da037c99",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 块管理器契约记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:block-manager-20261211-205100",
+  "tl_signoff": "SIGNED:045037",
+  "tl_approved": true,
+  "tl_proposal_id": "block-manager-20261211-205100",
+  "approved_proposal": "block-manager-20261211-205100",
+  "one_variable": "文档记录：0.6B 的 KV 块管理器契约——`hash_blocks` 只登记填满的块（末块永不共享）、相同前缀共享 `num_blocks-1` 块且引用计数 +1、长度恰为 block_size 整数倍时反而少共享一块、`_deallocate_block` 只交接不删索引、容量判定比的是「新」块数、共享粒度为 block_size、`_handoff_hash` 是 O(num_blocks)/块 的扫描，以及 FIFO 轮转让门禁每轮拿到 62 个全新块",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/045037/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/045037/no_gate.json",
+    "benchmarks/results/gates/045037/proposals.json",
+    "benchmarks/results/gates/045037/proposals_decision.json",
+    "benchmarks/results/gates/045037/timed_path_proof.json",
+    "benchmarks/results/gates/045037/pytest.json",
+    "benchmarks/ledger/045037.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/045037/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1046.13s (0:17:26)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.307",
+  "runbook_heading": "`BlockManager`：块分配、前缀共享、哈希交接与 FIFO 轮转，以及 `_handoff_hash` 的 O(num_blocks) 扫描",
+  "probe_dir": "/data/home/lucasbai/dsh_output/045037/block_manager",
+  "note": "release-safety record: no perf lane is open; runbook §7.307 added（`BlockManager` 契约，67+21+8 条只读观测）。（1）`hash_blocks` 只登记填满的块（整除区间），末块永不进索引——「末块永不共享」的实现点。（2）相同 prompt 在飞时共享 `num_blocks-1` 块（100 token → 3）、引用计数 2、只多花 1 块。（3）长度恰为 block_size 整数倍时反向吃亏：96 token 共享 2、97 token 共享 3。（4）释放只交接不删索引；`_handoff_hash` 把条目转给活孪生，无孪生时保留指向空闲块。（5）容量判定比的是「新」块数（活缓存块打折），`free=1` 能装 3 块请求。（6）`_handoff_hash` 是 O(num_blocks)/块 的扫描：2048 token 709.97 µs vs 门禁路径 5.24/5.48 µs，上界 ~1.1% < 1.03，不构成 perf 变量。（7）FIFO 轮转让门禁 4 轮每轮拿到 62 个全新块（累计 248/256），开缓存每轮 10 块；本轮只记录页数上界 111,104，未测缺页代价。（8）门禁 `--no-prefix-cache` 把上述分支全部关掉，本轮的计时在门禁上不可达，perf_index 记 0.0000。本轮证伪 6 条：kv-mirror 因果故事（删掉守卫后计数器逐位相同，`_naive_decode` batch==1 不读 `k_mirror`，结案 CLOSED）；config/platform 三个环境变量（无新事实，已在 §7.170/§7.291/§7.295）；KV 池首触缺页算式（漏 K/V 因子，实测 2.33 µs/页且为公共模式）；上一轮 docs 产物解析指控（路径写错，真实 153/230 = 66.5%，0 悬空）；prefill_512 非 GEMM 未归因（逐 module 自时间：GEMM 74.3% / 可归因非 GEMM 25.0% / 真未归因 0.7%，24 线程 ratio 1.0014 中性）；w8 与 w5 都误以为「门禁前缀缓存是打开的」（错，`run_gate.py:475` 强制 `--no-prefix-cache`）。下一周期候选（本轮仅登记、未复验）：api-server 307 回显 `Host` + 404/405 无 error 信封（根因：两套 HTTPException 处理器，Starlette 的胜出）；dashboard KPI 与最新版本不同源（B8 82.4 属 v009，v011 是 78.7644）；CLI 面 `--port` 未校验（70000 起僵尸进程）、init 错误被通用 RuntimeError 埋掉（两个独立变量）；memory-capacity 的轮次相关首触漂移。探针落 /data/home/lucasbai/dsh_output/045037/block_manager/{bm_probe.py,bm_probe.json}（67 条观测）+ bm_cost.py/bm_cost2.py（21 条计时）+ bm_rotate.py/bm_rotate2.py（8 条轮转）；不产生门禁性能数字（微秒为同进程中位数，loadavg 3.1-6.4），本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1046.13s (0:17:26), EXIT=0。"
+}

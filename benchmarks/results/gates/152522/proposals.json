@@ -1,0 +1,80 @@
+{
+ "run_id": "152522",
+ "approved": "152522-k7-corr",
+ "filed": 8,
+ "tl_record": ".orchestrator/tl/152522.json",
+ "lanes": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k1-sched.json",
+   "lane": "k1",
+   "proposal_id": "152522-k1-preemptions-delta",
+   "title": "bench_cpu `preemptions` column reports the Scheduler's lifetime counter, not the point's own delta (provably wrong on c7ab1f90; 2-line fix)",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "Zero performance effect (this is bookkeeping). The correction is exact and provable: the `preemptions` column becomes a true per-point delta. Magnitude of the current error is up to 100% at the second point of a sweep and grows with each subsequent point. On existing artifacts the S8 sweep shows B8=1 then B32=2 where the true per-point deltas are 1 and 1. Because preemptions is purely diagnostic (never a perf metric), no perf conclusion in RESULTS.md / PERF_TREND.md is invalidated -- only the preemption counts themselves are."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k2-kv.json",
+   "lane": "k2",
+   "proposal_id": "152522-k2-01",
+   "title": "Contiguous per-sequence block runs so decode b>=2 can use the zero-copy _cache_view (no mirror, no extra memory)",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Ceiling, not a forecast: 1.0000 on decode_b1 and prefill_512, and at most the mirror's measured 1.0901 on decode_b8 - the dense mirror is exactly 'the zero-copy read the contiguous-run allocator would also give', and it measured 1.0901 in situ at b8. Folded: (1.0 * 1.0901 * 1.0)^(1/3) = 1.0291, short of the 1.0927 single-case bar. Realistic value is lower still: _cache_view needs ascending runs under a live free list with 256 blocks and 8 concurrent sequences; any id reuse breaks the run and silently falls back to the gather, so the expected average is well under 1.09 on b8."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k3-linear.json",
+   "lane": "k3",
+   "proposal_id": "152522-k3-linear-panel-dispatch-audit",
+   "title": "Measured negative: the decode panel dispatch is bit-exact and strictly faster than the straight-through fallback at every timed M in 1..8, so there is no mis-selected shape; only the rows>1 output de-interleave copy remains, and it is provably un-viewable and already bounded at index <= 1.008",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "0.0 (measured negative). No change proposed; the refuted variable would have been a 1.4-2.8x regression on every M=8 GEMM."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k4-mem.json",
+   "lane": "k4",
+   "proposal_id": "152522-k4-mem-inventory",
+   "title": "Per-step allocation inventory on the timed decode path: nothing allocates >=3%; the standing docs/x-axis relabel is unmeasurable and is overwritten by make_trend.py, so it cannot post 1.0927",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "0.000-0.005 perf_index. Estimated per-step allocation inventory for decode_b8: prepare_decode 6 host tensors (8 int64 + 8 int64 + 8 int32 + 8 int32 + 8 x ~2-3 int32 block table + optional 8 int32 mirror_index) plus prepare_sample 4 tensors of 8 elements; total < 2 KB of payload and ~10 torch dispatches, O(100 us) of Python/allocator time against a decode step whose dominant cost is streaming ~0.6B fp32 weights (~2.4 GB) per step. Removing 100% of it is <0.1% of a step. The expensive per-layer allocation (paged k_cache[ids] gather, ~0.3-0.4 GB/step copied at 28 layers for b8) is already avoided"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k5-samp.json",
+   "lane": "k5",
+   "proposal_id": "152522-k5-samp-logprobs-typed-400",
+   "title": "Declare logprobs/top_logprobs and refuse them with the same typed 400 the four already-shipped unsupported options use",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "Exactly one behavioural delta on each door: a request naming logprobs (completions, including the 0 case which genuinely asks for the chosen token's logprob) and a truthy logprobs/top_logprobs on chat return 400 with detail text; every other request stays byte-identical 200 (no key sent -> guard is a no-op). Not a perf unit: predicate runs once per HTTP request, before the engine, zero bytes of the timed decode path."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k6-meth.json",
+   "lane": "k6",
+   "proposal_id": "152522-k6-a23-selector-repair",
+   "title": "The lifted x-axis relabel LANDED (57e934a4) and turned A23 RED -- repair its '| # | run_id |' header selector to '| 行号 | run_id |' (one line, check_evidence.py:30530)",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "A23 flips from ERROR to green and resumes checking 1261 rows against 1261 ledger entries. Measured now: check_trend_report -> counts [0,0,0,1] with 'A23-trend-report-unreadable: the report yields 0 numbered row(s) against 1261 ledger entr(ies)'. That is a false positive on a correct report, and it also silently disables the only guard that compares each PERF_TREND.md cell with the ledger row it projects -- i.e. the relabel as landed costs the archive its trend audit, which is a bigger loss than the mislabelled axis was."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k7-corr.json",
+   "lane": "k7",
+   "proposal_id": "152522-k7-corr",
+   "title": "Caption-only relabel of the trend figures' x axis (ledger ROW index, not cycle id) -- blast radius and red-first proof",
+   "viable": true,
+   "verdict": "APPROVED",
+   "why": "A reader is told the abscissa is an ordinal ledger row, not a cycle id; retry rows visibly occupy their own x (838 rows, last accepted at x=708). Zero change to plotted values, tick positions, point counts, table cells, or any measured number."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-152522/proposals/k8-releng.json",
+   "lane": "k8",
+   "proposal_id": "152522-k8-releng",
+   "title": "Pin the no_gate accounting contract for the caption-only trend relabel: make_trend.py + PERF_TREND.md + figs/*.svg is gate-free, publish ORDER is edit-then-publish, and the artifact carries perf_index:null",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "(1) Definitive: a diff limited to benchmarks/make_trend.py + benchmarks/results/PERF_TREND.md + benchmarks/results/figs/*.svg is OUTSIDE GATE_TIMED_ROOTS, therefore it MAY and SHOULD file kind: no_gate. Confirmed on HEAD c7ab1f90 at scripts/check_evidence.py:24675-24676: GATE_TIMED_ROOTS = (\"mini_vllm\", \"benchmarks/bench_gate.py\", \"scripts/run_gate.py\", \"benchmarks/golden\"). benchmarks/make_trend.py is not mini_vllm/**, not bench_gate.py, not run_gate.py, not benchmarks/golden. Precedent is consistent and unbroken: 144746 and 145812 both filed no_gate for docs/figure changes and both stand wit"
+  }
+ ]
+}

@@ -1,0 +1,71 @@
+{
+ "schema_version": 1,
+ "run_id": "112534",
+ "cycle": "112534",
+ "created_at": "2026-12-19T11:38:40+0800",
+ "branch": "bench-dev-improved-112534-agent1",
+ "proposal_id": "m1spec",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:m1spec",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "reason": "tooling, zero tok/s: two derived-report readers dereferenced a ledger field without a shape test and died with a bare traceback naming neither the row nor the field. benchmarks/make_dashboard.py:185 read (entry.get('metrics') or {}).get(case); 'or {}' covers absent, null, {} and [] but not a truthy non-dict, which reaches .get and raises AttributeError out of load_cycles -- the one loader behind the board, dashboard.json, PERF_TREND.md (make_trend.py:45) and prelease_publish's rebuild-and-compare (:365, :1334), i.e. four writers that all fail at publish time, after the gate has been spent. benchmarks/make_trend.py:219 sliced entry.get('created_at', '')[:19]; the default covers only the absent key, so a present null returns None and None[:19] raises TypeError. metrics is not machine-owned: record_ledger.py:973 copies comparison['metrics'] verbatim and the no_gate comparison is hand-written per CYCLE_RUNBOOK.md:212-220, so a single typo suffices. Both now read the field the way the twelve metrics readers in check_evidence.py and the three other created_at readers in these files already read it, including the nested case value ({\"decode_b1\": \"skipped\"}), so the fix is one rule rather than a patch on the first expression that crashed. Zero archive rows hold either shape (33 absent / 1232 null / 104 dict / 0 non-dict metrics over 1369 rows), so neither crash has ever fired and the honest claim is 'the reader no longer dies', never 'this crash happened'. Red on 760b0d77: 8 failed / 2 passed; green: 10 passed, and the guarded build is byte-identical to the pristine one on all five generated files. No perf claim, no gate owed: neither module is under GATE_TIMED_ROOTS and no gate path imports them.",
+ "notes": "no gate, no perf claim, timed path untouched. The change only maps a wrong-shaped field to 'no evidence'; every archived row has metrics dict-or-null and created_at str, so no published byte moves (five generated files sha256-identical, dashboard.json differs only in git head/branch/generated_at between any two runs). Process note recorded honestly: the construction commit f6dc7488 landed at 11:38 against a T+6 box that closed at 11:31:34. Cause: a 32-file pytest scope was started that included tests/test_check_evidence_ledger.py, whose one archive-wide case runs ~12 min and does not import either edited module; it was killed and the scope narrowed to 17 files. The box was blown by waiting on that run, not by the construction itself. Correction for next cycle: choose the pytest scope from the modules touched BEFORE starting it, and never put the archive-wide case in a cycle's scope.",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/112534/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "changed_files": [
+  "benchmarks/ledger/112534.json",
+  "benchmarks/results/gates/112534/no_gate.json",
+  "benchmarks/results/gates/112534/proposals.json",
+  "benchmarks/results/gates/112534/proposals_decision.json",
+  "benchmarks/results/gates/112534/pytest.json",
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_bench_report_row_shape.py"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/112534/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_bench_report_row_shape.py tests/test_bench_trend_throughput_key.py tests/test_bench_trend_x_is_row_index.py tests/test_chain_label.py tests/test_chain_note_count.py tests/test_dashboard.py tests/test_dashboard_accepted_predicate.py tests/test_live_cycles.py tests/test_live_dashboard.py tests/test_trend_canonical_accepted.py tests/test_ledger_integrity.py tests/test_check_evidence_dashboard_projection.py tests/test_check_evidence_trend_report.py tests/test_check_evidence_dashboard_versions.py tests/test_check_evidence_index_kpis.py tests/test_check_evidence_dashboard_summary.py tests/test_check_evidence_dashboard_tallies.py",
+  "passed": 207,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 197
+ },
+ "failure_reasons": [],
+ "main_touched": false,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "gate_duration_s": null,
+ "timed_path_untouched": true
+}

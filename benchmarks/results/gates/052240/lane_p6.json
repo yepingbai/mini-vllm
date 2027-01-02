@@ -1,0 +1,68 @@
+{
+ "lane": "l6b1rest",
+ "task": "attack the b1 non-linear and dispatch lines (113 RMSNorm 4.94 ms, 28 RoPE 2.48 ms, SILU 0.74 ms, 3.38 ms unaccounted)",
+ "verdict": "ADMISSIBLE",
+ "proposal": {
+  "id": "052240-l6",
+  "single_variable": "attention KV gather: list-index by block ids -> index_select(0, flat per-token positions)",
+  "file": "mini_vllm/layers/attention.py",
+  "expected_ms_saved_b1": 2.75,
+  "expected_ms_saved_b8": 0.0,
+  "expected_perf_index": 1.0155,
+  "bit_exact": "gather output torch.equal identical across list-index / index_select(flat) / index_select(block ids) on the live engine's cache shapes; end-to-end logits equality NOT run (timeboxed)",
+  "extra_resident_mib": 0,
+  "confidence": "medium"
+ },
+ "measurements": {
+  "protocol": "interleaved per-step ABBA on one live engine request, 131 pairs per comparison",
+  "null_control": {
+   "base_ms": 67.076,
+   "cand_ms": 67.074,
+   "paired_median_diff_ms": 0.201,
+   "pos_neg": "80/51"
+  },
+  "b1_gather_run1": {
+   "paired_median_diff_ms": 2.879,
+   "pos_neg": "106/25"
+  },
+  "b1_gather_run2": {
+   "paired_median_diff_ms": 2.952,
+   "pos_neg": "87/44"
+  },
+  "b1_norm_inplace": {
+   "paired_median_diff_ms": 0.528
+  },
+  "b1_rope_cached_cossin": {
+   "paired_median_diff_ms": 0.313
+  },
+  "b1_all_three": {
+   "base_ms": 66.848,
+   "cand_ms": 61.196,
+   "diff_ms": 5.544,
+   "pos_neg": "131/0"
+  },
+  "profiled_b1_step": {
+   "wall_ms": 61.71,
+   "sum_aten_self_ms": 56.5,
+   "bmm_38p5_ms": 38.503,
+   "index_84_calls_ms": 4.554,
+   "sdpa_28_ms": 2.459,
+   "index_copy_56_ms": 1.574
+  },
+  "microbench_us": {
+   "k_cache_list_5_blocks": 60.6,
+   "index_select_block_ids": 36.2,
+   "index_select_flat_token_ids": 27.8,
+   "cache_view_contiguous": 1.0
+  },
+  "incomplete": [
+   "full-forward logits torch.equal and identical tokens over a multi-step decode",
+   "b8 A/B (argued path-not-taken)",
+   "ragged-batch b8 gather"
+  ]
+ },
+ "why": "The profiler shows 84 aten::index calls per b1 step (56 of them the 28x2 block-list KV gathers, 4.55 ms) even though a KV mirror exists, because plan_kv_mirror early-returns for b1 on the premise that _cache_view is zero-copy, and prefix caching makes block_tables fragmentary so cache_view_ok is False and every layer falls back to the list gather. Substituting a flat-token index_select is worth 2.88-2.95 ms paired on a ~67 ms step, reproduced across two independent 131-pair runs with 106/25 and 87/44 sign consistency, bit-identical row selection, zero extra memory. The assigned non-linear lines themselves are nearly tapped out (in-place RMSNorm 0.53 ms, cached cos/sin 0.31 ms, fused q/k RoPE and F.rms_norm neutral-or-worse), confirming l6b1pre's structural call.",
+ "confidence": "medium",
+ "cycle": "052240",
+ "run_id": "052240"
+}

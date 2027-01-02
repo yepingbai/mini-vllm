@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "数 figs 目录：5 个文件、96 KB、两种 mtime 语义",
+  "id": "figs-provenance-mtime",
+  "measured": "5 files: perf_trend 57585 B / perf_abs 24466 B / s1 2259 / s2 2527 / s3 1797; mtimes 2026-12-08T10:50:22 x2 and 2026-12-01T09:02:08 x3",
+  "variable": "measure-only",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "查五张图的生成器：只有两张在图发布链上",
+  "id": "figs-provenance-mtime-w2",
+  "measured": "prelease_publish.py:108-109 FIG_FILES=perf_trend/perf_abs; make_report.py:1046/:1053/:1067 the three s figures; no scripts/*.py caller",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "按 git log 数每个文件内容变更的提交数",
+  "id": "figs-provenance-mtime-w3",
+  "measured": "perf_trend 875 commits (last 6be0d9e7 2026-12-08T10:50:23); perf_abs 90 (last 07474937 2026-12-03T13:07:42); s1/s2/s3 1 each (9e4a2627 base)",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "mtime 与 git 内容变更的差：重写但不留提交",
+  "id": "figs-provenance-mtime-w4",
+  "measured": "perf_abs rewritten every publish but content frozen since 12-03: 875 publishes vs 90 content changes",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "查谁读这五个文件：A90 与 A256-A261",
+  "id": "figs-provenance-mtime-w5",
+  "measured": "A90_FIGURES check_evidence.py:9339 + matplotlib gate :9499; A257 :21821; A258 :21732; A259 :21663; A260 :21574; A261 :21468; loops :21501/:21607/:21698",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "三张 s 图与 summary.csv 是否仍自洽",
+  "id": "figs-provenance-mtime-w6",
+  "measured": "S1 8/16/32 threads, S2 batch 1/2/4/8/16, S3 128/512/2048 all match summary.csv 20 rows (1 commit 9e4a2627)",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "三张 s 图被谁嵌进正文",
+  "id": "figs-provenance-mtime-w7",
+  "measured": "make_report.py:716/:729/:741 add(![](figs/...)); README.md:317, BENCHMARK.md:271, RELEASE_STANDARD.md:419, RESULTS.md:25 manual invocation only",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "其它候选：dashboard 内嵌 svg / 版本快照字节核对 / figs 尺寸",
+  "id": "figs-provenance-mtime-w8",
+  "measured": "dashboard embeds its own svg (runbook 7.88); A13 BUNDLE_FILES only covers versions/vNNN; 96 KB total so no pressure",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

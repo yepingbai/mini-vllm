@@ -1,0 +1,25 @@
+{
+ "run_id": "223016",
+ "scope_file": "/tmp/scope223016.txt",
+ "files": 237,
+ "command": "python -m pytest $(cat /tmp/scope223016.txt) -q",
+ "baseline": {
+  "passed": 3694
+ },
+ "predicted": {
+  "passed": 3712
+ },
+ "passed": 3712,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (236 files, 3694) plus the new module; 18 new cases after the arm was narrowed to round-shaped directories.",
+ "published": {
+  "final_head": "c9c75407971cf9e9a83515940d9fe26053efad5e",
+  "final_tree": "5997e1d31c6ec7eeb8226f6440c7748eaf19671c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-223016-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

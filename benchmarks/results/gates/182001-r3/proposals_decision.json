@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "182001-r3",
+  "id": "gate-registry-g4-appeal-surface",
+  "note": "w1 独批：G4 登记表 968 条仅 111 条被判，23 条误记即豁免集，两套规则零互相翻案"
+ },
+ "filed": [
+  "gate-registry-g4-appeal-surface",
+  "gate-registry-g4-appeal-surface-w2",
+  "gate-registry-g4-appeal-surface-w3",
+  "gate-registry-g4-appeal-surface-w4",
+  "gate-registry-g4-appeal-surface-w5",
+  "gate-registry-g4-appeal-surface-w6",
+  "gate-registry-g4-appeal-surface-w7",
+  "gate-registry-g4-appeal-surface-w8"
+ ],
+ "record": "benchmarks/results/gates/182001-r3/proposals.json",
+ "refuted": [
+  "gate-registry-g4-appeal-surface-w2",
+  "gate-registry-g4-appeal-surface-w3",
+  "gate-registry-g4-appeal-surface-w4",
+  "gate-registry-g4-appeal-surface-w5",
+  "gate-registry-g4-appeal-surface-w6",
+  "gate-registry-g4-appeal-surface-w7",
+  "gate-registry-g4-appeal-surface-w8"
+ ]
+}

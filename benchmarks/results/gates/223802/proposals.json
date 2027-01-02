@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "同时传多条 stop 字符串时的三条实现事实（真实 Qwen3 tokenizer，detokenizer 层，逐 token update）：（1）_holdback = max(len(s)) - 1（detokenizer.py:60），一条 32 字符的长标记会把 3 字符标记的整段流式输出延后 31 字符——同一段 12 个内容 token + ###，只有 ### 时首个非空 delta 在第 1 个 token、解冻一跳 +2（50→52）；加上长标记后首个非空 delta 推迟到第 8 个 token、第 12 个 token 后只发了 21/52 字符、解冻一跳 +31（21→52），但两条臂的最终 emitted 逐字相同（52 字符、finished_by_stop 都是 True）。（2）min_tokens 的保护区边界是'第 min_tokens 个 token 已算进去'：### 是第 9 个 token 且文本位置 36、长标记在第 23 个 token 结束且位置 64；min_tokens 0/8 时 ### 照裁（产出 36），min_tokens 9/10/12 时 ### 被跳过、改用窗外长标记（产出 64，含 ### 文本）——floor 从 decode(前 min_tokens 个 token) 开始搜，窗内匹配不遮蔽窗外合法匹配。（3）_first_stop 取最早位置而非最长匹配：['of Italy'@20,'Italy'@23] 裁 20；['Italy is'@23,'is Rome'@29] 裁 23；['###'@36,'#####'@36] 同起点裁 36（只是 holdback 4 vs 2）；['###'@36, 长标记@55] 裁 36（早的短标记赢）。（4）长 holdback 不影响 finalize：stop_token_ids=[14374] + 一条永不出现的长 stop，reason=stop 时产出 52 字符、标记文本没泄漏、fbs False；但字符串裁剪不门控 reason——把 ### 也写成 stop 字符串后，reason=length/abort 同样裁到 52 且 fbs 翻 True（只有长字符串时 length/abort 保留 55 字符、fbs False）。（5）length 收尾时半截长标记前缀（' [END OF'）整段照发（44/44、fbs False），完整长标记才裁（36/68）；（6）文本（19 字符）比 holdback（31）短时，流式一个字符都不发、finalize 一次补齐全文（stop/length 相同）。纯 detokenizer 记账，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "多条 stop 字符串的 holdback/first_stop/min_tokens 交互（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "multi-stop-string-holdback-and-first-stop"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

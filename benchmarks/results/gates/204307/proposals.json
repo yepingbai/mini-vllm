@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-204307-agent1",
+ "cycle": "204307",
+ "filed_at": "2026-12-24T20:44:27+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T20:44:27+08:00",
+   "id": "204307-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/{no_gate,gate}.json approval.one_variable -> 顶层 one_variable",
+   "title": "批准块必须重复本轮的“单变量”主张",
+   "measured": {
+    "binds": 125,
+    "breaks": 0,
+    "detail": "125 份回执两侧都是布尔且全部相符；已有臂各读一侧，没有臂把轮的主张与 TL 签下的主张放在一起比"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:44:27+08:00",
+   "id": "204307-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json proposals[].filed_at -> 顶层 filed_at",
+   "title": "每份提案的登记时间必须等于这一轮的登记时间",
+   "measured": {
+    "binds": 93,
+    "breaks": 1,
+    "detail": "034305 一份回执里的七份提案时间互不相同，不是约定"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:44:27+08:00",
+   "id": "204307-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals_decision.json approved.title -> proposals[].title",
+   "title": "批准记录里的标题必须等于它批准的那份提案的标题",
+   "measured": {
+    "binds": 7,
+    "breaks": 7,
+    "detail": "7 份全部写成与提案不同的措辞，标题不是可比的把手"
+   }
+  }
+ ]
+}

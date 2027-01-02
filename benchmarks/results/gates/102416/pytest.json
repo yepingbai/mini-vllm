@@ -1,0 +1,11 @@
+{
+  "passed": 994,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 994,
+  "raw": "994 passed, 1 warning in 37.14s",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "new_tests": [],
+  "note": "unchanged tree at prerelease HEAD fe3d599; no test added, weakened or skipped"
+}

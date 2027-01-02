@@ -1,0 +1,112 @@
+{
+  "id": "183422-c8",
+  "lane": 8,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "Two claims, both quantified below. (1) The gate cannot certify a true 3% win at its current geometry: MDE80 at --rounds 4 is 1.0435 and P(certify | true=1.03) = 50%, because 82% of a gate's variance is a whole-gate level offset (each gate draws a fresh pair of engine-start offsets and a fresh loadavg regime) rather than per-sample noise, so extra rounds inside a gate cannot shrink it. The 1.16% pass-to-pass offset predicted by run_gate.pass_windows() is real and directly measurable (t=-4.88), and the opposite-order two-pass design cancels only its mean, not its variance. (2) prefill_512's 919.9 ms is 63.3% dense fp32 GEMM running at 499-775 GFLOP/s against an AVX2 fp32 ceiling of ~1331 GFLOP/s, 9.7% flash-attention, 21% elementwise/norm and 4.5% KV write; even if every non-GEMM op vanished, r_pre <= 1.35 and perf_index <= 1.105, and to clear the single-case threshold r_pre >= 1.0927 an implementation would have to delete 40% of the elementwise bucket -- a change this host (loadavg 31-71 all session, per-sample cv inflated to 0.56 under load) cannot validate.",
+  "single_variable": "None: the 21% elementwise/RMSNorm prefill bucket, via MINI_VLLM_COMPILE or hand fusion in mini_vllm/layers/layernorm.py, is the only engine variable this lane brings forward, and it is deliberately not proposed because its one-shot ceiling (perf_index 1.037 at a 10 pp deletion) sits under the achievable resolution of the gate.",
+  "files": [
+    "scripts/run_gate.py",
+    "benchmarks/bench_gate.py",
+    "benchmarks/results/versions/v011/manifest.json",
+    "mini_vllm/platform.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/layernorm.py",
+    "mini_vllm/layers/linear.py"
+  ],
+  "expected_effect": "Engine levers, computed from the measured 1427.6 ms step at loadavg ~60 (percentages are load-invariant, absolute ms are not): deleting the whole elementwise+norm bucket (21% of the step) => r_pre = 1/(1-0.21) = 1.266 => perf_index = 1.266^(1/3) = 1.082. Halving it (10.5 pp) => r_pre = 1.117 => perf_index = 1.037. Deleting attention too (30.7 pp) => perf_index = 1.105. Reaching the single-case bar needs r_pre >= 1.0927, i.e. 8.5 pp of the 21 pp bucket, i.e. 40% of all elementwise work in one prefill. Measurement lever: doubling passes (4 passes / 8 rounds, ~2x gate runtime) is the only change the variance decomposition says will move the floor: implied estimator sd 0.97% -> 0.69%, empirical round-scaling says the floor moves 1.0435 -> ~1.039, i.e. it buys ZERO perf_index and converts a 50% detection chance of a true 3% win into ~57%.",
+  "risk": "The prefill elementwise lever, if taken, is a correctness-risk lever (RMSNorm is on the residual path; MINI_VLLM_COMPILE has zero tests per docs/CYCLE_RUNBOOK.md:3035-3048 and is off by default at mini_vllm/platform.py:117, so enabling it ships an untested code path) and its payoff (1.037) is inside the gate's own 1.5% sd -- it would be certified or rejected by noise. The measurement lever's risk is epistemic, not physical: changing the round/pass geometry or the pooled-vs-paired statistic makes the 1293 archived benchmarks/results/gates/*/comparison.json and ~860 ledger rows non-comparable, because their recorded perf_index and MDE are specific to the R=4 two-pass pooled-median estimator. Both are TL/main decisions, not lane decisions.",
+  "test_plan": "No change is proposed, so nothing here is a promotion test; this is what would have to be true first. (a) Establish a quiet window (1-min loadavg < 4 sustained over the full 228 s gate) and re-run the A/A self-gate (same sha both arms) 3x: if between-gate sd of perf_index is still >= 1.4%, the level offset is intrinsic to the apparatus and not the host. (b) For the elementwise lever, land the fusion behind MINI_VLLM_COMPILE with a token-identical greedy test on all 12 golden cases, then measure with --rounds 8 (MDE80 1.0393) and require both r_pre >= 1.0927 AND the paired split-half of prefill_512 to agree. (c) For the measurement lever, replay the 13 archived A/A raw.json files through the proposed estimator and require the replayed perf_index of gate 111224 (archived 1.0316) to fall below 1.03 -- that is the falsifiable test that the change actually removes order bias rather than re-rolling it.",
+  "ceiling_estimate": "This lane's own lever: 1.0000 -- a measurement or analytic change moves no engine work, so r_b1 = r_b8 = r_pre = 1 by construction and perf_index = cbrt(1*1*1) = 1.0000. Adjacent computed ceilings, for the ranking only: (i) all non-GEMM prefill work deleted: r_pre = 1/0.633 = 1.580, perf_index = cbrt(1.580) = 1.165 but that is arithmetic fiction because the elementwise bucket is 21% of the step and cannot go below the GEMM output epilogue; (ii) the realistic bound, GEMM left at its measured efficiency and everything else freed: r_pre = 1/0.7405 = 1.350, perf_index = 1.105; (iii) the elementwise-fusion realisation at a 10.5 pp deletion: perf_index = 1.037. The single-case threshold r_pre >= 1.0927 (because the other two cases are held at 1.0) corresponds to a 20.8% prefill-step reduction.",
+  "measurements": [
+    {
+      "what": "Gate geometry and arithmetic actually executed by run_gate.py",
+      "how": "Read scripts/run_gate.py:42,:77,:113-114,:132-134,:529-553,:678-721 and benchmarks/bench_gate.py.",
+      "result": "4 rounds default; 2 passes of 2 rounds with opposite server-start order (run_gate.py:549-553); within a round the case order is ABBA on even rounds and BAAB on odd (run_gate.py:679-702), so each case gets 4 process executions per round = 2 samples per arm; --reps 2 therefore yields 8 samples per arm per case per gate. Warmup is discarded twice over: bench_gate.warm() once per engine, plus --burn-in 1 = one discarded full pass over all three cases per server per pass. The three cases share ONE long-lived process per arm per pass (--serve reads case commands from stdin, bench_gate.py:273-294), 2 processes live per pass, 4 engine launches per gate. perf_index = cbrt(ratio_decode_b1 * ratio_decode_b8 * ratio_prefill_512) (run_gate.py:418) with each case ratio = median-of-8 candidate / median-of-8 baseline (prefill inverted, base_ttft_p50/cand_ttft_p50, run_gate.py:451-460); NOT a paired statistic -- the per-round ratio exists only to feed the consistency rule (median of 4 per-round perf_index > 1.0, run_gate.py:435-447). CV is population sd/mean over the 8 replicate samples per arm per case (run_gate.py:289), i.e. it includes between-round drift and is compared to 0.08.",
+      "loadavg": "n/a (static read)"
+    },
+    {
+      "what": "A/A noise floor: what a 3% improvement actually looks like to this harness",
+      "how": "Reconstructed per-round and pooled ratios from raw.json for every archived gate whose candidate and baseline sha are equal and rounds==4 (13 gates), reproducing comparison.json perf_index exactly.",
+      "result": "perf_index mean 1.00619, sd 0.01542, range 0.9862-1.0316; 1/13 (gate 111224) cleared the 1.03 bar on identical code. Per-case A/A ratio sd: decode_b1 0.03557 (max 1.0879, 3/13 breached its 0.98 floor), decode_b8 0.02275 (0 breaches), prefill_512 0.00572. P(clear 1.03 | true=1.00) = 2.8%, P(clear | true=1.03) = 50.0%, | true=1.04 = 73.5%, | true=1.05 = 89.4%. 80% power needs 1.0435 (brief quotes 1.0423; same asymptote, different tail model). End-to-end P(certify a TRUE 3%) including the CV<=0.08 guard's own 2/13 false-fail rate is 0.50 * (11/13) = 0.42.",
+      "loadavg": "unrecorded per gate in raw.json; the ledger shows the window loadavg ranged 2.6-71 across the session, and gate 111224's own run averaged higher than the quiet ones"
+    },
+    {
+      "what": "Whether a paired statistic would fix it (the cheapest honest measurement change)",
+      "how": "Compared the shipped pooled-median estimator against geometric mean of the 4 per-round ratios on the same 13 A/A gates; then decomposed variance as sd_total^2 = level^2 + noise^2/R.",
+      "result": "Paired estimator sd 0.01384 vs pooled 0.01542 = -10% only, because within-gate per-round sd is 0.01288 while between-gate sd is 0.01542: SEM at R=4 would be 0.00644, so 82.5% of the between-gate variance is a whole-gate level offset shared by all 4 rounds, not per-sample noise.",
+      "loadavg": "n/a (reanalysis)"
+    },
+    {
+      "what": "Whether more rounds fix it (rounds pinned to the MDE)",
+      "how": "Resampled the archived A/A round ratios at R=4,8,16,32 and recomputed the sd and MDE80 of the pooled estimator (normal approximation, z=2.802 for 80% power one-sided at alpha=0.05).",
+      "result": "sd 0.01542 / 0.01473 / 0.01438 / 0.01419 at R=4/8/16/32; MDE80 1.0435 / 1.0429 / 1.0425 / 1.0424. 4x the runtime (228 s -> ~912 s) buys 0.1 pp of MDE. Pinning rounds to the MDE is impossible: the asymptote is the gate-level offset, so no finite R reaches 1.03.",
+      "loadavg": "n/a (reanalysis)"
+    },
+    {
+      "what": "The mechanism behind the level offset: the documented 'second server started is ~2% faster' effect",
+      "how": "Split-half test on the 13 A/A gates: per-gate pass means (rounds 1-2 = baseline-first pass vs rounds 3-4 = candidate-first pass) in log ratio, then an ANOVA variance budget and an estimator-sd model for P passes x rpp rounds.",
+      "result": "Pass gap mean -0.01575 log (i.e. the candidate-first pass reports the candidate 1.57% slower), sd 0.01163, t = -4.88 -> the pass offset the docstring at run_gate.py:532-545 predicts is REAL and worth ~0.82% sd per pass. Variance budget at the round level: 18% pass offset, 27% within-pass residual, 55% between-gate level. Model check: 4 passes / 8 rounds implies sd 0.00686 and MDE80 1.019, but the empirical R=8 curve only reaches 1.0429, so the level term is even larger than the decomposition implies. Also refuted the alternative that the ABBA middle positions bias the candidate: pooled mean -0.00250, t = -0.95.",
+      "loadavg": "n/a (reanalysis)"
+    },
+    {
+      "what": "Split-half reproducibility of the pass effect and a within-gate drift slope",
+      "how": "Regressed log per-round ratio on round index within each A/A gate, and recomputed the pass contrast as a paired t over gates.",
+      "result": "Slope -0.00618 log/round (per-gate slope sd 0.00492, t ~ -4.5) i.e. the candidate's measured advantage decays ~0.6% per round across a 4-round gate; the split-half contrast is -0.01575 log (sd 0.01163, t = -4.88). Both are consistent with a fresh engine-start offset drawn per pass and then persisting, not with white per-sample noise.",
+      "loadavg": "n/a (reanalysis)"
+    },
+    {
+      "what": "prefill_512 decomposition into attention / linear / KV write / other",
+      "how": "Ran the engine's own prefill path for the golden 512-token prompt under torch.profiler with shape-grouped aggregation (probe4.py, prof_shapes.json) after warming all three cases; one step.",
+      "result": "Total step 1427.6 ms at loadavg ~60 (frozen quiet baseline 919.9 ms -- percentages only are transferable). aten::mm 4 shape buckets = 904.2 ms = 63.3% (512x3072 bucket alone 192.43 ms x 28 layers class); _scaled_dot_product_flash_attention_for_cpu (1,16,512,128) x28 = 138.51 ms = 9.7%; KV write index_copy_ (8192,8,128) x56 = 30.15 ms + copy_ (512,16,128) 15.61 + bmm 18.45 = 4.5%; elementwise/norm 21.0% (add 53.4, pow 38.6+10.7+3.4, sum 29.9+4.5, mul 8 ops 20.5..2.9, silu 25.3, cat 11.6); logits remainder 1.5%. Compute-bound part = the GEMM bucket.",
+      "loadavg": "60.04 / 54.45 / 34.09 (1/5/15) at profile time; single step, no repetitions"
+    },
+    {
+      "what": "Achieved GFLOP/s of the compute-bound part vs a same-process dense matmul of the same shape",
+      "how": "Counted FLOPs for Qwen3-0.6B at T=512 (linear 451.0 GFLOP, attention 30.1 GFLOP, total 481.1 GFLOP) and divided by measured bucket times; separately timed bare torch.mm on the dominant 512x1024 @ 1024x3072 shape inside the same contended window (probe3.py, probe3.json, mmref.json).",
+      "result": "Frozen numbers: 481.1 GFLOP / 919.9 ms = 523 GFLOP/s end to end, GEMM bucket ~775 GFLOP/s. In the profiled contended step the GEMM bucket ran at 451.0/0.9042 = 499 GFLOP/s = 38% of the 1331 GFLOP/s AVX2 fp32 ceiling (32 FLOP/cyc/core x 16 physical x 2.6 GHz); the same shape as a bare torch.mm measured 100-136 GFLOP/s at loadavg 57-60 against 316 GFLOP/s for the identical shape inside the model, so standalone and in-model GFLOP/s are NOT comparable across windows -- only same-process, same-window ratios are. Arithmetic ceiling: r_pre <= 1/0.633 = 1.580 if all non-GEMM work vanished; <= 1.350 realistically => perf_index <= 1.105.",
+      "loadavg": "57-60 for the bare-mm reference, 60.04 at profile time; the frozen 775 GFLOP/s figure is the arithmetically implied value, not a measurement taken today"
+    },
+    {
+      "what": "Provenance of the frozen 78.7643590802359 tok/s baseline",
+      "how": "Traced the number to benchmarks/results/versions/v011/manifest.json and the ledger run 033005.",
+      "result": "It is v011 = run 033005's metrics.decode_b8.candidate.primary_tok_s -- the CANDIDATE arm of a gate the candidate LOST (ratio 0.9808; baseline 80.3032384 tok/s = 99.62 ms/step vs the 101.57 ms/step implied by 78.7643591), on a window whose 1-min loadavg climbed 3.89 -> 14.00. The brief's other two frozen numbers are not from v011 either: v011's decode_b1 candidate is 15.9361538 tok/s = 62.75 ms/step (brief: 61.63) and v011's prefill_512 is 901.6266828 ms (brief: 919.9). The frozen triad is a collage of per-element values 1.8-2.0% apart, quoted to 14 significant digits, and the 1-sigma sampling uncertainty of a single b8 level is ~2.3% (from the A/A per-case ratio sd 0.02275) -- so the baselines are quoted to ~5x more precision than they possess.",
+      "loadavg": "3.89 -> 14.00 within the v011 gate window (ledger 033005)"
+    },
+    {
+      "what": "Whether a longer decode observation window could shrink the estimator's cv (probe5)",
+      "how": "Ran b1 decodes of 16 vs 64 generated tokens, interleaved, K=7 blocks, same process, on the real engine.",
+      "result": "ABORTED as uninformative: at loadavg 60.04 the first 7-block at 16 tokens returned decode_tok_s mean 8.299 tok/s with sd 4.673 (cv 0.563, implied sampling se 5.3%) versus the ~0.8% a quiet window gives -- a 25x inflation. No window length can be validated at that contention, and the experiment was killed rather than reported as a null. The variance decomposition already answers the underlying question: 82.5% of the gate's error is a gate-level offset that a longer window inside the gate cannot touch.",
+      "loadavg": "31.19 / 47.49 / 28.72 at start, 60.04 / 54.45 / 34.09 during the sampled block"
+    }
+  ],
+  "evidence": [
+    "scripts/run_gate.py:418 perf_index = (r_b1 * r_b8 * r_pre) ** (1.0/3.0)",
+    "scripts/run_gate.py:42 CASE_FLOORS = {decode_b1: 0.98, decode_b8: 0.98, prefill_512: 0.95}",
+    "scripts/run_gate.py:113-114 --rounds default 4, 'each round contributes 2 processes per side'",
+    "scripts/run_gate.py:132-134 --burn-in default 1",
+    "scripts/run_gate.py:529-546 pass_windows docstring: 'the *second* server started is ~2% faster even with identical code ... let the pooled medians cancel that bias'",
+    "scripts/run_gate.py:679-702 abba/baab plans, alternating per round, 'cancelling monotonic drift inside a round'",
+    "scripts/run_gate.py:714-716 per-round ratio computed but used only by the consistency rule",
+    "scripts/run_gate.py:435-447 consistency = median of per-round perf_index > 1.0",
+    "scripts/run_gate.py:279-289 median()/cv() = statistics.pstdev/mean over the replicate samples",
+    "scripts/run_gate.py:725-731 final case metric = ratio of pooled medians over all samples",
+    "scripts/run_gate.py:451-460 case_ratio, prefill inverted as baseline_ttft/candidate_ttft",
+    "benchmarks/bench_gate.py:273-294 --serve: one process per arm serves all three cases over stdin",
+    "benchmarks/bench_gate.py:250-258 warm() before any measurement",
+    "mini_vllm/platform.py:62-104 prefill_threads(): wide=True -> min(24, logical, physical*3//2) = 24 on this 32/16 host, with the recorded 1323.6 -> 852.4 ms prefill widening and the 32-thread 56.7 ms cliff",
+    "mini_vllm/platform.py:117 compile_enabled(): MINI_VLLM_COMPILE, default off",
+    "mini_vllm/engine/model_runner.py:804-830 _run_prefill widens to prefill_threads(wide=...) then restores in finally",
+    "mini_vllm/layers/attention.py:224-258 _naive_prefill loops per sequence over _sdpa(is_causal=True)",
+    "mini_vllm/layers/layernorm.py:22-27 _norm = x * rsqrt(x.pow(2).mean(-1,keepdim=True)+eps) -- 4 elementwise passes per norm, 56 norms per prefill layer-path",
+    "mini_vllm/layers/linear.py:_BMM_PANELS=8 small-M decode bmm panelling",
+    "benchmarks/results/versions/v011/manifest.json run_id 033005, perf_index 1.0995477010754384, decode_b8 candidate 78.7643590802359 / baseline 80.30323841966828 / ratio 0.9808366465697171, prefill_512 1157.4533 -> 901.6266828402877",
+    "benchmarks/results/gates/111224/comparison.json A/A gate at perf_index 1.0316 (identical shas) -- clears the 1.03 bar on unchanged code",
+    "docs/CYCLE_RUNBOOK.md:8987-9035 already records that 15 of 19 over-1.03 records were rejected on CV/floor criteria",
+    "docs/CYCLE_RUNBOOK.md:3253 records that torch.get_num_threads() at the measurement instant is never sampled",
+    "docs/CYCLE_RUNBOOK.md:3035-3048 records that MINI_VLLM_COMPILE has zero tests"
+  ],
+  "patch_sketch": "",
+  "red_first": "No patch, so the red-first test belongs to whoever picks up the surviving lever. For the elementwise bucket: a probe that counts and times the elementwise ops on the prefill path (torch.profiler key_averages filtered to aten::pow/mean/mul/add/silu, probe4.py as written) must FAIL before the change -- it reports 21.0% of the 1427.6 ms step in 15+ aten::mul/pow/sum kernels with RMSNorm issuing 4 separate passes per call via layernorm.py:22-27 -- and PASS after (a single fused kernel per norm, bucket <= 10.5%, prefill_512 step -8.5% or better, greedy output token-identical on all 12 golden cases). For the measurement lever: replay the 13 archived A/A raw.json files through the proposed estimator and require gate 111224 to land BELOW 1.03; if it still reads 1.0316 the change removed no bias and the current design was already doing its job.",
+  "transcribed": false
+}

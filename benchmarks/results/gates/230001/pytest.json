@@ -1,0 +1,18 @@
+{
+ "passed": 1297,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1297 passed, 1 warning in 45.67s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_gate_judged_sample_floor.py::test_prefill_two_of_eight_ttft_samples_cannot_carry_a_passing_gate",
+  "tests/test_gate_judged_sample_floor.py::test_honest_run_with_equal_fields_does_not_trip_the_rule",
+  "tests/test_gate_judged_sample_floor.py::test_decode_shortfall_is_reported_once_not_twice",
+  "tests/test_gate_judged_sample_floor.py::test_metrics_without_value_arrays_are_out_of_scope",
+  "tests/test_gate_judged_sample_floor.py::test_judged_values_maps_each_case_to_its_judged_field",
+  "tests/test_gate_judged_sample_floor.py::test_asymmetric_judged_shortfall_names_the_short_side"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 6 tests above, so the total is 1297. Run on candidate 78b43a5."
+}

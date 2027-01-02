@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "100002",
+  "created_at": "2026-12-03T10:02:14+0800",
+  "branch": "bench-dev-improved-100002-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "095007 在 scoped prefill widen 一家看到 12 次重抽全部清过 bar 却被 CV/地板翻案，我据此倾向于认为 CV 是主要杀手。本轮把 53 次门禁抽样逐行归类后这个结论被推翻：按判决口径 bar 才是主因（33/47 次，123.2 min），任一侧 CV 触顶 19 次（36%，与 094005 的抽样口径 0.339 一致），但『仅基线臂 CV 单独判死』只有 2 例（011837、031012，7.2 min），『仅地板』1 例（003246）。也就是说 CV 是抽样废品率问题，不是判决杀手问题；widen 族的 12 次全过 bar 是该族异常。另一半发现更硬：33 次 bar 否决的 perf_index 全部落在 0.9738–1.0278，0 次低于 0.95，17 次近失落在 1.00–1.03（62.6 min）；而 check_evidence A11 已记录 A/A 空跑 bootstrap 包络上限 1.02902——1.03 这条 bar 落在零分布内部，近失带与『其实没变快』统计上不可区分。所以 E/H（调 bar/调轮数）与放宽 CV 都需要先有功效分析：要把 1.00 与 1.03 分开需要多大标准误，档案里没有这个数；而『近失就重抽到过』是反保守规则。本轮只钉数、不出提案、不改判定。未合并、无新版本（v011）。",
+  "notes": "只读轮：redraw_cost.py 扫 53 行 gate_comparison（195.1 min），按判决口径归因。pytest 1295 passed 在加行前跑。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/100002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

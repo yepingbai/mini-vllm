@@ -1,0 +1,45 @@
+{
+ "cycle": "094245",
+ "base_sha": "eb6bc606b016a58674f68c336bef5c1d4f50f289",
+ "approved": {
+  "id": "094245-lane6-bench-wall-rounding-selfconsistency",
+  "lane": "benchmark / measurement",
+  "cycle": "094245",
+  "tl_approval": "APPROVED:094245-lane6-bench-wall-rounding-selfconsistency",
+  "why": "it is the queue head 084149 deferred with exactly this reason ('the writer fix alone leaves the existing artifacts saying what they said'), it is falsifiable from shipped bytes rather than from a new measurement, and it is confined: bench_cpu.py is not in GATE_TIMED_ROOTS (the gate is run_gate.py -> bench_gate.py, which never imports bench_cpu), so the gate geometry cannot move and the row is a no_gate round with perf_index absent rather than a 1.0 gate reading. It is one variable with a two-test pin, and both tests are red on the pre-fix writer: the blinded 0.5004 s case needs out_tok_s == 128.0 where the old code prints 127.90, and the single-rep case needs median_row's early return to inherit a row that closes its own identity. Disclosed limit, recorded in the row's notes: this round does not regenerate summary.csv, so the 14 archived A185 WARNs and RESULTS.md:107's 28.49 stay as they are, and no A319 measurement-only block is claimed -- its rebaseline field would assert a re-baseline this round did not perform."
+ },
+ "tl_approval": "APPROVED:094245-lane6-bench-wall-rounding-selfconsistency",
+ "one_variable": "the wall the rate columns divide: benchmarks/bench_cpu.py:summarize rounds the wall to the 3 dp it prints and derives out_tok_s/total_tok_s/req_s from that same value, pinned by two tests in tests/test_benchmarks.py",
+ "lanes": 8,
+ "filed": [
+  "094245-lane1-gate-kv-pool-geometry",
+  "094245-lane2-readme-kv-capacity",
+  "094245-lane3-linear-panel-abstain",
+  "094245-lane4-decode-alloc-abstain",
+  "094245-lane5-sampling-argmax-floor",
+  "094245-lane6-bench-wall-rounding-selfconsistency",
+  "094245-lane7-kwargs-guard",
+  "094245-lane8-ledger-row-schema"
+ ],
+ "viable": [
+  "094245-lane1-gate-kv-pool-geometry",
+  "094245-lane2-readme-kv-capacity",
+  "094245-lane6-bench-wall-rounding-selfconsistency",
+  "094245-lane7-kwargs-guard",
+  "094245-lane8-ledger-row-schema"
+ ],
+ "abstained": [
+  "094245-lane3-linear-panel-abstain",
+  "094245-lane4-decode-alloc-abstain",
+  "094245-lane5-sampling-argmax-floor"
+ ],
+ "rejected": {
+  "094245-lane1-gate-kv-pool-geometry": "real and unclaimed, but it is not shippable inside this round's credential set: the artifact pin needs a bench_gate.py change, and bench_gate.py sits inside GATE_TIMED_ROOTS, so the row would have to carry the witness credential instead of A319 -- i.e. run the gate, which this round cannot do for a claim whose perf_index is 1.0 by construction. Also the geometry statement is currently true in bench_gate.py's published config block ({\"block_size\": 32, \"num_kvcache_blocks\": 256}); what is missing is the *docs* sentence that these are two harnesses, which belongs with lane2's README/docs pass, not with a timed file. Queue it behind the writer fix.",
+  "094245-lane2-readme-kv-capacity": "the right second unit, not this one: it is a 7-row table rewrite in the same block, and its numbers must stay consistent with RESULTS.md, which A88 pins as a byte-fresh render of summary.csv. That is a coherent docs pass of its own; doing it in the same round as a writer change to bench_cpu.py would mean the round moves a measured-number producer *and* re-quotes the table it feeds, which is two variables. It is also the first item that should follow this round's fix, because the corrected rates are what the next regeneration will print.",
+  "094245-lane3-linear-panel-abstain": "abstention accepted on arithmetic: 1.0173 (measured closed levers) and 1.0291 (unreachable byte wall) both sit under the 1.0423 four-round MDE and under the 1.0927 single-case bar, so a gate spent here would burn the box for a reading it cannot resolve. The two comment-truth nits it found go to the docs queue.",
+  "094245-lane4-decode-alloc-abstain": "arithmetic abstention: 1.00218 is 19x under the MDE and the closed-door record already contains both signs of the effect, so no measuring budget can make this certifiable.",
+  "094245-lane5-sampling-argmax-floor": "abstention accepted: 0.035 ms of input plumbing, 423x short of the 14.81 ms a single case needs, and the lane's larger claim (0.504 ms whole tail, 1.004306) is 29x short. It would also touch the greedy/non-greedy split that the 12x16 golden set protects, for a reading 225x below the MDE.",
+  "094245-lane7-kwargs-guard": "correct and well-evidenced, but it is an engine-source change with a new test module, i.e. the larger of the two shippable units, and its own risk section says the full-suite confirmation of the raise is what decides it -- our suite is part of this round's budget already and a green suite here would be shared between two changes. It also cannot be carried by any credential this round has: llm_engine.py is inside GATE_TIMED_ROOTS, so a no_gate row would have to swear the timed path untouched, which is false. It is the queue head for the next correctness round, with the 16/21 census attached.",
+  "094245-lane8-ledger-row-schema": "solid and cheap, but it lands a permanent 17-name exception list into the suite to police rows that can no longer be repaired, and its own risk section names the hole (nothing enforces the allowlist's length). The writer fix is the same class of defect on the live path -- a published number that contradicts its own columns -- and it needs no allowlist, so it goes first; this is the first item of the next release round, with 084149 added to the list."
+ }
+}

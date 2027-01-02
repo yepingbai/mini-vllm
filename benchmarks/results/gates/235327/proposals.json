@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "stop 字符串的三层语义（合成小模型 + 真实 LLM/AsyncLLMEngine，基线 16 token/58 字符）：（1）空 stop 串在校验层被过滤，与没有 stop 逐字段相同：stop=''、['']、['', 'ZZZ'] 都是 stop==[]、58 字符、16 token、length；（2）空白符是内容：[' ', '\\t', '\\n'] 保留且 max_stop_len=1，5 条空白撞 4 条上限（'got 5'）而 5 条空串因先过滤而免费；（3）类型错误被指名 ValueError（stop=5 / [b'w5'] / [None]，stop_token_ids 的 True/1.9/'7'），不漏到 detokenizer 的 len(s)；（4）字符切点与 token 边界不重合：跨 3 token 的 'w100 w96 ' 切在 5 字符但结果含 4 条 token；offset 0 命中给 text='' 而 1 条 token；4 条并存取最小命中位置（2 字符/1 token）；重复条目无影响；（5）min_tokens 的字符 floor 把窗口内命中静默跳过：'02 ' 从 idx 2 跳到 43（43 字符/14 token），'w102' 从 idx 0 跳到 41，返回文本以 'w102' 开头而 reason 仍是 stop；（6）返回文本可能以 stop 串的一部分结尾（43 字符串以 'w1' 结尾，那是第二次 'w102' 的前两个字符）；（7）批里一条 stop 中止（text 3 字符/2 token）不影响另一条跑满 16 token，事后块表 8/8、preemptions=0；（8）异步 delta 拼接等于终态文本，usage completion=2 等于 len(token_ids) 而非字符数；停止后 requests+1、is_fatal False、块全归还。纯文档记录，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "stop 字符串的空串/空白/类型/字符切点/min_tokens floor 语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "stop-string-empty-whitespace-floor"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

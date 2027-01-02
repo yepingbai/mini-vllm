@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "054001",
+  "id": "accepted-row-cv-margin",
+  "note": "cell-level audit of the accepted set: 132 cv cells, 2 above today's 0.08 (both in v002/011820), 130 under, and only 4 of the 11 accepted rows record their threshold"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "cdf0dffa",
+ "branch": "bench-dev-improved-054001-agent1",
+ "cycle": "054001",
+ "decision": "rejected",
+ "filed": [
+  "accepted-row-cv-margin",
+  "accepted-row-cv-margin-w2",
+  "accepted-row-cv-margin-w3",
+  "accepted-row-cv-margin-w4",
+  "accepted-row-cv-margin-w5",
+  "accepted-row-cv-margin-w6",
+  "accepted-row-cv-margin-w7",
+  "accepted-row-cv-margin-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/054001/proposals.json",
+ "run_id": "054001"
+}

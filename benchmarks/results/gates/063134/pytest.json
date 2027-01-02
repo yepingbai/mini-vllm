@@ -1,0 +1,26 @@
+{
+ "run_id": "063134",
+ "scope_file": "/tmp/scope063134.txt",
+ "files": 262,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope063134.txt)",
+ "baseline": {
+  "files": 261,
+  "passed": 4111
+ },
+ "predicted": {
+  "passed": 4128
+ },
+ "passed": 4128,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "261 files carried by cycle 061428 plus the new arm's module (17 cases): 4111 + 17 = 4128",
+ "published": {
+  "final_head": "b49e7157ed3f74c634ffec035bbe8d4c7748ee91",
+  "final_tree": "7e1d996861a7422c0f3ca2d15147c2a9f4d85ce0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-063134-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

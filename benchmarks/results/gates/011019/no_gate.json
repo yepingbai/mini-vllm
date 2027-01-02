@@ -1,0 +1,40 @@
+{
+  "run_id": "011019",
+  "branch": "bench-dev-improved-011019-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "64d4bb348110c8e7beef29d90cc44a0ce1b6e2ac",
+  "changed_files": [
+    "benchmarks/results/gates/011019/proposals.json",
+    "benchmarks/results/gates/011019/no_gate.json",
+    "benchmarks/ledger/011019.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "none: the round closed as a construction timeout after both candidate arms were refused by measurement.",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "reason": "construction timeout: the six-minute box closed while the two candidate arms were still being measured, and both measurements refused them. First, a per-round perf_index is already armed -- all 296 rounds in 74 gates are exactly the cube root of their own three ratios, worst deviation 0. Second, making the embedded accuracy run's dirty flag agree with the perf block's: 32 of 72 gates disagree, because a gate may legitimately time a clean tree and then certify output on a dirty one, so the rule would have needed a grandfather set covering half the archive. Nothing was built.",
+  "proposals": {
+    "approved": 0,
+    "filed": 2,
+    "record": "benchmarks/results/gates/011019/proposals.json"
+  },
+  "tl_approval": "NO_LANE_APPROVED_TIMEOUT",
+  "tl_signoff": "",
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

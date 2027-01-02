@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "id": "040239-l4",
+ "lane": "norm-and-dispatch",
+ "agent": "specialist-l4",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "113 norm sites per step are dispatch-bound, and the dispatch ceiling is 1.10 ms",
+ "hypothesis": "The step issues enough layernorm/qk_norm/rmsnorm dispatches that fusing or removing them pays the bar.",
+ "measurements": {
+  "norm_sites_per_step": 113,
+  "norm_ms_per_step": 4.02,
+  "norm_aten_dispatches": 734,
+  "marginal_dispatch_us": 1.5,
+  "absolute_dispatch_ceiling_ms": 1.1,
+  "best_honest_candidate_ms_b8": 0.347,
+  "bar_ms": 8.62,
+  "shortfall_factor": 12.7
+ },
+ "why": "113 norm sites per step cost 4.02 ms and 734 ATen dispatches. At the measured 1.5 us marginal dispatch price, deleting every dispatch in the family is worth at most 1.10 ms -- 12.7x short of the 8.62 ms bar -- and the best candidate that keeps the arithmetic identical (hoisting the qk_norm scale out of the layer loop) measured 0.347 ms at b8. The family is closed by arithmetic, not by measurement: even a zero-cost norm implementation cannot reach the bar, and the 4.02 ms total includes the real memory traffic of reading and writing hidden state 113 times.",
+ "files": [],
+ "expected_effect": "at most 0.347 ms honest, 1.10 ms absolute ceiling",
+ "risk": "fusion changes rounding of the residual stream and is not bit-exact",
+ "test_plan": "existing norm tests plus 12/12 accuracy",
+ "edits": 0
+}

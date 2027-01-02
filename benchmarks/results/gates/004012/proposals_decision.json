@@ -1,0 +1,84 @@
+{
+ "schema_version": 1,
+ "cycle": "004012",
+ "run_id": "004012",
+ "agent": "agent1",
+ "base_sha": "494ceb4577ff330b494ec064f6fe23efcff9647f",
+ "branch": "bench-dev-improved-004012-agent1",
+ "filed": [
+  "004012-p1",
+  "004012-p2",
+  "004012-p3",
+  "004012-p4",
+  "004012-p5",
+  "004012-p6",
+  "004012-p7",
+  "004012-p8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:004012-p8",
+ "one_variable": "One variable: whether the write of ``regenerated_artifacts_by_publish`` in ``stamp_regenerated_artifacts`` REPLACES the record's list with whatever is dirty at the end of the current invocation, or UNIONS it with what the record already declares (monotone per run id). One write, one field, one file; nothing else in the function, the call site, the scanner or the record schema moves.",
+ "approved": {
+  "id": "004012-p8",
+  "approval": "APPROVED:004012-p8",
+  "landed": {
+   "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_stamp_regenerated_artifacts.py"
+   ],
+   "commit": "f78b8163153d1baf08de4c2cc7a26b4f29e1b52f"
+  },
+  "why": "Seven of eight lanes closed themselves against arithmetic they measured rather than stories: deleting 100% of the host step tail is 1.0045, deleting the whole KV-write surface is 1.0150 faithful / 1.0345 generous, the b8 body GEMM already streams its stack at 105% of the in-situ wall and the head at 93% of the sgemm plateau, the entire deletable memory mass is 3.69 ms (1.0156) and the whole tokenizer/sampling tail is 0.070 ms (1.00060). p6 is the round's most valuable finding -- the 12/12 certificate is a batch-1 certificate, so a wrong 8-way mirror at r_b8=1.0927 would score 1.0300 and PASS -- but it is a 10-minute-box violation (a new certificate shape plus an injected-fault differential), so it is rejected here and carried as the top debt with a full red-first plan. p8 is the only variable whose value does not depend on the instrument, and it is the same defect shape the last four publish-tooling rounds took: the field exists to explain exactly the paths A317 exempts (scripts/check_evidence.py:20115), and a second publish of the same run id withdraws the ones the first publish committed -- the 085005 failure mode, caused by the publisher itself. Observed on 233808 as 9 -> 5 and restored by hand."
+ },
+ "rejected": [
+  {
+   "id": "004012-p1",
+   "why": "Measured ceiling, not a hypothesis: the entire host-side step tail is 0.504 ms/step -- prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 (argmax alone 0.217) + tolist 0.006 + schedule 0.024 -- so deleting 100% of it is r_b1 1.00801 x r_b8 1.00499 x r_pre 1.00058 = index 1.0045. The passable two-case shape needs 2.75 ms/step at b1 and 4.40 ms/step at b8, i.e. 5.5x-8.7x MORE than the whole path that exists. The second candidate (prefill fairness / TTFT) cannot move a metric scored on a decode-only window (bench_gate.py:182-201)."
+  },
+  {
+   "id": "004012-p2",
+   "why": "The only admissible single variable is fusing the two per-layer index_copy_ at attention.py:76-77 into one scatter, worth index 1.0046. The faithful delete-100% of the KV-write surface is 1.0150 and the most generous legal basis (store 5.33 + mirror append 2.643 fully deleted at b8) is 1.0345 -- under the bar, and it deletes required work. b1 cannot reach its 2.752 ms leg even at zero cost: its whole attention+store inventory is 3.114 ms of which 0.53 ms is the mandatory 33.03 MB read, and the b8 SDPA 5.11 ms is already at its own 5.26 ms read floor."
+  },
+  {
+   "id": "004012-p3",
+   "why": "Every timed linear shape is at a measured wall: b8 body streams the 1.7616 GB stack at 32.4 GB/s against a 30.75 GB/s in-situ wall (105%) and 93% of the M=8 sgemm plateau, the head does 2.489 GFLOP at 145 GFLOP/s and cannot reach its 9.22 ms read floor without 270 GFLOP/s, and prefill runs at ~700 GFLOP/s against the re-measured 694-744 peak. The best per-case combination is 1.045 x 1.0193 x 1.000 = 1.0213, and the only continuation is the already-rejected rows-aware _panel_plan whose body-only half is 1.0193 (FAILS) -- a one-variable violation on top of a stale-wall correction (the old 523.1 GFLOP/s figure must not be quoted again)."
+  },
+  {
+   "id": "004012-p4",
+   "why": "Mass census: the whole deletable surface is 0.55 alloc + ~0.50 panel permute + 2.643 mirror append = 3.69 ms -> index 1.0156, and 2.64 ms of that is already closed. The two batch-scaling copies that looked tempting are dead on the gate path -- sampler.py:74-77 logits.clone() is behind repetition_penalty != 1.0 and embed_head.py:74-76 torch.cat is tp_size>1 only -- both execute zero times under the gate's greedy config."
+  },
+  {
+   "id": "004012-p5",
+   "why": "The sampler IS its argmax (0.2241 ms measured vs 0.2244 ms for a bare argmax of the same tensor), so only ~0.029 ms of the lane is bit-exact removable; the entire lane bundled is -0.070 ms/step = index 1.00060 and the physically impossible full-tail delete is 1.0043. Detokenizer and stop-string handling run zero times inside the timed window because prompts arrive as list[int] and generate() only runs in warm(). No red-first test can express a budget below what the lane can physically reach."
+  },
+  {
+   "id": "004012-p6",
+   "why": "The round's best finding, rejected on the box, not on the argument: benchmarks/check_accuracy.py:133-135 sends ONE prompt per generate(), so the 12/12 certificate is a batch-1 certificate while the b8 limb is timed on an 8-deep decode whose correctness rests on the dense KV mirror -- a wrong 8-way mirror at r_b8=1.0927 scores (1.0927)^(1/3) = 1.0300 and PASSES. The fix is one generate() call over the 12 distinct prompts plus an injected-fault differential (old certificate green, new one red with a named lane), which is a 10-minute-box violation and a certificate-shape change that belongs in its own round. Carried as debt #1 with the full plan in lane_p6.json."
+  },
+  {
+   "id": "004012-p7",
+   "why": "Both correctness suspects on the timed path are already correct and pinned: the M=2 padded GEMV branch (linear.py:121-125) is unreachable for Qwen3-0.6B (every weight unbiased, 2-D, contiguous, out%8==0), and the 1.2M-element host tail applies its ban out-of-place before the short-circuit and scrubs NaN/inf once with explicit inf passthrough. The one dead pin found (tests/test_linear_layout.py:130-141) forbids a lever already measured at 1.0085-1.0147."
+  },
+  {
+   "id": "004012-p8",
+   "why": "approved -- see approved.why"
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "004012-p6",
+    "priority": 1,
+    "blocker": "10-minute box: a new certificate shape (one generate() over 12 distinct prompts, per-lane exact prefix comparison) plus a two-arm injected-fault differential on a scratch worktree.",
+    "next_round_first_step": "The red-first harness, not the fix: on unmodified HEAD both certificates pass, so the red must be attributable to the injected fault only. Inject a batch>1 row roll at attention.py:338-344 or a lane-i -> i+1 slot write at model_runner.py:653; require OLD green / NEW red with a named case and lane, then revert and rerun green, then the negative control (max_tokens -1 must report a length mismatch, not a mirror desync)."
+   },
+   {
+    "id": "004012-p3",
+    "priority": 2,
+    "blocker": "in-situ ABBA microbenchmark (>=16 interleaved pairs, loadavg logged) requiring body P8->P32 >=4.2 ms AND head P4->P8 >=2.5 ms before any edit; abort with zero edits otherwise. Point estimate 1.0324 sits inside the 4-round MDE 1.0423."
+   }
+  ],
+  "stale_figures_corrected": "The 523.1 GFLOP/s sgemm plateau quoted by earlier rounds is stale; the re-measured peak is 694-744 GFLOP/s (lane p3). Any later lane citing 523.1 must re-measure first."
+ },
+ "decision_rule": "One variable per round; approve only a variable whose value does not depend on the instrument being able to resolve it, or whose measured ceiling clears r_b1*r_b8*r_pre >= 1.092727. p8 meets the first clause and needs no gate; p1-p5 and p7 fail the second on arithmetic; p6 passes the second on argument but cannot be built inside the box."
+}

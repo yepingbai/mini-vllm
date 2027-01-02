@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "162454-ledger-branch-present",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "be33ef2a",
+ "branch": "bench-dev-improved-162454-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_branch_present.py",
+  "README.md",
+  "benchmarks/ledger/162454.json",
+  "benchmarks/results/gates/162454/no_gate.json",
+  "benchmarks/results/gates/162454/proposals_decision.json",
+  "benchmarks/results/gates/162454/pytest.json",
+  ".orchestrator/proposals/162454/"
+ ],
+ "cycle": "162454",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm (A313): a row asserts a branch name that no checker resolved against refs/heads, so a merged-and-deleted or renamed branch left the row pointing at nothing while its decision and counts stayed intact. The arm reads 736 rows, names 723 cycle branches, and warns on the 1 missing one (011820/bench-dev-improved-011820-lead, append-only row, reported not rewritten). Suite 4475 -> 4489 (+14). Warning count 384 -> 385, all advisory.",
+ "one_variable": "ledger-branch-present",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/162454/proposals.json"
+ },
+ "reason": "release-safety arm: a ledger row's branch field is the only pointer a reader has to the commits behind a decision, and nothing re-read the name against the repository; the new arm resolves all 723 cycle branches the 736 rows name and reports the 1 the tree no longer holds (row 011820 -> bench-dev-improved-011820-lead) as an advisory instead of editing an append-only row; no timed path is touched, perf_index pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/162454/pytest.json",
+  "baseline": 4475,
+  "delta": 14,
+  "failed": 0,
+  "note": "adds 14 tests for the new arm; no existing test changes",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat be33ef2a..HEAD lists scripts/check_evidence.py, one new test file, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no gate threshold, golden case or 评测口径 is touched, and every added statement is a read of the tree",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,64 @@
+{
+ "cycle": "092238",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "q1order",
+   "question": "is the tuple's order really created_at order, and can lexicographic comparison stand in?",
+   "filed": false,
+   "finding": "32 members strictly increasing by created_at (no exceptions); lexicographic == chronological for this ledger, but %z is colon-less so a same-second tie degenerates the key to run_id (not chronological), 27 rows spell the offset +08:00 vs +0800, and 084008 is naive. Ordering is a property of this archive's spelling, not the format."
+  },
+  {
+   "lane": "q2consumers",
+   "question": "what breaks if the hint's wording changes?",
+   "filed": false,
+   "finding": "Exactly one assertion requires the END sentence verbatim (tests/test_record_ledger_pin_hint.py:132); no doc quotes the hint (0 hits in docs/ including the 50k-line runbook); nothing requires two lines. The real coupling is positional (:149/:152 parse the FIRST pin-file:line token), so the insert branch must never appear for an entry without created_at."
+  },
+  {
+   "lane": "q3outdir",
+   "question": "does --out-dir make the hint lie about the registry?",
+   "filed": true,
+   "proposal_id": "q3outdir",
+   "finding": "REPRODUCED. Under --out-dir /tmp/... the hint still says 'the registry will list it as MEASURED_UNSTABLE', but gate_registry.py:45 reads only benchmarks/ledger (ledger_integrity.py:58), check_evidence.py:402 resolves a ledger root only from a benchmarks ancestor, and nothing validates --out-dir. Filed, not landed: one supplement per round."
+  },
+  {
+   "lane": "q4parse",
+   "question": "can the pin literal be parsed robustly enough to compute a position?",
+   "filed": true,
+   "proposal_id": "q4parse",
+   "finding": "The literal is 32 members over 19 member-bearing lines (line 82 holds 7, line 83 holds 4) with 56 interleaved comment lines; an all-or-nothing one-member-per-line parser rejects it at line 82, which is exactly what the first draft did. Also: pin_close_line takes the first bare ')' so a nested tuple would steal the scan (left in place, documented)."
+  },
+  {
+   "lane": "q5legal",
+   "question": "may a tool-supplement round land a scripts/ + tests/ change without a gate?",
+   "filed": false,
+   "finding": "Yes: GATE_TIMED_ROOTS = (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden) at check_evidence.py:24962 does not include scripts/record_ledger.py or tests/; A243 (:25368) requires perf_index exactly 1.0 when timed_path_untouched is true; 17 archived no_gate rows already land scripts/ + tests/ only."
+  },
+  {
+   "lane": "q6suite",
+   "question": "blast radius of the hint edit on the suite",
+   "filed": false,
+   "finding": "Files touching the tool: the 7 record_ledger test files, 3 prelease preflight files, version_snapshot, gate_registry, ledger_g2. pin_hint's signature takes (entry, pin_path); the new ledger_dir must be resolved at call time, not as a default, or a test cannot inject its own ledger."
+  },
+  {
+   "lane": "q7gap",
+   "question": "is the panel-cache row-ordering gap real?",
+   "filed": false,
+   "finding": "Real but narrower than l3test reported: _panel_plan never sees the row, so the row decision lives in _linear's guard OUTSIDE the cache (linear.py:99, key :109); rows 1 and 8 are never exercised through a cache, and a frozen branch would be value-correct anyway. The 8-line pure test belongs to the cycle that builds the pad."
+  },
+  {
+   "lane": "q8errata",
+   "question": "were last cycle's numbers right?",
+   "filed": false,
+   "finding": "Mostly yes - footprint table and both indices recompute exactly, 7.531.7's four figures verified. Four errors: 7.531.2's 'all six env_start are 0.6-1.2 in EVERY gate' is false (18 gates record it, 9 exceed 1.2 at 1m, including 050019 at 3.30); 2,283.44 MiB should be 2,283.39; '0.137 null sd' uses 0.01420 while listing 0.014719 first (0.132); two off-by-one test/line citations."
+  }
+ ],
+ "filed": [
+  "q4parse",
+  "q3outdir"
+ ],
+ "approved": "q4parse",
+ "decision": "approved 1 (q4parse: the pin-hint positional fix, a pure tool supplement under TEAM_PROTOCOL.md:143 - scripts/record_ledger.py + two tests + the runbook section). q3outdir filed a reproduced second defect (the --out-dir hint lies about the registry) but was NOT approved: one supplement per round, and its fix needs a wording decision (warn vs refuse) that is not a supplement's call. The other six lanes filed no landable change.",
+ "note": "No perf variable was attempted this round: the one candidate in the archive (CLOSED_DOORS #17's conditional pad) was shown last cycle to sit below the instrument's drift floor, and its construction needs a full window. This round spent its budget on the tool defect that has red-ed three previous cycles' suites instead."
+}

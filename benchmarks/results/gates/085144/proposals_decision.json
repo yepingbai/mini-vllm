@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "085144-p1",
+  "title": "第 612 条臂：线程放置探针的移动线程数就是相邻两次映射之差（085144，只读）"
+ },
+ "approved_proposal": "085144-p1",
+ "base_sha": "b9c7cd585b003d7736d1bdc306ab351e183d9f46",
+ "branch": "bench-dev-improved-085144-agent1",
+ "cycle": "085144",
+ "decided_at": "2026-12-30T09:13:25+08:00",
+ "filed": [
+  "085144-p1"
+ ],
+ "landed": {
+  "commit": "95c0936ac",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_moves.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

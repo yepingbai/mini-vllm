@@ -1,0 +1,36 @@
+{
+ "run_id": "182854",
+ "cycle": "182854",
+ "branch": "bench-dev-improved-182854-agent1",
+ "base_sha": "5b52fcd88dbbee0d39f1a3b53857a940138ea6ea",
+ "filed": [
+  "182854-p1",
+  "182854-p2",
+  "182854-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "182854-p1",
+  "title": "A row names the proposal its decision approved",
+  "landed": {
+   "commit": "1de01407",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_names_the_proposal_its_decision_approved.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "182854-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "182854-p3",
+   "reason": "the reasons are prose by design and no reader can fail a sentence for not naming a variable; a style rule would report nothing"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:182854-p1",
+ "decided_at": "2026-12-22T18:30:40+08:00"
+}

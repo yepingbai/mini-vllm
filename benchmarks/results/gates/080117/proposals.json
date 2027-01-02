@@ -1,0 +1,32 @@
+{
+  "run_id": "080117",
+  "agent": "agent1",
+  "base_sha": "8d5cf87dee54a31a104b54904ac18310b121ff6e",
+  "proposals": [
+    {
+      "id": "080117-reader-trend-ends-at-release",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle's trend page must end at the release the bundle records",
+      "why": "versions/vNNN/trend.json carries the chain as points nobody reads, so a snapshot could embed a chain that stops one release short and the page would show a trend that never reaches the version just opened",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_trend_page_ends_at_the_release_it_records.py"
+      ]
+    },
+    {
+      "id": "080117-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "080117-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

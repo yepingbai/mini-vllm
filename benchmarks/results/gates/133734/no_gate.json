@@ -1,0 +1,61 @@
+{
+  "base_sha": "e9720de4853cf0b938d5f8edf3ff9a094d118b47",
+  "branch": "bench-dev-improved-133734-agent1",
+  "changed_files": [
+    "benchmarks/ledger/133734.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/133734/no_gate.json",
+    "benchmarks/results/gates/133734/proposals.json",
+    "benchmarks/results/gates/133734/proposals_decision.json",
+    "benchmarks/results/gates/133734/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_reject_twice.py"
+  ],
+  "cycle": "133734",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "不把一条提案否两次的只读臂",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "no decision rejects one proposal twice: a decision's rejected list names each refused id at most once, so counting rejections describes the round it judges",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "133734-p5",
+    "filed": [
+      "133734-p1",
+      "133734-p2",
+      "133734-p3",
+      "133734-p4",
+      "133734-p5"
+    ],
+    "record": "benchmarks/results/gates/133734/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a decision cannot reject the same proposal twice -- 531 decisions, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "同一份决策，不会把一条提案否两次：531 份决策单 0 破",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/133734/pytest.json",
+    "failed": 0,
+    "files": 489,
+    "passed": 7544
+  },
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

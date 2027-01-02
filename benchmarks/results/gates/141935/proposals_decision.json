@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "141935-p1",
+  "title": "版本趋势图给身后每一轮都画一个点"
+ },
+ "approved_proposal": "141935-p1",
+ "base_sha": "7bc8b9de870021346fd7a393c1a63bd39e6e618e",
+ "branch": "bench-dev-improved-141935-agent1",
+ "cycle": "141935",
+ "decided_at": "2027-01-01T14:20:26+08:00",
+ "filed": [
+  "141935-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

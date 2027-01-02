@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "run_id": "133005",
+ "base_sha": "b17093723f5149a420584f19ee78bde422a29b84",
+ "head": "9baa3d0ee922d7c75abbbe8826418e95a41230bc",
+ "numstat_base_to_head": {
+  "files": 4,
+  "added": 96,
+  "deleted": 26,
+  "rows": {
+   "scripts/record_ledger.py": {
+    "added": 30,
+    "deleted": 15
+   },
+   "tests/test_ledger_g2_gate.py": {
+    "added": 8,
+    "deleted": 2
+   },
+   "tests/test_ledger_g3_verdict_type.py": {
+    "added": 6,
+    "deleted": 4
+   },
+   "tests/test_ledger_signoff_prefix.py": {
+    "added": 52,
+    "deleted": 5
+   }
+  }
+ },
+ "timed_tuples": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "intersection": [],
+ "timed_path_untouched": true,
+ "method": "`git diff --numstat b1709372 9baa3d0e` 在施工树上跑一次，把每个路径与 TIMED 三个前缀逐个比对；本轮 authored 文件是 `scripts/record_ledger.py` 与三个 `tests/test_ledger_*.py`（runbook 散文在随后的 docs 提交里），都不以 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 为前缀，交集为空。",
+ "note": "`scripts/record_ledger.py` 只在发布/记账时跑，不被 `mini_vllm/` 导入，也不被 `bench_gate.py` / `run_gate.py` 导入；本轮改的是一个回执的绑定语义，所以 `perf_index` 是恒等 1.0，不是拟合值。"
+}

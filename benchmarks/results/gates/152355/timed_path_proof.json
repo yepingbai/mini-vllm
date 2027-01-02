@@ -1,0 +1,37 @@
+{
+ "schema_version": 1,
+ "run_id": "152355",
+ "base_sha": "f5dcb89a195b6aa7eee1f22ee1541a0399efc0f7",
+ "head": "998b657690357f5733127547d171b2abe27c63d7",
+ "numstat_base_to_head": {
+  "files": 2,
+  "added": 108,
+  "deleted": 1,
+  "rows": {
+   "mini_vllm/layers/sampler.py": {
+    "added": 8,
+    "deleted": 1
+   },
+   "tests/test_top_p_mixed_row_noop.py": {
+    "added": 100,
+    "deleted": 0
+   }
+  }
+ },
+ "timed_tuples": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "intersection": [
+  "mini_vllm/layers/sampler.py"
+ ],
+ "timed_path_intersection": [
+  "mini_vllm/layers/sampler.py"
+ ],
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "method": "`git diff --numstat f5dcb89a 998b6576` 在施工树上跑一次，把每个路径与 TIMED 三个前缀逐个比对。`mini_vllm/layers/sampler.py` 命中 `mini_vllm/`，所以交集不是空的，本文件如实列出来而不是声明未触碰。",
+ "note": "交集非空不等于「被测过」：`Sampler.forward` 的贪心分支在 `sampler.py:146` 就 `return logits.argmax()`（`:145` guard），`top_ps` 在内层实现 `_apply_top_p` 被调用之前就分发完了（`:151-152`），门禁三件套全是贪心（`--accuracy` 的 12 条 golden 也是贪心），所以这一行代码在门禁上不可能被执行为「被修改的那条分支」。`perf_index` 因此是恒等 1.0；accuracy 是真的跑了 12/12（见 `accuracy.json`），因为它测的是 token 序列而不是时间。"
+}

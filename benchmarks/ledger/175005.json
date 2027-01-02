@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-175005-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T17:50:05+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/175005/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "cycle_guard enforces a 30-minute lock TTL (--ttl-min default 30, :471) and ships a heartbeat subcommand to renew it (:431-456, touches the lock dir), yet no doc in docs/ ever mentions either: grep for heartbeat/ttl across docs returns zero hits. acquire() does not refuse an expired lock -- it renames it aside and mkdir's a new one (:174-191), so the previous holder loses the lock silently, and CYCLE_RUNBOOK §7 relies on the lock as the credential for the publish step. A round that runs long (4-round gate + publish + full pytest) can pass 30 minutes without ever being told. §1 now states the TTL, the steal-on-expiry behaviour, heartbeat and status. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "lock-ttl-heartbeat",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: cycle_guard enforces a 30-minute lock TTL (--ttl-min default 30, :471) and ships a heartbeat subcommand to renew it (:431-456, touches the lock dir), yet no doc in docs/ ever mentions either: grep for heartbeat/ttl across docs returns zero hits. acquire() does not refuse an expired lock -- it renames it aside and mkdir's a new one (:174-191), so the previous holder loses the lock silently, and CYCLE_RUNBOOK §7 relies on the lock as the credential for the publish step. A round that runs long (4-round gate + publish + full pytest) can pass 30 minutes without ever being told. §1 now states the TTL, the steal-on-expiry behaviour, heartbeat and status. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "175005",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:lock-ttl-heartbeat",
+ "tl_signoff": "SIGNED:lock-ttl-heartbeat"
+}

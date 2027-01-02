@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "100609",
+  "cycle": "100609",
+  "created_at": "2026-12-22T10:07:30+08:00",
+  "branch": "bench-dev-improved-100609-agent1",
+  "proposal_id": "100609-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:100609-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "perf route measured exhausted: this round files a read-only reader (one artifact may not name itself as two different rounds) instead of a timed-path change, so no gate is burned and no perf claim is made",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/100609/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "c16084a2854efcfdf0d866f83e3bbc6961340d42",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_cycle_and_run_id_name_the_same_round.py",
+    "benchmarks/results/gates/100609/proposals.json",
+    "benchmarks/results/gates/100609/proposals_decision.json",
+    "benchmarks/results/gates/100609/no_gate.json",
+    "benchmarks/results/gates/100609/pytest.json",
+    "benchmarks/ledger/100609.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+  "test_suite": {
+    "files": 271,
+    "passed": 4274,
+    "failed": 0
+  },
+  "passed": false,
+  "proposals": {
+    "approved": "100609-p1",
+    "filed": [
+      "100609-p1",
+      "100609-p2",
+      "100609-p3"
+    ],
+    "record": "benchmarks/results/gates/100609/proposals_decision.json"
+  }
+}

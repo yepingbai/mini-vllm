@@ -1,0 +1,36 @@
+{
+ "run_id": "205237",
+ "cycle": "205237",
+ "branch": "bench-dev-improved-205237-agent1",
+ "base_sha": "460e16bd66c432e3633724bc3d694933c7f0bf70",
+ "filed": [
+  "205237-p1",
+  "205237-p2",
+  "205237-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "205237-p1",
+  "title": "A verdict's filed ids are the ids its decision filed",
+  "landed": {
+   "commit": "c3bff419",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_filed_ids_are_the_decisions_filed_ids.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "205237-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "205237-p3",
+   "reason": "the title is already filed beside the approved id in proposals.json; requiring the decision to restate it is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:205237-p1",
+ "decided_at": "2026-12-22T20:54:37+08:00"
+}

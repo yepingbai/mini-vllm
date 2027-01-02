@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "113524-p1",
+  "title": "第 658 条臂：门禁比较产物相邻轮次的测试顺序必须轮换（113524，只读）"
+ },
+ "approved_proposal": "113524-p1",
+ "base_sha": "c7828904476b811b62444c2b4b3a6342ecfffaa2",
+ "branch": "bench-dev-improved-113524-agent1",
+ "cycle": "113524",
+ "decided_at": "2026-12-31T11:53:21+08:00",
+ "filed": [
+  "113524-p1"
+ ],
+ "landed": {
+  "commit": "1ac4bbf25",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_round_order.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

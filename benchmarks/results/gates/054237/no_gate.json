@@ -1,0 +1,58 @@
+{
+  "base_sha": "a4303b68d9ffebcb7e49855ca55c952ee890e7c1",
+  "branch": "bench-dev-improved-054237-agent1",
+  "changed_files": [
+    "benchmarks/ledger/054237.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/054237/no_gate.json",
+    "benchmarks/results/gates/054237/proposals.json",
+    "benchmarks/results/gates/054237/proposals_decision.json",
+    "benchmarks/results/gates/054237/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_summary_bucket_keys.py"
+  ],
+  "cycle": "054237",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 647 条臂：线程放置摘要为每个移动数都留一个桶（054237，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a placement summary's bucket keys to the move numbers its own series holds -- a move number with no bucket, or a bucket no window reaches, is a break -- so the buckets can no longer part the windows differently from the run",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "054237-p1",
+    "filed": [
+      "054237-p1"
+    ],
+    "record": "benchmarks/results/gates/054237/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a placement summary files moved, the number of threads each window moved, and by_moved, one bucket per move number. The buckets are meant to part the windows: a window whose move number has no bucket falls out of every count, so a reader who adds the buckets up gets fewer windows than the run measured, and a bucket no window reaches carries a weight nothing stands behind -- while each bucket's own count reads fine beside the series. The round lands arm 647, _a_placement_summary_files_a_bucket_per_move_number_unbound, measured on the archive: 1 summary files 5 buckets over the 5 move numbers its 20 windows hold, 0 breaks, no grandfather set. Arm 645 only checks the n of the buckets that are there, so a missing bucket or an extra one passes it unseen; this arm reads the key set itself. Arms 610-646 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's move buckets against its own series, and its windows against the two lists beside them; this one reads which buckets exist at all, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 647 条臂：线程放置摘要为每个移动数都留一个桶（054237，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/054237/pytest.json",
+    "failed": 0,
+    "files": 682,
+    "passed": 10727
+  },
+  "timed_path_proof": "`git diff --stat` against base a4303b68d lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

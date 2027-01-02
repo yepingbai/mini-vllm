@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "cycle": "105644",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:105644-y1",
+ "approved": {
+  "id": "105644-y1",
+  "approval": "APPROVED:105644-y1",
+  "why": "It is the deferred half of the predicate the previous cycle landed, and it is the same single method: `add` now refuses a Sequence it owns (waiting/running, 102835) and still accepts one whose status is FINISHED, because a finished sequence is not resident and the ownership test misses it. Measured harm: an aborted request with one completion token, added again, went back to RUNNING with two fresh KV blocks, ran 63 more steps and ended at 64 completion tokens; a request that finished at max_tokens=3 emitted a fourth token; `finish_reason` was overwritten on the way, so the answer the caller already has and the sequence's final state disagree. The fix is one status predicate inside `add` -- the waiting/running predicate is not touched, there are no call-site edits, and `_requeue_unaccounted`/`preempt`/`abort` never go through `add` (the first two publish WAITING, the third publishes FINISHED and detaches). Verification is mechanical: the new case is red at the base commit (`Failed: DID NOT RAISE RuntimeError`) and green here, and the eight-file set in `pytest.json` is 70 passed against the same 69 at the base.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/scheduler.py",
+    "tests/test_scheduler_add_admission.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "105644-y2",
+   "why": "NO-PROPOSAL: the ragged b>1 decode path was measured against the exact per-row gather and agrees (max abs dev 5.96e-08, max rel dev 2.92e-07 over 372 rows / 90 ragged steps, 0/42 mismatched completions with prefix caching and up to 5 preemptions), so there is no accuracy headroom to land."
+  },
+  {
+   "id": "105644-y3",
+   "why": "filed, not this round: `torch.set_default_dtype`/`set_default_device` at `model_runner.py:112-113` sit above the `try` whose `finally` restores the pre-call values, so a raise there leaves the dtype in process-global state (measured float32 -> bfloat16 after a bogus device; the device half does not leak because the context manager never installs). A 2-line move with zero perf effect, it is next round's hygiene candidate."
+  },
+  {
+   "id": "105644-y4",
+   "why": "filed, not this round: the extent invariant `len(block_table)*block_size >= num_cached_tokens` is asserted nowhere, and a hand-truncated table makes the decode slot point at position 4 instead of 8 (`hash_blocks` raises a bare IndexError with no context). But the regression half measured 0 violations in 36 real boundary checks across postprocess/chunked prefill/preempt/abort, so it is a diagnostic with no reached defect -- it needs the same 'unreachable state' argument y2 got last cycle before it is worth four guard sites."
+  },
+  {
+   "id": "105644-y5",
+   "why": "NO-PROPOSAL: the `min_tokens` ban window and `_finish_reason`'s post-append window are the same boundary -- 126 cells (min_tokens 1-6 by completion count 0-20) gave 0 disagreements, and the ban is recomputed every step, so there is no contract defect to fix."
+  },
+  {
+   "id": "105644-y6",
+   "why": "filed, not this round: A119 reads one of the three README suite numbers; the unpoliced copy at `README.md:284` says 509 modules / 5,253 cases against 515 / 5,300, and the arm goes 0 to 2 warnings on the uncorrected page. The module count is derivable from the same collection stdout, so the change is clean -- but this round already touches README for the collected count, and landing the second reader in the same round would be a second variable."
+  },
+  {
+   "id": "105644-y7",
+   "why": "NO-PROPOSAL: the candidate test (abort a chunked-prefill head) passes on HEAD, so it pins nothing new; abort already returns all blocks (free 5/8 -> 8/8, usage 0.375 -> 0.0) and the adjacent targets are covered by `test_scheduler_unaccounted_step.py` and `test_generate_step_failure_rollback.py`."
+  },
+  {
+   "id": "105644-y8",
+   "why": "filed, not this round: 163 of 857 `regenerated_artifacts_by_publish` entries (77 records) are not publication projections (157 exempt the record's own ledger row or its own gate directory, which `prelease_publish.py:1300` can never write), and the proposed filter changes 0 verdicts today. Preventive only -- it hardens 136 records without repairing the 163 already-written entries."
+  }
+ ],
+ "one_variable": "whether `Scheduler.add()` also refuses a Sequence whose status is already FINISHED -- a final answer stays final -- or keeps accepting it (today) so that re-adding re-opens a request that has already reported `finish_reason`, with the waiting/running predicate landed last cycle left untouched.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. The approved construction closes the second admission predicate, not a lever. Lane y4 filed its verdict as the string PROPOSAL; the lane vocabulary is PROPOSED/NO-PROPOSAL, so it is transcribed as PROPOSED and nothing else in that record changed."
+}

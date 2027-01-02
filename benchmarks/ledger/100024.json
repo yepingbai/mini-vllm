@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "100024",
+ "created_at": "2026-12-12T10:30:24+0800",
+ "branch": "bench-dev-improved-100024-agent1",
+ "proposal_id": "100024-lane1-preempt-detach",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:100024-lane1-preempt-detach",
+ "tl_signoff": "SIGNED:100024",
+ "decision": "rejected",
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 Scheduler.preempt() 是否先摘除再入队——修前它把被抢占的 sequence 放回 waiting 并释放 KV，却从不从 running 摘掉，于是同一序列被两个队列拥有：下一次 prefill 再 append 一份（running.count==2），一步解码写两个 token、两行 KV 而 postprocess 只按一个 zip 项清账，num_cached_tokens 永久落后；两行成员判断与 _requeue_unaccounted / abort 对齐；改动只落 mini_vllm/engine/scheduler.py 与一个新测试，preempt() 在门禁几何下调用 0 次（实测，含负控），不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 10:10:53 / lane2 10:10:53 / lane3 10:10:53 / lane4 10:10:53 / lane5 10:10:53 / lane6 10:10:53 / lane7 10:10:53 / lane8 10:10:53），B1 提交在 10:10:17、裁决文件写在 2026-12-12T10:11:06+0800——即**提案文件落盘比 B1 晚 36 秒、裁决又晚 13 秒**。时间戳只表示落盘时刻（8 条结论来自更早的 worker 报告），这是本轮的流程瑕疵（正确顺序是先落盘提案再提交），台账按事实记录，不声称「签核在前」；全量套件 4739 passed, 1 xfailed, 1 warning in 1142.96s (0:19:02)（B1 49a6abe7，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.343 追加后重跑：51 passed in 0.84s（DOC_EXIT=0，doc_tests.log））。本轮唯一变量：**`Scheduler.preempt()` 是否先把 sequence 从 `running`/`waiting` 摘除，再把它当作 waiting 的 prefill 放回队首**。修前 `preempt()`（`mini_vllm/engine/scheduler.py:166`）只做五件事：`num_preemptions += 1`、status=WAITING、is_prefill=True、`block_manager.deallocate(seq)`、`waiting.appendleft(seq)`——它**从不**把 sequence 从 `running` 里摘掉，于是抢占之后同一个 `Sequence` 同时被两个队列拥有：下一次 prefill 从 `waiting` 收它并**再 append 一份**进 `running`（实测 `running.count(seq)==2`），下一次 decode 把两份都派给模型，一步解码为同一个请求写两个 token、两行 KV，而 `postprocess` 只按一个 zip 项清 `num_scheduled_tokens`，`num_cached_tokens` 从此永久落后 `num_tokens`（实测 8 vs 9）。紧邻的 `_requeue_unaccounted`（`:158-164`）与 `abort` 都是先 `remove` 再 `appendleft`，`preempt()` 是唯一漏掉这一步的入队路径。修法：在 `num_preemptions += 1` 之前加两行成员判断（`:175-178`）——`if seq in self.running: self.running.remove(seq)` 与 `if seq in self.waiting: self.waiting.remove(seq)`——并在其上加 8 行注释说明为什么（含与两个同族路径的对齐）。成员判断是同一性（`Sequence` 没有定义 `__eq__`/`__hash__`），不会误删同 prompt 的另一个请求。两个引擎调用点（`:113 self.preempt(self.running.pop())`、`:115` 的 seq 来自 `:110 self.running.popleft()`）传进来的 sequence 已被弹出，这两条判断在那里恒为假，代价是抢占路径上两次 O(max_num_seqs) 的 deque 扫描。`status`/`is_prefill`/`deallocate`/`appendleft` 的顺序不变、`num_preemptions` 仍只 +1、`num_scheduled_tokens` 仍不清零（现状由 prefill 分支覆盖，见 §K 队列）、`_requeue_unaccounted`/`abort`/`_schedule`/`block_manager` 一个字符没改。改动 98 增 / 0 删，1 个源文件 + 一个新测试文件（1 个函数、1 条用例全绿，无模型、0.18 秒）。RED→GREEN 都是真实链路：RED（未修的代码 + 想让它通过的测试）`1 failed in 0.18s`、`RED_EXIT=1`，失败在 `:69` 的 `assert list(scheduler.running).count(seq) == 0`（实际 `1 == 0`）；GREEN `37 passed in 0.42s`、`GREEN_EXIT=0`。相邻回归 40 passed in 2.73s（`tests/test_engine_e2e.py` + `tests/test_async_engine.py`，`ADJ_EXIT=0`）。批准恰好 1 条（lane1），7 条 DEFER / 0 条 REJECT / 0 条 DROP / 0 条诚实空。7 条 DEFER 的理由都不是「不重要」：lane2 步入口 KV 覆盖守卫是 8 条里唯一可能造成静默错 token 的（360 次 append 0 短表故今日潜伏，故障注入会正常返回分叉 token），但它要在 `model_runner.run()` 每个 step 加 fail-closed 检查并自证代价，改动面比本轮变量大一个量级；lane3 两个 narrow 分片加载器静默截断更宽分片是真缺陷、真 RED（3 条 DID NOT RAISE），但 3 个调用点 + 新助手且要与已回滚的 `loader.py` tp-span 改动一起评审；lane4 `num_kvcache_blocks=0` 与 `-1` 是精确别名（1e6 blocks 时两者都 1024，注释承诺的 64 是假契约），但修法只有注释 + runbook + 测试；lane5 stop-id 拒绝的前提确实假（抽样器在整条 151936 列 logits 行上抽样、无词表掩码，23040 次 T=5 抽样命中 25 个空洞 id），但只改 docstring，真正修法要门禁档期；lane6 A315 是源码对源码的好提案（`run_gate.py:446` 的字面量必须就是 `CONSISTENCY_THRESHOLD`），但扩的是检查器覆盖面；lane7 空转断言属实（`assert \"lower_is_better\" not in html or True`，变异后今日仍绿）但只管一条看板措辞；lane8 `version_snapshot.py:729` 是最后一个直接写进不可变 bundle 的点，但修法要新模块 `scripts/atomic_io.py` + 一个调用点。**门禁可达性是实测、不是推理**：`preempt_reachability.py` 直接导入 `benchmarks/bench_gate.py` （几何与三个 case 都来自那个文件），把 `Scheduler.preempt` 包一层计数器——门禁几何（256 blocks × 32 tokens，`decode_b1`/`decode_b8`/`prefill_512`）下 `preempt_calls=0`、三个 case 全部完成；负控（16 blocks、`max_model_len=256`、只跑 `decode_b8`）下 `preempt_calls=1`（seq 15），仍产出 128 个 token、跑完两队列皆空。负控证明计数器不空转，也证明修后的调度器在真实抢占下把请求跑完。同一文件有先例：cycle 174001 改的也是 `mini_vllm/engine/scheduler.py`（`_requeue_unaccounted`），那一轮同样 `timed_path_untouched true` + `perf_index 1.0`。`benchmarks/bench_gate.py`（sha256 仍是 662ccd3e…）、`benchmarks/golden/`、`scripts/run_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/` 本轮零改动，所以 timed_path_untouched 写 True；不起门禁的许可来自「本轮没有构建任何性能变量 + `preempt()` 在门禁几何下不可达」，不是「这段代码不可能变快」。仓库里 0 个归档 bundle 被改写：本轮只改代码，11 块已冻结看板一个字节都没动（由生成脚本断言 `base..B1` 未触碰 `benchmarks/results/versions`）。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间：两行成员判断的代价、抢占路径的墙钟成本一条都没测，台账与本行都不含加速/变慢主张。§7.343 追加后读文档的 6 个测试文件重跑见 gates/100024/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/100024/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

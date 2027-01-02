@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "073003",
+  "created_at": "2026-12-01T07:34:30+0800",
+  "branch": "prerelease",
+  "proposal_id": "073003-decode-sampling-finite-params",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:073003-decode-sampling-finite-params",
+  "tl_signoff": ".orchestrator/tl/073003.json",
+  "decision": "rejected",
+  "reason": "SamplingParams accepted temperature=nan/inf and max_tokens=nan, and the sampler then raised RuntimeError 'invalid multinomial distribution' at sampler.py:152 after the scheduler had allocated the step's KV blocks: the sequence stayed resident and leaked one block per retry, and the async engine went fatal for every in-flight request. Non-finite floats and non-int counts are now refused in __post_init__ by name, before the request is admitted; the legal range is pinned unchanged. Suite 780 -> 820 with a 24 failed / 16 passed control.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/073003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

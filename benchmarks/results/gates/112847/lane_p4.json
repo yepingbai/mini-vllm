@@ -1,0 +1,34 @@
+{
+ "id": "112847-c4",
+ "lane": 4,
+ "verdict": "PROPOSED",
+ "hypothesis": "LLMEngine.exit() already records that the engine is closed (self._exited, llm_engine.py:61,68), but the admission door never reads it: add_request() (:75) hands a Sequence to Scheduler.add() (:127) on a dead engine, and the next step() runs scheduler.schedule() first, which charges 3 KV blocks and marks the request RUNNING, and only then touches the deleted model_runner (:151) and raises a bare AttributeError. A reservation is accepted by an object that cannot serve it.",
+ "single_variable": "One predicate in one method: does add_request() read the closed-engine flag that exit() already sets and refuse the request, or does it admit it into a scheduler whose model_runner no longer exists? No other line changes (no scheduler, block-manager or step-loop edit).",
+ "files": [
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_exit_admission.py"
+ ],
+ "expected_effect": "perf_index 1.0 by construction, no throughput claim: the guard is one bool read on the admission path (0.218 us, once per request, outside the per-token loop), and no admitted request, token or step changes. Effect is on the failure mode only: after exit() the pool can no longer be charged, occupancy cannot drift, and the error becomes RuntimeError('engine has exited') instead of AttributeError at llm_engine.py:151.",
+ "risk": "Low. A caller that reuses an engine after exit() now gets a typed RuntimeError instead of an AttributeError two calls later; no shipped site does (cli.py:138 exits last, async_engine.py:319 exits on thread death, and the 26 targeted tests that call exit() pass). Scope is deliberately admission only: a request already resident when exit() is called still keeps its blocks until abort_request(), which is a second variable and stays out.",
+ "test_plan": "1) tests/test_exit_admission.py (3 cases, self-contained tiny Qwen3 from tests/tiny_model.py): admission after exit() raises RuntimeError; a refused admission leaves waiting==0 and free==total; exit() stays idempotent. 2) python -m pytest -q tests/test_exit_admission.py tests/test_engine_e2e.py tests/test_generate_owns_only_its_own_batch.py -> expect 29 passed (~9 s). 3) No full-suite run and no gate: this is not a perf round, no_gate.json records perf_index 1.0 and the v011 frozen B8. Never touch benchmarks/golden, thresholds or eval config.",
+ "ceiling_estimate": "1.0 exactly, honestly: the guard is not on any timed tok/s path (bench_gate times add_request/step, but the guard costs 0.218 us once per request against a ~101.6 ms v011 B8 step, ~2e-6 of a step). The allocator lane's measured leverage ceiling stays what the runbook says: ~1.02 at best for any accounting-only change, so I am not claiming a perf lever; the deliverable is a closed admission invariant with perf_index 1.0 and a red-first test.",
+ "measurements": [
+  "probe_exit_reservation.py (tiny Qwen3, 64 blocks x 4 tokens): add_request() after exit() is ACCEPTED (waiting 1); step() raises AttributeError \"'LLM' object has no attribute 'model_runner'\"; stats afterwards 64 -> 61 free, running 1, seq.block_table [0,1,2], status RUNNING, is_finished() False.",
+  "probe_exit_cost.py: the reservation is recoverable only by a manual abort_request(seq_id) (pool returns 64/64); until then kv_cache_usage reads 0.0469 and every generate() is refused with 'requires an idle engine ... holds 1 request(s)'. A second exit() changes nothing, so nothing in the lifetime API releases it.",
+  "guard cost 0.218 us/call (timeit, 200k calls, includes the lambda wrapper) against the frozen v011 B8 step of ~101.6 ms => ~2e-6 of one step, paid once per admitted request.",
+  "targeted suites at HEAD: 26 passed in 3.91 s (tests/test_engine_e2e.py + tests/test_generate_owns_only_its_own_batch.py, the files that call exit()); no full-suite run.",
+  "probe_allocator_invariants.py (BlockManager+Scheduler, no model): 529 simulated steps, 7 invariant families (free/used partition, used==ref>0, refcount==#tables, table-length bounds, hash-chain recompute, cached<=tokens, no table block outside used), 0 violations across bs=1/4/8, pools 5-32, 50% dropped steps. So this lane did not find a leak: the defect is the ownership door, not the allocator core."
+ ],
+ "evidence": [
+  "mini_vllm/engine/llm_engine.py:61,68 — _exited is written by exit() (and read only there at :66); nothing on the request path consults it.",
+  "mini_vllm/engine/llm_engine.py:65-72 — exit() calls model_runner.call('exit') then `del self.model_runner` at :70, while self.scheduler and its BlockManager stay alive and mutable.",
+  "mini_vllm/engine/llm_engine.py:75-128 — add_request() validates prompt/ids then Scheduler.add(seq) at :127 with no engine-state test; there is no other admission door.",
+  "mini_vllm/engine/llm_engine.py:144-151 — step() calls scheduler.schedule() at :147 (which allocates blocks, scheduler.py:141,152) and only then dereferences self.model_runner at :151, i.e. the charge precedes the failure.",
+  "mini_vllm/engine/scheduler.py:47-77 — add() already refuses an already-admitted (:60) and a FINISHED (:65) sequence (cycles 102835/105644); a closed engine is the same predicate family, still unguarded.",
+  "mini_vllm/engine/block_manager.py:114-138 — a block leaves the free list only via _allocate_block and returns only through deallocate(), reached from finish/postprocess (:297), abort (:87) or _requeue_unaccounted (:235); a dead engine reaches none of them by itself.",
+  "Call sites: mini_vllm/server/cli.py:138 and mini_vllm/engine/async_engine.py:319 call exit(); neither issues add_request/step afterwards, so the guard is inert for shipped paths."
+ ],
+ "patch_sketch": "mini_vllm/engine/llm_engine.py, first lines of add_request() (after the docstring-free def at :75, before the isinstance(prompt, str) tokenize):\n\n    if self._exited:\n        raise RuntimeError(\n            \"engine has exited; add_request() takes new requests only\"\n        )\n\n4 added lines, 0 deleted, no new state (the flag exists), no signature change. Landing also bumps README.md:252 collection count 5304 -> 5307 (A119 requires exact equality; the second, unread copy at :284 stays on the debt list).",
+ "red_first": "HEAD f141a44a, clean tree, no worktree needed (nothing is landed): `python -m pytest -q /data/home/lucasbai/dsh_output/l4-112847/test_exit_admission.py` -> `2 failed, 1 passed in 5.04s`; both reds are behavioural, Failed: DID NOT RAISE RuntimeError (the third, exit() idempotence, passes on HEAD and is the regression pin). Green is simulated, not landed: green_sim.py monkeypatches the 4-line predicate in-process and re-runs the same three bodies -> `PASS` x3, `3 passed (patched in-process)`.",
+ "transcribed": false
+}

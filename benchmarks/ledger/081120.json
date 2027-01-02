@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-081120-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-25T08:11:43+0800",
+ "decision": "timeout",
+ "failure_reasons": [
+  "timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/081120/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": null,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "探测覆盖：versions/vNNN 的 metrics.csv（17 处臂读）、ledger.jsonl（逐字节拷贝对拍臂已在 3801 行）、manifest.json、trend.json、README.md，以及 407 条 _..._unbound 臂与 tests/ 的对应关系（399 条被按名提及）",
+ "perf_index": null,
+ "proposal_id": "",
+ "provenance": null,
+ "reason": "cycle timeout: T+6min 内没有可施工的新只读关系（版本快照五件都已有臂；407 条臂只剩 8 条无专门用例且被间接覆盖）",
+ "rounds": null,
+ "run_id": "081120",
+ "schema_version": 1,
+ "tl_approval": "NONE (timeout: nothing buildable, no gate)",
+ "tl_signoff": "NONE (perf_index never measured)"
+}

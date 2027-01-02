@@ -1,0 +1,17 @@
+{
+  "kind": "pytest",
+  "cycle": "114552",
+  "branch": "bench-dev-improved-114552-agent1",
+  "command": "python -m pytest -q",
+  "passed": 1023,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 37.83,
+  "result": "1023 passed, 1 warning in 37.83s",
+  "baseline": 996,
+  "new_tests": [
+    "tests/test_run_gate_in_flight.py (+10 via 5 functions: A1 sweep ordering, crash-then-retry end-to-end, live marker kept (fresh + over-age), foreign live writer kept, 5-case parity with check_evidence.in_flight_state)"
+  ],
+  "note": "Measured on the landed tree (prerelease 807c513 + this cycle's diff). Includes the repair of 11 pre-existing failures left by 807c513 (stale derived registry + the frozen MEASURED_UNSTABLE enumeration missing 113627), so the count moves 1012->1023 passed with 0 failed. Baseline 996 is 26f250b's count; the delta is new pins plus that repair."
+}

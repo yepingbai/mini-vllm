@@ -1,0 +1,39 @@
+{
+  "run_id": "174156",
+  "cycle": "174156",
+  "branch": "bench-dev-improved-174156-agent1",
+  "filed_at": "2026-12-22T17:43:55+08:00",
+  "proposals": [
+    {
+      "id": "174156-p1",
+      "lane": "correctness",
+      "title": "A decision may only reject proposals it filed, each once",
+      "why": "the rejected list's ids were read as prose only; a refusal could be counted against an id no lane submitted",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_rejections_are_filings_of_its_round.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "174156-p2",
+      "lane": "performance",
+      "title": "Hoist the attention mask build out of the layer loop",
+      "why": "one mask per step instead of one per layer",
+      "files": [
+        "mini_vllm/layers/attention.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "174156-p3",
+      "lane": "correctness",
+      "title": "Warn when a runbook section's prose does not name its arm",
+      "why": "a section that does not name the arm cannot be searched",
+      "files": [
+        "scripts/check_release_state.py"
+      ],
+      "timed_path_touched": false
+    }
+  ]
+}

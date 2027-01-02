@@ -1,0 +1,58 @@
+{
+  "base_sha": "f2846a10d2319ddb7f702928e17c10b6316803ff",
+  "branch": "bench-dev-improved-060002-agent1",
+  "changed_files": [
+    "benchmarks/ledger/060002.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/060002/no_gate.json",
+    "benchmarks/results/gates/060002/proposals.json",
+    "benchmarks/results/gates/060002/proposals_decision.json",
+    "benchmarks/results/gates/060002/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_timed_path_evidence_word.py"
+  ],
+  "cycle": "060002",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 603 条臂：带证据的计时路径结论，证据得是一个词（060002，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the word a timed-path claim carries as its evidence -- an empty, blank, null or non-string evidence field is a break -- so a claim can no longer point at an empty sentence",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "060002-p1",
+    "filed": [
+      "060002-p1"
+    ],
+    "record": "benchmarks/results/gates/060002/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the timed_path_evidence field of 18 gate records, which no line of the checker reads. A record states the boolean timed_path_untouched and a prose field explaining how the round knows; a reader who takes the boolean and skips the sentence trusts an empty string, and an empty evidence field occupies the place the reason belongs in while answering nothing. The same round measured three candidates and rejected them: tl_verdict in these records is a path under .orchestrator/tl/ (untracked, so the arm would break in any other checkout), proposals_received is a constant 8 against 1 matching proposal count, and b8_baseline_tok_s never co-occurs with perf.decode_b8.baseline_tok_s. What holds: where a record states timed_path_evidence it is a non-empty string. The round lands arm 603, _a_timed_path_claim_that_carries_evidence_carries_a_word_unbound, measured on the archive: 18 records state the field and all 18 carry words, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 603 条臂：带证据的计时路径结论，证据得是一个词（060002，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/060002/pytest.json",
+    "failed": 0,
+    "files": 638,
+    "passed": 9959
+  },
+  "timed_path_proof": "`git diff --stat` against base f2846a10d lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

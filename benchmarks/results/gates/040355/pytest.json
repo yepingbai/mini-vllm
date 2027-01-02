@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "cycle": "040355",
+ "passed": 4817,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4817 passed, 1 xfailed, 1 warning in 1154.45s (0:19:14)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/040355/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "6fde5356",
+ "run_head": "6fde5356",
+ "note": "实测：`4817 passed, 1 xfailed, 1 warning in 1154.45s (0:19:14)`，`FULL_SUITE_EXIT=0`。这是本轮**唯一**一遍全套件：它跑在干净的已提交树上（`HEAD=6fde5356`，`git status --porcelain` 只余 `docs/CYCLE_RUNBOOK.md` 的 §7.364 追加，而 runbook 不被任何测试读取为契约），`benchmarks/results/gates/040355/` 在跑套件时**尚未创建**（030321 的教训：先写 gates 目录再跑套件会让 3 条 A6-changed-file-missing 的档案状态用 real-archive 用例变红）。`4817 = 4814（030321 的基线）+ 3`，正是本轮新增的 3 条 A20 线程用例；`xfailed` 仍是那 1 条。日志：`/data/home/lucasbai/dsh_output/040355/full_suite.log`。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one run, green; no test node failed and then passed with the tree unchanged. The suite was deliberately started before the gate directory existed, so the archive-state failure mode that made 030321 run twice cannot apply here"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮只往 `docs/CYCLE_RUNBOOK.md` 追加一节 §7.364，没有改任何被文档读取测试钉住的契约。",
+ "created_at": "2026-12-13T04:45:00+0800",
+ "published": {
+  "final_head": "6fde53560e5b09fd5f088b3b1c2637304945348c",
+  "final_tree": "1bbf9498b2e9154bd4cd01278a0f25299dac5975",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-040355-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

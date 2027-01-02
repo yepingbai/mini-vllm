@@ -1,0 +1,23 @@
+{
+  "id": "085005-y5",
+  "lane": "y5-changed-files-auto-derived",
+  "verdict": "DEFERRED (mechanism version of y1)",
+  "hypothesis": "The durable fix for y1 is to stop hand-writing the list: a stamping step after the artifacts commit could write `changed_files` from `git diff --name-only base..HEAD`. It is not available as-is because the ledger row is append-only and `record_ledger.py` refuses to rewrite it.",
+  "single_variable": "Where changed_files comes from.",
+  "files": [
+    "scripts/record_ledger.py"
+  ],
+  "expected_effect": "The list cannot understate the round.",
+  "risk": "Medium: needs an append-only escape hatch or a second field, and a checker arm that reads it.",
+  "test_plan": "Not proposed this round.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "rows_under_declared": 2
+  },
+  "evidence": [
+    "scripts/record_ledger.py refuses to rewrite a row"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

@@ -1,0 +1,35 @@
+{
+ "passed": 69,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "69 passed in 3.36s",
+ "summary": "69 passed in 3.36s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_scheduler.py tests/test_scheduler_add_admission.py tests/test_scheduler_preempt_detach.py tests/test_scheduler_tail_preempt.py tests/test_scheduler_unaccounted_step.py tests/test_engine_e2e.py tests/test_async_engine.py tests/test_async_engine_shutdown_window.py",
+ "suite": [
+  "tests/test_scheduler.py",
+  "tests/test_scheduler_add_admission.py",
+  "tests/test_scheduler_preempt_detach.py",
+  "tests/test_scheduler_tail_preempt.py",
+  "tests/test_scheduler_unaccounted_step.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_async_engine.py",
+  "tests/test_async_engine_shutdown_window.py"
+ ],
+ "collected_repo_wide": 5300,
+ "red_first": {
+  "base": "833919d1bfdbe8e7b1b91c6a5a09430fb438f39b",
+  "run": "A `git worktree` at the base commit with only the new test file copied in: `2 failed in 0.56s`. The first fails at `assert list(scheduler.waiting) == []` -- the re-added resident Sequence is in `waiting` -- and the second at `add() accepted an already-queued sequence`; both are behavioural, neither is an import or helper error.",
+  "after": "new file on the patched tree: `2 passed in 0.15s`; the eight-file set in `command` above: `69 passed in 3.36s` against `67 passed in 3.76s` for the same seven files at the base",
+  "why_it_mattered": "a re-added resident request is scheduled twice: one step appends two tokens for one sequence while one KV row per position is written, so the extra token has no cache behind it and `num_cached_tokens` falls behind `num_tokens`."
+ },
+ "note": "`-p no:cacheprovider` used. The whole suite (~24 minutes on this host, longer under lane contention) was not run this round; the affected module's consumers (scheduler, engine end-to-end, both async engines) are all inside `suite` above. Collected count moved 5298 -> 5300, so README.md was bumped in the same commit (A119 exact equality).",
+ "published": {
+  "final_head": "d454a8ac174cbefba8d1b7c48f6f33bec2d1f1fa",
+  "final_tree": "ccb3fe3ba2db11ece777fe23f3a0ca20d9b7707d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-102835-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

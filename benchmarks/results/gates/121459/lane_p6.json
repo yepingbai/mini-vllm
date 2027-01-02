@@ -1,0 +1,57 @@
+{
+ "id": "121459-c6",
+ "lane": 6,
+ "verdict": "PROPOSED",
+ "hypothesis": "The only published gate power table is a hand-transcribed copy of benchmarks/results/gates/065005/gate_resolution.json monte_carlo.rows, and 2 of its 14 cells are wrong: the true_effect=1.000 row prints the 8-round column in both columns (0.003 in the 4-round cell, 0.000 in the 8-round cell) while the archive holds 0.0186 and 0.003. The page therefore understates the 4-round null pass rate by 6.2x (0.003 vs 0.0186), which is the direction that makes the 1.03 bar look safer than the instrument is. Correcting exactly those two cells makes the table agree cell-for-cell with the archive and changes nothing else.",
+ "single_variable": "docs/RELEASE_STANDARD.md:211 (the 1.000(A/A) row of the 4.2 power table): the two P(pass) cells 0.003 -> 0.0186 and 0.000 -> 0.003, archive-verbatim. No threshold, no decision rule, no CV/floor, no other row, no prose sentence, no benchmark.",
+ "files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/results/gates/065005/gate_resolution.json"
+ ],
+ "expected_effect": "Doc-vs-archive mismatched cells: 2 -> 0 of 14. Printed 4-round null pass rate 0.003 -> 0.0186 (matches CLOSED_DOORS.md:337's corrected reading and gate_resolution.json:35); 8-round cell 0.000 -> 0.003 (gate_resolution.json:36). No performance number, no MDE (1.0423 / 1.0393), and no conclusion line moves: the 'bar is inside the noise' verdict is driven by the pooled 2.59%/round log-sd, not by these two cells.",
+ "risk": "Low. Doc-only, two numeric characters' worth of change in a non-normative section (4.2); no code, no gate, no golden, no threshold, no evaluation semantics. Residual risks: (a) rounding 0.0186 to 0.019 would keep a tolerance-based audit green but stop being archive-verbatim, so the patch keeps 0.0186 (A183 only triggers at >=6 decimals, and the archive carries 0.0186 verbatim, so this is compliant); (b) the same wrong claim exists in immutable archived ledgers - PERF_TREND.md:360 (row 336) prints 'null->0.003' inside a 4-round sentence - ledger rows are history and must be corrected by a separate errata row, not by this patch, so this patch deliberately leaves them alone; (c) no reader enforces this table today, so without a committed checker the page can drift again.",
+ "test_plan": "All steps read-only except the one-line doc edit. 1) Re-run python3 /data/home/lucasbai/dsh_output/l6-121459/cmp_power_table.py: it parses docs/RELEASE_STANDARD.md row by row, resolves each cell against monte_carlo.rows[true_effect=...].p_pass_4_rounds / p_pass_8_rounds with half-a-last-digit tolerance and prints 'cells compared: 14  mismatches: 0' and 'consistent cells: 14'. 2) Confirm the two edited values are byte-identical to benchmarks/results/gates/065005/gate_resolution.json:35 (0.0186) and :36 (0.003) - no arithmetic, no rounding, no recomputation. 3) git diff must show exactly one file, one line, two cells; assert the diff contains no threshold (1.03), no MDE, no CV (0.08), no case floor (0.98), no benchmarks/golden/ path. 4) A183 arm: both new decimals are carried by the archive; 0.0186 is 4 decimals, below the 6-decimal trigger, so no new A183-doc-quoted-decimal WARN. 5) A310 arm: no new cycle id is introduced; the only id named is 065005, whose directory benchmarks/results/gates/065005/ exists. 6) No gate run and no micro-benchmark: the deliverable is documentation truth, so the round is expected to record zero tok/s and must say so rather than claim a measurement.",
+ "ceiling_estimate": "The fix is bounded by the archive itself: 14 cells, 2 wrong, 12 already agreeing within half a last digit at 3 dp. Maximum addressable defect is the 6.2x understatement on the 4-round null cell (0.003 -> 0.0186) plus the 0.000 -> 0.003 on the 8-round cell; nothing beyond those two cells can be gained without touching口径, and the MDE 1.0423 (4 rounds) / 1.0393 (8 rounds) conclusion is arithmetically independent of them.",
+ "measurements": {
+  "doc_table": "docs/RELEASE_STANDARD.md:209-217 (7 rows x 2 columns = 14 data cells)",
+  "source_file": "benchmarks/results/gates/065005/gate_resolution.json (monte_carlo.rows, 12 rows, draws_per_cell 200000)",
+  "cells_compared": 14,
+  "cells_mismatched": 2,
+  "cells_consistent": 12,
+  "tolerance": "half a unit of the last printed digit (5.1e-4 at 3 dp)",
+  "mismatches": [
+   {
+    "doc": "docs/RELEASE_STANDARD.md",
+    "line": 211,
+    "column": "P(pass), 4 rounds",
+    "current_text": "0.003",
+    "expected": "0.0186",
+    "source_field": "monte_carlo.rows[true_effect=1.0].p_pass_4_rounds",
+    "source_file_line": "benchmarks/results/gates/065005/gate_resolution.json:35"
+   },
+   {
+    "doc": "docs/RELEASE_STANDARD.md",
+    "line": 211,
+    "column": "P(pass), 8 rounds",
+    "current_text": "0.000",
+    "expected": "0.003",
+    "source_field": "monte_carlo.rows[true_effect=1.0].p_pass_8_rounds",
+    "source_file_line": "benchmarks/results/gates/065005/gate_resolution.json:36"
+   }
+  ],
+  "script": "/data/home/lucasbai/dsh_output/l6-121459/cmp_power_table.py",
+  "script_output": "# cells compared: 14   mismatches: 2 / MISMATCH docs/RELEASE_STANDARD.md:211  doc=0.003  expected=0.0186  src=monte_carlo.rows[true_effect=1.0].p_pass_4_rounds @ benchmarks/results/gates/065005/gate_resolution.json:35 / MISMATCH docs/RELEASE_STANDARD.md:211  doc=0.000  expected=0.0030  src=monte_carlo.rows[true_effect=1.0].p_pass_8_rounds @ benchmarks/results/gates/065005/gate_resolution.json:36 / # consistent cells: 12"
+ },
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:209-217 - the audited 7x2 power table; header at :209, the A/A row at :211 is the only row whose cells disagree with the archive.",
+  "benchmarks/results/gates/065005/gate_resolution.json:35 - \"p_pass_4_rounds\": 0.0186 for true_effect 1.0.",
+  "benchmarks/results/gates/065005/gate_resolution.json:36 - \"p_pass_8_rounds\": 0.003 for true_effect 1.0.",
+  "docs/CLOSED_DOORS.md:337-340 - same run already states the corrected reading (P(pass)=0.0186 for the 4-round rule, 0.003 is the 8-round column) and calls the old 0.003 a 6x understatement; the RELEASE_STANDARD table is the remaining stale copy and disagrees with its own sibling page.",
+  "docs/RELEASE_STANDARD.md:219-220 - cites the same archive as the provenance of the table, so the table's own cited source contradicts 2 of its cells.",
+  "docs/CYCLE_RUNBOOK.md:46226 - prior round already logged this class of defect (a published power table being a hand-transcribed second source with wrong cells); this round pins the exact file, line and archive line numbers for the 14-cell copy.",
+  "Only copy check: a repo-wide grep for the 8-round cell 0.179 and for the table header 'P(pass)，4 轮' matches only docs/RELEASE_STANDARD.md, so fixing this one table leaves no second live copy of the wrong A/A row (the other hits are immutable archived ledger rows such as benchmarks/results/PERF_TREND.md:360)."
+ ],
+ "patch_sketch": "--- a/docs/RELEASE_STANDARD.md\n+++ b/docs/RELEASE_STANDARD.md\n@@ -209,7 +209,7 @@\n | 真实效应 | P(pass)，4 轮 | P(pass)，8 轮 |\n | --- | --- | --- |\n-| 1.000（A/A） | 0.003 | 0.000 |\n+| 1.000（A/A） | 0.0186 | 0.003 |\n | 1.010 | 0.083 | 0.033 |\n | 1.020 | 0.244 | 0.179 |\n(one line, two cells; nothing else in the file changes)",
+ "red_first": "RED FIRST: before the edit, python3 cmp_power_table.py prints two MISMATCH lines at docs/RELEASE_STANDARD.md:211 (0.003 vs 0.0186 from gate_resolution.json:35 and 0.000 vs 0.003 from gate_resolution.json:36) and '# cells compared: 14  mismatches: 2'. After the edit the identical command must print 'mismatches: 0' / 'consistent cells: 14', so the check fails on HEAD and passes on the patch. The durable regression test is the reader itself: assert every cell of the RELEASE_STANDARD power table equals the 065005 archive value within half a last digit - on HEAD that assertion fails exactly twice, and it cannot be satisfied by editing the archive (which is immutable evidence).",
+ "transcribed": false
+}

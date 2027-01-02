@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "抢占落在 stop 串部分匹配的 holdback 窗口里（合成小模型，stop='w5 w5 w5' 11 字符/holdback 10，池 6 块 × 4 条）：（1）抢占瞬间 seq 6 的 detokenizer 是 emitted_len=6、text_len=13、heldback='100 w96'、committed=3，确实扣着字符；（2）重 prefill 后增量与 roomy 参考逐条相同，join(deltas)==最终文本，流里无完整停串；（3）holdback 按字符计，实际扣 7~10 字符，增量长度 2/3/3/1/2；（4）stop 与 stop_token_ids 同 token 命中时 id 裁剪胜出：both 臂文本 'w102 w100 w96' vs 纯字符串 'w102 w100 w96 '（尾部空格被丢）；（5）stop='w5 w5 w5' 第 6 个补全 token 命中、stop='w5'/stop_id=[5] 第 4 个命中，命中后 _frozen=True；（6）紧臂 4 条结果与参考逐位相同、收尾 free=6/6。纯文档记录，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "抢占时 stop 串 holdback 的流式增量与 stop/stop_token_ids 同 token 优先级（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "stop-holdback-across-preempt"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

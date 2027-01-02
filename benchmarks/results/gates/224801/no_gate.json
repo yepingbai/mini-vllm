@@ -1,0 +1,87 @@
+{
+ "cycle": "224801",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-224801-agent1",
+ "base_sha": "f60bb7d02c7cce557df73385da16a9cd465568a1",
+ "candidate_sha": "360b88b",
+ "approved_proposal": "rel-224801",
+ "tl_approval": "APPROVED:rel-224801",
+ "tl_verdict": ".orchestrator/tl/224801.json",
+ "proposals_received": 8,
+ "proposals_expected": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.23574815981877,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run: the change adds one read-only verifier function to scripts/check_release_state.py, a release checker that no engine or benchmark module imports, so a 4-round ABBA would measure host noise. Host loadavg was 43-88 during the round (eight lanes) and could not have produced a defensible reading anyway.",
+ "one_variable": "Whether the archive verifies the version bundle it certifies against the ledger row it claims to freeze. Before: check_release_state.py built its bundle list from versions/v*/manifest.json and compared exactly one scalar per bundle (manifest['cumulative'] against the re-derived chain) plus membership; versions/vNNN/ledger.jsonl -- which README.md advertises as a byte-for-byte copy of the raw row -- was never opened, and the manifest's perf_index / decision / accuracy were never compared with the row. After: for every canonically accepted bundle the frozen ledger.jsonl must be byte-identical to benchmarks/ledger/<run_id>.json, and the manifest's perf_index / decision / accuracy must agree with that row (each field only when the manifest carries it, so legacy bundles are not retroactively invalid).",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat f60bb7d 360b88b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is scripts/check_release_state.py plus two test files.",
+  "git diff --stat f60bb7d 360b88b -- scripts/check_evidence.py benchmarks/ledger/ benchmarks/results/ is empty: the archive, the validator and every gate artifact are untouched by the candidate, so the whole-archive report cannot move.",
+  "grep -rl \"check_release_state\" --include=\"*.py\" mini_vllm/ benchmarks/ scripts/run_gate.py benchmarks/check_accuracy.py prints nothing (exit 1): no engine, harness, gate or accuracy module imports the changed verifier, so it cannot add work to a build, an engine step or a measured window.",
+  "The gate path never executes the changed code: run_gate.py writes the gate record and exits, and check_release_state.py is not in its import graph."
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes the hole in the permanent evidence the project publishes: versions/vNNN is the archive of record, the dashboard and the live board are rendered from its manifests, and the tool named for the ledger <-> versions join read one scalar of it. Kept on the branch, not merged.",
+ "defect_provenance": "measured-now on f60bb7d in a scratch clone, then re-verified by me in the real repo: rewrite versions/v008/ledger.jsonl perf_index 1.043554161820279 -> 1.35 (one file, nothing else touched) and `python scripts/check_release_state.py --root .` still exits 0 with ok:true and problems [], while `prelease_publish.py --check` exits 0 and lists the file only in its informational 'changed:' line. Rewrite versions/v008/manifest.json perf_index to 1.35 instead and run the ordinary `python scripts/prelease_publish.py`: exit 0, live.html and versions/index.json then quote 1.35 for a cycle whose ledger row (and whose frozen copy) still records 1.043554161820279. Token counts in the pristine verifier: 'ledger.jsonl'=0, 'read_bytes'=0, 'candidate_sha'=0; the only manifest fields read were run_id and cumulative, although the module docstring advertises a ledger <-> versions join. The same gap makes the append-only guard one-sided: ledger_history_violations() (scripts/prelease_publish.py:117-137) diffs the worktree/index against HEAD, so a ledger rewrite that the cycle's own `git add -A` commits is invisible to it, while the bytes frozen inside the bundle still remember. The strictly worse variant found this round is also closed: truncate versions/v007/ledger.jsonl to 0 bytes and both `prelease_publish.py --check` ('dashboard: up to date - 6 files') and `version_snapshot.py --latest --dry-run` ('versions: 8 个快照已是最新', completeness gate is is_file() only at version_snapshot.py:184) certify it today; the patched verifier exits 1 naming benchmarks/ledger/081008.json.",
+ "correctness_evidence": {
+  "red_first": "re-verified by me, not taken on report: on the pristine base the new test file gives 5 failed / 2 passed (a rewritten frozen copy, a committed ledger rewrite, a rewritten manifest perf_index, a rewritten manifest accuracy and a bundle with no frozen row each assert exit 1 and get the pristine {'ok': True, ...} exit 0). Live on this repo at f60bb7d: the versions/v008/ledger.jsonl perf_index -> 1.35 probe leaves check_release_state at exit 0, ok:true, problems [].",
+  "green_after": "with the patch: the same test file plus tests/test_release_state.py give 26 passed; the live probe now exits 1 with 'versions/v008: ledger.jsonl is not a byte copy of benchmarks/ledger/172002.json -- one of the two copies was rewritten after the bundle was frozen' (run by me in /data/home/lucasbai/code/mini-vllm, then the file was restored with git checkout -- and the tree is clean), and the untouched archive still reports ok:true, problems [].",
+  "real_state_check": "the 8 archived bundles already satisfy the new arms: v001..v008 each ledger.jsonl is a byte-identical copy of its benchmarks/ledger/<run_id>.json, each manifest perf_index equals its row's perf_index, cumulative equals the re-derived chain, decision accepted and accuracy 12/12 -- so the patch rewrites no history and its first bite is a fabricated or truncated bundle.",
+  "why_this_one": "the version bundle is the only evidence that is quoted to the outside world, and the only witness that survives a committed ledger rewrite; certifying it by one scalar is a green square over an unread artifact."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "996 passed, 1 warning",
+  "passed": 996,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/224801/pytest.json",
+  "new_tests": 7,
+  "new_test_files": [
+   "tests/test_release_state_bundle_evidence.py"
+  ]
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "360b88b",
+  "git_dirty": false,
+  "artifact": "benchmarks/results/gates/224801/accuracy.json"
+ },
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_release_state.py",
+  "tests/test_release_state_bundle_evidence.py"
+ ],
+ "main_touched": false,
+ "proposals": {
+  "approved": "rel-224801",
+  "rejected": [
+   "ver-224801",
+   "api-224801",
+   "smp-224801",
+   "mem-224801",
+   "gem-224801",
+   "akv-224801",
+   "pfs-224801"
+  ],
+  "late": []
+ },
+ "tl_rationale": "This was the strongest slate in the series: five of eight lanes delivered a measured, patch-ready defect and two of them (gem, akv) delivered clean closure numbers instead of padding, so the choice was between real bugs rather than between proposals. rel-224801 was approved on the criterion that has decided every round: prefer the defect whose damage nobody notices afterwards, and whose wrong state is reachable without anyone lying. The version bundle is that defect. It is the archive of record -- the dashboard, the live board and every version card are rendered from versions/vNNN/manifest.json -- and it also keeps the only byte-for-byte copy of the raw row that survives a ledger rewrite the cycle's own `git add -A` committed, which the append-only guard is blind to by construction. One edited JSON plus one ordinary prelease_publish.py moves the number this project quotes for v008 from 1.0436 to 1.35 while check_release_state, prelease_publish --check and gate_registry all stay green, and the same hole certifies a 0-byte frozen copy that two other certifiers call 'up to date'. It is also the cheapest kind of fix to accept: a read-only verifier arm, zero engine bytes, 8/8 archived bundles already satisfying it, 7 new tests (5 red on base), 187 adjacent tests green. ver-224801 (A17) is the strongest runner-up and lands next round: no code has ever opened the 51 archived accuracy.json files, 26 of which record git_dirty=true, and the archive already contains a record/file pair that contradict each other (gates/210328, git_commit 8e5d1155 vs 0807135b); A16's binding half is inert because 0 of 138 records carry candidate.sha or model_sha256, so A17 is the right successor to take. pfs-224801 was the most important finding of the round and the hardest to reject: its audit found the gate's arithmetic exact (19/19 archived perf_index and 228/228 per-round ratios replay from raw.json) but its record silent about the geometry, the frozen prompt set and the harness that judged both sides -- and, decisively for the whole bar, the committed A/A calibration envelope is [0.9695, 1.0290] on identical code, so the best real gate this series has ever produced (200739 at 1.02736) sits inside the noise floor. That last number is the reason the archive-integrity arms keep winning: as long as the record cannot prove what was measured, no perf claim can be trusted, and pfs's workload-identity patch is queued with a +172/-7 diff and 91 adjacent tests green.",
+ "deferred_findings": [
+  "ver-224801 (next round's candidate, patch +271/-0, file /data/home/lucasbai/dsh_output/cycle-224801/ver/A17-accuracy-file.patch): no code outside its writer has ever opened an accuracy.json -- 51 sit under benchmarks/results/gates/, 26 record git_dirty=true, 13 dirs ship the file with the block copied into no record, and 9 records name accuracy.artifact where nothing resolves it. A17 requires a passed, gate-invoked record to ship the file, green and clean, with its arithmetic replayable (total == len(cases), exact == count of exact cases) and its git_commit agreeing with the record's copy (prefix-aware); four probes (a real dirty pair relabelled as a gate round, a real file with cases truncated 12->3, a foreign commit, and no file at all) each go PASS/0 errors -> FAIL with the intended id, the negative control stays PASS, and the whole-archive report is unchanged (0 errors, 16 warnings, md5 dab41df160bf1683c6424f613334afc3 both ways; 110 and 123 adjacent tests green). A16 (+298/-0 on branch bench-dev-improved-222644-agent1) was re-verified on f60bb7d and applies cleanly, but its binding compares the square to candidate.sha/model_sha256, which 0 of 138 records carry.",
+  "pfs-224801 (queued, patch +172/-7): the gate artifact does not record the workload or the harness. max_model_len / max_num_seqs / max_num_batched_tokens are hardcoded at bench_gate.py:219-230 and appear in 0 of 19 archived comparison.json files; golden_sha256 / tokenizer_sha256 are computed by the harness and thrown away because bench_gate.py:318-321 returns from serve() before the payload is written (0 *.run.json in 151 gate dirs); provenance.gate_script_sha256 hashes run_gate.py only even though the candidate's own bench_gate.py drives both sides (run_gate.py:38, :312). Two gate runs at different geometry, or on a different frozen prompt set, have byte-identical config blocks today. The audit also confirmed the honest half: 19/19 archived perf_index and 228/228 per-round ratios replay exactly from raw.json, no warm-up or failed-accuracy path can count as a round, and raw.json fields are mutually consistent to machine precision.",
+  "pfs-224801 noise-floor finding (record it in the release standard, not just the ledger): benchmarks/results/gates/aa_calibration/summary.json holds four A/A runs on identical code at perf_index 0.9694504025481641, 1.0074437353449233, 1.018932026867865, 1.0290213670611388 -- envelope [0.9695, 1.0290], mean 1.0062, sd 0.0252. The best-ever real gate (200739, 1.027357705087405) is BELOW the A/A maximum, and a normal approximation puts P(an A/A draw >= 1.03) at about 0.17. Any future claim of a 1.03 perf win needs the A/A envelope quoted beside it, and a single 4-round gate cannot distinguish a real 3% win from the apparatus.",
+  "smp-224801 (queued, re-specified to +156/-2 and now a legitimate sentinel candidate): llm_engine.py:44 wires config.eos to the single int 151645 while the checkpoint's generation_config.json declares eos_token_id [151645, 151643]. Observed, not inferred: with min_tokens=12 and ignore_eos=True the model emits 151643 at completion index 7 as ordinary content, runs to max_tokens with finish_reason 'length', and fabricates a new 'Human:' turn -- '1+1=2\\nHuman: What is 1+1? Answer with one digit.\\n' -- and the controlled pair (stop_token_ids=[151643]) bans it at index 7 and ends the request on the real eos at index 12. The re-specification folds the declared ids into each request's stop_token_ids at ADMISSION, so `git diff f60bb7d -- mini_vllm/engine/scheduler.py mini_vllm/engine/model_runner.py mini_vllm/layers/sampler.py | wc -l` is 0: the step loop, the scheduler and the sampler are byte-identical, which makes this the only queued correctness bug in that lane that can land without a gate. 4 failed/1 passed -> 5 passed, 191 adjacent tests green, 12/12 non-opt-out generations byte-identical.",
+  "api-224801 (queued, patch +132/-0): /v1/detokenize silently DELETES out-of-vocabulary ids behind a 200 -- POST {\"tokens\":[9707,999999999]} -> 200 {\"text\":\"Hello\"}, and the boundary is sharp: 151668 -> 'Hello response' but 151669 -> 'Hello', because the id space is len(tokenizer)=151669 while the completions path already bounds the embedding table's 151936 -- and a negative id is a 500 'internal server error' with an OverflowError traceback only on the server side. Both become a typed 400 naming the id and the range, success path byte-identical, 3 failed/2 passed -> 5 passed, 54 adjacent tests green, accuracy digest 12/12 unchanged. This lane also closed, with real HTTP, streaming (per-token deltas, final finish_reason chunk, usage chunk under stream_options, [DONE], streamed usage equal to non-streamed), usage at the cap, min_tokens > max_tokens (typed 400), the whole error contract (all typed 400s) and batch-composition independence.",
+  "mem-224801 (queued, re-specified to +60/-8 with a real-engine probe): num_kvcache_blocks=0 is documented at config.py:88-89 as 'size the pool exactly from max_model_len' but model_runner.py:223 branches on `<= 0`, so 0 is a second -1 and the reservation tracks MemAvailable: the same command resolves to 183 blocks / 10248 MiB at 20521 MiB free, 625 blocks / 17500 MiB at 35052 MiB free (bf16), and 429 / 24024 MiB at 47 GiB free, where explicit 160 gives the documented 160 blocks / 8960 MiB. RSS is unchanged at init (4174.6 vs 4173.5 MiB) because the pool is virtual until first touch, so nothing raises and nothing logs. The patch splits the sentinels (0 -> ceil(max_model_len/block_size), -1 keeps the memory-aware path) and corrects the two comments that promised the opposite; gate geometry passes 256 explicitly and measures 256 blocks / 1792 MiB, 9 steps, 0 preemptions, identical tokens on both trees.",
+  "gem-224801 (no_lever, lane now closed): the b8 GEMM deficit is uniform, not a layout outlier -- qkv 31.1, o 32.5, gate_up 31.6, down 34.9, lm_head 35.1 GB/s at M=8, a 1.13x spread, and a dependency-chained 28-layer stack recovers nothing (29.5 GB/s). The weight payload is provably read once (aten profile: mm n=112 = 4 GEMMs x 28 layers, bmm n=1 for the tied lm_head; qwen3.py:163-164 ties the table to one storage). Materialised panels do NOT generalise: qkv 1.315x slower, o 1.110x slower, gate_up 1.072x slower, down faster in only 1 of 3 interleaved repeats (best case perf_index +0.0035). rope's two torch.cat per layer are net-negative to remove (2.428 ms with cat vs 2.827 ms without). Absolute numbers from this lane are not quotable: loadavg 66-88 and the same loop drifted 59.7 -> 383.3 ms.",
+  "akv-224801 (no_lever, lane now closed at 1.0022): the 0.59 ms 'index hoist' is 0.384 ms/step of mirror-read prep of which only 0.159 ms/step is hoistable (the slice is a per-layer view of a per-layer slab and cannot move to the step level), the 0.89 ms 'same-position slicing' is inside that 0.384, and the one new number is fusing the K/V mirror write into a single index_copy_ at 0.562 ms/step. Total 0.721 ms/step = perf_index 1.0022 (1.0031 with an unattempted cache-format change). 84% of the attention group is GQA SDPA at 22-26 GFLOPS against the repo's own 29.3 GFLOP/s fp32 ceiling, and all four alternative formulations measured slower (repeat_interleave 14.66 ms/step, manual matmul+softmax 20.49, repeat rebuilt per call 374.6)."
+ ]
+}

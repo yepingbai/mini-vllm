@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "040005",
+  "created_at": "2026-12-03T04:03:04+0800",
+  "branch": "bench-dev-improved-040005-agent1",
+  "proposal_id": "gemm-linear",
+  "agent": "agent1",
+  "tl_approval": "APPROVED_ONE",
+  "tl_signoff": "APPROVED_ONE",
+  "decision": "timeout",
+  "reason": "Rule 7 fired: the row-keyed panel measurement was still running at T+6min, so construction never started and no gate was charged. Idea retained and pre-registered (.orchestrator/prereg/040005.json), not rejected on merit.",
+  "notes": "Banked evidence: 622 MB LM head at 8 threads, M=1 shipped 4 panels 11.08 ms/56.2 GB/s vs 16 panels 9.19 ms/67.7 GB/s (-17%); M=8 4 panels 16.95 ms/36.7 GB/s vs 16 panels 28.44 ms (1.68x worse). So the panel count must be keyed on rows. In situ the head is 15.85 ms of a ~64 ms batch-1 step, so M=1 should return ~1.9-2.8 ms (+3-4% decode_b1, ~1.01-1.013 perf_index alone). Small weights already on the plateau at 8 panels and are the method's control. No code change, no version, branch kept, main untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/040005/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

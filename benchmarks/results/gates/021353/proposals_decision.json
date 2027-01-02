@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "021353-p1",
+  "landed": {
+   "commit": "268daee23",
+   "files": [
+    "benchmarks/ledger/021353.json",
+    "benchmarks/results/gates/021353/no_gate.json",
+    "benchmarks/results/gates/021353/proposals.json",
+    "benchmarks/results/gates/021353/proposals_decision.json",
+    "benchmarks/results/gates/021353/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_live_passed.py"
+   ]
+  },
+  "title": "看板每轮 accuracy 的 passed 必须是它自己那个分数的结论"
+ },
+ "base_sha": "bea4a0b36a96594c61f6f26d889e5ea41d9c440e",
+ "branch": "bench-dev-improved-021353-agent1",
+ "cycle": "021353",
+ "decided_at": "2026-12-25T02:14:25+08:00",
+ "filed": [
+  "021353-p1",
+  "021353-p2",
+  "021353-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "021353-p2",
+   "reason": "passed 关系的必然推论，同一变量族"
+  },
+  {
+   "id": "021353-p3",
+   "reason": "文案约定，不是可判读的关系"
+  }
+ ],
+ "run_id": "021353",
+ "tl_approval": "APPROVED:021353-p1",
+ "tl_signoff": "APPROVED"
+}

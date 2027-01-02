@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "083107-p1",
+  "title": "判通过的比较产物必须过它自己声明的性能线"
+ },
+ "approved_proposal": "083107-p1",
+ "base_sha": "0f3725e7c518c5ff123f46f8b40818e62d883552",
+ "branch": "bench-dev-improved-083107-agent1",
+ "cycle": "083107",
+ "decided_at": "2027-01-01T08:36:34+08:00",
+ "filed": [
+  "083107-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

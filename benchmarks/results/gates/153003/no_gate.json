@@ -1,0 +1,57 @@
+{
+  "approved_proposal": "153003-ver",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "c2214ae",
+  "branch": "bench-dev-improved-153003-agent1",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "tests/test_version_snapshot_provenance.py",
+    "benchmarks/results/gates/153003/proposals_decision.json",
+    "benchmarks/results/gates/153003/pytest.json",
+    "benchmarks/results/gates/153003/no_gate.json",
+    ".orchestrator/proposals/153003/",
+    "benchmarks/ledger/153003.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "153003",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the one construction slot went to the top-ranked silent-failure site carried out of 152040-meth -- scripts/version_snapshot.py:392 froze agent=\"\" into every one of the 11 shipped manifests (v001-v011) because make_dashboard.load_cycles never emitted the key the `or \"\"` fallback was reading. Fix is additive at the loader (35932ff) plus one test; it is provenance correctness, not speed, so there is nothing to gate and run_gate never started. Deviation from the eight-lane brief, stated here on purpose: only three lanes ran (ver, inflight, prov). The seven performance lanes were re-closed against the corrected decode model in 152040 -- linear at the M=8 fp32 sgemm ridge (32.48 GB/s = 93.3% of the 8-thread platform; the 70.3 GB/s wall needs 2.16x platform FMA), attention zero-cost bound 1.0267, memory full-removal 1.0169/1.0042, sampler tail 0.50% of the step, scheduling's last survivor 1.0278 in situ -- and every one of them sits below the ~5% a draw must clear under the 77% CV refusal rate, so re-deriving them would have spent the timebox to reproduce 152040. main untouched; branch kept.",
+  "one_variable": "whether make_dashboard.load_cycles carries the ledger row's 'agent' into the flat cycle record so version_snapshot stops freezing agent=\"\" into every version manifest -- a provenance predicate, decided by one new test and by reading the two consumers, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "153003-ver",
+    "approved_round": "bookkeeping-provenance",
+    "filed": [
+      "153003-inflight-gate-archive",
+      "153003-prov",
+      "153003-ver"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed this cycle -- closed against the corrected decode model in 152040, all ceilings below the ~5% a draw must clear; see notes for the numbers."
+    ],
+    "record": "benchmarks/results/gates/153003/proposals_decision.json"
+  },
+  "reason": "The manifest is the frozen provenance record of an accepted release, and all 11 of them assert that no agent made the change. version_snapshot.py:392 reads `cycle.get(\"agent\") or \"\"`; at c2214ae make_dashboard.load_cycles built the cycle dict with proposal_id, branch, sha, base_sha, reason, notes and gates and no agent key at all (git show c2214ae:benchmarks/make_dashboard.py | grep -c '\"agent\"' -> 0), so the fallback was the only path and every manifest froze ''. The ledger rows it was built from do carry agent1. The fix adds the key at the loader where the single ledger read already happens, so the flat record stops lying about a field it should carry; re-reading the row inside snapshot() would duplicate the read and leave the record still wrong. It is invisible to every consumer (the dashboard's _KEEP whitelist and gate_registry's entry-based build never read it, check_evidence accepts '' or equality) and it is not retroactive -- v001-v011 are immutable and stay wrong, the bleed stops at v012. Two findings were carried rather than crammed into the same commit: the r150001 publish guard can be defeated permanently by a dead in_flight.json (in_flight_state()[0] == 'live' instead of marker.exists(), no schema change), and 46/387 ledger rows have blank proposal_id while every accepted row is fully populated, which makes blank provenance cosmetic rather than load-bearing. No engine, gate, threshold, golden case or proposal status changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/153003/pytest.json",
+    "baseline": 1295,
+    "delta": 7,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-153003-agent1 with the loader fix and the new manifest test in place (1295 baseline + 6 prelease guard tests landed in 152040 + 1 new manifest test).",
+    "passed": 1302,
+    "raw": "1302 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only benchmarks/make_dashboard.py and tests/test_version_snapshot_provenance.py, committed at 35932ff; git status --porcelain otherwise shows only .orchestrator/proposals/153003/, benchmarks/results/gates/153003/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

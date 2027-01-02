@@ -1,0 +1,17 @@
+{
+ "id": "010934-p4",
+ "role": "p4 memory-allocation/residency",
+ "hypothesis": "A remaining allocation/residency band exists in the decode step.",
+ "single_variable": "None: the lane declares its band empty after parameter accounting.",
+ "files": [],
+ "expected_effect": "Band empty; ceiling 1.004 from the residual copies it could still see.",
+ "ceiling": {
+  "perf_index_max": 1.004,
+  "below_bar": true,
+  "basis": "The 2.384 GB weight stream is a single read at 23.5 GB/s with no hidden double read; the copies the lane can still see total under 1 ms."
+ },
+ "risk": "None taken: no code change proposed.",
+ "test_plan": "None; the lane is a closure report.",
+ "transcribed": true,
+ "transcription_note": "TL digest of the filed lane."
+}

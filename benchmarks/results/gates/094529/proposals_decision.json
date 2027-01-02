@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "094529",
+ "run_id": "094529",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-094529-agent1",
+ "base_sha": "69f6512137112db6e21ce4e6561d4dbed556a214",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "approved_proposal": "laneF-094529-a121-accepted-level-grammar",
+ "one_variable": "`scripts/check_evidence.py` 的 A121 谓词多读一种同义写法：`accepted vNNN level = [benchmarks/]ledger/<row>.json metrics.decode_b8.candidate.primary_tok_s <n>`，并因为这句话自己点了一个账本行、一个字段，那个行内单元格也一并读；版本→冻结尾、0.0051 容差、[checked, ok, drifted] 三格计数、id/严重度/path/line 全部不变。",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_timed_path_change: builds only scripts/check_evidence.py's A121 claim grammar + tests/test_check_evidence_b8_provenance.py; the intersection with both timed tuples is empty (timed_path_proof)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction",
+  "ten permanent WARN rows are the intended output: 10 archived no_gate.json artifacts state a v010 provenance that v010's frozen candidate (80.2502) and their own cited row's candidate cell (77.2285) both contradict"
+ ],
+ "lane_verdicts": {
+  "laneA-094529-stats-prefill-head": "REJECTED_QUEUED",
+  "laneB-094529-b1-prefix-reuse-view-closed": "REJECTED_CLOSED",
+  "laneC-094529-linear-panel-rows-pin": "REJECTED_QUEUED",
+  "laneD-094529-rope-cache-device-key": "REJECTED_QUEUED",
+  "laneE-094529-sampler-tail-door-closed": "REJECTED_CLOSED",
+  "laneF-094529-a121-accepted-level-grammar": "APPROVED",
+  "laneG-094529-a306-created-at-line": "REJECTED_QUEUED",
+  "laneH-094529-audit-085743": "AUDIT"
+ },
+ "proposals": {
+  "filed": [
+   "laneA-094529-stats-prefill-head",
+   "laneB-094529-b1-prefix-reuse-view-closed",
+   "laneC-094529-linear-panel-rows-pin",
+   "laneD-094529-rope-cache-device-key",
+   "laneE-094529-sampler-tail-door-closed",
+   "laneF-094529-a121-accepted-level-grammar",
+   "laneG-094529-a306-created-at-line",
+   "laneH-094529-audit-085743"
+  ],
+  "required": 8,
+  "approved": "laneF-094529-a121-accepted-level-grammar",
+  "lane_verdicts": {
+   "laneA-094529-stats-prefill-head": "REJECTED_QUEUED",
+   "laneB-094529-b1-prefix-reuse-view-closed": "REJECTED_CLOSED",
+   "laneC-094529-linear-panel-rows-pin": "REJECTED_QUEUED",
+   "laneD-094529-rope-cache-device-key": "REJECTED_QUEUED",
+   "laneE-094529-sampler-tail-door-closed": "REJECTED_CLOSED",
+   "laneF-094529-a121-accepted-level-grammar": "APPROVED",
+   "laneG-094529-a306-created-at-line": "REJECTED_QUEUED",
+   "laneH-094529-audit-085743": "AUDIT"
+  },
+  "proposal_dir": "/data/home/lucasbai/dsh_output/094529",
+  "note": "八份提案原文各自保留在 dsh_output/094529/lane{A..H}/（proposal.json 或 audit.json），filed 列的是 id；verdicts 按 id 记。"
+ },
+ "decided_at": "2026-12-13T09:54:50+08:00",
+ "decided_clock": "09:54:50",
+ "decided_at_note": "裁决文件的落盘时间；八份提案的 mtime 都早于它（见 decision.json 的 `filed_clocks`），施工提交更晚（b9e5cd7a，b9e5cd7a）。",
+ "approved": {
+  "id": "laneF-094529-a121-accepted-level-grammar",
+  "title": "laneF-094529-a121-accepted-level-grammar",
+  "title_note": "A220 先读 approved.title 当作提案名去匹配 filed，所以这一格放提案 id；假设句在 hypothesis。",
+  "lane": "F",
+  "hypothesis": "A121（`check_b8_provenance`）只认一种自证句式「`<n> is vNNN's decode_b8 candidate`」，而归档工件把同一件事写成「`accepted vNNN level = [benchmarks/]ledger/<row>.json metrics.decode_b8.candidate.primary_tok_s <n>`」的有 88 行——这些行的发行口径一个判据都没读过。把第二种写法加成同一个臂的第二条正则，仍然拿版本号去解 `versions/vNNN/metrics.csv` 的冻结 candidate 单元格；并且这句话自己点了账本行与字段名，那个单元格也读，因为「引了某行的 candidate 却抄了它的 baseline」正是这种句式能说谎的地方（归档里真有 10 行这样写）。实测语料 362/362/0 → 450/440/10，10 条全是真的，0 误报。",
+  "why": "八条 lane 里五条性能 lane 继续被自己的算术关在门外（laneB 本轮实测：前缀复用下 b1 的零拷贝 `_cache_view` 每请求 0 命中 / 10 次 gather 回退，任何替代都是拷贝，等于已被测死的 dense-mirror 1.0278；laneE 继续是采样尾，greedy 全程 0.256 ms、其中裸 argmax 0.236 ms，整尾删掉 1.0081 也够不到 1.03）。剩下四条都是真缺陷：laneA 的 chunked-prefill 头被 /metrics 记成 waiting（观测值说谎）、laneD 的 `get_rope` 进程级 lru_cache 只按 (head_size, rotary_dim, max_position, base) 做键而把表建在当时的默认 device 上（同进程第二个引擎会拿到第一个引擎 device 上的表，实测 hits=1）、laneG 的 A306 WARN 把 `created_at` 的行号硬写成 1（缩进两格的账本行第 1 行是 `{`，值在第 4 行）、laneC 的 `test_linear_layout.py` 只钉了 5 个 rows 里的 2 个位精确、容差 1e-3 比今天实测最大漂移松 6 倍。批 A121：它是上一轮排队的第一位，而且它修的正是本轮审计暴露出来的同一类病——一句话声称了出处，而没有任何判据去读它。它覆盖的是 88 行归档工件（今天被读 0 行），落地后新增 10 条真 WARN、0 误报，又完全不在计时路径上，风险最低、收益（可审计面）最大；其余四条按队列排后，不并进同一轮。",
+  "files": [
+   "scripts/check_evidence.py",
+   "tests/test_check_evidence_b8_provenance.py"
+  ]
+ },
+ "lane_count": 8,
+ "notes": "流程与实测披露（按发生顺序）。\n\n1) 八份只读提案在裁决前全部落盘（`dsh_output/094529/lane{A..H}/proposal.json|audit.json`），裁决 10:06 写入后才开始施工。\n2) TL 在裁决前独立复算过 A121 语料（不依赖 laneF 的结论）：`benchmarks/results/gates/*/no_gate.json` 里 1048 份带 `b8_basis`，旧语法命中 362（全清），新语法另读 88，其中 78 与版本冻结单元格一致、10 条不一致，不一致的 10 个 run id 与 laneF 报的完全相同。\n3) 施工后实测：`b8-provenance: 450 self-identified B8 source(s), 440 matching the frozen candidate, 10 drifted`；`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 501`（491 + 正好 10）；`RESULT: PASS`。\n4) 那 10 条 WARN 命中的是 214206/220932/222029/223004/224237/225002/230001/231008/232002/233002，每一条都写「声称是 v010 的 candidate，而 v010 的冻结 candidate 是 80.2502」——工件不可改写，所以这是永久欠账，不是误报。\n5) 目标测试 `tests/test_check_evidence_b8_provenance.py` 8 → 11 passed（正例、把 baseline 当 candidate 写、以及只对上版本却与所引行矛盾三条）。\n6) 本轮 laneH 独立审计了刚发布的 085743，4 PASS / 2 FAIL：§7.369.L 的标题句写「prerelease == … == 9efc7729」，实际四个 ref 都指 69f65121（M3），`ahead_of_main` 因此是 2305 不是 2304，`46a0ab17..tip` 是 18 文件 +800/−43 不是 +757/−43；该错误已在本轮 §7.370.C 更正如实记录，不回改历史行。",
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "decision_conditions_quote_implementation": true
+}

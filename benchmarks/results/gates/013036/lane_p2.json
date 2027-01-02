@@ -1,0 +1,38 @@
+{
+ "id": "013036-r2",
+ "lane": "Attention / KV cache",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "After the dense decode mirror landed (perf_index 1.0436), the attention/KV lane has one new candidate left: fusing the mirror K and V writes at attention.py:100-101 into a single scatter. It is worth at most perf_index 1.0043 -- and it is not even a legal single variable, because k_mirror and v_mirror are non-adjacent slices of the same flat buffer (model_runner.py:355-358), so a true one-call fuse would have to change the mirror layout as well.",
+ "single_variable": "Whether the two per-layer mirror writes (attention.py:100-101) can become one index_copy_/scatter. Rejected: the two destinations are non-adjacent slices, so fusing the calls alone cannot be done without also changing the buffer layout (a second variable).",
+ "files": [
+  "mini_vllm/layers/attention.py:87-104",
+  "mini_vllm/layers/attention.py:323-361",
+  "mini_vllm/engine/model_runner.py:355-358",
+  "mini_vllm/engine/model_runner.py:62-63"
+ ],
+ "expected_effect": "0 tok/s. Best case for the fused pair is a fraction of the 2.643 ms mirror-append block (closed-door #1 residue, ceiling 1.0162), estimated at <=1.0043 index for the K/V pair alone.",
+ "risk": "None: no file is touched. Residual risk: the estimate is a decomposition of already-closed mass, so it can never be additive to the closed 2.643 ms.",
+ "test_plan": "n/a: no patch. A future attempt would need the mirror buffer relaid out as an interleaved K/V pair plus a bit-exactness A/B on b8, which is two variables.",
+ "ceiling_estimate": "r_b1 1.0000 (no mirror on b1, model_runner.py:477), r_b8 <= 1.0130 (pair share of the 2.643 ms block) => index <= 1.0043. Bar needs 1.092727.",
+ "measurements": {
+  "mirror_append_ms": 2.643,
+  "mirror_ceiling_index": 1.0162,
+  "fused_pair_estimate_index": 1.0043,
+  "mirror_budget_mib": 300,
+  "mirror_stride": 160,
+  "sdpa_b8_ms": 5.11,
+  "sdpa_b8_read_floor_ms": 5.26,
+  "b1_attention_store_inventory_ms": 3.114
+ },
+ "evidence": [
+  "mini_vllm/layers/attention.py:100-101 (the two mirror writes)",
+  "mini_vllm/engine/model_runner.py:355-358 (k_mirror/v_mirror are non-adjacent slices)",
+  "mini_vllm/engine/model_runner.py:477 (b1 decode: len(seqs)<2 => no mirror plan)",
+  "benchmarks/ledger/045851.json (mirror landing, perf_index 1.0436; append 2.643 ms)",
+  "docs/CLOSED_DOORS.md row 1 (mirror append residue)",
+  "benchmarks/results/gates/004012/lane_p2.json (KV-write surface: 1.0150 faithful / 1.0345 generous)"
+ ],
+ "patch_sketch": "none -- no patch proposed. The declined sketch would fuse attention.py:100-101 into one scatter over an interleaved mirror layout, which changes model_runner.py:355-358 too, i.e. two variables.",
+ "red_first": "n/a: no code change proposed; read-only lane.",
+ "transcribed": false
+}

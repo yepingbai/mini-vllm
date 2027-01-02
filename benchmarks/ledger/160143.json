@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "160143",
+  "created_at": "2026-12-17T17:16:04+0800",
+  "branch": "bench-dev-improved-160143-agent1",
+  "proposal_id": "160143-c7",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:160143-c7",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Repair the stale fake Config in tests/test_seq_block_size.py (one keyword) and add tests/test_fake_config_constructor_contract.py: the untouched base is red (6 failed / 5351 passed / 1 xfailed) on one AttributeError at model_runner.py:80 and the fixed tree is 1 failed / 5360 passed / 1 xfailed, the residual failure being a pre-existing wall-clock second-boundary race that fails ~1 in 40 isolated runs of the unchanged tree",
+  "notes": "no_gate round: correctness/enforcement, perf_index 1.0, no measurement. Whole suite run before and after (26:13 red, 26:33 after). The six AttributeErrors are fixed; five perf lanes closed with arithmetic; c6 (RELEASE_STANDARD.md A/A row erratum) and c8 (bundle pre-rename read-back) deferred to the next round.",
+  "kind": null,
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/160143/proposals_decision.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

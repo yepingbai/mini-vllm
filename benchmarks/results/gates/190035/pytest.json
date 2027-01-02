@@ -1,0 +1,19 @@
+{
+  "run_id": "190035",
+  "cycle": "190035",
+  "passed": 1200,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1197,
+  "summary": "1200 passed, 1 warning in 45.26s",
+  "tree": "1b8d002",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_async_request_id_window.py::test_finished_output_is_emitted_after_the_claim_is_released",
+    "tests/test_async_request_id_window.py::test_aborted_request_releases_the_claim_before_its_terminal_output",
+    "tests/test_async_request_id_window.py::test_a_live_request_still_holds_its_id"
+  ],
+  "red_first": "python3 -m pytest tests/test_async_request_id_window.py -q on the unpatched tree: 2 failed, 1 passed in 0.32s -- both terminal paths reported \"request_id '...' is already in flight\" at the emit; the passing one is the live-claim positive control.",
+  "green_after": "python3 -m pytest tests/test_async_request_id_window.py tests/test_async_engine.py -q: 20 passed in 1.91s.",
+  "note": "First full-suite attempt on this tree was 9 failed / 1191 passed in 43.77s: I had created the empty benchmarks/results/gates/190035 directory before the run, and check_evidence.py's A0-no-evidence arm correctly refuses a gate directory that contains neither no_gate.json nor gate.json, which turns the six tests that run the checker against the real archive red (plus the scan-scope one). Removing the empty directory and rerunning gave the recorded 1200 passed; the directory is non-empty from this file onward. The failure was the archive checker working as designed against a half-built cycle directory, not a regression from the construction."
+}

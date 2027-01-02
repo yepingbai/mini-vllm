@@ -1,0 +1,42 @@
+{
+  "run_id": "213111",
+  "round": "an accuracy block could measure fewer than twelve cases and still read as a sweep",
+  "proposals": [
+    {
+      "id": "accuracy-case-count",
+      "kind": "construction",
+      "title": "an accuracy block must measure the gate's twelve cases",
+      "claim": "the declared-pass arm holds exact == total, which a round that measured 3 cases and got all 3 satisfies; the release standard fixes the case set at twelve, and total is the number that says how many were measured, so a perfect 3/3 reads as a sweep today. Measured: 71 artifacts and 129 ledger rows state a total, and every one of them says 12.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_accuracy_case_count.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "signoff-names-its-run",
+      "kind": "construction",
+      "title": "require an artifact's tl_signoff to name its own run id",
+      "claim": "A signoff should say which round it signs.",
+      "status": "rejected",
+      "reason": "measured 839 artifacts carry no signoff, 378 carry SIGNED:, and 51 of those name a slug rather than a run (000007 SIGNED:accuracy-triple-exact-total-passed, 001008 SIGNED:aa-gate-noise-floor-versus-1-03); the ledger side adds 942 older rows in the same style. Half the archive signs by naming the thing it signed, not the round it signed."
+    },
+    {
+      "id": "deferred-findings-state-a-reason",
+      "kind": "construction",
+      "title": "require every deferred finding to state a reason",
+      "claim": "A finding put off without a reason is a finding dropped.",
+      "status": "rejected",
+      "reason": "measured 2211 deferred entries: 1937 are bare strings naming the finding and 274 are mappings with a finding key. There is no reason field anywhere in the population, so the rule would red 2211 entries for not carrying a field no author ever wrote."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "175249",
+    "id": "stop-floor-start-vs-overlap",
+    "note": "文档记录：_floor 是 token 数换来的字符偏移，find(s,floor) 只问起点 → 跨窗停止串整段跳过、起点等于 floor 放行、窗内命中留在正文、单次出现者在窗内时停止串等于没设；_holdback 不参与判定；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

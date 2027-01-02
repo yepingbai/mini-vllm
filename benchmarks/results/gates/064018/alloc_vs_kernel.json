@@ -1,0 +1,20 @@
+{
+ "isolated": {
+  "empty_like_1x1024_us": 1.76,
+  "empty_like_8x1024_us": 1.82,
+  "mul_out_of_place_us": 2.27,
+  "mul_inplace_us": 4.76
+ },
+ "in_situ": {
+  "empty_like_us": 3.95,
+  "mul_inplace_us": 9.51,
+  "mul_alloc_us": 6.22,
+  "norm_forward_us": 35.86,
+  "calls_per_step": 113.0
+ },
+ "derived": {
+  "alloc_cost_in_situ_us": 2.19,
+  "kernel_cost_in_situ_us": 4.75,
+  "alloc_share_of_norm_pct": 6.1
+ }
+}

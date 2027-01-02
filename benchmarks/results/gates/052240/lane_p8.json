@@ -1,0 +1,21 @@
+{
+ "lane": "l8qplan",
+ "task": "admissible candidate space and re-filing ruling",
+ "verdict": "NO_ADMISSIBLE",
+ "proposal": null,
+ "measurements": {
+  "admissible_space": [
+   "C1 verbatim 0b299163 (barred: P4 judged once, no re-gating)",
+   "C2 refined pad scheme (same mechanism, one knob retuned; cap 8.82 ms)"
+  ],
+  "requirement": "1.03^3 = 1.092727 on r_b8*r_b1*r_pre; 8.23 ms if b1 and prefill land at parity, 8.95 ms at 050019's own b1*pre = 0.991911",
+  "family_cap_ms": 8.82,
+  "refiling_ruling": "a retuned pad is a lawful new filing but not progress: TEAM_PROTOCOL P4 plus 050019's gate.json bar re-gating the same code, CLOSED_DOORS re-open rule 4 bars re-running the same experiment without a new measurement, and runbook 7.519.6 already priced the retune as '+-1%, not worth its own round'. A two-part change (pad + a b1 lever) is flatly inadmissible: SCHEDULED_CYCLE_PROMPT.md:8 one perf variable per round, TEAM_PROTOCOL:143 at most 1 approved proposal.",
+  "preregistered_ab": "same-process interleaved B A B A B A, min-of-9, real weights, full 28-layer DRAM stream, M=8: shipped vs {body pad4, head pad12} vs {body pad4, head pad8}; must beat 8.95 ms or abandon the mechanism",
+  "escalation": "the one action with positive expected value lies outside a cycle: a human idle-machine re-measurement of 0b299163, since b1 drew 0.99827 against its documented 1.0221 mean and that 2.4 pp alone is worth +1.0 pp of index"
+ },
+ "why": "The admissible-and-not-closed space collapses to the pad family, whose measured delivery is 8.729 ms and whose in-situ sweeps are flat within +-1%, i.e. a cap of 8.82 ms against a requirement of 8.95 ms at this run's own b1*pre. Everything else is closed by CLOSED_DOORS (attention+KV, panels, packed weights, head panels, THP, torch.compile, host tail, prefill non-GEMM, key_mask, dispatch merge, b1 small-op rewriting, 16-thread GEMM) or by the protocol (two-case/two-part changes). No filing.",
+ "confidence": "high",
+ "cycle": "052240",
+ "run_id": "052240"
+}

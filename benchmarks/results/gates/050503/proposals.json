@@ -1,0 +1,37 @@
+{
+ "run_id": "050503",
+ "branch": "bench-dev-improved-050503-agent1",
+ "proposals": [
+  {
+   "id": "050503-reader-no-claim-no-measurement",
+   "lane": "lane1-readonly-reader",
+   "title": "a round that made no performance claim files no measurement",
+   "why": "gates/<run>/no_gate.json is a round's own statement that it burned no gate: nothing was timed, there is no perf_index to read. comparison.json is the measured artifact the trend page and the dashboard plot a point from. One arm reads that a round files only one verdict; none asked whether a round that declared no claim also filed the measurement it says it never took, so a point could enter the curve under a receipt that denies it. Measured: 1498 rounds carry a no_gate.json and none carries a comparison.json.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_no_gate_round_files_no_measurement.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "050503-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "050503-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

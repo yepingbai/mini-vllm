@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "152522-k7-corr",
+ "b8_basis": "unchanged and unmeasured this round: 78.7643590802359 tok/s is the frozen accepted level at benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (v011 = run 033005). No gate was run, so this is a carried version number, not a measurement of this branch. perf_index is null rather than 1.0 because null states 未测量 while 1.0 would claim parity nobody measured -- and A243 (:25082+) skips a row whose perf_index is not a number, so null makes no parity claim at all instead of a true one it cannot back.",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "c7ab1f907229643298a479b6b37466585448cad6",
+ "branch": "bench-dev-improved-152522-agent1",
+ "changed_file_sha256": {
+  "benchmarks/make_trend.py": "2db34934ce079425f4273b604cc73a249a002d0396348bfd108877f50b3c80bc",
+  "benchmarks/results/PERF_TREND.md": "79e576b368f3a63aeffd5ab16b10ccfa90c1c10b9cd82c29da3c9851d34ccf06",
+  "benchmarks/results/figs/perf_abs.svg": "2048638e6559b504dfce39760a0d2694a2b17722b36512372206ace2d23f1b5b",
+  "benchmarks/results/figs/perf_trend.svg": "fd675c7746c159cfed24a61a88e83433b3fcb161441c42a690dfb31f4e591070",
+  "tests/test_bench_trend_x_is_row_index.py": "3ece1e31d73449d8ddb1b69b02339dfc9e95897bcfa662146bdc9fe8feb7bced"
+ },
+ "changed_files": [
+  "benchmarks/make_trend.py",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "tests/test_bench_trend_x_is_row_index.py"
+ ],
+ "created_at": "2026-12-16T15:45:00+08:00",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Recorded in the 115807/121604/123423/124836/130743/132118/133217/134905/141730/144746/145812 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Red-first: tests/test_bench_trend_x_is_row_index.py renders the generator through the same LEDGER/RESULTS/FIGS monkeypatch harness as tests/test_bench_trend_throughput_key.py:107-128. Before the edit the caption tests fail on the committed script ('cycle #' at both xlabels, title 'by optimization cycle'); after it 7 passed in 0.16 s. The file also pins the two things that must NOT change: the PERF_TREND.md header must keep its literal '| # | run_id |' prefix because check_evidence.py:30532 keys A23 on it, and the row index must run 1..N in created_at order -- the fixture is deliberately built so run_id order disagrees with created_at order, so the test cannot pass by sorting on the stamp. A separate assertion re-runs the generator twice and compares both the captured series and the rendered markdown, so the relabel cannot drift into a data change. Blast radius measured rather than asserted: `python benchmarks/make_trend.py` writes exactly three files (PERF_TREND.md:226, figs/perf_trend.svg:130, figs/perf_abs.svg:153) and the rendered output is byte-identical to the committed artifacts, so the tree does not diverge from its regenerator; two --out-dir renders into scratch are identical to each other and to the repo. Anti-duplication: no ledger row has touched make_trend.py in this shape; the closest prior caption repairs are 050312 (throughput key, tests/test_bench_trend_throughput_key.py) and 145812 (make_report ratio literal), neither of which is the abscissa; `git log --all -S 'cycle #'` finds only the ancestor 4b1c8ad1 that introduced the label, and no gates/*/gate.json candidate_changed_files names make_trend.py.",
+ "one_variable": "The x-axis caption string only: benchmarks/make_trend.py:125 xlabel and :145 xlabel ('cycle #' -> 'ledger row #'), :127 title ('by optimization cycle' -> 'by ledger row (created_at order)'), :227 print caption ('cycles' -> 'ledger rows'), and one 读图规则 bullet explaining the coordinate; plus the regenerated PERF_TREND.md and the one <text> run per SVG that the regeneration rewrites. xs at :109, the table header, every plotted point, gridline, tick, legend span and table cell are unchanged.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "152522-k7-corr",
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": "benchmarks/results/gates/152522/proposals.json"
+ },
+ "proposals_record": "benchmarks/results/gates/152522/proposals.json",
+ "reason": "no_gate: caption-only repair of the trend figures' abscissa. benchmarks/make_trend.py:109 sets xs = list(range(1, len(entries) + 1)) -- a 1-based row index into load(), i.e. position in created_at order -- while both figures labelled that axis 'cycle #' (:125 and :145) and :127's title said 'by optimization cycle'. A run_id is an HHMMSS wall-clock stamp and the ledger is append-only, so the drawn coordinate is not a cycle number: on today's 1261 rows there are 1070 distinct cycle ids and 192 suffixed retry rows, and a cycle can occupy several x (cycle 000002 sits at x=298 and x=674), so the axis overstates the elapsing cadence by 17.9% by row count and cannot express a skipped slot at all. The defect is a reader-facing misstatement, not a wrong number: nothing in scripts/check_evidence.py matches the literal 'cycle #' (only three prose hits at :23413, :26674, :26807), A221's tick scrape is digits-only at y=334 (:18792) and cannot see a caption at y=354, A260 accepts the caption only because float() fails on it (:23459), and A222 reads legend names only. The repair is caption text only -- :109 is untouched, and git diff against c7ab1f90 shows each SVG differing by exactly one <text> run ('cycle #' -> 'ledger row #') with every polyline, gridline, tick, value label and legend span byte-identical, so no plotted point moved and no measured number changes. That is why no gate was spent: the effect is exactly zero, the A/A null band is 0.97-1.03 with 0/8 same-code runs reaching 1.03 and per-case b8 error at --rounds 4 measured at +/-4-6% (k4, from gates/aa_calibration/summary.json), so a gate here would measure noise and could only return a false verdict in either direction. The one sub-edit that had to be dropped is named: relabelling the leading '#' cell of PERF_TREND.md:23 would break A23, because check_evidence.py:30532 binds the whole trend table on the literal '| # | run_id |' prefix and raises ERROR A23-trend-report-unreadable at :30547, while A208 at :28242 skips only lines starting '| #' and would read a renamed header as a data row whose run_id cell is the word run_id. The header cell therefore stays literal and the row-index meaning moved into the 读图规则 bullet, which is the same place the file already explains what a perf_index point is.",
+ "run_id": "152522",
+ "schema_version": 1,
+ "timed_path_proof": "benchmarks/make_trend.py is not on the gate's timed path: GATE_TIMED_ROOTS is ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at scripts/check_evidence.py:24675-24676 and make_trend.py is in none of the four, nor is it on MEASUREMENT_ONLY_FILES (:24678-24683). No file under mini_vllm/ is modified, so benchmarks/bench_gate.py:66's import set (LLMEngine, SamplingParams) is untouched and scripts/run_gate.py's perf arithmetic is untouched. The other four changed paths are two generated artifacts, their generator's siblings, and a test.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:152522-k7-corr",
+ "tl_record": ".orchestrator/tl/152522.json",
+ "tl_signoff": "APPROVED"
+}

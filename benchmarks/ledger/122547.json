@@ -1,0 +1,40 @@
+{
+ "schema_version": 1,
+ "run_id": "122547",
+ "cycle": "122547",
+ "created_at": "2026-12-19T12:35:04+0800",
+ "branch": "bench-dev-improved-122547-agent1",
+ "proposal_id": "q1spec",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:q1spec",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "reason": "tooling, zero tok/s. The first fail-OPEN defect of this series: every earlier round in it guarded against a crash or a lost report, this one opens a gate. `failure_reasons` is list[str], written only by run_gate.decide (run_gate.py:667 initialises [], only append/extend after, helpers typed -> list[str]). A hand edit that drops the brackets was read as a sequence of characters: reproducibility (:136) matched each letter against CV_FAILURE / UNUSABLE_SAMPLE / ROUNDS_INCOMPLETE and accuracy_gate (:344) each letter against the accuracy_ prefixes, so both saw 'no reasons' and a payload that the one-element list correctly fails certified green. Measured on b3381e57 with one field changed: [\"accuracy_failed\"] -> G2 False, \"accuracy_failed\" -> G2 True; [\"rounds_incomplete: 2/4\"] -> G4 False, \"rounds_incomplete: 2/4\" -> G4 True; G3 is immune by construction (it reads `passed is True`). Fix: one helper, failure_reason_list(comparison) -- the field when it is a list, [] when absent/None, None for any other shape -- and both readers fail closed on None. Absent stays a pass, because 17 archived rows carry no reasons at all and an append-only archive must not be retro-failed; the older element-wise isinstance skip inside a list is untouched. Why fail-closed and not a wrap: this file never unwraps a scalar (accuracy_gate :337 reads a non-mapping accuracy as carrying nothing, accuracy_identity_mismatches :226, _ledger_provenance :584 keeps a wrong-typed value rather than repair it, make_dashboard:181 and check_evidence:12768 both guard with isinstance(reasons, list)), and coercing \"accuracy_failed\" to [\"accuracy_failed\"] would guess the operator's intent and hand every downstream reader a shape-valid guess -- q3risk proposed exactly that and was overruled; q1spec and q4alt independently reached refuse. Blast radius, per q3risk, is silent rather than loud: make_dashboard:179-181 normalises a non-list to [] so accepted_cycle (:157) never trips and the board can lose the reasons and flip to accepted; make_trend inherits it; gate_registry:177-186 re-derives structural G4 from the row. That is why the registry path had to be re-measured, not assumed. Neutral on the archive: reproducibility re-derived for all 1372 ledger rows gives 0 differences before vs after (081148 carries a dict -- the shape really occurs -- and it re-derives the same way because kind/metrics short-circuit first). accuracy_gate is not imported by gate_registry. Census: 1372 rows, 1355 carry the field, 1354 list / 1 dict / 0 bare strings; 74/74 comparisons are lists. So no recorded verdict changes and the honest claim is 'a wrong shape can no longer certify', never 'this gate was opened' -- the fix is prophylactic. Red 7 failed / 25 passed on b3381e57 with the committed test file, 32 passed after 05451d98. Deferred on purpose: the writer's :900 rewrite (`list(comparison.get('failure_reasons') or []) + unbound`) still turns a bare string into fifteen one-letter reasons in the row; q4alt and q3risk both corrected the brief on it -- it fires only when accuracy_identity_mismatches is non-empty (0 of the 74 archived comparisons produce one) and accuracy_gate fails at the identity check before :344, so it cannot open G2. It is a record-corruption site and gets its own round. q4alt's ranking for the next slot is carried verbatim: (a) a field-shape contract inside load_comparison, (b) the gates: [] / gates: \"x\" coercion that can flip accepted, (c) this field's writer.",
+ "base_sha": "b3381e573e20e7c812f61ef9ed38f96242197bfb",
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_comparison_guard.py",
+  "benchmarks/ledger/122547.json",
+  "benchmarks/results/gates/122547/no_gate.json",
+  "benchmarks/results/gates/122547/proposals.json",
+  "benchmarks/results/gates/122547/proposals_decision.json",
+  "benchmarks/results/gates/122547/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/122547/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py",
+  "passed": 404,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 390
+ },
+ "failure_reasons": [],
+ "main_touched": false,
+ "one_variable": "an unreadable failure_reasons cannot certify a gate: a field whose shape is not the shape it is written in carries nothing, and because this field is a gate's only failure witness, 'nothing' means 'cannot certify' at the two readers; no threshold, no golden file, no thread count, no benchmark load",
+ "notes": "tooling round, no gate. Red 7 failed / 25 passed on b3381e57 with the committed test file; green 32 passed after 05451d98 and 404 passed in 230.13s over the 30-file record_ledger scope (baseline 390). Structural G4 neutral across all 1372 rows. Four lanes filed; q3risk's coercion was overruled in favour of q1spec/q4alt's fail-closed reading, and q4alt's two corrections (:900 cannot open G2; the registry path must be re-measured) were both adopted."
+}

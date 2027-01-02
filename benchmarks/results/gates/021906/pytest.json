@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 719,
+  "passed": 11358
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope021906.txt)",
+ "cycle": "021906",
+ "failed": 0,
+ "files": 720,
+ "new_tests": 19,
+ "passed": 11377,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "dc79329dac1bc1a6a9a4e5be0895227b45e47b33",
+  "final_tree": "70e00426c486b8d3ffc33d84aed814042bce7f7d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-021906-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ]
+ },
+ "recorded_at": "2027-01-01T02:39:21+08:00",
+ "scope": "the 719 files round 012135 ran plus tests/test_check_release_state_comparison_golden_path.py, the module this round added; the added module's 19 cases were run green in this round, so the slice's totals are the ones round 012135 ran (719 files, 11358 cases) plus one new module of 19 cases",
+ "suite_size": 11377
+}

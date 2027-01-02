@@ -1,0 +1,50 @@
+{
+ "approved": {
+  "id": "114248-p4",
+  "landed": {
+   "commit": "a27588febafec06615ab5a27457fab8a1d41f72b",
+   "files": [
+    "benchmarks/ledger/114248.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/114248/no_gate.json",
+    "benchmarks/results/gates/114248/proposals.json",
+    "benchmarks/results/gates/114248/proposals_decision.json",
+    "benchmarks/results/gates/114248/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_title.py"
+   ]
+  },
+  "title": "1707 份提案都写了自己的标题：0 破"
+ },
+ "approved_proposal": "114248-p4",
+ "base_sha": "dbcb4520b9b3612f26dc10b853f1dde3b998461e",
+ "branch": "bench-dev-improved-114248-agent1",
+ "cycle": "114248",
+ "decided_at": "2026-12-27T11:57:29+08:00",
+ "filed": [
+  "114248-p1",
+  "114248-p2",
+  "114248-p3",
+  "114248-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "114248-p1",
+   "reason": "1895 行里 18 行的 branch 不带自己轮次的前缀：台账行记的分支不是这一轮开的那条"
+  },
+  {
+   "id": "114248-p2",
+   "reason": "1895 行里 641 行的 notes 是空的：记账并不要求每行都写备注"
+  },
+  {
+   "id": "114248-p3",
+   "reason": "455 份里 59 份的 new_tests 是零：有的轮次只改工具不改用例"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

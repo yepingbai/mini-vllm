@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "run_id": "125347",
+  "created_at": "2026-11-30T12:59:38+0800",
+  "branch": "bench-dev-improved-125347-agent1",
+  "proposal_id": "125347-test-only",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:correct-125 G1+G2 (tests/test_linear_panel_dispatch_pin.py, tests/test_linear_single_row_fallthrough.py) + method-125 doc errata",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "no perf construction: 4/8 abstain, 4 propose non-perf; TL approved exactly one deliverable package - the correctness-125 G1+G2 dispatch/fall-through test pins plus method-125's doc errata, both zero executable-path change. Burning a gate on a known-1.000 candidate is waste, so none was burned. Every admissible single-variable ceiling measured this cycle is 1.004-1.040 against a 1.0927 single-case requirement.",
+  "notes": "Lane verdicts (all read-only, no repo path changed before the approved deliverable): (1) epi-b1-125 propose/not-adopted: b1 gate step 60.4 ms, per-aten ledger bmm 39-46.9 ms (71%), epilogue 4.7-7.6 ms, attention+KV 6.72 ms, residual ~6.6 ms; >=96% of epilogue self-time is dispatch inside 47 launches/layer; deleting the WHOLE epilogue for free is only index 1.025. (2) epi-fuse-125 abstain: 47->35 launches/layer = 0.72 ms/step = index 1.004, deleting 6 of 18 RoPE launches measured 1.8 us SLOWER, only q/k stacked through one norm wins (22 us/layer); the epilogue is NOT launch-bound and a pure-torch ceiling of 1.004 is the honest number; a native fused kernel ~1.034 forfeits token-exactness and cannot survive 12/12. (3) attn-b1-125 propose-informational: attention+KV = 6.72 ms of 60.37 ms (SDPA 3.80 + index_copy_ 2.40 + _cache_view 0.52), free ceiling index 1.0402, realistic in-repo <=1.01; RESOLVED the prefix-cache contradiction - under the gate's --no-prefix-cache the table is contiguous and _cache_view hits 812/812 (verified 420/420, 0 gathers), the 33-37 MB/step gather belongs to prefix-caching-on. (4) prefill-125 abstain: body GEMMs at 97.7-98.9% of a contemporaneous 460.3 GFLOPS 8-thread wall (<=1.0027 headroom), causal SDPA 126.6 ms at 51.6% already closed by #12 (1.020/1.0297), and the one new finding (KV re-gather in _naive_prefill) is worth 7.5 ms = index 1.0018. (5) head-125 abstain: head-only A/B rows==1 n=20 bit-exact gives 4 panels 12.161 ms (51.17 GB/s) < 8 panels 12.415 (50.13) < 16 panels 12.607 (49.37), but the engine A/B reads the opposite way (step 59.845 at 4 vs 58.330 at 8, n=16 ABBA) - sign disagreement at this effect size, honest bound |index| <= 1.0086; CLOSED_DOORS row 5's 8-panel premise did NOT reproduce and its numbers were renormalised to 2.5-4.29%. (6) method-125 propose/deferred: A/A null envelope now n=8 = 0.9695/1.0037/1.0074/1.0076/1.0129/1.0146/1.0189/1.0290, mean 1.007949, sample sd 1.746pp, 0/8 >= 1.03, bar sits ~1.26 sd above centre; per-case b1 1.0174 (1.19pp), b8 0.9954 (4.42pp), prefill 0.9988 (0.42pp); 12 doc patches landed (SCHEDULED_CYCLE_PROMPT null paragraph/order-contrast range/cycle counts/lever table, RELEASE_STANDARD A/A paragraph, CLOSED_DOORS rows 5-6); gate-semantics items A-D stay separate proposals. (7) redteam-125 propose/deferred: 9 findings, 3 critical still open - run_gate.py:399-402 has no sample-count contract, :118-125 falls back to out_values when decode_values is absent, :213-218 round-consistency is only median(rounds)>1.0; high - odd --rounds first=(rounds+1)//2 bias, pooled vs paired estimator disagreement in the same data (123839 1.003681/1.003724/0.998552; 122800 1.012876 vs 1.003038), accuracy optional and argmax-only over 192 tokens, CV skipped when n<2, record_ledger.py:48 G4 substring 'cv'; RT125-1..9 routed to their own proposal (hard rule 8). (8) correct-125 propose/APPROVED: tests/test_linear_panel_dispatch_pin.py (5 tests: literal _BMM_PANELS==8/_BMM_PANELS_LARGE==4/_LARGE_WEIGHT_ELEMS==64_000_000, rows 1/8 bmm_batches==[8] bit-exact vs F.linear, rows 9 ==[], monkeypatched _LARGE_WEIGHT_ELEMS=10_000 routing [2048,8]->[4] and [512,16]->[8]) and tests/test_linear_single_row_fallthrough.py (3 tests: biased [4096,1024] -> bmm==[]/linear_rows==[2]/shape (1,4096)/assert_close atol=1e-4 measured 3.05e-05, 60x under the 2.19e-3 greedy-safe margin; non-panel-divisible [12,8]; zero-row -> linear_rows==[0]/shape (0,12)). 8 passed in 0.20 s, full suite 281 -> 289 passed in 5.64 s. Mutation check in /tmp: _BMM_PANELS=4 -> 5 failed, _BMM_PANELS_LARGE=8 -> 2 failed, rows<=_BMM_PANELS+1 -> 1 failed; linear.py restored, git diff --stat empty. Gap 3 (rows>8 with ragged panel count) specified but not written - carries to the next correctness round. Load average 2.25 at commit time; no gate was run, so no perf number in this entry is a measurement decision.",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no approved perf variable: 4/8 abstain, 4 propose non-perf (correctness pins approved; estimator + red-team + docs deferred) - every admissible single-variable ceiling measured this cycle is 1.004-1.040 and a single-case pass needs 1.0927",
+    "b1 epilogue is >=96% dispatch but deleting all 4.7-7.6 ms for free only reaches index 1.025, and the launch-count experiment (47 -> 35) measured 0.72 ms = 1.004 with one sub-experiment 1.8 us slower",
+    "b1 attention+KV has an absolute ceiling of index 1.0402 if all 6.72 ms were removed for free, and both SDPA and the KV store are required math"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

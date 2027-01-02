@@ -1,0 +1,135 @@
+{
+ "schema_version": 1,
+ "cycle": "033606",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "033606-lane8-signoff-prefix-guard",
+ "record": "benchmarks/results/gates/033606/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/033606/lane*/proposal.json，时点取自各 proposal.json 的 mtime，全部早于裁决 03:40:30 与 B1 03:45:06。approved 恰好 1 条（lane8：G5 收据格式的写入侧守卫）。worker 自报数字（lane3 的 taskset 读数、lane1 的 96/128、lane6 的 33 passed）一律标注为自报；TL 亲验的结论写在 §7.335.C/F/G。",
+ "proposals": [
+  {
+   "id": "033606-lane1-gather-length-contract",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Deferred: _gather_cached silently returns fewer KV tokens than the requested length (no assert), plus a buildable tests-only xfail that pins the gap",
+   "expected_effect": {
+    "decode_b1": "none (tests-only this round; the deferred one-line assert in _gather_cached is expected-0%: one int compare per gathered sequence, prefill/decode b1 only)",
+    "decode_b8": "none (batched path already clamps, would need the separate assert at attention.py:343 to become a real check)",
+    "prefill": "none (tests-only this round)"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane1/proposal.json",
+   "filed_clock": "03:39:14"
+  },
+  {
+   "id": "033606-lane2-panel-cache-key-tail",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Test-only: pin that the queued shape-complete key fixes the narrowed view AND that copy_ can never invalidate it; xfail-pin the same-pointer/same-shape aliasing it still misses (strides, same-itemsize dtype view)",
+   "expected_effect": {
+    "decode_b1": "none (test-only; production timed path untouched)",
+    "decode_b8": "none (test-only)",
+    "prefill": "none (panel branch is decode-only, linear.py:81-82)"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane2/proposal.json",
+   "filed_clock": "03:39:14"
+  },
+  {
+   "id": "033606-lane3-affinity-observability-guard",
+   "lane": "lane3",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "Do not ship the affinity clamp: record Cpus_allowed_list/affinity in gate provenance and warn when the thread budget exceeds the cpuset (observability-only, no timed path)",
+   "expected_effect": {
+    "decode_b1": "no change (0.0000 metric delta): nothing on the timed path is touched — the proposal only adds provenance fields and a startup warning, which run before the measured window",
+    "decode_b8": "no change (0.0000): same reason; explicitly NOT shipping the 24->8 clamp, which would change decode_b8 indirectly only via prefill width and has no measurement behind it",
+    "prefill": "no change (0.0000) on the gate cpuset (32 allowed >= 24 wide, so any clamp is a numeric no-op there); the value is that a future taskset/cpuset change becomes visible in the ledger instead of silently oversubscribing 24 OpenMP workers onto e.g. 8 CPUs"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane3/proposal.json",
+   "filed_clock": "03:39:14"
+  },
+  {
+   "id": "033606-lane4-scheduler-info-insufficient",
+   "lane": "lane4",
+   "status": "no_proposal",
+   "verdict": null,
+   "one_variable": "信息不足，建议下轮（scheduler/block_manager 未找到可证的 stuck 状态或越界账目）",
+   "expected_effect": {
+    "decode_b1": "none — no source change proposed",
+    "decode_b8": "none — no source change proposed",
+    "prefill": "none — no source change proposed"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane4/proposal.json",
+   "filed_clock": "03:39:14"
+  },
+  {
+   "id": "033606-lane5-sampler-exit-vocab-bound",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Sampler exit side is the one unbounded token-id edge: argmax can emit the 267-id tokenizer hole and it escapes through LLM.generate's token_ids while its text is silently empty",
+   "expected_effect": {
+    "decode_b1": "no change (guard runs once per finished request, outside the timed step loop; no tensor op added)",
+    "decode_b8": "no change (same reason; nothing added to sampler/model_runner per-step path)",
+    "prefill": "no change (not touched)"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane5/proposal.json",
+   "filed_clock": "03:39:54"
+  },
+  {
+   "id": "033606-lane6-kvcache-blocks-zero-contract",
+   "lane": "lane6",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "Pin the meaning of num_kvcache_blocks=0 (explicit zero is silently re-read as auto-size-from-RAM) and the pool-size invariant before the next capacity change",
+   "expected_effect": {
+    "decode_b1": "no change (test-only round; no timed path touched)",
+    "decode_b8": "no change (test-only round)",
+    "prefill": "no change (test-only round)"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane6/proposal.json",
+   "filed_clock": "03:39:29"
+  },
+  {
+   "id": "033606-lane7-gather-abandoned-generators",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Non-streaming gather abandons sibling engine.generate() generators on the first error (no aclose => no abort => siblings decode to max_tokens)",
+   "expected_effect": {
+    "decode_b1": "no change on the success path (same coroutine count, same awaits); only the error path stops earlier, so an erroring b1 request cannot leave a second half-decoded sequence running",
+    "decode_b8": "error-path only: candidates abandoned by a failing sibling stop instead of decoding to max_tokens, so a burst of failing n=8 requests no longer holds up to 7 extra sequences x KV block and batch slots until they hit the token cap",
+    "prefill": "no change; no code on the prefill or admission path is touched"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane7/proposal.json",
+   "filed_clock": "03:39:36"
+  },
+  {
+   "id": "033606-lane8-signoff-prefix-guard",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "record_ledger: refuse accepted rows whose --tl-signoff is not `SIGNED:<proposal_id>`",
+   "expected_effect": {
+    "decode_b1": "neutral",
+    "decode_b8": "neutral",
+    "prefill": "neutral"
+   },
+   "filed_at": "/data/home/lucasbai/dsh_output/033606/lane8/proposal.json",
+   "filed_clock": "03:38:15"
+  }
+ ]
+}

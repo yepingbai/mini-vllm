@@ -1,0 +1,22 @@
+{
+ "note": "The five edited files are all under tests/: tests/test_api_server.py gains PER_REQUEST_BODY_KEYS and body_without_volatile next to make_engine, and the four refusal modules import it instead of keeping a private copy that stripped only `id`. No file under mini_vllm/ changed, and neither benchmarks/bench_gate.py nor scripts/run_gate.py did (git diff --stat ff977ccb -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py is empty), so the timed triple is untouched and no gate was run: there is nothing for one to compare. The helper is called from tests only; the engine never imports tests/, and `grep -rn body_without_volatile mini_vllm/` is empty.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "tests/test_api_server.py",
+  "tests/test_api_server_echo_refused.py",
+  "tests/test_api_server_logit_bias_refused.py",
+  "tests/test_api_server_response_format_refused.py",
+  "tests/test_api_server_suffix_refused.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "admission_cost_us": {
+  "body_without_volatile": 1.122,
+  "per": "timeit over 200,000 calls on a real 6-key /v1/completions body with CPython 3.11: 1.122 us per call, i.e. 14 calls add 15.7 us to a run of the four files that itself takes 1.74 s. It runs in tests only and on no production path.",
+  "targeted_suite": "the eight api-server modules (the four touched plus test_api_server, _tools_refused, _fatal_stream and _stop_token_id_bounds as negative controls): 109 passed in 3.76 s",
+  "note": "no step timing was taken and none is claimed; the timed path was not executed this round."
+ },
+ "numeric_delta": "No number moved on any timed path. b8 remains v011's 78.7643590802359 tok/s (row 033005) and perf_index stays 1.0. The only quantities that changed are test-internal: collected stays 5367 and tests/ stays 525 test_*.py files (no module added, removed or renamed), so README's two counts do not move. What did change is the measured false-red surface of the whole suite: with a forced clock (api_server.time advancing 8 ms per request from 5 ms before a second boundary) the four files are 10 failed / 26 passed on ff977ccb and 36 passed on bbbe6c27; under real wall time the same class fires in 4/399 adjacent request pairs idle (1.0%) and 203/399 (50.9%) under load, i.e. 0.17 vs 7.8 expected false failures across this round's 14 comparisons. Those are properties of the test suite, not of the engine."
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 1792,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1785,
+ "raw": "1792 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_gate_conditions.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-143210-agent1: 1792 = 1785 baseline + 7 new tests for the gate-conditions arm."
+}

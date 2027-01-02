@@ -1,0 +1,28 @@
+{
+ "run_id": "004548-r2",
+ "agent": "agent1",
+ "base_sha": "c714569620d4afd5c6fb8c304fa759d2a4192ce4",
+ "proposals": [
+  {
+   "id": "004548-r2-reader-registry-totals",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the gate registry's cross-tab must total the entries it lists",
+   "why": "the decision x status table is how the project reports how much of its history was measured; nothing summed the rows",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_registry_totals_its_entries.py"
+   ]
+  },
+  {
+   "id": "004548-r2-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "logits gather narrowing",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

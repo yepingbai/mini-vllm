@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 740,
+  "passed": 11744
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope161803.txt)",
+ "cycle": "161803",
+ "failed": 0,
+ "files": 741,
+ "new_tests": 19,
+ "passed": 11763,
+ "recorded_at": "2027-01-01T16:18:32+08:00",
+ "scope": "the same 740 files round 155007 ran, including tests/test_check_release_state_arm_index_row_order.py, plus this round's tests/test_check_release_state_arm_index_cells.py: 741 files and 11763 cases, the 740/11744 standing counts plus this round's 19 cases",
+ "suite_size": 11763,
+ "published": {
+  "final_head": "e1554957b5f227ab6a6716ecb203835082eaaae9",
+  "final_tree": "dac2358182b49407388be939f78b5dee7b92bc15",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-161803-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

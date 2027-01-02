@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "032309",
+  "created_at": "2026-12-02T03:39:33+0800",
+  "branch": "bench-dev-improved-032309-agent1",
+  "proposal_id": "mem-032309",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:mem-032309",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "CPU KV sizer fail-fast message recommends two remedies that do not work: raising gpu_memory_utilization is inert (budget = available * min(0.5, util), default 0.9), and an explicit num_kvcache_blocks >= 16 bypasses the budget and converts the clean RuntimeError into a measured OOM kill (2800 MiB scope: exit 137, oom_kill 9 -> 10, no traceback). Message-only fix (+5/-2), sizing and guard untouched, 1 red -> 1 green, suite 989 -> 990, accuracy 12/12.",
+  "notes": "no_gate sentinel: no timing claimed (perf_index 1.0). The changed lines only build the string of a raise that fires while startup is already aborting, and the gate configures num_kvcache_blocks=256 explicitly, so the guarded branch is unreachable in a gate run. Re-verified independently by the lead in a real 2800M cgroup scope: patched tree still fails fast, exit 0, honest text. Deferred: smp-032309 (stop string completing after the min_tokens window, 112/113 red), api-032309 (frozen /metrics gauges), ver-032309 (A19b), rel-032309 (published measured count 144 vs 39).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/032309/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

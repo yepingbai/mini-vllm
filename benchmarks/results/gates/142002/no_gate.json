@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "142002-trend-point-curve",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "7285ceca",
+ "branch": "bench-dev-improved-142002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_point_curve.py",
+  "README.md",
+  "benchmarks/results/gates/142002/no_gate.json",
+  "benchmarks/results/gates/142002/proposals_decision.json",
+  "benchmarks/results/gates/142002/pytest.json",
+  ".orchestrator/proposals/142002/",
+  "benchmarks/ledger/142002.json"
+ ],
+ "cycle": "142002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each trend point carries an ordinal and a cumulative the chart draws; nothing asked whether they follow from the series, so a renumbered point or a transplanted multiplier still looked like history. 903 points read, 903 ordinals checked, 903 cumulatives recomputed, 0 coordinate the series does not produce.",
+ "one_variable": "one variable: a curve point's ordinal and cumulative must be what the series and the ledger produce. A207 walks each snapshot's trend points in order, requires n to be the point's 1-based position, and rebuilds the cumulative from the accepted ledger rows in the prefix -- only an accepted row multiplies, because that is what the release contract counts. A13 reads only the last point and A206 only each point's row, so the curve's own coordinates were unchecked. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "142002-trend-point-curve",
+  "filed": [
+   "142002-trend-point-curve"
+  ],
+  "record": "benchmarks/results/gates/142002/proposals_decision.json"
+ },
+ "reason": "one variable: a curve point's ordinal and cumulative must be what the series and the ledger produce. A207 walks each snapshot's trend points in order, requires n to be the point's 1-based position, and rebuilds the cumulative from the accepted ledger rows in the prefix -- only an accepted row multiplies, because that is what the release contract counts. A13 reads only the last point and A206 only each point's row, so the curve's own coordinates were unchecked. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/142002/pytest.json",
+  "baseline": 3033,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A207 (a curve point's ordinal and cumulative must follow from the series); the rest of the archive is unchanged.",
+  "passed": 3045,
+  "raw": "3045 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trend_point_curve.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

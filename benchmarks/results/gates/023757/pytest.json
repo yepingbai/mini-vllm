@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "cycle": "023757",
+ "passed": 4674,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4674 passed, 1 xfailed, 1 warning in 1117.74s (0:18:37)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/023757/pytest_full.log 2>&1  （不传 `--timeout`：该 pytest 不支持；也绝不接 `| tail`；日志尾部事后单独读）",
+ "head": "0b813a07583603f0fd17263103bea2a232059164",
+ "run_head": "0b813a07583603f0fd17263103bea2a232059164",
+ "note": "实测（本轮唯一一遍全量）：`4674 passed, 1 xfailed, 1 warning in 1117.74s (0:18:37)`，末行 `FULL_SUITE_EXIT=0`。跑在干净的 B1 树（0b813a07，`git status --porcelain` 为空；`gates/023757/` 在跑之前不存在）。上一轮基线 4669 passed，本轮多出的 6 条就是新增的缓存 pin（5 passed + 1 strict xfail，xfail 不算 passed）。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_one_run": "本轮没有废跑：门禁目录在跑之前不存在，所以第一遍就是有效遍。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在历史上偶发慢/抖，本轮未出现。"
+ },
+ "doc_reading_tests": {
+  "files": [
+   "test_check_evidence_doc_cli_flags",
+   "test_check_evidence_docs_commands",
+   "test_check_evidence_document_references",
+   "test_check_evidence_runbook_commands",
+   "test_check_evidence_runbook_gate_values",
+   "test_check_evidence_specialist_roster"
+  ],
+  "result": "51 passed in 0.57s（DOC_EXIT=0，doc_tests.log）",
+  "when": "§7.334 追加进 docs/CYCLE_RUNBOOK.md 之后"
+ },
+ "published": {
+  "final_head": "1fabaf1a04245af1f104d428a8d63cf68079261e",
+  "final_tree": "3b5f4a5e067d8311a315c0e2cbab129b26159302",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "124410-p1",
+  "landed": {
+   "commit": "6cc6f8f19b412c22e03c82eea42094bd47bf5d58",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_slice_never_shrinks.py"
+   ]
+  },
+  "title": "本轮跑的切片，不小于它自己声明的基线"
+ },
+ "approved_proposal": "124410-p1",
+ "base_sha": "0c4bd79b3ab3b0d2dd702bc30c2f20fc9bccf68b",
+ "branch": "bench-dev-improved-124410-agent1",
+ "cycle": "124410",
+ "decided_at": "2026-12-29T13:01:16+08:00",
+ "filed": [
+  "124410-p1",
+  "124410-p2",
+  "124410-p3",
+  "124410-p4",
+  "124410-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "124410-p2",
+   "reason": "688 份只有一个引用、96 份记了多个，要一张 96 行的在案表，而引用是否存在已有臂读着"
+  },
+  {
+   "id": "124410-p3",
+   "reason": "1329 份里 1118 份没写，notes 是自由文本，成不了不变式"
+  },
+  {
+   "id": "124410-p4",
+   "reason": "条目数与账本行数相等，但条目没有能与账本行逐条对上的键，只测到条数、测不到身份"
+  },
+  {
+   "id": "124410-p5",
+   "reason": "340 份逐字相同、303 份是缩写，要一张 303 行的在案表，且驳回的是哪条已有臂读着"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

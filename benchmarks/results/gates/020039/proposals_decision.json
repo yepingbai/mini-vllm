@@ -1,0 +1,93 @@
+{
+ "run_id": "020039",
+ "cycle": "020039",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-020039-agent1",
+ "base_sha": "90293468d71e44880c94f6bfafe3e8d46d19e70d",
+ "decided_at": "02:09:34",
+ "approved": {
+  "id": "020039-lane8-record-ledger-comparison-read-guard",
+  "lane": "lane8",
+  "title": "Guard the last parse before a ledger row: record_ledger.py:367 must refuse a bad comparison in one line that names the path",
+  "one_variable": "`record_ledger.py` 的 comparison 读入口：`main()` 里裸 `json.loads(Path(args.comparison).read_text())` → `load_comparison(args.comparison)`，helper 用 `try/except (OSError, ValueError)` + `isinstance(payload, dict)` 两支都以一行带绝对路径的 `SystemExit` 收场。不改 G0–G6、三处身份检查、原子写，也不碰另外 5 处无守卫的 `json.loads`。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一「今天就会发生 + 在写点之前 + 单文件单函数 + 无需语义判断」的条目：`main()` 的 comparison 读取是写入器里最后一个没有 `try` 的 parse；TL 与 lane8 各自实测截断 JSON 为 16 行 stderr / 路径 0 次、顶层 list 为 `AttributeError: 'list' object has no attribute 'get'`（三帧外于读点）；改后 6 种形态都是 1 行带绝对路径的 SystemExit；`git diff --stat` 为 +36/−1；同族 56 passed；`scripts/` 不在计时路径上。",
+  "approval_conditions": [
+   "只改 scripts/record_ledger.py 的读点，不动 G0-G6、身份检查与原子写",
+   "不可解析与非对象顶层各给一行 error:<abs path>，且不得吞掉可选字段缺失（{} 仍合法）",
+   "新增测试必须在未打补丁的树上是 RED（行为面以 CLI 实测的 16/10/13 行为准）",
+   "触碰检查：scripts/ 不在 timed_path_files，无需门禁；台账仍写 no_gate"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "02:03:51",
+  "lane2": "02:05:19",
+  "lane3": "02:03:37",
+  "lane4": "02:05:00",
+  "lane5": "02:07:39",
+  "lane6": "02:09:16",
+  "lane7": "02:03:39",
+  "lane8": "02:04:25"
+ },
+ "late_filed": [],
+ "b1_clock": "02:09:46",
+ "verdicts": [
+  {
+   "lane": "lane1",
+   "id": "020039-lane1-affinity-clamped-prefill-width",
+   "verdict": "DEFER",
+   "reason": "自报 perf 变量：改 platform.prefill_threads 的上限会改 prefill 线程宽度（configured=8 时目标 24），属 timed path，本轮无门禁档期。附带价值高：queue item 7 的前提（钳位是 no-op）被证伪。"
+  },
+  {
+   "lane": "lane2",
+   "id": "020039-lane2-vocab-exit-narrow",
+   "verdict": "DEFER",
+   "reason": "出口侧词表上界是真洞，但修复在 layers/sampler.py + engine（timed path），必须带门禁；候选 narrow 形式在 golden 上可证 no-op，下一轮若拿到档期再做。"
+  },
+  {
+   "lane": "lane3",
+   "id": "020039-lane3-panel-cache-key-pin",
+   "verdict": "DEFER",
+   "reason": "第二强：linear 面板计划缓存键在生产路径 0 覆盖、键失效静默错宽（探针 (1,4096) vs (1,1024)）。但它是纯 pin（不动 mini_vllm/），价值低于写点缺陷；排下一轮 #1。"
+  },
+  {
+   "lane": "lane4",
+   "id": "020039-lane4-a110-citation-location",
+   "verdict": "DEFER",
+   "reason": "A110 子集修复可行（+16/−6，非空文件要求），但本质是让检查器少报 1 条 WARN；今日只有 1 条，收益是元层面的，排在真缺陷之后。"
+  },
+  {
+   "lane": "lane5",
+   "id": "020039-lane5-tl-signoff-docs-form",
+   "verdict": "DEFER",
+   "reason": "docs-only +2/−2 零风险，但 lane5 自己纠正了 brief：真正的矛盾在 RELEASE_STANDARD:29 与 SCHEDULED_CYCLE_PROMPT:30，且 SIGNED:<proposal_id> 形似过度承诺（281 行签的是 run_id）。先定前缀语义再改文档。"
+  },
+  {
+   "lane": "lane6",
+   "id": "020039-lane6-a314-locator-warn",
+   "verdict": "DEFER",
+   "reason": "WARN-vs-ERROR 已按证据判为 WARN，且真实档案上 diff=0（今天不可达）；一个今天不改变任何输出的改动不值得占本轮唯一变量。"
+  },
+  {
+   "lane": "lane7",
+   "id": "020039-lane7-attention-scale-ctor-guard",
+   "verdict": "DEFER",
+   "reason": "Attention.scale 构造校验：只有 1 处构造点且恒为有限正 float，属纯预防；且文件在 layers/ 文件清单上（虽 0 时钟影响），下一轮与 sampler 上界一起排在带门禁档期之外做。"
+  }
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "approved": 1,
+  "deferred": 7,
+  "declined": 0,
+  "source_lines_changed": {
+   "added": 36,
+   "removed": 1
+  },
+  "tests_added": 12,
+  "record_ledger_loads_total": 3,
+  "record_ledger_loads_unguarded_before": 1,
+  "record_ledger_loads_unguarded_after": 0,
+  "unguarded_json_loads_remaining_out_of_scope": 5
+ }
+}

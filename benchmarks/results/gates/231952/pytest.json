@@ -1,0 +1,27 @@
+{
+ "baseline": {
+  "files": 422,
+  "passed": 6664
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope231952.txt)",
+ "errors": 0,
+ "exit_code": 0,
+ "failed": 0,
+ "files": 423,
+ "new_tests": 13,
+ "note": "新增 1 个模块 13 个用例：文件数 422 -> 423，用例 6664 + 13 = 6677",
+ "passed": 6677,
+ "predicted": 6677,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "a0a07efafe5af3c1f23ecf1ea9cea4cb1753e67e",
+  "final_tree": "8808fefcbb28a242a543f62d7ad7edeb4c48b4ff",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-231952-agent1"
+  ]
+ },
+ "run_id": "231952",
+ "scope_file": "/tmp/scope231952.txt",
+ "skipped": 0,
+ "suite_size": 6677
+}

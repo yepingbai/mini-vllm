@@ -1,0 +1,9 @@
+$ python -m pytest -q -p no:cacheprovider   # T+6min .. T+18min, KILLED
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+.......................
+
+BASELINE (same tree before the change, 052240 cycle): 466 passed in 46.00s.
+This run reached 38% after 607 s with the pad-12 buffers in place and was still
+at 89% CPU with RSS 796 MB when the timebox forced a stop, i.e. the suite no
+longer completes in the historical time and G1 could not be established.

@@ -1,0 +1,40 @@
+{
+ "schema_version": 1,
+ "id": "042831-l6",
+ "lane": "weight-arena-layout",
+ "agent": "specialist-l6",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "physical re-layout of the weights changes nothing (<=0.6 ms at rows=8) and the decisive datum is that the same bytes at rows=1 already run at 59-61 GB/s",
+ "hypothesis": "The 112 separate weight allocations plus the 593.5 MiB head are scattered outside TLB reach, so repacking them into 2 MiB-aligned arenas would raise the stream rate.",
+ "measurements": {
+  "allocations": "112 independent torch.empty blocks filled by copy_ (loader.py:362-369); 0/112 aligned to 2 MiB, 0/112 to 4 KiB, 112/112 to 64 B",
+  "locality": "main cluster 27 matrices, span 216.14 MiB, used 216.00 MiB, density 0.99935; one 8 MiB matrix sits ~43 TB away in the brk region",
+  "round_robin_min_of_9_rows8_ms": {
+   "loaded": 55.016,
+   "per_layer_arena": 55.105,
+   "single_arena": 55.455,
+   "single_arena_thp": 54.894
+  },
+  "round_robin_min_of_9_rows1_ms": {
+   "loaded": 29.834,
+   "per_layer_arena": 29.191,
+   "single_arena": 28.974,
+   "single_arena_thp": 29.204
+  },
+  "rows1_GB_s": "59.05-60.80 on the same bytes and the same strided view",
+  "torch_sum_pure_read": "32.51 ms / 54.18 GB/s",
+  "bit_equal": "6/6 (rows=8 and rows=1)",
+  "cost": "+1.7616 GB resident (+74%), one-time copy 173 ms cold / 91 ms hot, MADV_HUGEPAGE pre-touch 3285 ms",
+  "perf_index_bound": "1.0059 (b8 alone), 1.0196 (both cases) against 1.0927"
+ },
+ "why": "Layout is not the bottleneck on any axis. The 112 allocations are already a dense 64 B-aligned cluster (density 0.9994, zero gaps between consecutive tensors), so the 'scattered' premise is false; forcing them into 2 MiB-aligned arenas moves nothing (rows=8 best +0.13 ms, two variants slower; rows=1 -0.86 ms), and the apparent 2-3% win seen in the first non-interleaved run disappeared under round-robin interleaving. The TLB hypothesis dies directly: the layer set is all 4 KiB pages, MADV_HUGEPAGE really applied (344 MB AnonHugePages) and bought zero. Decisively, the same bytes at rows=1 run at 59-61 GB/s through the same strided view, so layout's share of the 33-38 GB/s gap is zero and the difference is M=8 arithmetic. Paying +74% resident memory for <=0.6 ms is not a trade, and the index bound is 1.0059.",
+ "files": [],
+ "expected_effect": "none: no admissible change",
+ "risk": "+1.76 GB resident for no measured gain",
+ "test_plan": "none",
+ "edits": 0
+}

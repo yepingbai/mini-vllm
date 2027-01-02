@@ -1,0 +1,29 @@
+{
+ "run_id": "162030",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:decisionreceipt",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "approved": {
+  "id": "decisionreceipt",
+  "landed": {
+   "commit": "6418c130"
+  }
+ },
+ "rejected": [],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  },
+  {
+   "id": "signoff-verdict",
+   "reason": "the artifact slot's bare verdicts are two eras, not two errors: 84 REJECTED beside an APPROVED approval and 17 APPROVED beside one, split by time, so a verdict rule would have to pick an era -- deferred by name until the era boundary is measured rather than assumed"
+  }
+ ],
+ "one_variable": "a decision file's own approval receipt is read against the approved block it sits beside: 62 bound, 16 signoff values left alone, 1 historical approval-with-no-approved-block grandfathered, 0 new reds",
+ "gate": null,
+ "protocol_note": "Tooling round by construction: no engine file, no gate file, no golden case, nothing to time. Construction 6418c130 at 16:21:15 inside the box (start 16:20:30, T+6 16:26:30). No perf claim, so no gate run."
+}

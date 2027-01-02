@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "152006",
+  "created_at": "2026-12-04T15:21:19+0800",
+  "branch": "bench-dev-improved-152006-agent1",
+  "proposal_id": "152006-sample-matrix",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:152006-sample-matrix",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety: whether each row's stored sample matrix holds the draws its design describes -- metrics case keys vs config.cases, and each vector's length vs reps x rounds x 2. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "A76 sample-matrix: 60 rows, 420 identities compared, 0 drift. Measured post-publish with N = 478 ledger rows: check_evidence RESULT: PASS, A76 420/420 agreeing, 352 WARNs unchanged. Suite 1833 = 1823 + 10.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/152006/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

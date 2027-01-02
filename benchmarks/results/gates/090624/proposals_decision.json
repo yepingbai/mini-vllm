@@ -1,0 +1,32 @@
+{
+ "run_id": "090624",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-dir-run-identity-090624",
+  "landed": {
+   "commit": "3f296e29",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_dir_identity.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "gate-dir-identity-type-strict",
+   "why": "6 artifacts write the run as an integer 234625/235159/2 and one directory is zero-padded 000002; the archive's own convention spells the same run two ways, so the value is compared by decimal spelling rather than by type"
+  },
+  {
+   "id": "gate-dir-identity-required",
+   "why": "only 1031 of 4096 artifacts state one: proposals files are often a bare list and the older pytest/no_gate pairs predate the field, so requiring it would condemn the convention instead of measuring it"
+  },
+  {
+   "id": "gate-dir-identity-scope-count",
+   "why": "the scope lives in /tmp and is gone after the round; 13 historical rows point their test_suite artifact at the scope file itself, so the count has no durable second side"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

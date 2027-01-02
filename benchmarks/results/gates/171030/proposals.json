@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-171030-agent1",
+  "cycle": "171030",
+  "filed_at": "2026-12-24T17:10:58+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-24T17:10:58+08:00",
+      "id": "171030-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 224,
+        "breaks": 0,
+        "detail": "224 个目录同时有收据与证明；贴着 untouched=true 的证明全部 measured=false，唯一的 measured=true 在未声明的轮次"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/{no_gate,gate}.json timed_path_untouched -> gates/*/timed_path_proof.json measured",
+      "title": "声明没碰计时路径就不许文件里写量过"
+    },
+    {
+      "filed_at": "2026-12-24T17:10:58+08:00",
+      "id": "171030-p2",
+      "lane": "evidence",
+      "measured": {
+        "binds": 470,
+        "breaks": 0,
+        "detail": "既有臂 _landed_files_are_declared_by_the_round_unbound 已在读同一关系，不重提"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/proposals_decision.json approved.landed.files -> 同目录 changed_files",
+      "title": "裁决的 landed.files 必须是本轮声明的改动文件"
+    },
+    {
+      "filed_at": "2026-12-24T17:10:58+08:00",
+      "id": "171030-p3",
+      "lane": "release",
+      "measured": {
+        "binds": 45,
+        "breaks": 1,
+        "detail": "仅 015003 无理由，属单例历史写法，收益低于本轮已批准的臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "ledger/*.json decision=timeout -> reason",
+      "title": "timeout 轮次必须写理由"
+    }
+  ]
+}

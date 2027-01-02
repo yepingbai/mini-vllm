@@ -1,0 +1,45 @@
+{
+ "id": "071101-y6",
+ "lane": "y6-docs",
+ "verdict": "closed",
+ "hypothesis": "A119-readme-test-count is not a defect and not an append-only watermark: README.md:252 says '5253 个测试' as a *count of tests the suite collects today*, while `pytest -q --collect-only` on this tree collects 5265. The arm does exact equality (stated == collected) against a live collect, so the page is 12 short. But because the test count can go DOWN (tests get deleted, files get removed) it is a state snapshot, not an append-only log, so §7.467.E③'s 'add a time qualifier' prescription does not apply here: 'as of cycle X' plus a wrong N still WARNs, and 'as of cycle X' plus the right N is just the right N with noise. The only honest edit is the exact current number, written in the same commit that moves the number. That makes it a rider, not a round: bumping 5253 -> 5265 alone buys one green WARN that expires at the next test-touching commit, which is exactly what happened this cycle (065430's a63df43c added 4 tests and did not touch README, widening the delta 8 -> 12).",
+ "single_variable": "A truthful fix is NOT single-variable: README.md:252 (5253 个测试, A119-guarded), README.md:284 (509 个 test_*.py + 5,253 个用例, unguarded because the regex requires the 个测试 suffix), and docs/CLOSED_DOORS.md:392 (5253 个测试, read by no arm) all carry the same stale 5253; actual is 5265 tests / 510 test_*.py. Three numbers in two files, only one of which any assertion can see.",
+ "files": [
+  "README.md:252 (the only string A119 reads: '5253 个测试')",
+  "README.md:284 ('共 509 个 test_*.py、5,253 个用例')",
+  "docs/CLOSED_DOORS.md:392 ('整套 5253 个测试会保持全绿')",
+  "scripts/check_evidence.py:29493-29575 (A119 arm, read-only inspection)",
+  "tests/test_check_evidence_readme_test_count.py (A119's 8 fixtures, read-only inspection)"
+ ],
+ "expected_effect": "Zero measurable behavior/performance effect: A119 is a WARN, the audit's RESULT is PASS with it firing, and no gate, budget or timeout reads it. The only observable change is WARNINGS -1 (COUNTS tcount [1,0,1] -> [1,1,0]) until the next commit that adds or removes a test. Precedent in-tree: cycles 152522/175602/181245-adjacent lanes rejected this exact item as p8 twice ('改两行、WARN 消失、零可测收益', §7.456/§7.457), and it has now been queued five times (§7.464.E⑤).",
+ "risk": "LOW mechanically (one prose line), HIGH for staleness: the number is a snapshot that decays on any test change, and the last four recorded values are monotone-moving (5219 -> 5253 -> 5261 -> 5265), so a standalone bump is near-certain to be wrong again within one cycle. Secondary risk if rushed: README must keep exactly one '个测试' match (A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试'), scripts/check_evidence.py:29496); writing '个测试' into :284 would turn one claim into two and make A119 check both, and any hand-typed number that disagrees with collect re-fires the WARN under the other branch ('claims tests the tree does not hold').",
+ "test_plan": "Rider plan (only inside a commit that changes the collected count): 1) run `python -m pytest -q --collect-only` on the FINAL tree and `ls tests/test_*.py | wc -l`; 2) write those two numbers into README:252 / :284 (keep '个用例' suffix on :284) and CLOSED_DOORS:392; 3) `grep -o '个测试' README.md | wc -l` must still be 1; 4) re-run `python -m pytest -q --collect-only` and confirm equality; 5) run the 8 A119 fixtures (`tests/test_check_evidence_readme_test_count.py`, 0.10 s) to confirm no fixture broke; 6) audit the tree and confirm A119's counts go [1,0,1] -> [1,1,0]. If the rider also wants to harden the arm, append the Δ=1 fixture INSIDE an existing test function (per §7.448: assertions added to an existing function change the collected count by 0; a new test function changes it by +1 and re-stales README).",
+ "ceiling_estimate": "0x on performance, 0 gate headroom, 0 new coverage. Realistic ceiling is 'the advisory WARN is clean on exactly this tree', worth ~1 WARN out of the audit's several hundred, and it survives only until the next test-count change. Cost side: the edit itself is ~2 minutes, but A119 pays 8.5-10.0 s of pytest collect on EVERY audit whenever README has a match, and that cost is unchanged by the fix. Compare: a perf lane's ceiling here is 1.03-1.09 on a gated ratio; this is 1.000.",
+ "measurements": {
+  "collected_now": "5265 tests collected in 2.27s (python -m pytest -q --collect-only, wall 8.48s under /usr/bin/time)",
+  "readme_claim": "README.md:252 -> '| 测试 | 无 | 5253 个测试，含与 transformers 的逐 token 对齐、... |'",
+  "delta": "5265 - 5253 = 12 understated (was 8 before 065430 added four tests)",
+  "arm_live": "check_readme_test_count on the real repo -> counts [1,0,1], 1 WARN, wall 10.0s; message branch is 'understated ... a reader cannot tell whether the number is current'",
+  "arm_predicate": "exact equality (stated == collected); docstring says 'not to exceed' but code WARNs on understatement too",
+  "arm_subject": "A119_README = 'README.md' only; repo root derived from ledger_root(paths)",
+  "match_count": "grep -o '个测试' README.md | wc -l = 1; '个用例' = 1 (README:284 is outside the regex by construction)",
+  "test_file_count": "ls tests/test_*.py | wc -l = 510 (README:284 claims 509)",
+  "duplicate_claim": "docs/CLOSED_DOORS.md:392 also states '整套 5253 个测试', read by no arm (grep CLOSED_DOORS in check_evidence.py hits only a docstring at :17022)",
+  "head": "eba059f4 on bench-dev-improved-071101-agent1, git status --short empty before and after this lane",
+  "blame_for_delta": "a63df43c 'fix(evidence): a B8 citation must name a row that holds the unit it explains' touched only scripts/check_evidence.py + tests/test_check_evidence_basis_citations.py, no README"
+ },
+ "evidence": [
+  "scripts/check_evidence.py:29493-29575 — A119: A119_README='README.md', A119_CLAIM=re.compile(r'(\\d[\\d,]*)\\s*个测试'), _a119_collected_count runs `python -m pytest -q --collect-only` (timeout 300) and parses '(\\d+) tests? collected', compare is exact equality with WARN on both under- and over-statement.",
+  "README.md:252 — the single matched sentence; it is a count of tests the suite collects, not a coverage claim (the same row's prose '含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告' is the coverage part and is not numeric).",
+  "Live measurement: pytest -q --collect-only -> '5265 tests collected in 2.27s', wall 8.48s; A119 arm on the real tree -> counts [1,0,1] (1 claim read, 0 clean, 1 unreadable/mismatch), one WARN, 10.0s.",
+  "docs/CYCLE_RUNBOOK.md §7.465 (cycle 052003) — the last accepted count round set README:252=5253, README:284=509/5,253, CLOSED_DOORS:392=5253 in one commit; all three are stale again today (5265/510).",
+  "docs/CYCLE_RUNBOOK.md §7.467.E③ — the 'date it instead of chasing the number' prescription is scoped to the LEDGER ('ledger 只追加，任何字面量在下一个 ledger 写入前就过期', 1296->1297 in ~1.5 min). The test count is not append-only (tests can be removed), so a date qualifier is the wrong tool: A119 compares against a fresh collect, so 'as of X' does not relax equality.",
+  "docs/CYCLE_RUNBOOK.md §7.456/§7.457 — p8 (this exact item) rejected twice: 'README.md:252 写 5219 个测试 … 改两行、WARN 消失、零可测收益'. §7.464.E⑤ lists it as 'README 计数（第五次排队）'.",
+  "docs/CYCLE_RUNBOOK.md §7.448 — appending assertions to an existing test function changes the collected count by 0; adding a new function changes it by +1 and therefore re-stales README. This is why any hardening must ride inside existing functions.",
+  "tests/test_check_evidence_readme_test_count.py — 8 fixtures exist and cover N exact (2168/2168), understatement at Δ=1664 (504 vs 2168), overstatement at Δ=7831 (9999 vs 2168), thousands separator, no-count, uncollectable, missing README, two-claims. There is NO fixture at Δ=1: a hypothetical tolerance of |stated-collected| <= 1 would pass all 8 fixtures while A119 silently stops being an equality arm.",
+  "docs/CLOSED_DOORS.md:392 — third copy of 5253, invisible to every arm (A119 reads README.md only), so a 'single-file fix' would leave the docs page self-contradictory."
+ ],
+ "edit_list": [],
+ "red_first": null,
+ "transcribed": false
+}

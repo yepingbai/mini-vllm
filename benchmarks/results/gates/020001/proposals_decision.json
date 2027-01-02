@@ -1,0 +1,43 @@
+{
+ "run_id": "020001",
+ "cycle": "020001",
+ "branch": "bench-dev-improved-020001-agent1",
+ "base_sha": "532435b",
+ "lane_count": 1,
+ "filed": [
+  "020001-changed-files-exist"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "020001-changed-files-exist",
+  "kind": "release-safety",
+  "single_variable": "whether each path a gate artifact lists in changed_files resolves on disk -- five tests covering a clean list, a vanished path, a directory entry, a glob entry and an artifact with no list, no measurement.",
+  "why": "changed_files is the record's statement of what it touched, and A19 reads it to prove the landed files are listed, A10 to find the gate artifact, and the cycle contract to prove no timed path was touched. All three read the list as a claim; none re-reads it against the tree, so an artifact can list a module or test file that never existed -- or existed only on a discarded branch -- and every arm stays green because a listed path is only ever compared with other lists. This arm resolves each entry against the repository.",
+  "tl_approval": "approved as the cycle's single construction; the archive's lists are read by three arms and checked by none.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_changed_files.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "each string entry in an artifact's changed_files, unless it contains a glob metacharacter, must exist relative to the repository root; a miss is WARN because the rows are immutable",
+   "archive": "311 artifacts list changed files, 2365 paths resolved against the tree, 2323 present, 42 missing (57 archive-wide, the rest on legacy gate.json rows outside default discovery); check_evidence RESULT: PASS, 0 errors"
+  }
+ },
+ "carried": {
+  "timed-path-flag": "timed_path_untouched is a boolean no arm reads; 81 immutable artifacts state it true beside a changed_files list that names a timed path, and A50 now shows which of those lists point at paths that do not exist.",
+  "evidence-file-content": "A49 binds the evidence a registry row names to the file's presence, not to its content.",
+  "registry-status-classification": "A45 binds identity; the status column remains the registry writer's classifier.",
+  "suite-cross-doc-advisory": "A48's passed-vs-pytest.json and delta comparisons stay WARN: four immutable rows contradict themselves.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "empty-reason-rows": "85 rows carry no reason at all."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

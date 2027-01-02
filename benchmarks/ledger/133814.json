@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-133814-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T13:57:03+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/133814/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：13:38:14 取锁，13:38:38 就把施工提交 `2bc4373eb` 落下（盒 13:44:14 内），然后才跑套件。臂读放置探针的 `decode_tok_s` 是否大于零：实测 32 条探针都带这样的速率、32 条都大于零（14.65 到 18.18 tok/s）、0 条破；同 record 的 `distinct_cpus` 与放置的对应、`threads_seen` 计数、跨探针移动数、`pinned`、`t_s` 顺序、编号连续性、移动数对看到数、同一 run 内线程数与线程集合、`distinct_cpus` 的重号与顺序、去重 cpu 数对线程数已在臂 610-620 里读着，十二句话不同。这是第 621 条臂 `_a_placement_probe_reads_a_positive_decode_rate_unbound`，按 AST 重生成 docs/CHECKER_ARM_INDEX.md（620→621 行），并加 17 个用例的测试模块（17 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 656 文件 10285 用例（上一轮 655/10268 加本轮一个模块 17 个用例）",
+ "perf_index": null,
+ "proposal_id": "133814-p1",
+ "proposals_record": "benchmarks/results/gates/133814/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: a thread-placement probe files decode_tok_s, the tokens per second it measured on the arrangement it just placed; a rate of zero or less states a run that produced no tokens, or gave them back, while the placement it files beside the rate reads fine. The round lands arm 621, _a_placement_probe_reads_a_positive_decode_rate_unbound, measured on the archive: 32 probes file such a rate and all 32 are above zero (14.65 to 18.18 tok/s), 0 breaks, no grandfather set. Arms 610-620 read the same records' cpus against the placement, thread counts, thread sets, movement, pin state, t_s order, probe numbering, the cpu list's shape and the cpu-vs-thread bound; this one reads the rate's own sign, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "133814",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 2b53f6a13 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:133814-p1",
+ "tl_signoff": "REJECTED"
+}

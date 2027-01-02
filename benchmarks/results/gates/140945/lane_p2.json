@@ -1,0 +1,30 @@
+{
+ "id": "140945-r2",
+ "lane": "prefill-roofline",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "unknown",
+ "measurements": {
+  "gflops_per_s": 458.4,
+  "prefill_gflops": 451.28,
+  "compute_bound_ms": 984.5,
+  "actual_prefill_ms": 876.6,
+  "achieved_gflops_per_s": 514.9,
+  "r_pre_ceiling": 1.0,
+  "index_ceiling_with_best_triple": 1.0294
+ },
+ "bound": "Prefill is fp32-GEMM-bound: 451.28 GFLOP over the gate's own shapes; the host measures 458.4 GFLOP/s on the dominant 512x1024@1024x3072 shape with the gate's 8-thread config (control NN-layout 458.9, so ~460 is the measured ceiling, not a layout artifact), which isolates to 984.5 ms against the 876.6 ms case - the case already runs FASTER than the lane's own micro-benchmark peak (514.9 GFLOP/s achieved), so there is no GEMM headroom left to win and the honest ceiling is r_pre <= 1.0; even taking the archived best triple (r_b1 1.0674 x r_b8 1.0220 x r_pre 1.0000) gives cbrt = 1.0294, which is below 1.0303 and would need r_pre >= 1.0025 to close.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Caveat kept in the record rather than smoothed: because the case runs faster than the lane's measured peak, the roofline is not a hard upper bound here - the measurement was not warm enough to be one. What the two numbers do settle is that prefill sits at 94-100% of the host's fp32 sgemm peak, so any prefill win must come from the ~20% non-GEMM share (SDPA 11.29% + elementwise 8.87%), not from the GEMM.",
+ "evidence": [
+  "/data/home/lucasbai/models/Qwen3-0.6B/config.json:9-29",
+  "mini_vllm/config.py:136-137",
+  "mini_vllm/models/qwen3.py:45",
+  "mini_vllm/models/qwen3.py:90",
+  "mini_vllm/layers/embed_head.py:67-70",
+  "benchmarks/bench_gate.py:55-58",
+  "benchmarks/bench_gate.py:298",
+  "benchmarks/golden/golden.json:1580",
+  "scripts/run_gate.py:417-418"
+ ]
+}

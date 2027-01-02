@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "cycle": "124227",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:124227-c8",
+ "approved": {
+  "id": "124227-c8",
+  "approval": "APPROVED:124227-c8",
+  "why": "Top of the debt queue, and the only filing this round whose blast radius was measured over the whole archive instead of argued: the patched arm run on the live repo keeps its four counters at exactly [142 enrolled, 111 covered, 31 under-declared, 0 not classifiable] and its 31 A317 WARN lines, and exactly one message changes -- `gates/211602` from '5 path(s)' to '6 path(s)', because its own `benchmarks/results/gates/211602/pytest.json` stops being exempt. The defect is that the exemption is authored by the record it judges: `check_evidence.py:20089` did `skip = set(regenerated)` on the record's own `regenerated_artifacts_by_publish`, while `prelease_publish.py:1194-1212,1297` only ever stamps the ten projection paths and says in its own docstring that the ledger and `gates/<run_id>/` artifacts are 'exactly what a record must declare'. 163 of the 911 entries in the archive are not projections (50 `pytest.json`, 23 ledger rows, 21 each of `no_gate`/`proposals`/`proposals_decision`/`timed_path_proof`, 6 runbook sections). Red-first is behavioural, not an import error: the two new tests fail on the base module with `assert [1, 1, 0, 0] == [1, 0, 1, 0]` and pass after the filter; the 42-file neighbourhood is `394 passed in 42.69s`.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_changed_files_coverage.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "124227-c1",
+   "why": "filed, not this round: the same finding as c8, reached independently (its own reading of `check_evidence.py:20089` vs `prelease_publish.py:1198-1215`). It quantified 163 of 911 non-projection entries and named `gates/211602/pytest.json` as the one live false exemption, which c8 then measured over the archive. One of the two could be built; the duplicate is kept in its lane record rather than spent as a second variable."
+  },
+  {
+   "id": "124227-c2",
+   "why": "filed, not this round: `allocate_kv_cache`'s CUDA branch (`model_runner.py:248-255`) sizes the pool from `total*util - used - peak + current` and then allocates the up-to-300 MiB dense mirror at `:308` without charging it, while the CPU branch charges it at `:271-272` -- so `pool + mirror <= util*available` is an identity on CPU and a false claim on CUDA. Measured red with stubbed CUDA probes: 614 blocks, 1228.0 MiB pool + 300.0 MiB mirror against a 1228.8 MiB budget (over by 299.2 MiB). It is the same variable as c4 and unreachable from the CPU gate."
+  },
+  {
+   "id": "124227-c3",
+   "why": "no proposal: consolidated closure with its own numbers. b1's 2.384 GB stream is 43.47 ms against 44.18 ms of same-byte `torch.sum` (0 ms reclaimable); b8's 33-35 GB/s is the M=8 sgemm plateau at 93-104% of the platform figure, and the one untried remap (M=8 -> 8x M=1) measured 1.023x *slower*; the last unremoved op, the bmm-output interleave copy at `linear.py:119`, is 0.52 ms/step (b1) and 1.19 ms/step (b8), and deleting it permutes the K dimension, which `RELEASE_STANDARD.md:107-116` forbids. Lane ceiling 1.0239 legal best product."
+  },
+  {
+   "id": "124227-c4",
+   "why": "filed, not this round: the same CUDA mirror charge as c2, with a stubbed-CUDA red measured outside the repo (2 failed on HEAD naming 'KV pool 300.0 MiB + mirror 40.0 MiB exceeds the 300.0 MiB utilization budget by 40.0 MiB', 2 passed against a 3-line patched copy). A duplicate variable."
+  },
+  {
+   "id": "124227-c5",
+   "why": "no proposal: measured the lane shut. On the frozen fp32 greedy gate `Sampler.forward` reduces to `.float()` (identity), one `nan_to_num`, one `max(dim=-1)` and the greedy return at `sampler.py:226-228`; the surviving candidate (eliding the `nan_to_num` copy on the all-finite path) is worth 0.0145 ms/step b1 and 0.0682 ms/step b8, i.e. 369x and 120x short of the 5.36/8.20 ms that 1.0927 demands on `gates/225740`. Deleting the whole gate-path forward is index 1.00183."
+  },
+  {
+   "id": "124227-c6",
+   "why": "filed, not this round: `docs/RELEASE_STANDARD.md:211` prints the archive's 8-round null pass rate in the 4-round column -- `| 1.000 (A/A) | 0.003 | 0.000 |` against `gates/065005/gate_resolution.json:34-36` = `0.0186 / 0.003`, and no archive cell is 0.000. Three substituted characters, and the page's own MDE 1.0423 is self-consistent only with 0.0186. A doc-only second variable against a checker change."
+  },
+  {
+   "id": "124227-c7",
+   "why": "filed, not this round: A119's claim regex (`check_evidence.py:29559`) requires the literal suffix `个测试`, so `README.md:284`'s `个 test_*.py` and `个用例` are structurally unpoliced. Its /tmp mutation proof is real -- a README copied with `999 个 test_*.py、9,999 个用例` yields 0 findings on HEAD and 2 WARNs after the widening (5 failed -> 14 passed). It is the runner-up, deferred because it needs a phrase-dispatch design (two different ground truths behind one arm) where c8 needed one predicate."
+  }
+ ],
+ "one_variable": "whether A317's exemption is limited to the projections publish actually renders (`check_evidence.check_gate_changed_files_coverage` must filter the record's own `regenerated_artifacts_by_publish` through the publisher's projection predicate) or, like HEAD, subtracts every name the record names about itself -- which lets a record exempt the gate artifact it shipped.",
+ "note": "REJECTED as a performance round: no gate was run, so perf_index is parity by assumption (1.0) and B8 keeps the frozen v011 value. One checker change was approved (c8, A317's exemption predicate); two lanes refuted their whole lane with arithmetic (c3, c5); four filed debt this round could not carry (c1, c2/c4 duplicate, c6, c7)."
+}

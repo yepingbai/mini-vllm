@@ -1,0 +1,48 @@
+{
+ "cycle": "143210",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-143210-agent1",
+ "base_sha": "ca7d287",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's recorded acceptance function must be the one run_gate.py states",
+ "one_variable": "whether the acceptance function a ledger row recorded in config -- three per-case floors, the perf-index bar, the CV ceiling, min samples, cooldown, burn-in, the sentinel limits, the consistency rule and threshold -- is the one scripts/run_gate.py still states; 60 rows, 720 values, 7 tests covering a matching config, a looser floor, a lower perf-index bar, a different consistency rule, a looser CV ceiling, a row with no config and a source that no longer states the floors, no measurement",
+ "reason": "whether the acceptance function a ledger row recorded in config -- three per-case floors, the perf-index bar, the CV ceiling, min samples, cooldown, burn-in, the sentinel limits, the consistency rule and threshold -- is the one scripts/run_gate.py still states; 60 rows, 720 values, 7 tests covering a matching config, a looser floor, a lower perf-index bar, a different consistency rule, a looser CV ceiling, a row with no config and a source that no longer states the floors, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "143210-gate-conditions"
+  ],
+  "approved": "143210-gate-conditions",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/143210/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_conditions.py",
+  "benchmarks/results/gates/143210/proposals_decision.json",
+  "benchmarks/results/gates/143210/pytest.json",
+  "benchmarks/results/gates/143210/no_gate.json",
+  ".orchestrator/proposals/143210/",
+  "benchmarks/ledger/143210.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/143210/pytest.json",
+  "baseline": 1785,
+  "passed": 1792,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1792 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-143210-agent1 with the gate-conditions arm in place (1792 = 1785 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: the bar each verdict was measured against was checked only in the documents that describe it; 720 recorded values now agree with run_gate.py, 0 drift."
+}

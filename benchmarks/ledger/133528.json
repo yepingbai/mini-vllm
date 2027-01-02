@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-133528-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T13:38:30+08:00",
+  "decision": "timeout",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gate_artifact": "benchmarks/results/gates/133528/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "T+6 盒内没有变量可施工：cycle 等于目录名已有 _gate_document_cycle_unbound 在读，timed_path_proof 只有 11 轮且形状不一、独立文件已有臂读，决定不早于提案有 6 处历史时钟错、单变量/假设键有 1848 条早期格式缺失，故本轮只留证据、不改代码，timed path 未动",
+  "perf_index": null,
+  "proposal_id": null,
+  "provenance": null,
+  "reason": "construction_timeout",
+  "rounds": null,
+  "run_id": "133528",
+  "schema_version": 1,
+  "tl_approval": "NONE",
+  "tl_signoff": "NONE"
+}

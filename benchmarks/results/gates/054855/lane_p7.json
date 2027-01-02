@@ -1,0 +1,65 @@
+{
+ "id": "054855-y7",
+ "lane": "y7-correctness",
+ "verdict": "test-only fix (assertion, not behaviour). `_assert_pristine` pins the state of a virgin runner, which correct code cannot leave behind once the runner starts dirty; replace it with an entry-state snapshot. Production is already correct, so this round buys precision, not bits: perf_index_max 1.000.",
+ "hypothesis": "The mismatch, exactly: `plan_kv_mirror` is NOT 'unchanged on bail' even though :486-490 says 'the bail-outs below therefore leave the runner exactly as it was found'. Two entry-side mutations happen before any bail can fire -- `self._mirror_plan = None` (model_runner.py:459) and `_release_finished_mirror_rows()` (:462, body :391-398 deletes `_mirror_row_of[seq_id]`, sets `_mirror_row_seq[row] = None`, `_mirror_filled[row] = 0` for every bound-but-finished owner). So the invariant a bail actually guarantees is `state_after == release(state_at_entry)` with `_mirror_plan is None`: every live owner keeps its binding, every other field (`_mirror_row_seq`, `_mirror_filled`, `_mirror_last_use`, `_mirror_step`) is bit-identical to entry. `_assert_pristine` (tests/test_kv_mirror_plan_atomic.py:57-63) instead asserts `_mirror_row_of == {}`, `_mirror_row_seq == [None]*ROWS`, `_mirror_filled == [0]*ROWS`, `_mirror_last_use == [0]*ROWS`, `_mirror_step == 0` -- the field values of a brand-new `_runner()` (:39-55). That is reachable only from a dirty-free start, so (i) it is unsatisfiable by correct code the moment the runner has ever committed a plan, and (ii) it is blind in the direction that matters: a regression that wipes all five fields on a bail lands exactly on the asserted constants and passes. Both directions are demonstrated in /tmp (red_first below). Note the `start` position is not what the helper keys on: cached=8 in the first existing case does not make the assertion dirty-aware; the starting *state* does, and both call sites (:75, :91) use a fresh runner, so the release-before-bail path (:462 on a bail) is currently pinned by no test at all.",
+ "single_variable": "tests/test_kv_mirror_plan_atomic.py::_assert_pristine -- replace the virgin-runner constants with a snapshot of the entry state, taken after an explicit, idempotent `runner._release_finished_mirror_rows()` (the plan's own :462 release is then a no-op on the same state).",
+ "files": [
+  "tests/test_kv_mirror_plan_atomic.py",
+  "mini_vllm/engine/model_runner.py (comment only, :486-490)"
+ ],
+ "expected_effect": "No runtime behaviour change: no edit on a timed or an untimed code path. The suite stops asserting an invariant the engine never promised and starts pinning the one it does promise -- (1) a bail leaves every live owner's row bound and every bookkeeping field untouched, (2) a bail still releases a finished owner's row because the release deliberately runs first (:462), (3) `_mirror_step`/`_mirror_last_use` are not advanced by a bail. The comment at :486-490 becomes 'unchanged except for the plan reset at :459 and the release at :462'.",
+ "risk": "LOW. The only way the new assertion goes red is a real regression (a bail dropping committed bindings, i.e. the mirror falling back to a permanent gather) or a deliberate behaviour change (release moved after the bails, which would keep finished sequences' rows bound). Both deserve a red test rather than a silently-unpinnable constant. No production file changes, so no gate is exposed to this patch; the existing 8 cases stay green.",
+ "test_plan": "1) `python -m pytest tests/test_kv_mirror_plan_atomic.py -q` -> 8 passed today (0.15 s); with the patch 10 passed (two new cases). 2) Run the five kv-mirror suites (`tests/test_kv_mirror_plan*.py`, `tests/test_attention_mirror*.py`, `tests/test_kv_mirror_*` under tests/) to prove nothing else used `_assert_pristine`. 3) Mutation check: re-introduce the regression `self._mirror_row_of.clear(); self._mirror_row_seq = [None]*rows; self._mirror_filled = [0]*rows; self._mirror_last_use = [0]*rows; self._mirror_step = 0` on the bail path -> the new assertion must fail on `_mirror_row_of == {x.seq_id: 0, y.seq_id: 1}`; with the old helper it stays green (that is the false negative being fixed). 4) No model, no GPU, no gate: ceiling is 1.000.",
+ "ceiling_estimate": "perf_index_max 1.000 -- test-only, nothing on a timed path; the whole file runs in 0.15 s. There is no measurable variable here, only an assertion that stops lying.",
+ "measurements": [
+  {
+   "what": "correct code at a dirty start vs the current helper",
+   "value": "AssertionError('dirty-start bail') on `_mirror_row_of == {}`; the bail itself left state bit-identical to entry: row_of {0: 0, 1: 1}, filled [16, 16], last_use [1, 2], step 2 -> 2, plan None",
+   "how": "/tmp/y7probe/probe_pristine.py (imports the real fixtures from tests/test_kv_mirror_plan_atomic.py:39-55,173-181; seeds x->row0, y->row1 at step 2, then `plan_kv_mirror([_Seq(2, block_table=[-1,-1], cached=8, scheduled=8)], is_prefill=True)` bails at :514)"
+  },
+  {
+   "what": "state-wiping regression vs the current helper",
+   "value": "PASSES (false negative) -- clearing _mirror_row_of/_mirror_row_seq/_mirror_filled/_mirror_last_use/_mirror_step on the bail reproduces the asserted zero state exactly",
+   "how": "same script, second block: `_runner()` + `_seed_two_rows` then the five-field wipe, `_assert_pristine` returns clean"
+  },
+  {
+   "what": "release-before-bail on a dirty start with a finished owner",
+   "value": "row_of {0: 0, 1: 1} -> {0: 0}; row_seq [x, y] -> [x, None]; filled [16, 16] -> [16, 0]; last_use and step unchanged. The release is intentional (:462) and the only legitimate state delta a bail may cause",
+   "how": "same script, third block (y.is_finished = True before the bailing call)"
+  },
+  {
+   "what": "existing suite on the unpatched tree",
+   "value": "8 passed in 0.15s",
+   "how": "`PYTHONPATH=. python -m pytest tests/test_kv_mirror_plan_atomic.py -q`"
+  },
+  {
+   "what": "cross-check on the alternative item (a), duplicate seq_id reachability -- measured and closed as unreachable (no guard needed)",
+   "value": "0 batches with a repeated Sequence object and 0 with a repeated seq_id out of 65,607 batches, covering 8,063 chunked-prefill steps where the head stays at waiting[0] across steps, 48,290 decode steps and 1,884 preemptions; batch size never exceeded max_num_seqs",
+   "how": "/tmp/y7probe/probe_sched2.py -- model-free Scheduler + BlockManager stress (25 seeds x 5 configs: max_num_batched_tokens 8/16/64, num_kvcache_blocks 6/12/48, prefix cache on) with per-step abort/random lengths, asserting uniqueness per returned batch"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:459",
+  "mini_vllm/engine/model_runner.py:462",
+  "mini_vllm/engine/model_runner.py:391-398",
+  "mini_vllm/engine/model_runner.py:486-490",
+  "mini_vllm/engine/model_runner.py:504-505",
+  "mini_vllm/engine/model_runner.py:514-521",
+  "tests/test_kv_mirror_plan_atomic.py:39-55",
+  "tests/test_kv_mirror_plan_atomic.py:57-63",
+  "tests/test_kv_mirror_plan_atomic.py:75",
+  "tests/test_kv_mirror_plan_atomic.py:91",
+  "tests/test_kv_mirror_plan_atomic.py:173-181",
+  "docs/CYCLE_RUNBOOK.md:45256-45257",
+  "docs/CYCLE_RUNBOOK.md:45364-45365",
+  "mini_vllm/engine/scheduler.py:106-107",
+  "mini_vllm/engine/scheduler.py:124-126",
+  "mini_vllm/engine/scheduler.py:218-231",
+  "mini_vllm/engine/sequence.py:30",
+  "mini_vllm/engine/sequence.py:48"
+ ],
+ "patch_sketch": "# tests/test_kv_mirror_plan_atomic.py -- replace the helper at :57-63\ndef _snapshot(runner):\n    return (dict(runner._mirror_row_of), list(runner._mirror_row_seq),\n            list(runner._mirror_filled), list(runner._mirror_last_use),\n            runner._mirror_step)\n\n\ndef _assert_bail_committed_nothing(runner, before, why):\n    # `before` must be taken AFTER `runner._release_finished_mirror_rows()`, which is\n    # idempotent: the plan's own release at model_runner.py:462 then changes nothing,\n    # so the only legal deltas of a bail are the plan reset (:459) and that release.\n    assert runner._mirror_plan is None, why\n    after = _snapshot(runner)\n    assert after == before, (\n        f\"a bail changed committed mirror bookkeeping: {why}; \"\n        f\"before={before}, after={after}\")\n\n# the two existing cases become:\n#   runner._release_finished_mirror_rows(); before = _snapshot(runner)\n#   runner.plan_kv_mirror([...], is_prefill=True)\n#   _assert_bail_committed_nothing(runner, before, \"a failed rebuild left the mirror row bound\")\n\n\n# new case 1 -- a dirty start must keep every live binding (this is the invariant\n# the virgin-runner constants could not express)\ndef test_a_bail_on_a_dirty_start_keeps_every_committed_binding():\n    runner = _tensor_runner()\n    x, y = _seed_two_rows(runner)                    # dirty start: step 2, both rows bound\n    runner._release_finished_mirror_rows()           # idempotent, mirrors :462\n    before = _snapshot(runner)\n    z = _Seq(2, block_table=[-1, -1], cached=8, scheduled=8)   # unrebuildable -> bail\n    runner.plan_kv_mirror([z], is_prefill=True)\n    _assert_bail_committed_nothing(runner, before, \"the bail dropped a live owner's row\")\n\n\n# new case 2 -- a bail on a dirty start still releases ONLY the finished owner\ndef test_a_bail_on_a_dirty_start_still_releases_a_finished_owners_row():\n    runner = _tensor_runner()\n    x, y = _seed_two_rows(runner)\n    y.is_finished = True\n    before = _snapshot(runner)                       # taken BEFORE the call\n    z = _Seq(2, block_table=[-1, -1], cached=8, scheduled=8)\n    runner.plan_kv_mirror([z], is_prefill=True)\n    assert runner._mirror_plan is None\n    assert runner._mirror_row_of == {x.seq_id: 0}\n    assert runner._mirror_row_seq == [x, None]\n    assert runner._mirror_filled == [16, 0]\n    assert runner._mirror_last_use == before[3] and runner._mirror_step == before[4]\n\n# optional, comment-only: model_runner.py:486-490 'exactly as it was found' ->\n# 'unchanged except the plan reset above and _release_finished_mirror_rows, which\n#  runs before every bail on purpose (a row of a finished sequence must not stay bound).'",
+ "red_first": "The red is on the assertion, not on production, and it is two-way -- that duality is the finding. (1) On today's unpatched tree, `_assert_pristine(runner, ...)` raises AssertionError after a *correct* dirty-start bail (correct state: row_of {0: 0, 1: 1}, filled [16, 16], step 2, plan None). (2) On the same tree a mutant that wipes all five fields on a bail passes `_assert_pristine` cleanly. So the helper is red where the code is right and green where the code is broken. The replacement is green on (1)'s state and red on (2)'s wipe (assert message prints both snapshots). Repro script, no model and no GPU: /tmp/y7probe/probe_pristine.py (run as `cd /data/home/lucasbai/code/mini-vllm && PYTHONPATH=. python /tmp/y7probe/probe_pristine.py`); mutation generator: the five-field wipe quoted in the patch sketch's test_plan step 3. No production red exists for this item -- nothing in mini_vllm/ needs to change, which is the honest label for this lane.",
+ "transcribed": false
+}

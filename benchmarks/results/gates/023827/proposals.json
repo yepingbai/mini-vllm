@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "多字节 stop 串 × _safe_prefix（字节片段桩 tokenizer，6 臂）：（1）holdback 按字符计：stop='w5 w5 w5'/8 字符→7，'中'/3 字节→0，'中文'/6 字节→1，'中文。'/9 字节→2，'中a文'/7 字节→2；按字节口径会是 2/5/8/6；（2）stop='中文'（holdback 1）逐步 _text 为 ''→中→中→中文，第 3 步只到 文 的首字节被 _commit 拒收，四帧全空、finalize 空、by_stop；（3）七条臂所有帧都不含 U+FFFD、也不含停串首字符；（4）正常路径 _text 从不以 U+FFFD 结尾，剥字符分支只在整段重解兜底里可观测：_text='b\\ufffd' 时旧算式发 'b'（停串 'bc' 首字符），新算式发空；（5）stop='。'（holdback 0）靠 update 里先扫后发的顺序拦住，帧为 ''/中/''/文/''；（6）stop='\\ufffd' 要等坏字节后还有 token 才命中，finalize 三种 reason 都切空。纯文档记录，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "多字节 stop 串的 holdback 计量与 _safe_prefix 剥 U+FFFD 的可达性（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "multibyte-stop-holdback-units"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

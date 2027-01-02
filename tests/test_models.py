@@ -138,3 +138,32 @@ def test_repetition_penalty_breaks_greedy_loops(tiny_llama):
     # penalty pushes it away from whatever it just emitted.
     assert max_consecutive_run(plain) >= 3
     assert max_consecutive_run(penalized) < max_consecutive_run(plain)
+
+
+def test_linear_panel_count_switches_only_for_large_weights(monkeypatch):
+    """Guard the 4-panel LM-head path against becoming a silent no-op again.
+
+    The first attempt compared ``weight.size(0)`` against a 64M threshold, which
+    never fired for the 151,936-row head.  This pins the element-based predicate
+    and the resulting ``bmm`` batch count.
+    """
+    from mini_vllm.layers import linear as linear_mod
+
+    batches = []
+    real_bmm = torch.bmm
+
+    def spy(a, b):
+        batches.append(a.size(0))
+        return real_bmm(a, b)
+
+    monkeypatch.setattr(linear_mod.torch, "bmm", spy)
+    monkeypatch.setattr(linear_mod, "_LARGE_WEIGHT_ELEMS", 10_000)
+
+    big = torch.randn(2048, 8)  # 16384 elems -> large weight
+    small = torch.randn(1024, 8)  # 8192 elems -> normal weight
+    x = torch.randn(1, 8)
+
+    for weight, expected_panels in ((big, linear_mod._BMM_PANELS_LARGE), (small, linear_mod._BMM_PANELS)):
+        out = linear_mod._linear(x, weight)
+        torch.testing.assert_close(out, torch.nn.functional.linear(x, weight))
+        assert batches[-1] == expected_panels

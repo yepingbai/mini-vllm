@@ -1,0 +1,92 @@
+{
+ "schema_version": 2,
+ "cycle": "222029",
+ "run_id": "222029",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-222029-agent1",
+ "base_sha": "689433c8c2cf80469485bbc8eaaaa76a344f3af3",
+ "candidate_sha": "e5c6f39",
+ "approved_proposal": "g222029",
+ "tl_approval": "APPROVED:g222029",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed: the change is confined to the HTTP admission path (mini_vllm/server/api_server.py) and a new test file; mini_vllm/engine, the layers, benchmarks/bench_gate.py and scripts/run_gate.py are byte-identical to the base, so the gate was deliberately not run.",
+ "one_variable": "whether a client-specified max_tokens the scheduler can never honour is refused at admission instead of being silently clamped. Scheduler._finish_reason caps a completion at max_model_len - num_prompt_tokens, so max_tokens=41 with 40 tokens of budget returned 200, finish_reason=\"length\" and 40 tokens -- indistinguishable from an ordinary budget exhaustion. Patched: _refuse_unhonourable_max_tokens(max_tokens, prompt_tokens, max_model_len) raises 400 at both request paths when a client-specified max_tokens (or max_completion_tokens) exceeds the remaining context; an unspecified max_tokens still falls back to default_max_tokens and is clamped exactly as before, and a legitimate budget exhaustion keeps its unchanged 200/length.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 689433c..e5c6f39  # mini_vllm/server/api_server.py (+29) and tests/test_max_tokens_unhonourable.py (+120); no engine, layer, kernel, bench or gate-harness file",
+  "git diff 689433c..e5c6f39 -- mini_vllm/  # one module-level helper plus two admission checks in api_server.py; the scheduler backstop (mini_vllm/engine/scheduler.py) is unchanged",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/222029/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid_token_ids=0"
+ ],
+ "reason": "A request for more tokens than the context can ever produce was answered 200 with a truncated completion, so the client could not tell its request had been rewritten. Reproduced with a stub engine (no model load) at max_model_len=128: request 88-token prompt + max_tokens=41 -> 200 with 40 tokens and finish_reason=length; 127-token prompt + max_tokens=2 -> 200 with 1 token; and the streaming path committed its 200 status line before the truncation. Both request paths already compute the prompt token count before touching the engine, so the fix is one comparison in the handler -- a generator-side check could not work, since StreamingResponse sends the status line first. On the patched copy all six over-budget shapes answer 400 with a message naming the remaining budget, engine_calls stays 0 on every refusal, and the at-budget case (88/40) still answers 200 with finish_reason=length. Six new tests are red on the base and green on the candidate; the 44 existing api_server / prompt-guard / empty-prompt tests stay green, and the full suite is 1297 (1291 at v010 + 6). No timing is claimed and perf_index is recorded at parity, so the code stays on the cycle branch: the scheduled-cycle contract only merges a round with perf_index >= 1.03.",
+ "defect_provenance": "Found by the g220932 lane in the previous cycle (filed as deferred g220932) and carried into this one, where it was probed end to end and approved. Related, still unfixed: an unspecified max_tokens (server default) is still silently clamped by the scheduler -- deliberate, because refusing every long-prompt request with a default would break the normal case.",
+ "correctness_evidence": {
+  "red_on_base": "tests/test_max_tokens_unhonourable.py -- 5 failed / 1 passed at 689433c",
+  "green_on_candidate": "6 passed at e5c6f39",
+  "sibling_suites": "python -m pytest -q tests/test_api_server.py tests/test_chat_prompt_length_guard.py tests/test_api_server_empty_prompt.py  # 44 passed",
+  "probe": "/data/home/lucasbai/dsh_output/probe-222029-g/ (probe.py 12-row matrix; patched copy under repo/, pristine under repo-base/, drop-in test test_max_tokens_unhonourable.py)",
+  "known_follow_ups": [
+   "a multi-prompt /v1/completions batch is refused as a whole rather than per prompt -- correct (one max_tokens cannot be honoured for all prompts) but coarser than truncation",
+   "the count relies on the server's tokenizer.encode matching the engine's args (true today at llm_engine.py:74); an engine-side BOS would need re-checking"
+  ]
+ },
+ "test_suite": {
+  "passed": 1297,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1297 passed, 1 warning in 55.08s",
+  "artifact": "benchmarks/results/gates/222029/pytest.json",
+  "note": "1291 passed on the published prerelease at v010; the candidate adds 6 tests (tests/test_max_tokens_unhonourable.py), so the total is 1297."
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/222029/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "passed": true
+ },
+ "proposals": {
+  "received": 8,
+  "approved": [
+   "g222029"
+  ],
+  "abstained": [
+   "a222029",
+   "b222029",
+   "c222029",
+   "d222029",
+   "f222029"
+  ],
+  "deferred": [
+   "e222029",
+   "h222029"
+  ]
+ },
+ "deferred_findings": [
+  "e222029: the min_tokens stop-string straddle fix is NOT in this base -- cycle 220932's one-liner lives only on branch bench-dev-improved-220932-agent1 -- so finalize() still leaks a stop string that straddles the protected window (probe: pieces ['abc','def'], stop='cd', min_tokens=1 -> before emitted 'abcdef' with finished_by_stop=False, after 'ab' with True; 19/212 grid combos changed, 2 of them finalize-only). The `else 0` arm is correct and the pinned test tests/test_detokenizer_min_tokens_stop_string.py:112 must NOT change. The fix is the same single expression as 220932 and is blocked only by the missing merge path for no_gate rounds.",
+  "h222029: scripts/run_gate.py should record the judged field: one module-level JUDGED = {case: {field, ratio_key, direction}} read by both case_ratio() and decide(), plus metrics[case][\"judged\"] = {field, baseline, candidate, ratio} written from the same float the verdict used. Strictly additive for new artifacts (run_gate.py never rewrites an existing comparison.json), and it would have caught the 215701 b1_basis mislabel mechanically.",
+  "a222029 CORRECTS the previous cycle's reading of 215701: the decode_b8 deficit is order-robust, not drift. Re-read of benchmarks/results/gates/215701/raw.json gives per-round ABBA pair ratios 0.9637/0.9586/0.9596/0.9809 (median 0.9617) with the baseline ttft CV failure a pure sampling artefact (baseline primary_tok_s CV was only 0.0286). So the 24-thread prefill widening plausibly carries a real ~2.4-3.8% decode_b8 cost, and the earlier 'measurement instability' conclusion is withdrawn.",
+  "b222029: RoPE cat->out= rewrite is bit-exact but +28 ms per 28 layers in the warmed model loop (the isolated 147 ms win was cold-allocator artefact); cos/sin gather hoist is 2.8 ms per 512-token prefill; prefill KV gather does not exist for plain 512-token prefill; q/k/v and gate/up are already fused.",
+  "c222029: the decode step's non-GEMM residual is 18.4 ms/step of ~200 small aten dispatches per layer with no dominant term (largest single op 2.15 ms); the only coherent lever left is 113 add+RMSNorm calls at 31.8 us = 3.6 ms/step (index ceiling ~1.029) which needs a custom kernel, not a one-variable edit.",
+  "d222029: the 2.384 GB decode read is already one pass with zero weight-sized allocations (15.87 MB/step total, all bmm outputs), the head runs at 47.1 GB/s against a measured 48.2 GB/s read wall, and lm_head cannot be narrowed under the gate's greedy argmax; the remaining 27% is achieved-vs-peak, not extra traffic.",
+  "f222029: the carried '_require_full_shard' finding is void -- no such helper exists in this tree (git grep and git log -S both empty; linear.py:156-161 and 223-231 are the raw narrow calls). The real defect is narrower: a *partial* checkpoint shard (C=2) loaded into a finer world (W=4) silently keeps the wrong window on one rank (relerr 1.471, exit 0); a full (C=1) checkpoint into any W is bit-exact today, so a 'tp mismatch' guard would reject nothing legitimate. Needs a fresh scoping lane."
+ ],
+ "main_touched": false,
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_max_tokens_unhonourable.py",
+  "benchmarks/results/gates/222029/no_gate.json",
+  "benchmarks/results/gates/222029/accuracy.json",
+  "benchmarks/results/gates/222029/pytest.json",
+  "benchmarks/ledger/222029.json"
+ ],
+ "candidate_changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_max_tokens_unhonourable.py"
+ ]
+}

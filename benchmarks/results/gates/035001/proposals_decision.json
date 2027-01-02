@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "035001",
+  "id": "failure-reasons-is-prose",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/035001/proposals_decision.json",
+ "base_sha": "3eb018b7",
+ "branch": "bench-dev-improved-035001-agent1",
+ "cycle": "035001",
+ "decision": "rejected",
+ "filed": [
+  "failure-reasons-is-prose",
+  "failure-reasons-is-prose-w2",
+  "failure-reasons-is-prose-w3",
+  "failure-reasons-is-prose-w4",
+  "failure-reasons-is-prose-w5",
+  "failure-reasons-is-prose-w6",
+  "failure-reasons-is-prose-w7",
+  "failure-reasons-is-prose-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/035001/proposals.json",
+ "run_id": "035001"
+}

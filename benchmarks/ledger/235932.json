@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "235932",
+  "created_at": "2026-12-02T00:14:22+0800",
+  "branch": "bench-dev-improved-235932-agent1",
+  "proposal_id": "api-235932",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:api-235932",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "health-stall probe: 503 past MINI_VLLM_STALL_SECONDS and two new gauges; async engine is not in bench_gate.py's timed path (grep -c AsyncLLMEngine benchmarks/bench_gate.py = 0), accuracy 12/12",
+  "notes": "Ledger row deleted and re-recorded before commit/push so G1_tests could be assessed against the real suite (993 passed / 0 failed); first row was written from a placeholder pytest.json. Nothing was published from the first row.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/235932/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,39 @@
+{
+ "method": "ModelRunner with the gate geometry (8 mirror rows x stride 160, block_size 32, fp32) driven through the real planner over the decode_b8 shape: 8 seqs prefilled, then one decode token each.",
+ "dense_plan": {
+  "rows": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "mirror_rows_arg": null,
+  "meaning": "_mirror_rows_arg returns None, so decode takes the untouched k_mirror[:batch, :max_len] slice -- the exact path 172002 measured."
+ },
+ "hole_plan": {
+  "rows": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6,
+   7
+  ],
+  "mirror_rows_arg": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6,
+   7
+  ],
+  "meaning": "with the sequence on row 3 finished, the row list is published and decode gathers exactly those rows."
+ },
+ "why_the_gate_is_dense": "bench_gate.py runs decode_b8 with ignore_eos=True, greedy, max_tokens=16; all 8 sequences are admitted together and finish on the same step, so no row is released mid-batch. num_kvcache_blocks=256 for 8 seqs x 8 blocks means no preemption either."
+}

@@ -1,0 +1,25 @@
+{
+  "passed": 1107,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1095,
+  "summary": "1107 passed, 1 warning in 40.88s",
+  "raw": "1107 passed, 1 warning in 40.88s",
+  "command": "python3 -m pytest -x -q",
+  "new_tests": [
+    "tests/test_ledger_g1_zero_collection.py::test_zero_measured_counts_are_not_a_green_square",
+    "tests/test_ledger_g1_zero_collection.py::test_zero_measured_counts_are_not_recorded_as_a_green_gate",
+    "tests/test_ledger_g1_zero_collection.py::test_a_fully_skipped_suite_is_not_green_either",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[0]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[1]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[2]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[3]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[4]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[5]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[6]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[7]",
+    "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[8]"
+  ],
+  "note": "full suite on the patched prerelease tree (e7d412f): 1107 passed, 0 failed, which is the base commit's 1095 plus the twelve new cases in tests/test_ledger_g1_zero_collection.py. Four of those twelve are the red ones: against the unpatched scripts/record_ledger.py the file is 4 failed / 8 passed, and the failures are the zero-measured shapes (`assert 1 == 0` on the recorder's exit status, `assert None is not None` for the skipped row, `assert True is None` for `{\"passed\": 0, \"failed\": 0}`). The eight that pass on the base tree are the positive controls, which is what stops the fix from being 'always unassessed'."
+}

@@ -1,0 +1,18 @@
+{
+ "base_sha": "a705d4f1277e0eff20257fc0d32b2346b3e2e893",
+ "branch": "bench-dev-improved-081120-agent1",
+ "completed": false,
+ "failed": 0,
+ "g1_earned": false,
+ "note": "本轮没有施工：T+6min 窗口内没有可落地的新关系（版本快照 metrics.csv/ledger.jsonl/README 均已读，407 条臂只剩 8 条无专门用例），没有候选切片可跑，套件未运行。",
+ "passed": 0,
+ "run_id": "081120",
+ "published": {
+  "final_head": "4cf8050ae074b5d31252274999272a5c4cc4edc4",
+  "final_tree": "6d15bd5b1683a947228c3ce3d2e986fa941508f9",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-081120-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

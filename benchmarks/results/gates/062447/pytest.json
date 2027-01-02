@@ -1,0 +1,19 @@
+{
+  "run_id": "062447",
+  "kind": "pytest",
+  "passed": 1404,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1389,
+  "command": "python -m pytest -q @/tmp/scope062447.txt",
+  "note": "predicted post-publish counts: 1389 baseline + 15 new cases in tests/test_check_release_state_version_readme.py",
+  "published": {
+    "final_head": "8e052d568750308e3500cdfbf5512614a1ae46b7",
+    "final_tree": "d6268b9106eb5d91ee916f5aa8c5233b5b3a4f15",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-062447-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

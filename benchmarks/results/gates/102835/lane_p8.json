@@ -1,0 +1,114 @@
+{
+ "id": "102835-y8",
+ "lane": "release-engineering / accounting",
+ "verdict": "PROPOSED",
+ "hypothesis": "A56 accepts an approved.landed.commit on its spelling alone -- 40 lowercase hex (scripts/check_evidence.py:6399, :6420) -- and explicitly refuses to resolve the object against the repository ('Resolving that object against the repository is left to the reader', scripts/check_evidence.py:6383-6385). The decision record is written on the cycle branch, so the sha it records is the pre-cherry-pick object: after the cherry-pick to prerelease the recorded sha stays reachable only from a cycle branch, while the arm keeps blessing it. If A56 adds one conjunct -- git merge-base --is-ancestor <sha> origin/prerelease -- then 58 of the 61 records it currently blesses become visible as pointing off the release line, and every future record is judged against the line that actually ships. The recorded field is otherwise unreadable: 57 of those 58 rounds record the shipped commit nowhere in the archive.",
+ "single_variable": "The accept-set of A56 (check_decision_landed_commit, scripts/check_evidence.py:6373) gains exactly one conjunct: a full 40-hex landed.commit is accepted only when git merge-base --is-ancestor <sha> origin/prerelease exits 0; the predicate stays silent where git cannot answer (no repo, no such ref, pruned object), so the 69 spelling findings and all 6 existing A56 tests are untouched. No writer, no other arm, no archive row is changed.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_decision_landed_commit.py"
+ ],
+ "expected_effect": "On the current archive (origin/prerelease = 833919d1bfdbe8e7b1b91c6a5a09430fb438f39b, same sha as local prerelease): A56 findings go 69 -> 127. The 69 A56-landed-commit-unresolvable findings are byte-identical (PENDING / abbreviated spellings); 58 new WARN A56-landed-commit-off-release appear, one per record whose 40-hex landed.commit is not an ancestor of origin/prerelease. Counts tuple moves [576, 130, 61, 69] -> [576, 130, 61, 127]. Exit status is unaffected (WARN only; warnings are never grandfathered, scripts/evidence_baseline.json:3), so the publish/push chain keeps its current go/no-go.",
+ "risk": [
+  "It narrows a published contract: A56's docstring says resolution is deliberately 'left to the reader' (scripts/check_evidence.py:6383-6385). This proposal reverses that sentence, so the docstring must move with the code or the arm and its own rationale disagree.",
+  "A published count changes: docs/CYCLE_RUNBOOK.md:242 quotes A56 = 69 among the current findings; after this change the same archive reports 127. Any dashboard or report that cites 69 becomes stale in the same round.",
+  "58 warnings are permanent and unrepeatable: decision records are immutable (58/61 point off-line and 0 can be rewritten), so the flood cannot be drained by fixing evidence -- only by an exemption list that does not exist today. Tolerable (69 already persist) but it is noise an operator will learn to skip.",
+  "The ref dependency is a silent-skip hazard: on a shallow clone or a tree that never fetched origin/prerelease the arm quietly does nothing, so 'green' can mean 'not asked'. Verified: the 6 existing A56 tests pass unchanged precisely because their tmp trees are not git repositories.",
+  "Mid-cycle false positive: a round's own gates/<run>/ record is archived before the cherry-pick, so a check_evidence run inside the cycle flags that round once. Advisory, and arguably the go-push signal, but it is a new red the operator must not mistake for a regression.",
+  "A56 stays advisory: nothing gated on WARN, so this buys visibility, not enforcement. The writer can keep recording the cycle sha and the round still passes."
+ ],
+ "test_plan": [
+  "Red, before any edit: python3 /data/home/lucasbai/dsh_output/l8-102835/red_a56.py -- runs the shipped check_decision_landed_commit on benchmarks/results/gates and prints counts [576, 130, 61, 69] with 0 findings for the 58 off-line records, then asks git the question the arm does not ask (58 unreachable).",
+  "Green, against a scratch copy only: python3 /data/home/lucasbai/dsh_output/l8-102835/green.py -- counts [576, 130, 61, 127], findings {A56-landed-commit-unresolvable: 69, A56-landed-commit-off-release: 58}.",
+  "No-regression: the 6 tests in tests/test_check_evidence_decision_landed_commit.py must pass untouched (measured: 6 passed with the patched module via /data/home/lucasbai/dsh_output/l8-102835/test_a56_patched.py). test_a_full_sha_is_accepted is the guard that proves the silent-skip rule.",
+  "New tests to add in that file: (a) a full sha whose object is not an ancestor of the ref is reported with A56-landed-commit-off-release; (b) a full sha that is an ancestor stays silent; (c) a tree with no origin/prerelease ref stays silent (no accusation); (d) counts tuple shape [decisions, stated, full, flagged].",
+  "Whole-validator sanity: python3 scripts/check_evidence.py (WARN-only, so exit stays 0) and confirm the rule histogram moves by exactly +58 on one rule and 0 elsewhere.",
+  "After merge: re-measure with git merge-base --is-ancestor against a freshly fetched origin/prerelease, because the 3 pass rows are the ones whose sha was itself committed on prerelease (191000, 194332, 203845)."
+ ],
+ "ceiling_estimate": "The arm can flag at most 58/61 = 95.1% of today's full-sha records and can repair 0 of them: decision records are immutable, so release-line resolvability of the existing archive stays 3/61 = 4.9% no matter how good the reader gets. The only path to 61/61 is the writer stamping the cherry-picked sha (a second variable, out of scope). Retroactive traceability has a hard ceiling regardless of reader: only 1 of the 58 shipped twin commits (1.7%) is recorded anywhere under benchmarks/**, so for 57 rounds the archive cannot name the commit that shipped even after this change. Forward-looking ceiling is 100% of new rows flagged-if-off-line, but only visibility -- A56 is WARN, so the enforcement ceiling is 0 rounds blocked.",
+ "measurements": [
+  {
+   "what": "gate dirs vs decision records",
+   "value": "1276 gate dirs, 896 proposals_decision.json",
+   "anchor": "ls benchmarks/results/gates | wc -l ; python3 measure_a56.py"
+  },
+  {
+   "what": "decisions with an approved block",
+   "value": 576,
+   "anchor": "scripts/check_evidence.py:6413-6416"
+  },
+  {
+   "what": "decisions stating landed.commit",
+   "value": 130,
+   "anchor": "scripts/check_evidence.py:6416-6418"
+  },
+  {
+   "what": "full 40-hex landed.commit (the rows A56 blesses)",
+   "value": 61,
+   "anchor": "scripts/check_evidence.py:6399, :6420"
+  },
+  {
+   "what": "A56 findings today (spelling only)",
+   "value": 69,
+   "anchor": "red_a56.py counts [576, 130, 61, 69]; docs/CYCLE_RUNBOOK.md:242 quotes the same 69"
+  },
+  {
+   "what": "full-hex rows that are NOT an ancestor of origin/prerelease",
+   "value": "58 of 61 (95.1%)",
+   "anchor": "git merge-base --is-ancestor <sha> 833919d1; red_a56.py"
+  },
+  {
+   "what": "full-hex rows that ARE an ancestor",
+   "value": "3 (191000, 194332, 203845)",
+   "anchor": "red_a56.py; git merge-base --is-ancestor"
+  },
+  {
+   "what": "off-line objects that do not exist at all",
+   "value": 0,
+   "anchor": "git cat-file -e <sha>^{commit}"
+  },
+  {
+   "what": "off-line rows whose cycle commit has a same-subject, identical patch-id twin on origin/prerelease",
+   "value": "58 of 58",
+   "anchor": "twins.py (git log --grep + git patch-id --stable)"
+  },
+  {
+   "what": "shipped twin shas recorded anywhere under benchmarks/**",
+   "value": "1 of 58 (1.7%)",
+   "anchor": "40-hex token scan of benchmarks/**/*.json (1326 distinct tokens) vs twin set"
+  },
+  {
+   "what": "existing A56 tests under the patched predicate",
+   "value": "6 passed",
+   "anchor": "test_a56_patched.py (copy of tests/test_check_evidence_decision_landed_commit.py)"
+  },
+  {
+   "what": "patched A56 counts on the current archive",
+   "value": "[576, 130, 61, 127]",
+   "anchor": "green.py, scratch copy /data/home/lucasbai/dsh_output/l8-102835/patched/check_evidence.py"
+  },
+  {
+   "what": "repo state during this lane",
+   "value": "git status --porcelain empty; HEAD bench-dev-improved-102835-agent1",
+   "anchor": "git status --porcelain"
+  }
+ ],
+ "evidence": [
+  "scripts/check_evidence.py:6373 -- check_decision_landed_commit(rep, paths, landc_counts=None), A56",
+  "scripts/check_evidence.py:6383-6385 -- 'Resolving that object against the repository is left to the reader; a spelling that cannot even be looked up is the defect.'",
+  "scripts/check_evidence.py:6399 -- sha = re.compile(r'[0-9a-f]{40}\\Z')",
+  "scripts/check_evidence.py:6420-6423 -- the accept branch: shape matches -> landc_counts[2] += 1 -> continue (no history question)",
+  "scripts/check_evidence.py:6425-6430 -- A56-landed-commit-unresolvable WARN, 'the miss stays advisory'",
+  "scripts/check_evidence.py:19970-19980 -- _git_answer(repo, args): stdout or None when git declines to answer (the silent-skip primitive reused)",
+  "scripts/check_evidence.py:20014 -- _git_answer(repo, ['merge-base','--is-ancestor', base, anchor]) already used by A317, so the idiom is in-tree",
+  "docs/CYCLE_RUNBOOK.md:242 -- current finding histogram quotes A56-landed-commit-unresolvable 69",
+  "scripts/evidence_baseline.json:3 -- 'Warnings are never listed' (no exemption path for the 58 new WARNs)",
+  "tests/test_check_evidence_decision_landed_commit.py:33-36 -- test_a_full_sha_is_accepted builds a non-git tmp tree, so it pins the silent-skip rule",
+  "measured: 58/61 full-hex landed.commit shas are not ancestors of origin/prerelease (833919d1bfdbe8e7b1b91c6a5a09430fb438f39b)",
+  "measured: 58/58 of those have a same-subject commit on origin/prerelease with an identical git patch-id -- the recorded sha is the pre-cherry-pick object",
+  "measured: only 1 of those 58 shipped twin shas appears among the 1326 distinct 40-hex tokens under benchmarks/**, so 57 rounds cannot name what shipped"
+ ],
+ "patch_sketch": "scripts/check_evidence.py, inside check_decision_landed_commit, replace the accept branch at :6420-6423:\n  if isinstance(value, str) and sha.match(value.strip()):\n      landc_counts[2] += 1\n      off = _off_release(repo, value.strip())\n      if off is None:\n          continue\n      landc_counts[3] += 1\n      add(rep, name, 'WARN', 'A56-landed-commit-off-release',\n          f\"{name} records approved.landed.commit as {value.strip()} and that object is {off}; \"\n          f\"the shipped history is {A56_RELEASE_REF}\", rec, loc(rec, '\"landed\"'))\n      continue\n\nplus one helper above the function:\n  A56_RELEASE_REF = 'origin/prerelease'\n  def _off_release(repo, commit):\n      if _git_answer(repo, ['rev-parse','--verify','-q',A56_RELEASE_REF]) is None: return None\n      if _git_answer(repo, ['cat-file','-e', commit + '^{commit}']) is None: return 'absent from this repository'\n      if _git_answer(repo, ['merge-base','--is-ancestor', commit, A56_RELEASE_REF]) is None:\n          return f'reachable only from a branch outside {A56_RELEASE_REF}'\n      return None\n\nand the docstring sentence at :6383-6385 is rewritten to say the arm now resolves the object against the release line, skipping trees where git cannot answer. Exactly this shape was measured in the scratch copy /data/home/lucasbai/dsh_output/l8-102835/patched/check_evidence.py; the repository was not edited.",
+ "red_first": "RED (shipped arm, current archive): python3 /data/home/lucasbai/dsh_output/l8-102835/red_a56.py -> A56 counts [576, 130, 61, 69], 69 findings, all A56-landed-commit-unresolvable (PENDING/abbreviated); the same run asks git and finds 58 of the 61 blessed shas are NOT ancestors of origin/prerelease (reachable: 3). So the field the decision uses to say 'this is the object that carries the work' is off the release line in 95.1% of the rows the arm accepts, and the arm says nothing.\nGREEN (scratch copy, same archive): python3 /data/home/lucasbai/dsh_output/l8-102835/green.py -> counts [576, 130, 61, 127], findings {A56-landed-commit-unresolvable: 69, A56-landed-commit-off-release: 58}; first new finding: 013001 112c318b... 'reachable only from a branch outside origin/prerelease'. Twins measured independently: all 58 have an identical-patch-id commit on origin/prerelease, so the recorded sha is the pre-cherry-pick twin, not a typo or a lost object. No-regression: 6 passed (tests/test_check_evidence_decision_landed_commit.py run against the patched module). Repo untouched: git status --porcelain empty.",
+ "transcribed": false
+}

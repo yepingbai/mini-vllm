@@ -1,0 +1,50 @@
+{
+  "run_id": "204133",
+  "round": "a row could claim it cleared the perf gate and publish a sub-bar number",
+  "proposals": [
+    {
+      "id": "gate-performance-claim",
+      "kind": "construction",
+      "title": "a claimed performance-gate pass must clear the bar",
+      "claim": "gates.G3_performance is the row's assertion that the timed comparison beat 1.03, and perf_index in the same file is the number it beat it with; only accepted rows were ever read, so a rejected row could set the flag true beside a sub-bar index. Measured: 1303 rows state the flag and an index, 11 set it true, all 11 above the bar (closest 081008 at 1.0352).",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_gate_performance_metric.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "flag-must-be-boolean",
+      "kind": "construction",
+      "title": "require every row to spell the six gate flags as booleans",
+      "claim": "A flag that is a string is not a flag.",
+      "status": "rejected",
+      "reason": "measured: the flags are already true/false/null and nothing else, so the arm would judge spelling rather than contradiction -- the round's budget belongs to what the flag asserts, not how it is typed. Nulls are old rows, not claims."
+    },
+    {
+      "id": "false-must-be-under-bar",
+      "kind": "construction",
+      "title": "hold a false flag to a sub-bar index",
+      "claim": "If the flag is false the index must have missed the bar.",
+      "status": "rejected",
+      "reason": "11 of 11 accepted rows set every other clause true while G6_merge stays false by design, and rounds rejected for accuracy publish an index above the bar: false is not evidence about the number."
+    },
+    {
+      "id": "pytest-baseline-chain",
+      "kind": "construction",
+      "title": "require pytest baseline to equal the previous run's passed count",
+      "claim": "Each round's baseline should be the last round's total.",
+      "status": "rejected",
+      "reason": "measured 637 mismatches over 1326 pytest artifacts: the tree has been measured by different suites (2240, 1291, 4489, 89 ...) across snapshots, so the field means the suite it was compared against, not the previous directory name."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

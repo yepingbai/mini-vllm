@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "scripts/ 10 个模块共 34996 行，check_evidence.py 一份 30805 行占 88.0%",
+  "id": "scripts-single-file-dominance",
+  "measured": "作为 §7.138 主表与结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "check_evidence.py 1472989 字节，占 scripts 总字节 1658432 的 88.8%",
+  "id": "scripts-single-file-dominance-w2",
+  "measured": "作为 §7.138 字节口径",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "该文件 450 个行首 def、0 个 class、121 个 A\\d{3}_ 规则常量",
+  "id": "scripts-single-file-dominance-w3",
+  "measured": "作为 §7.138 结构段",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "整份文件只有一行顶层 import（:46 一行 20 个模块），另有 6 处函数内惰性 import",
+  "id": "scripts-single-file-dominance-w4",
+  "measured": "作为 §7.138 import 事实",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "第一个规则常量是 :9918 的 A100_DOC，指向本 runbook",
+  "id": "scripts-single-file-dominance-w5",
+  "measured": "作为 §7.138 常量示例",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "门禁本体 run_gate.py 只有 809 行，发布脚本 prelease_publish.py 979 行",
+  "id": "scripts-single-file-dominance-w6",
+  "measured": "作为 §7.138 对照行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "其余 9 个模块合计 4191 行占 12.0%",
+  "id": "scripts-single-file-dominance-w7",
+  "measured": "作为 §7.138 余量行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "平均每行约 47.8 字节",
+  "id": "scripts-single-file-dominance-w8",
+  "measured": "作为 §7.138 密度行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.138 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

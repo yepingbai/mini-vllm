@@ -1,0 +1,59 @@
+{
+ "base_sha": "7265a6b0a277c2d8616ae1eeadf463625d67b02d",
+ "branch": "bench-dev-improved-233216-agent1",
+ "changed_files": [
+  "benchmarks/ledger/233216.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/233216/no_gate.json",
+  "benchmarks/results/gates/233216/proposals.json",
+  "benchmarks/results/gates/233216/proposals_decision.json",
+  "benchmarks/results/gates/233216/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "233216",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 23:32:16 and construction was stopped at 23:33:49, inside the T+6 box (23:38:16), with nothing landed -- the proposal files, the suite records and the archive's own layout were measured directly this round and every relation they carry is already armed or false: a proposal's gist is stated in 175 artifacts with none blank (_a_..._gist already reads it), timed_path_untouched is read by the artifact/row arms (1844 true, 37 false, 6 objects), perf_index is not null for no_gate rows (1241 of 1851 early rows carry 1.0), published.final_head is not the commit the decision landed (608 pairs, 179 equal, 429 different), and a decision's base_sha resolves (1058 distinct shas, all commits) but _base_sha_is_a_commit_the_archive_holds already reads that"
+ ],
+ "gist": "一轮把产物再读一遍、量到的关系四条已读或成片不成立，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can hold the lock and read the artifacts a second time -- gist, timed_path_untouched, the perf_index field on a no-gate row, the published head against the landed commit, the base_sha against this clone -- and land none of them: four are already carried by arms or are false in hundreds of rows, and the fifth is a field an existing arm already resolves",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "233216-p1",
+  "filed": [
+   "233216-p1",
+   "233216-p2",
+   "233216-p3",
+   "233216-p4"
+  ],
+  "record": "benchmarks/results/gates/233216/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 23:32:16 and construction was stopped at 23:33:49, inside the T+6 box (23:38:16), with nothing landed -- the proposal files, the suite records and the archive's own layout were measured directly this round and every relation they carry is already armed or false: a proposal's gist is stated in 175 artifacts with none blank (_a_..._gist already reads it), timed_path_untouched is read by the artifact/row arms (1844 true, 37 false, 6 objects), perf_index is not null for no_gate rows (1241 of 1851 early rows carry 1.0), published.final_head is not the commit the decision landed (608 pairs, 179 equal, 429 different), and a decision's base_sha resolves (1058 distinct shas, all commits) but _base_sha_is_a_commit_the_archive_holds already reads that",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮把产物再读一遍、量到的关系四条已读或成片不成立，按 timeout 记（233216，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/233216/pytest.json",
+  "failed": 0,
+  "files": 618,
+  "passed": 9599
+ },
+ "timed_path_proof": "`git diff --stat` against base 7265a6b0a lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

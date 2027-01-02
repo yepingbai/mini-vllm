@@ -1,0 +1,38 @@
+{
+ "run_id": "060202",
+ "cycle": "060202",
+ "branch": "bench-dev-improved-060202-agent1",
+ "base_sha": "1a19435c0e1ce103300a78ce7543ac8a48925014",
+ "filed": [
+  "060202-p1",
+  "060202-p2",
+  "060202-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "060202-p1",
+  "title": "干活 Agent 名册必须与页面自己声明的数量一致",
+  "landed": {
+   "commit": "0192137b",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_agent_table_count.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "060202-p2",
+   "reason": "读法被自己的测量否掉：455 个 gate 引用里 19 个不落地，其中 `gates/999001`/`gates/999999` 是文档里的示例号、`lane-`/`null_recalibration.` 是正则从长句里切出来的半截 token；把它们都算断链会误判 19 处，关系不成立，不占名额"
+  },
+  {
+   "id": "060202-p3",
+   "reason": "关系成立但页面太小：发布标准页内只有 3 处 `§` 自引用（§3.2、§4.2、§6.1），绑定面只有 3 处，同轮 p1 的 8 行名册绑得更紧，按「一轮一个变量」只批 p1"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:060202-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T06:02:59+08:00"
+}

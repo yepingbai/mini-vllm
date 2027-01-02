@@ -1,0 +1,83 @@
+{
+ "cycle": "215201",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-215201-agent1",
+ "base_sha": "973f98b7e91cc50bc745990cf590659c6a8201d1",
+ "candidate_sha": "deb5a4b",
+ "approved_proposal": "rel-215201",
+ "tl_approval": "APPROVED:rel-215201",
+ "tl_verdict": ".orchestrator/tl/215201.json",
+ "proposals_received": 8,
+ "proposals_expected": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.23574815981877,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run: the change reorders a refusal inside scripts/prelease_publish.py, a release CLI that neither mini_vllm/ nor benchmarks/bench_gate.py nor scripts/run_gate.py imports, so a 4-round ABBA would measure host noise and the honest reading is the sentinel 1.0.",
+ "one_variable": "Where prelease_publish.py refuses a run whose own ledger row violates a G4 invariant. Before: registry_blocks_publish(...) was evaluated at :472 and only printed at :474-475, while the authoritative return 1 lived at :567-568 - after version_snapshot projection, after gate_registry.write_registry() (:469), after the trend/dashboard writers, and after the --commit/--push block at :541-551. After: the pure in-memory registry is built before section 1 and the refusal happens there, before any writer exists in the control flow; the now-dead late check is deleted. Same two operator-facing message strings, same exit code 1, 17 inserted / 14 deleted lines in one file.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 973f98b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is scripts/prelease_publish.py plus one new test file.",
+  "Neither file is on the timed path: prelease_publish.py is an operator CLI run once after a gate directory exists; nothing under mini_vllm/ imports it and it imports no engine module.",
+  "The only behavioral delta is the ORDER of an existing refusal and the deletion of a check that was already unreachable-when-True after the writers ran; the registry object itself is built by the same pure function from the same inputs.",
+  "registry_blocks_publish returns False for an empty registry (scripts/prelease_publish.py:314-323), so the --no-registry path and any run without --run-id are provably unchanged - the hoisted call cannot newly refuse a run the old code published."
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes an irreversible-write defect in the release tool that writes this archive's version of record: a G4-violating run rewrote the very gate_registry.json/GATE_REGISTRY.md that then name its violation and, with --commit, moved HEAD before exiting 1 claiming it had refused to publish. Kept on the branch, not merged.",
+ "defect_provenance": "measured-now on 973f98b in a scratch clone, process-level: with a violating ledger row present, `python scripts/prelease_publish.py --run-id <violating> --commit` printed the refusal and exited 1, yet HEAD advanced 9bf1c318 -> 8ec0bf8 ('bench: publish artifacts for 215201 (v008)') and BOTH registry files were rewritten on disk. Same invocation on the patched tree: exit 1, HEAD unchanged, both registry files byte-identical to their pre-run state.",
+ "correctness_evidence": {
+  "red_first": "the new tests/test_prelease_publish_registry_preflight.py holds 3 tests: on the pristine 973f98b script 2 failed / 1 passed; on this tree 3 passed. The passing control is a non-violating run that must still publish.",
+  "adjacent_suite": "87 passed on this tree across tests/test_prelease_publish_registry_preflight.py, tests/test_prelease_check.py, tests/test_gate_registry.py, tests/test_ledger_g4_structural.py, tests/test_version_snapshot_provenance.py; no passing test depends on the old ordering (the 50 prelease/registry tests pass on both trees).",
+  "invariants_held": "refusal precedes every writer and the --commit block; exit code stays 1; the two message strings are preserved verbatim (checked by diff of the refusal region); build_registry is pure (reads the ledger dir and gates dir only, no writes), so hoisting it cannot itself mutate the registry it is about to judge.",
+  "patch_identity": "the applied diff is byte-identical to the reviewed proposal.patch (sha256 bb9043ec...f4a6c); `git apply --check --3way` reported 0 fuzz / 0 rejects against 973f98b and reverse-apply is clean."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "992 passed, 1 warning",
+  "passed": 992,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/215201/pytest.json",
+  "new_tests": 3,
+  "new_test_file": "tests/test_prelease_publish_registry_preflight.py"
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "deb5a4b",
+  "artifact": "benchmarks/results/gates/215201/accuracy.json"
+ },
+ "changed_files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_registry_preflight.py"
+ ],
+ "main_touched": false,
+ "proposals": {
+  "approved": "rel-215201",
+  "rejected": [
+   "ver-215201",
+   "api-215201",
+   "smp-215201",
+   "mem-215201",
+   "pfs-215201",
+   "gem-215201",
+   "akv-215201"
+  ],
+  "late": []
+ },
+ "tl_rationale": "Four lanes filed adoptable defects and three filed decisive no_lever results. rel was approved over ver because rel's defect is the only one that WRITES IRREVERSIBLY and it is the writer of the version of record itself: ver's E5 is a repeat of work already accepted as 212955 and not yet in prerelease (its forged-record exploit is real but only spoofs an existing witness, and it fails against a fresh gate artifact), whereas rel's repro moved HEAD and rewrote both registry files while the process was exiting 1. rel is also the smallest change that touches a writer (17/14, one file), applies with zero fuzz to this base, preserves both messages and the exit code, and is provably a no-op on the --no-registry path.",
+ "deferred_findings": [
+  "ver-215201 (carried, re-proved on this base): E5 still absent from 973f98b - a no_gate row's accuracy sweep is its only correctness witness and nothing compares it to the artifact it names. Reproduced: rewriting 212955's cited witness to passed=false/exact=5/token_agreement=0.4167 left the record untouched and the verifier printed RESULT: PASS, exit 0; A12/A13 do not rescue it because they are gated on decision=='accepted' and this archive has 0 accepted rows. Patched (+103/-0): the same forgery FAILS with exit 1, empty {} and repointed witnesses also fail, tests 4 failed/56 passed -> 60 passed, and the real-archive report is byte-identical (md5 2fb228409aff1b84d167bcce3a342931, 134 dirs, PASS both ways). Honest limit: value agreement, not provenance.",
+  "rel defect 1 (still queued): the sibling ordering defect, ledger_history_violations() called at scripts/prelease_publish.py:503 after write_registry() at :469; a prepared hoist has existed since cycle 211737 (commit 46d8eb2 on bench-dev-improved-211737-agent1) and has never merged. This round fixed defect 2 only, so the file still has one late refusal.",
+  "api-215201 (measured-now, queued): /v1/detokenize decodes client ids unvalidated - [128], [1000], [10**9] -> 200 {\"text\":\"\"} (silent text loss) and [-1], [2**63] -> 500 with the OverflowError only in the traceback, while the prompt door already 400s the same id. Bound must be len(tokenizer), NOT _model_vocab_size: a 256-row embedding with a 128-id tokenizer silently drops 128-255 under a config bound while an added token gets id 128 that /v1/tokenize itself emits (measured divergence both directions). Patch +38/-0, 6 failed/6 passed -> 12 passed, server suite 53 -> 53.",
+  "smp-215201 (measured-now, queued): stop_token_ids are not bounds-checked - [-1], [128]@vocab128, [10**9] and mixed [3,10**6] are all accepted with HTTP 200 and finish_reason 'length', choices byte-identical to an empty stop list, so an impossible stop id is silently ignored. Bound is config.vocab_size (the sampler's reachable id set), not the tokenizer's; duplicates, [], EOS and [127] must stay legal. Patch +62/-1, 12 failed/4 passed -> 16 passed, neighbours 139 -> 139.",
+  "mem-215201 (queued, and it CORRECTED its own carried price): the two numeric env parses at mini_vllm/engine/model_runner.py:291/:294 accept negatives and garbage - -1 MB is a silent mirror-off impersonating the deliberate MB=0 switch, -5 MAXLEN becomes stride 1 via max(1,...) and allocates 56 MiB no batch can use, and '', '  ', '300.5', '3e2', '0x12c' raise a bare ValueError naming no variable. The carried false-accept price (+6%/+6%/-5% reads 1.03961) is REFUTED: it is 1.021986, which is a reject; the accept needs (1.06*1.06*1.00)^(1/3). Helper _env_nonnegative_int(+max_value) prepared, 19 failed/15 passed -> 34 passed; lowest-priority rider, not worth a round on its own.",
+  "pfs-215201 (measured-now, and its premise is dead at gate geometry): MAX_PREFILL_DEFERRALS never binds for the scored cases - 8 <= max_num_seqs 16 and 8 sequences use 40/256 blocks, so `waiting` is empty after the first pass and a gate-config probe measured waiting_passes=0, preemptions=0, deferrals=0 on b1 (16 steps), b8 (16 steps) and prefill_512 (1 step) in both trees, with prefix caching on and off. Schedule-identical, so perf_index is exactly 1.000. First firing is n=17 (17->1, 24->7, 32->7 priority preemptions). Where it does act the trade is backwards: it removes a stall, which bench_gate.py:185-187 excludes from decode_tok_s, and adds a re-prefill that delays a resident's next generated token.",
+  "gem-215201 (no_lever, measured-now): the per-step host-plumbing lever is closed by bandwidth, not by taste. Instrumented probe: b1 149.3 us/step of host work (prepare_decode 51.5, prepare_sample 35.1, sampler entry 43.6, schedule 7.0, postprocess 8.4, mirror 3.8) and b8 207.1 us/step, with 9 tiny torch.tensor builds and a fresh Context per step; zeroing ALL of it gives perf_index 1.0015 and a realistic ~30 us capture gives 1.0003, against the 2.67 ms/step (b1) and 4.38 ms/step (b8) a two-case pass needs. The payload is a 1.503 GB fp32 stream read once per step at 24.4 GB/s, so removed host instructions land in memory stall - consistent with the ~0 in-situ transfer recorded three times. Its prompt-size labels were also corrected: 4.4 ms/step belongs to b8, not b1.",
+  "akv-215201 (no_lever, measured-now, retires the 1.0164 ceiling argument for good): decode-side attention is 2.67 ms of a 61.95 ms b1 step and 10.95 ms of a 112.3 ms b8 step (view 0.45 + SDPA 5.17 + store 5.33). b1's ENTIRE attention budget is smaller than the ~4.4-5.25 ms/step required, so even an illegal 100% deletion gives r_b1 = 1.045 < 1.0927; b8's only removable slice is store/dispatch redundancy (<=2.7 ms, half mandatory because the paged scatter feeds prefix reuse) against ~9.5 ms needed. Both at max residual -> perf_index ~1.011, realistically ~1.005, inside the 1.007 A/A noise band. Gather is already gone (_cache_view zero-copy, dense mirror shipped in 172002), so this lane is closed by prior measurement."
+ ]
+}

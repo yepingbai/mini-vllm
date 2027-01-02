@@ -1,0 +1,11 @@
+{
+ "id": "003052-p4",
+ "role": "memory",
+ "hypothesis": "a pinned staging ring buffer for _to_device (model_runner.py:480-492) removes pageable-copy overhead worth at most 1.2 ms/step.",
+ "ceiling": {
+  "perf_index_max": 1.012,
+  "below_bar": true,
+  "basis": "pinned ring buffer removes ~1.2 ms of the pageable->pinned copy on the b8 step; 1.2 ms of 101.3 ms is 1.012x, one third of the 8.619 ms a pass needs."
+ },
+ "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+}

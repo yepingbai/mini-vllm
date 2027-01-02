@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "185004-certificate-tree-state",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "b7b1239a",
+ "branch": "bench-dev-improved-185004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_certificate_tree_state.py",
+  "README.md",
+  ".orchestrator/proposals/185004/",
+  "benchmarks/results/gates/185004/no_gate.json",
+  "benchmarks/results/gates/185004/proposals_decision.json",
+  "benchmarks/results/gates/185004/pytest.json",
+  "benchmarks/ledger/185004.json"
+ ],
+ "cycle": "185004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "every accuracy.json records git_dirty; no arm in check_evidence.py ever named that field. 122 certificates read, 122 record a boolean tree state, 61 record a dirty tree, and 3 of the 4 accepted rows that carry a certificate rest on a dirty one (033005, 082254, 091641), all immutable and therefore advisory.",
+ "one_variable": "one variable: no accepted row may rest on an accuracy certificate recorded against a dirty tree. git_dirty was named nowhere in check_evidence.py -- A12 binds the accuracy block to its artifact and A67 re-derives exact/first_mismatch, but neither reads the tree state -- so a release could cite a certification from an uncommitted engine and stay green. A232 reads 122 certificates: 122 boolean, 61 dirty, and 3 of the 4 accepted rows that carry a certificate rest on a dirty one (033005, 082254, 091641). No threshold, no golden byte and no measurement path changed. Chosen over shipped pytest.json delta (A231, landed last cycle), rounds perf_index closure (A230), primary_tok_s/ttft medians (check_throughput_median/A77), accuracy case exact/first_mismatch (A67), PERF_TREND sparkline cells (no in-archive source column), invalid_token_ids emptiness (no witness on either side) and round order alternation (trace-pass arm).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "185004-certificate-tree-state",
+  "filed": [
+   "185004-certificate-tree-state"
+  ],
+  "record": "benchmarks/results/gates/185004/proposals_decision.json"
+ },
+ "reason": "no accepted ledger row may rest on an accuracy certificate recorded against a dirty tree. The release standard admits a certification only from a clean checkout, yet git_dirty was named by no arm: A12 binds the row's accuracy block to its artifact and A67 re-derives exact/first_mismatch from the token id lists, so a certificate could record git_dirty true -- an uncommitted engine, a hand-edited benchmark, a run no commit reproduces -- and the release citing it stayed green. A232 reads 122 certificates: 122 record a boolean, 61 record a dirty tree, 4 accepted rows carry a certificate and 3 of them rest on a dirty one (033005, 082254, 091641). A non-boolean tree state is reported apart. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/185004/pytest.json",
+  "baseline": 3338,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A232 (no accepted row may rest on a dirty-tree certificate); the rest of the archive is unchanged.",
+  "passed": 3352,
+  "raw": "3352 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,48 @@
+{
+ "id": "013036-r3",
+ "lane": "Linear / GEMM",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The '30.75 GB/s wall' quoted by earlier rounds is derived, not measured: the b8 body streams its 1.7616 GB stack at 32.41 GB/s while the archived same-bytes stream benchmark on this host measured 69.7 GB/s. Correcting the wall does not open the door, though -- the nearest untested literal, _BMM_PANELS_LARGE 4->2, is bounded by the head/body read floor and lands at index 1.02857, still under 1.03, and every timed shape is already at or above its measured in-situ rate.",
+ "single_variable": "The panel-count literal _BMM_PANELS_LARGE (4 -> 2) in mini_vllm/layers/linear.py:52, one integer, one file. Measured ceiling 1.02857 -- below the bar.",
+ "files": [
+  "mini_vllm/layers/linear.py:43-63",
+  "mini_vllm/layers/linear.py:99-127",
+  "mini_vllm/layers/linear.py:121-123",
+  "tests/test_linear_layout.py:130-141",
+  "tests/test_linear_panel_dispatch_pin.py:44-79"
+ ],
+ "expected_effect": "0 tok/s adopted. The candidate's own ceiling is 1.02857 index, i.e. 3.1% short of the bar, and it is additionally pinned by two tests.",
+ "risk": "If it were attempted: changing the panel literal at rows==8 reverses the measured direction (the head microbench is 4 panels 27.7 ms vs 8 panels 16.7 ms), so the b8 body may regress rather than improve -- it is a coin flip inside the 4-round MDE 1.0423.",
+ "test_plan": "n/a: no patch. A future attempt needs a paired 2-vs-4 panel engine A/B (>=16 interleaved pairs) before any edit, and must not spend a gate round on an effect below 1.03.",
+ "ceiling_estimate": "Literal 4->2 bound: r_b1 1.0, r_b8 <= 1.088 (head read floor) , r_pre 1.0 => index 1.02857. b8 body rate 32.41 GB/s vs the 69.7 GB/s same-bytes stream means the head, not the panel count, is the binding term; prefill already runs at ~700 GFLOP/s against a re-measured 694-744 GFLOP/s plateau.",
+ "measurements": {
+  "b8_body_rate_gbs": 32.41,
+  "same_bytes_stream_gbs": 69.7,
+  "previous_quoted_wall_gbs": 30.75,
+  "wall_is_derived_not_measured": true,
+  "b8_body_stack_gb": 1.7616,
+  "head_gflop": 2.489,
+  "head_gflops": 145,
+  "head_read_floor_ms": 9.22,
+  "prefill_gflops_measured_range": [
+   694,
+   744
+  ],
+  "panels_large_candidate_index": 1.02857,
+  "head_microbench_ms": {
+   "panels4_m8": 27.7,
+   "panels8_m8": 16.7
+  }
+ },
+ "evidence": [
+  "mini_vllm/layers/linear.py:52 (_BMM_PANELS_LARGE)",
+  "mini_vllm/layers/linear.py:43-63 (panel plan predicate)",
+  "tests/test_linear_layout.py:130-141 (4-panel literal pinned)",
+  "tests/test_linear_panel_dispatch_pin.py:44-79 (same literal pinned by value)",
+  "benchmarks/results/gates/004012/lane_p3.json (body 105% of the derived wall; head 93% of the sgemm plateau)",
+  "docs/CLOSED_DOORS.md row 5 (panel lever closed at 1.0085-1.0147)"
+ ],
+ "patch_sketch": "none -- no patch proposed. The declined literal change is _BMM_PANELS_LARGE = 4 -> 2 at mini_vllm/layers/linear.py:52 plus the two test pins, ceiling 1.02857.",
+ "red_first": "n/a: no code change proposed; the lane is a roofline re-derivation using archived measurements plus an in-process stride/rate check.",
+ "transcribed": false
+}

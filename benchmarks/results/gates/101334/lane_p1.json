@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 1,
+ "role": "ledger-measurement-reader",
+ "proposal_id": "101334-r1",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "A170's perf_index pair guard drops every pair where only one side publishes an index, so a row that claims a ratio from a draw whose artifact recorded 1.0 is invisible.",
+ "evidence": "Lane census on this base: scripts/check_evidence.py:15961-15962 requires both sides of a (row, artifact) pair to carry a numeric perf_index; 1227 pairs are read, 3488 numeric sides are compared and 21 pairs are admitted where only ONE side publishes an index -- worst case ledger/234625.json carries perf_index null while its own no_gate-style artifact records 1.0 and decision 'inconclusive'. A prototype of the one-sided reading over the same pairs is 0 findings today: the 21 one-sided pairs are all pre-schema-era rows whose missing index is the schema's silence, not an erasure.",
+ "perf_index_upper_bound": 0,
+ "why": "Rejected: the 21 rows are pre-schema (their artifacts predate the perf_index field), so the guard is correct to skip them rather than a defect that hides a claim. Widening it would report 21 rows that make no machine claim at all, i.e. noise, and no accepted row is among them.",
+ "files": [
+  "scripts/check_evidence.py"
+ ]
+}

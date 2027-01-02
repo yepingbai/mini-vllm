@@ -1,0 +1,57 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "abba-round-order-two-front-two-back",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "374c9d3c931918bac695931ade80129039f5e5a0",
+ "baseline": null,
+ "branch": "bench-dev-improved-131002-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/131002/no_gate.json",
+  "benchmarks/results/gates/131002/proposals.json",
+  "benchmarks/results/gates/131002/proposals_decision.json",
+  "benchmarks/results/gates/131002/pytest.json",
+  ".orchestrator/proposals/131002/proposals.json",
+  ".orchestrator/proposals/131002/agent1.json"
+ ],
+ "config": null,
+ "cycle": "131002",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: §7.108 记录 comparison/raw/metrics 三层证据的覆盖差异与 ABBA 四回合的固定排布；未构建性能变量，故不开门禁",
+ "one_variable": "",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/131002/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:abba-round-order-two-front-two-back",
+ "tl_approved": true,
+ "tl_proposal_id": "abba-round-order-two-front-two-back",
+ "tl_signoff": "SIGNED:131002"
+}

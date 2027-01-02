@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "163707",
+  "created_at": "2026-12-11T17:09:10+0800",
+  "branch": "bench-dev-improved-163707-agent1",
+  "proposal_id": "163707-w8-accepted-row-test-evidence",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:163707-w8-accepted-row-test-evidence",
+  "tl_signoff": "SIGNED:163707",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open; 唯一变量是发布端只读 verifier 的 accepted 行 G1_tests 判决口径（+29/−0），mini_vllm/ 零改动",
+  "notes": "8 lane 全只读落盘；3 条证伪（w4 推翻上一轮 NaN 结论、w5 成本 0.66、w3 1321 个 indent=2 写目标）；w6 越权写真实仓库已删除",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/163707/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "SamplingParams 校验矩阵的九条记录（只读探针，不建 Sequence、不起引擎、不跑模型）：（1）greedy 判据是 temperature <= 1e-5：1e-5 贪心、1.0000001e-5 不贪心；（2）float 字段收 bool、int 字段拒 bool：temperature=True 被接受并存为 bool、greedy=False，torch.float32 里是 1.0、采样器掩码也是 False（两侧一致），而 top_k=True/max_tokens=True/min_tokens=True/seed=True 全部拒绝；（3）numpy 两套口径：top_k=np.int64(5) 被拒且消息是 'must be an integer, got 5'（与合法 int 5 同字面），stop_token_ids=[np.int64(7)] 却接受并归一化成 7（numbers.Integral + int()），np.ndarray 两边都拒；（4）stop 的 if s 过滤只对真空串生效：['']*5 归一化成 [] 免费通过，[' ']*5 报超过 4 个，' ' 既保留（max_stop_len=1）又占名额，重复项不去重（['a','a'] 合法）；（5）stop_token_ids 不做 0<=id<vocab_size 检查，[-5]/[10**12] 都能构造，兜底在 model_runner.py:639 的过滤，所以越界 id 静默无效而不是误 ban；（6）校验顺序 = __post_init__ 书写顺序：finite(3) → 三个 int 的类型 → temperature 范围 → top_p 范围 → top_k → repetition_penalty → seed 类型 → seed 范围 → max_tokens → min_tokens → stop → stop ids → 两个名额上限，所以类型错总是先于数量错被报出；（7）min_tokens 的上界只跟 max_tokens 比，不跟 min(max_tokens, max_model_len-prompt) 比，min_tokens=10**6/max_tokens=10**6 合法但不可满足（length 先结束、eos 全程在 ban 窗口内）；（8）两个 bool 标志位完全不过校验：ignore_eos='false'/skip_special_tokens='no' 原样存 str 并按真值参与判断；（9）check_seed_overflow 单边（n<=1 直接 return，(MAX,0)/(MAX,-3) 都过，HTTP 侧靠 protocol.py:22 的 n ge=1 le=8 兜住）；top_k=0 归一化成 -1；greedy 下 top_p/top_k 虽被采样器覆盖（model_runner.py:577-578）仍要过严格校验。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "SamplingParams 的校验/归一化矩阵（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "sampling-params-schema-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

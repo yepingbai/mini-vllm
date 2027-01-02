@@ -1,0 +1,12 @@
+[gate] round 1/3: {"round": 1, "decode_b1": 0.9986669965403262, "decode_b8": 0.8865744379354953, "prefill_512": 0.9989850020599595, "perf_index": 0.9599124484123248}
+[gate] round 2/3: {"round": 2, "decode_b1": 1.0153021515100538, "decode_b8": 0.8960212355812898, "prefill_512": 1.0230106923127833, "perf_index": 0.9763329069521772}
+[gate] round 3/3: {"round": 3, "decode_b1": 1.0129744663045428, "decode_b8": 0.9872770867389392, "prefill_512": 0.9952689599748074, "perf_index": 0.9984492734463223}
+{
+  "perf_index": 0.9694504025481641,
+  "passed": false,
+  "failure_reasons": [
+    "decode_b8_regressed:0.901",
+    "perf_index=0.969<1.03",
+    "rounds_not_consistent:0.960,0.976,0.998"
+  ]
+}

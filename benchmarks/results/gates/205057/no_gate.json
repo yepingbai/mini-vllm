@@ -1,0 +1,106 @@
+{
+  "cycle": "205057",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-205057-agent1",
+  "base_sha": "6d6e062c4b9bbc01989a70367bca749911ab4470",
+  "approved_proposal": "mth-205057",
+  "supplement_proposal": null,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 71.2455,
+  "b8_basis": "unchanged; no code under mini_vllm/ or benchmarks/bench_gate.py is touched by this cycle",
+  "one_variable": "the wording of the cumulative figure: '2.112x cumulative speed-up' becomes 'product of 8 same-run per-version ratios, not end-to-end' plus the measured endpoint 2.01x",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "benchmarks/make_trend.py",
+    "scripts/version_snapshot.py",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/live.html",
+    "tests/test_chain_label.py",
+    "benchmarks/results/gates/205057/no_gate.json",
+    "benchmarks/results/gates/205057/pytest.json",
+    "benchmarks/ledger/205057.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat 6d6e062 -- mini_vllm/ benchmarks/bench_gate.py is empty",
+    "the diff touches two presentation generators, one snapshot generator, their generated documents, and a new test"
+  ],
+  "reason": "The repository advertised a 2.112x cumulative speed-up with no statement that it is the product of 8 per-version accept-gate ratios measured in 8 different sessions. Gate 204001 measured the same interval in one same-run A/B (pre-v001 base bc0da9d8 vs shipped tip): 2.01x, 95% CI 1.90-2.11, so the headline overstates the shipped improvement by about 5% and 2.112 sits just above the measured upper bound. The cumulative number is kept as-is; it is now labelled a chain product and carries the measured endpoint and its interval, in PERF_TREND.md, the static dashboard KPI and every future version README. tests/test_chain_label.py pins the quoted number to gates/204001/no_gate.json.",
+  "defect_provenance": [
+    "scripts/version_snapshot.py:208 wrote '累计加速：2.112×' into every version README",
+    "benchmarks/make_trend.py:132 wrote '累计 accepted 倍数（几何链乘）：2.112×' into PERF_TREND.md",
+    "benchmarks/make_dashboard.py:913 rendered an unqualified '累计加速 2.112x' KPI",
+    "benchmarks/results/gates/204001/no_gate.json endpoint_ab is the measurement that makes the qualified claim possible"
+  ],
+  "correctness_evidence": {
+    "bite": "with the two presentation generators reverted to 6d6e062, tests/test_chain_label.py is 4 failed / 1 passed (CHAIN_NOTE absent); with the patch 5 passed",
+    "regeneration": "python benchmarks/make_trend.py && python benchmarks/make_dashboard.py && python benchmarks/make_live_dashboard.py; prelease_publish.py re-renders the same files each cycle from the same generators"
+  },
+  "test_suite": {
+    "result": "553 passed, 1 warning in 16.72s",
+    "baseline": 548,
+    "new_tests": 5
+  },
+  "proposals": {
+    "ran": 8,
+    "fresh": 8,
+    "lanes": [
+      {
+        "id": "kernel-205057",
+        "verdict": "empty",
+        "gist": "b1 has <=2.6% physical headroom (97.4% of the read wall), b8 linear is compute-roofed, best composable product 1.0915 < 1.0926"
+      },
+      {
+        "id": "sched-205057",
+        "verdict": "empty",
+        "gist": "#14's -364 dispatches/step tops out at index 1.030 with prefill pinned; #11 deletes the entire post-head tail and still lands sub-bar"
+      },
+      {
+        "id": "kv-205057",
+        "verdict": "empty",
+        "gist": "store+view slice is 6.85 ms against the 9.52 ms b8 needs; the only untried bit-exact item is an int64 slot_mapping cast worth 0.1-0.2 ms"
+      },
+      {
+        "id": "torchrt-205057",
+        "verdict": "empty",
+        "gist": "prepack removes a 0.011 ms/step copy against 1.76 ms of addressable headroom; thread/precision switches are forbidden"
+      },
+      {
+        "id": "mth-205057",
+        "verdict": "propose",
+        "gist": "relabel the cumulative figure against the 204001 endpoint measurement",
+        "outcome": "APPROVED (scope narrowed: generators + regenerable documents, frozen v001..v008 bundles untouched)"
+      },
+      {
+        "id": "gov-205057",
+        "verdict": "propose",
+        "gist": "append the 172002-E1 erratum (3/4 rounds >= 1.03, not 4/4) to CLOSED_DOORS",
+        "outcome": "deferred to the next cycle, one variable per round"
+      },
+      {
+        "id": "corr-205057",
+        "verdict": "propose",
+        "gist": "make_dashboard.load_versions aborts the whole static build on a junk index.json (AttributeError/IsADirectoryError) - the same defect family as 204001, still live in the static builder",
+        "outcome": "deferred to the next cycle, bite already proven"
+      },
+      {
+        "id": "doc-205057",
+        "verdict": "propose",
+        "gist": "README 504 -> 548 tests (x2) and TEAM_PROTOCOL:220 465 -> 548",
+        "outcome": "deferred, housekeeping"
+      }
+    ],
+    "tl_approval": "APPROVED:mth-205057",
+    "tl_signoff": "REJECTED: no performance variable changed; the bar needs b1*b8 >= 1.0926 and all four perf lanes returned empty with explicit arithmetic"
+  },
+  "follow_ups": [
+    "corr-205057: guard make_dashboard.load_versions exactly like its manifest sibling (JSONDecodeError+OSError, isinstance dict, isinstance item) - bite proven: three malformed index shapes each abort the build",
+    "gov-205057: append the 172002-E1 erratum to docs/CLOSED_DOORS.md",
+    "doc-205057: README.md:252, README.md:284 and docs/TEAM_PROTOCOL.md:220 still quote pre-204001 test counts",
+    "the frozen v001..v008 README.md files keep their historical '累计加速 2.112x' wording on purpose: they record what was known when they were written, and rewriting frozen bundles would be tampering. New bundles inherit the qualified wording via scripts/version_snapshot.py"
+  ]
+}

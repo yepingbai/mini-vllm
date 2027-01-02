@@ -1,0 +1,24 @@
+{
+ "approved": {
+  "id": "005823-p1",
+  "title": "精度记录的 first_mismatch 下标"
+ },
+ "approved_proposal": "005823-p1",
+ "base_sha": "7150f29f6306950b95ada96605852ce03250a925",
+ "branch": "bench-dev-improved-005823-agent1",
+ "cycle": "005823",
+ "decided_at": "2027-01-01T00:59:22+08:00",
+ "filed": [
+  "005823-p1",
+  "005823-p2"
+ ],
+ "lane_count": 2,
+ "rejected": [
+  {
+   "id": "005823-p2",
+   "reason": "读「每轮每 case 的取值」的臂已经读过这一处，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

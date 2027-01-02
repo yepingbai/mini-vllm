@@ -1,0 +1,24 @@
+{
+ "cycle": "102652",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_ledger_integrity.py tests/test_release_state_load_shape.py tests/test_ledger_g1_unreadable.py tests/test_record_ledger_atomic.py tests/test_release_state.py tests/test_check_release_state_stamp_containment.py tests/test_check_release_state_test_evidence.py tests/test_prelease_publish_freeze.py tests/test_check_evidence_dashboard_projection.py tests/test_check_evidence_version_trend.py tests/test_ledger_branch_binding.py tests/test_ledger_signoff_prefix.py tests/test_record_ledger_approval_receipt.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_ledger_stem.py",
+ "passed": 152,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 149,
+ "raw": "152 passed in 6.49s",
+ "new_tests": [
+  "tests/test_ledger_integrity.py::test_a_non_utf8_row_is_refused_and_named",
+  "tests/test_ledger_integrity.py::test_a_directory_named_like_a_row_is_refused_not_fatal",
+  "tests/test_release_state_load_shape.py::test_a_non_utf8_document_is_unusable_not_a_traceback"
+ ],
+ "note": "Every test file that names ledger_integrity or check_release_state, i.e. the whole reader surface the two-line change touches: 15 files, 152 passed, baseline 149 + the 3 new tests (two in the ledger suite, one in the release-state suite). Red-then-green measured against the same files extracted from base_sha f24e89c5: before the patch the two new ledger tests fail with a bare UnicodeDecodeError (2 failed, 17 passed in 0.98s) and after it 19 passed in 0.98s. tests/test_check_evidence_ledger.py is excluded from this artifact because one of its cases shells out to check_evidence.py over the whole 1367-row archive and runs for many minutes; it is unchanged by this diff, it is not a reader of either changed module, and the full suite is ~800 s which does not fit a cycle. No timed path is involved, so no timing evidence is owed.",
+ "published": {
+  "final_head": "86eccedf6debb1f4e10b22c8a937bd5f8a0e4cf4",
+  "final_tree": "ea6132b3fecf5c9dd8ec2c2c4185e8459d741e7a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-102652-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

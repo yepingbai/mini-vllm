@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "perf_trend.svg 的 959 个圆点能逐个反算回台账行，残差 ≤0.072 px；而 869 个点 cy 完全相同（perf_index 恰为 1.0）",
+  "id": "perf-trend-svg-pixel-fit",
+  "measured": "959 圆点=1010−51；绿 11/红 948；最大残差 0.05/0.072 px；869 点 cy=111.6；1 px=0.0049",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.182",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "两条折线的顶点数恰好等于各自颜色的圆点数，说明折线就是同一组点连的",
+  "id": "perf-trend-svg-pixel-fit-w2",
+  "measured": "polyline 顶点 11+948 = 圆点 11+948",
+  "variable": "几何自洽",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "y 值域 0.8996–1.2776 全部落在画框 34–316 内，没有点被裁掉",
+  "id": "perf-trend-svg-pixel-fit-w3",
+  "measured": "反算 y 54.9–132.1；画框 34–316",
+  "variable": "值域与画框",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "绿线 11 个点绕一个大弧又回到起点：摆动 49.5 px，首末只差 0.5 px",
+  "id": "perf-trend-svg-pixel-fit-w4",
+  "measured": "cys 91.8…91.3；max 1.2774(v003) min 1.0352(v007)",
+  "variable": "合入增益的图形",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "51 个 perf_index 为空的行不画点但折线照连，图上看不出空缺",
+  "id": "perf-trend-svg-pixel-fit-w5",
+  "measured": "959=1010−51；9 处不连续，最大跨 26 行",
+  "variable": "空缺可见性",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "869 个 1.0 的点没有一个是测出来的：perf_ok 全 false",
+  "id": "perf-trend-svg-pixel-fit-w6",
+  "measured": "decision rejected 850/timeout 17/inconclusive 2；perf_ok False 869",
+  "variable": "堆积点来源",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "绿线止于位次 316，之后 694 个位置没有绿点",
+  "id": "perf-trend-svg-pixel-fit-w7",
+  "measured": "accepted 最右 n=316；轴到 1010",
+  "variable": "合入密度",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "红折线相邻点最大落差 21.3 px = 0.104 个 perf_index",
+  "id": "perf-trend-svg-pixel-fit-w8",
+  "measured": "相邻 dy max 21.3 px",
+  "variable": "抖动幅度",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

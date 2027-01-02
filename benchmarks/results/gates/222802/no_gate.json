@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "222802",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-222802-agent1",
+  "base_sha": "18b887d2c3ebf77389d1dbe7bc3b51f81bf84ad8",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:context-swap-object-discipline-parallel-state",
+  "tl_signoff": "SIGNED:222802",
+  "tl_approved": true,
+  "tl_proposal_id": "context-swap-object-discipline-parallel-state",
+  "approved_proposal": "context-swap-object-discipline-parallel-state",
+  "one_variable": "文档记录：Context 形状与换对象纪律、decode_memo 步级生命周期、位置参数契约与调用点普查、parallel 的进程级 rank/size 与强转",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/222802/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/222802/no_gate.json",
+    "benchmarks/results/gates/222802/proposals.json",
+    "benchmarks/results/gates/222802/proposals_decision.json",
+    "benchmarks/results/gates/222802/timed_path_proof.json",
+    "benchmarks/results/gates/222802/pytest.json",
+    "benchmarks/ledger/222802.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/222802/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1056.80s (0:17:36)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.292",
+  "runbook_heading": "utils/context.py + utils/parallel.py：单步上下文靠「换对象」而不是「清字段」，并行状态是进程级而非线程级",
+  "probe_dir": "/data/home/lucasbai/dsh_output/222802/context",
+  "note": "release-safety record: no perf lane is open; runbook §7.292 added（context.py + parallel.py）。（1）Context 11 字段 slots=True；张量默认 None、标量 0/False；写未知字段 AttributeError。（2）get_context 稳定；set_context 每步新建对象，旧引用保持原值——隔离靠换对象不靠清字段。（3）set_context 10 参、无 decode_memo 形参；第 7 位 context_lens、第 8 位 block_tables。（4）decode_memo 随对象死：set/reset 后新上下文为 None，旧引用仍持原 memo。（5）_step_memo 同一步同 dict、跨步不同 dict；鸭子类型上下文退化为每次重算。（6）调用点：set_context ×3、reset_context ×2 全在 model_runner；get_context 三处读取方。（7）parallel 默认 0/1；int() 强转（2.9→2）；无只初始化一次保护，最后写赢。（8）并行状态进程级非线程局部：子线程可读可写，主线程立即可见。（9）parallel.py 不 import torch。探针落 /data/home/lucasbai/dsh_output/222802/context/{context_probe.py,context_probe.json}（32 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1056.80s (0:17:36), EXIT=0。"
+}

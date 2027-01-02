@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "041015",
+ "created_at": "2026-12-12T04:39:05+0800",
+ "branch": "bench-dev-improved-041015-agent1",
+ "proposal_id": "041015-lane7-gather-abandoned-generators",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:041015-lane7-gather-abandoned-generators",
+ "tl_signoff": "SIGNED:041015",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是非流式 handler 的失败路径——首异常后 cancel + await + aclose 兄弟候选生成器，而不是让它们解码到 max_tokens，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 04:12:19 / lane2 04:12:46 / lane3 04:14:21 / lane4 04:13:47 / lane5 04:13:28 / lane6 04:12:46 / lane7 04:12:38 / lane8 04:12:38），全部早于裁决 04:14:40 与 B1 提交 04:19:50，本轮无迟到件；全量套件 4688 passed, 1 xfailed, 1 warning in 1109.15s (0:18:29)（B1 a64fa756，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：两个非流式 handler（`/v1/completions` `:512`、`/v1/chat/completions` `:657`）原本 await 一个裸 `asyncio.gather`——gather 只传播第一个异常、不取消兄弟 awaitable，所以 n>1 时一个候选失败后幸存候选继续解码到 max_tokens；这些生成器随后正常耗尽，而 `AsyncLLMEngine.generate` 的 finally（`async_engine.py:242-252`）只在 `if not state.finished` 时排 `('abort', request_id)`，于是引擎唯一的放弃请求路径永不执行。新助手 `_collect_all`（`api_server.py:215`）按 job 顺序建生成器、包成 task，异常时 cancel → await（return_exceptions=True）→ 在 finally 里 aclose 全部生成器，再原样重抛同一个异常对象；顺序是实测必要条件（对正被活任务迭代的异步生成器 aclose 抛 RuntimeError('already running')）。成功路径顺序与 usage 累加逐字节不变，且助手从不直接调 abort()——清理留在生成器自己的 finally。新增 `tests/test_api_server_gather_abort.py`（154 行 / 3 条，全绿；纯 L1：假异步生成器，无引擎、无 FastAPI，1.45 s）：一条是旧形状的证词（裸 gather 下兄弟跑满 20 个 token、从不被取消，对两棵树都绿，故意留作「为什么需要这个助手」），另两条钉助手本身（同一异常对象、幸存者已关闭且远未跑满、成功后结果顺序不变）。RED 用 `git show cadcba1e:mini_vllm/server/api_server.py` 导出到 /tmp 的 pre-fix 副本取得（工作树零改动）：`AssertionError: sibling still running at response time: ['a:0', 'b:0', 'a:closed', 'b:1']` → 1 failed，patch 后同一条 1 passed。服务端族 12 个文件 126 passed（TL 亲手重跑）。本轮没有测量 `(n-1)×max_tokens` 的浪费；worker 自报的 token 计数、范数、亲和性读数与 transcript 只用于「是否值得开工」的判断，一条都没有重跑，也没有一条写进本行。队列纠正一条：`prelease_publish.py` 未加守卫的 `json.loads` 只有 1 处（`:221`，经 `:260-262`），不是 3 处——`:692` 已被 `:847-851` 守卫，`:776` 在 `render_stamped` 的 `try/except (ValueError, IndexError)` 内。`mini_vllm/server/`、`tests/`、`docs/` 都不在 `timed_path_files`，`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py` 零改动（sha256 仍是 662ccd3e…），所以 timed_path_untouched 写 True，不起门禁的许可来自「本轮没有构建任何性能变量」——不是「这段代码不可能变快」。§041015 追加后读文档的 6 个测试文件重跑见 gates/041015/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/041015/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

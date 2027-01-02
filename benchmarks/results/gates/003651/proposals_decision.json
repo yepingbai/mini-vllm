@@ -1,0 +1,37 @@
+{
+  "run_id": "003651",
+  "cycle": "003651",
+  "branch": "bench-dev-improved-003651-agent1",
+  "base_sha": "838c2a58255d31f98825c790e5a22b382a7ce090",
+  "filed": [
+    "003651-p1",
+    "003651-p2",
+    "003651-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "003651-p1",
+    "title": "判定的 base_sha 必须就是账本行的 base_sha",
+    "landed": {
+      "commit": "838c2a58255d31f98825c790e5a22b382a7ce090",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_verdict_base_sha_is_the_rows.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "003651-p2",
+      "reason": "12 处破例集中在 2026-12 之前把行写在 prerelease 上的轮次，须新造一个 12 项 grandfather 集合，收益低于风险"
+    },
+    {
+      "id": "003651-p3",
+      "reason": "_retries_are_numbered_from_two_without_gaps 已经读过整个重试序列"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:003651-p1",
+  "decided_at": "2026-12-23T00:37:45+08:00"
+}

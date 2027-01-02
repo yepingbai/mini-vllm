@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 582,
+  "passed": 8950
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope044520.txt)",
+ "cycle": "044520",
+ "failed": 0,
+ "files": 583,
+ "new_tests": 18,
+ "passed": 8968,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "130d3982c33aec7d5846d1db00f43932c66d525d",
+  "final_tree": "471f525ac14ef30664fb38b3f996327dbb5449c0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-044520-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T05:04:11+08:00",
+ "scope": "the 582 files round 041008 ran plus tests/test_check_release_state_published_object_name_is_full.py, which round 044520 added; this round changed no source or test file",
+ "suite_size": 8968
+}

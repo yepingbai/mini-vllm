@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "114053-p1",
+  "title": "回执写的 cycle 必须与提案文件同名"
+ },
+ "approved_proposal": "114053-p1",
+ "base_sha": "d0a85add004c57bc98e4f6ef4a7e6b1dde05abd0",
+ "branch": "bench-dev-improved-114053-agent1",
+ "cycle": "114053",
+ "decided_at": "2027-01-02T11:41:44+08:00",
+ "filed": [
+  "114053-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

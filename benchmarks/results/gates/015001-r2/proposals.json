@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "ledger_integrity 的规则能挡住台账行损坏",
+  "id": "ledger-integrity-boundary",
+  "measured": "15 种篡改拒 10 放 5（空格 id/文件名不符/重复 id/多余键/NaN）；9 个模块仅 3 个调 load_entries",
+  "variable": "scripts/ledger_integrity.py:32-49",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "文件内容与文件名对不上会被拒",
+  "id": "ledger-integrity-boundary-w2",
+  "measured": "zzz.json 装 235932 照样返回；真实台账 1013/1013 一致但无代码校验",
+  "variable": "scripts/ledger_integrity.py:60",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "重复 run_id 会被检测",
+  "id": "ledger-integrity-boundary-w3",
+  "measured": "两份同内容文件返回 2 行，不报错不去重",
+  "variable": "无（假设错）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "数值字段损坏会被拒",
+  "id": "ledger-integrity-boundary-w4",
+  "measured": "perf_index 写成 NaN 通过（json.loads 默认接受非标准字面量）",
+  "variable": "scripts/ledger_integrity.py:46",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "行自带的 _path 会被保留",
+  "id": "ledger-integrity-boundary-w5",
+  "measured": "entry[\"_path\"] 被 :60 静默覆盖为真实文件名",
+  "variable": "scripts/ledger_integrity.py:60",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "assert_intact 是发布前预检，被发布脚本调用",
+  "id": "ledger-integrity-boundary-w6",
+  "measured": "全仓库 0 个调用者，只有定义",
+  "variable": "scripts/ledger_integrity.py:65-68",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "check_evidence 自己 import 了 ledger_integrity",
+  "id": "ledger-integrity-boundary-w7",
+  "measured": "7 处提到、0 次 import；6 处是 continue 注释（:694/:847/:1600/:1843/:1992/:2097）",
+  "variable": "scripts/check_evidence.py:694",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "所有台账读者都走同一个 load_entries",
+  "id": "ledger-integrity-boundary-w8",
+  "measured": "只有 gate_registry:172 / make_dashboard:164 / make_trend:33 三处调用",
+  "variable": "scripts/gate_registry.py:172",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

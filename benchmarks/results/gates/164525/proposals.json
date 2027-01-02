@@ -1,0 +1,32 @@
+{
+ "run_id": "164525",
+ "agent": "agent1",
+ "base_sha": "cfc697ce576e9ad87cc70495fd34e6fe068f7214",
+ "proposals": [
+  {
+   "id": "164525-reader-config-row",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's config must be the config its ledger row files",
+   "why": "comparison.json states the measured contract in config and the ledger row states the same contract for the same round; every arm reads one copy against the engine's constants or the gate's own argv, so the two copies were never compared with each other",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_config_is_the_rows_config.py"
+   ]
+  },
+  {
+   "id": "164525-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "164525-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "215007",
+  "created_at": "2026-12-07T21:50:34+0800",
+  "branch": "bench-dev-improved-215007-agent1",
+  "proposal_id": "era-exempts-empty-reason",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:era-exempts-empty-reason",
+  "tl_signoff": "SIGNED:era-exempts-empty-reason",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: check_evidence.py's era predicate (:224-225) exempts 32 gate dirs from A4-reason, and 9 of them already hold empty reasons (110009..135205); 144001's empty reason is in the ledger row, not the gate artifact",
+  "notes": "see docs/CYCLE_RUNBOOK.md §7.15",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/215007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

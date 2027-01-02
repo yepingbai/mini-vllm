@@ -1,0 +1,41 @@
+{
+ "run_id": "174002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-174002-agent1",
+ "base_sha": "8b7b8047b43e5678def064b149869ef665ea025f",
+ "release_commit": "d367f8d",
+ "generated_at": "2026-11-30T17:44:10+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (async request-lifecycle fix, no gate burned)",
+ "reason": "The 164007 guard rejects a request that is already cancelled when it reaches _submit, but cancellation can land while add_request is running. That Sequence then exists and is registered in the scheduler; the abort is only seen at the next control drain, and by then the scheduler has batched it and decoded one token for a consumer that is gone -- one wasted KV block and one wasted step, the same defect class the previous cycle closed one frame earlier. _submit now re-checks cancelled straight after add_request, aborts the Sequence and closes the request. No gate: the async facade is not on the gate's path (bench_gate.py drives the synchronous LLMEngine), and no kernel, scheduler, sampler or KV layout changed. Host loadavg was 0.14, the quietest of the session, but no perf proposal was on the table: the mirror landed last cycle and the next candidates are lifecycle and coverage work, not throughput.",
+ "approved": "corr-164007-post-admission-cancel",
+ "supplement": "none; the single test ships with the approved change",
+ "gate_inert_proof": {
+  "claim": "The landing cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "git diff --stat 8b7b804..d367f8d is mini_vllm/engine/async_engine.py (+8), tests/test_async_engine.py (+48) and three doc lines.",
+   "benchmarks/bench_gate.py imports LLMEngine and builds it directly; AsyncLLMEngine is instantiated only by mini_vllm/server/cli.py and tests, so _submit is dead code in a gate process.",
+   "The guard is one bool read after add_request on a worker thread that a gate run never starts.",
+   "Verified on the landed tip d367f8d: tests/test_async_engine.py is 12 passed in 1.01 s."
+  ],
+  "measured_cost": "Zero in-gate: the changed module is not imported by the gate harness."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/async_engine.py: _submit, between engine.add_request returning and the detokenizer installation (base 8b7b804, :254-262)",
+  "what": "164007 added `if state.cancelled` before add_request and `state.cancelled = True` in generate()'s finally. Between those two points the worker is inside add_request: the Sequence is created, put in the waiting queue and counted, while the client is already gone. Nothing re-checked the flag afterwards, so the request was registered as a live admission.",
+  "impact": "Measured at base: the abandoned request is registered (lifetime admissions 1 where 0 is correct) and holds a KV block until the next control drain aborts it; on a busy engine the corr lane observed the Sequence being stepped once (one decoded token) before that drain.",
+  "repro": "Gate engine.engine.add_request with a threading.Event, cancel the consumer while the worker waits, release, then wait for one control drain. At base engine.stats()['requests'] is 1; with the patch it is 0 and num_free_kvcache_blocks equals num_kvcache_blocks.",
+  "fix": "`if state.cancelled: self.engine.abort_request(seq.seq_id); self._finish(state, 'abort'); return` immediately after `state.seq = seq`, before the detokenizer and _seq_to_request bookkeeping exist. The control message that generate() already queued then finds no state and is a no-op, which _abort_request already handles.",
+  "hard_part": "The window is between two calls the loop thread does not control, so the test must gate add_request itself rather than _submit -- gating one frame earlier is exactly why the previous cycle's tests passed while this hole stayed open."
+ },
+ "bite": {
+  "method": "Revert only mini_vllm/engine/async_engine.py, keep the new test, run it, restore.",
+  "result": "Pre-fix: 1 failed / 11 deselected, 'the abandoned request was registered (1 admissions)'. Post-fix: 445 passed in 11.15 s."
+ },
+ "queued_next": [
+  "corr-164007 B: generate() after shutdown is enqueued after _abort_all's snapshot, so the client waits forever and the entry stays in _requests.",
+  "corr-164007 C: the same request_id twice replaces _requests[rid], so both streams can cross-deliver and _seq_to_request is left stranded.",
+  "corr-164007 mutation audit: enable_prefix_caching True->False, seed 0->1, max_num_seqs 512->256, max_num_batched_tokens 16384->8192 and two scheduler bound mutants all survive the suite.",
+  "sched-164007 arg-order pins, attn-164007 prefill-window oracle, samp-164007 detokenizer docstring, doc-164007 README inventory, attn-165003 perf-only hash-index miss."
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "note": "The two edited files are scripts/check_evidence.py and tests/test_check_evidence_basis_citations.py. The checker is not imported by any gate shape: benchmarks/bench_gate.py and mini_vllm/ are untouched, so the timed path has no new byte in it. Nothing was timed this round; B8 reuses the frozen v011 value 78.7643590802359 tok/s (benchmarks/ledger/033005.json candidate decode_b8). perf_index 1.0 is parity-by-assumption, not a measurement.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_basis_citations.py"
+ ],
+ "numeric_delta": "One regex constant added, one union in the provenance loop; 12 -> 14 cases; README count 5273 -> 5275."
+}

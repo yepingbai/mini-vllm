@@ -1,0 +1,51 @@
+{
+ "cycle": "000424",
+ "run_id": "000424",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-000424-agent1",
+ "base_sha": "24b42a2c",
+ "approved_proposal": "decision-proof-b8",
+ "tl_approval": "APPROVED:decision-proof-b8",
+ "tl_signoff": "SIGNED:000424",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_proof_b8.py",
+  "benchmarks/ledger/000424.json",
+  "benchmarks/results/gates/000424/proposals.json",
+  "benchmarks/results/gates/000424/proposals_decision.json",
+  "benchmarks/results/gates/000424/no_gate.json",
+  "benchmarks/results/gates/000424/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/000424/pytest.json",
+  "command": "python -m pytest -q <76 files>",
+  "passed": 1044,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1029
+ },
+ "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "a round's quoted b8_tok_s equals the figure its own timed_path_proof.json stamps: 213 pairs, 0 disagreements",
+ "reason": "tooling, zero tok/s. A proof exists so a round can be read back without rerunning it, and the figure it stamps is the one the round quotes as its B8; nothing compared the two, so a quote drifting from its own proof would read as a measured number.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "notes": "Suite 1044 = 1029 + 15 new cases; timed roots untouched."
+}

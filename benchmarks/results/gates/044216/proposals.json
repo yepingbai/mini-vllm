@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "cycle": "044216",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-044216-agent1",
+ "base_sha": "1fe4a3fe9000a05b591bfc8879afe248cec2e6b7",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "044216-p1",
+   "lane": "scheduling / batching / step assembly",
+   "file": "benchmarks/results/gates/044216/lane_p1.json",
+   "perf_index_max": 1.004,
+   "below_bar": true,
+   "single_variable": "Reuse persistent per-step staging buffers in ModelRunner.run/prepare_decode/prepare_block_tables (plus plan_kv_mirror bookkeeping and the greedy-constant sampler params), eliminating the per-step Python-side rebuild of the decode step's input tensors, with the forward call and its tensor values unchanged."
+  },
+  {
+   "id": "044216-p2",
+   "lane": "p2",
+   "file": "benchmarks/results/gates/044216/lane_p2.json",
+   "perf_index_max": 1.0175,
+   "below_bar": true,
+   "single_variable": "Contiguity of the q/k/v operands passed to _sdpa in _naive_prefill only (materialize .contiguous() [1,H,L,D] once per layer); no decode path, mask policy, cache layout or store code changes."
+  },
+  {
+   "id": "044216-p3",
+   "lane": "linear/gemm/prefill-fusion",
+   "file": "benchmarks/results/gates/044216/lane_p3.json",
+   "perf_index_max": 1.007,
+   "below_bar": true,
+   "single_variable": "Elide the destination temporary of the elementwise mul epilogue by writing in place into the freshly produced GEMM output (dtype-preserving torch.Tensor.mul_ / F.silu(..., inplace=True) on the operator's own output buffer, consumed once), so one full-size write pass per call disappears; no GEMM call, no weight layout, no panel count and no numerical path changes. Priced as its own upper bound; nota bene it is a *ceiling*, because half of a mul's traffic is the unavoidable read."
+  },
+  {
+   "id": "044216-p4",
+   "lane": "memory/residency/allocator (model_runner.py mirror, attention.py staging, block_manager.py)",
+   "file": "benchmarks/results/gates/044216/lane_p4.json",
+   "perf_index_max": 1.043,
+   "below_bar": true,
+   "single_variable": "Element layout of the decode KV mirror plus whether the SDPA-side K/V staging is per-layer transient (today: an implicit `.contiguous()`-style materialization inside SDPA on a transposed view, once per layer per tensor) or per-step persistent/preallocated. Exactly one variable changes: the buffer materiality/layout between storage and compute. Unchanged: mirror bytes formula (stride 160, rows 8, 280.0 MiB), row assignment and eviction, `filled`/`last_use` bookkeeping, mirror_index arithmetic, `_rebuild_mirror_row`, block_size 32, num_kvcache_blocks 256, the paged path (`_cache_view`/`_gather_cached`), the mirror_seqs cliff at model_runner.py:431-432, the ragged guard at :439, all weights, all dtypes, and the sampler. No flag, no env var, no algorithm change: the same K/V rows are attended in the same order."
+  },
+  {
+   "id": "044216-p5",
+   "lane": "p5_tokenizer_sampling_decode_tail",
+   "file": "benchmarks/results/gates/044216/lane_p5.json",
+   "perf_index_max": 1.03,
+   "below_bar": true,
+   "single_variable": "Insert exactly one statement after sampler.py:164 (the closing paren of the ban_ids index_put block) and before :165 `greedy = temperatures <= 1e-5`:\n\n    logits = torch.nan_to_num(logits, nan=float(\"-inf\"), posinf=float(\"inf\"), neginf=float(\"-inf\"))\n\nposinf=+inf / neginf=-inf are mandatory, per the file's own rule at :73-75: the default nan_to_num clamps +-inf to +-float32 max, which would (a) turn a legal +inf logit into a finite 3.4e38 that no longer dominates, and (b) turn a min_tokens/top-k/top-p -inf mask into a finite value that could be re-admitted into the support set at :196. With the explicit infinities the transform is the identity on every finite and every +-inf logit and only rewrites NaN. It must be applied to `logits` (not to `scaled` at :169) because the greedy short-circuit at :167 and the mixed-batch tail at :228 both read `logits`, and neither passes through the temperature>0 branch; placing it after :169 would leave both greedy return sites dirty. Placement before :165 also keeps the `ban_ids is None` static branch, the `greedy.all()` fast path, and the :228 gather all downstream of one scrub, so no second guard is needed."
+  },
+  {
+   "id": "044216-p6",
+   "lane": "benchmark methodology / gate integrity / audit tooling (scripts/check_evidence.py)",
+   "file": "benchmarks/results/gates/044216/lane_p6.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "the strict page-read guard itself, factored once: a module-level `_read_doc_page(page) -> (text, err)` that does `open(page, encoding=\"utf-8\")`/`f.read()` and catches `(OSError, UnicodeDecodeError)` (never errors=\"replace\"); A183 (17065-17068) and A184 (17137-17140) each replace their inline open/try/except with `text, err = _read_doc_page(page)` and keep every line after the read byte-identical. No shared page-reading helper exists today: `_doc_line_count` (6184-6189) is a line counter with errors=\"replace\" and the `unreadable()` closures (2799, 2975, 3277, 3457, 3579, 4014, 4397) are arm-local, so the helper is the one new abstraction and the convergence point for the residual sites -- two pasted handler tuples would be the honest minimal patch only if the class were two sites, and it is not."
+  },
+  {
+   "id": "044216-p7",
+   "lane": "correctness / KV mirror accounting (tests)",
+   "file": "benchmarks/results/gates/044216/lane_p7.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "when _rebuild_mirror_row runs: move the physical rebuild out of the reserve loop into a post-loop commit phase (loop 1 assigns rows and only *validates* rebuildability with `filled[row] != start and start > 0 and not seq.block_table` -> return; loop 2 rebuilds the rows that need it immediately before :491-496 commits). No change to row selection, eviction order, stride/ragged guards, the release path, or any call site."
+  },
+  {
+   "id": "044216-p8",
+   "lane": "p8-release-engineering-docs-truth",
+   "file": "benchmarks/results/gates/044216/lane_p8.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "Two stale inventory digits in README.md prose: the collected-test count at :252 and the (file count, test count) pair at :284. No other line, no code, no test."
+  }
+ ],
+ "note": "Eight read-only lanes filed their own files. Every throughput lane priced under the 1.092727 single-case product bar, so the TL approved the one correctness lane (p5) and no gate was burned."
+}

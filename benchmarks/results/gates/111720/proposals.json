@@ -1,0 +1,32 @@
+{
+  "run_id": "111720",
+  "agent": "agent1",
+  "base_sha": "72ed6647d91fda0b32f6d1924670a1e3d059a18d",
+  "proposals": [
+    {
+      "id": "111720-reader-reason",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a snapshot's reason line must be the reason its own row filed",
+      "why": "manifest.json prints a reason beside the row it was cut from, and no arm reads this prose, so a bundle could argue for a release on a sentence its round never filed",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_reason_is_the_reason_its_row_filed.py"
+      ]
+    },
+    {
+      "id": "111720-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "111720-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

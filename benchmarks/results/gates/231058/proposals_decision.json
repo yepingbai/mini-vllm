@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "231058-p4",
+  "landed": {
+   "commit": "88d53d9263871ded9aadceb932fed8c19c1ce875",
+   "files": []
+  },
+  "title": "70 份 no_gate.json 的 authored_files 得都在 changed_files 里（231058，只读）"
+ },
+ "approved_proposal": "231058-p4",
+ "base_sha": "225f089dda4888d8b53e5aee6f4c6d20087bf50e",
+ "branch": "bench-dev-improved-231058-agent1",
+ "cycle": "231058",
+ "decided_at": "2026-12-28T23:45:14+08:00",
+ "filed": [
+  "231058-p1",
+  "231058-p2",
+  "231058-p3",
+  "231058-p4"
+ ],
+ "lane_count": 4,
+ "rejected": [
+  {
+   "id": "231058-p1",
+   "reason": "327 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份"
+  },
+  {
+   "id": "231058-p2",
+   "reason": "1760 份里 126 份的 changed_files 不含自己的回执，按“回执得算进本轮改过的文件”判会判破 126 份：回执的形状按轮次变过，早期只记源码"
+  },
+  {
+   "id": "231058-p3",
+   "reason": "187 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

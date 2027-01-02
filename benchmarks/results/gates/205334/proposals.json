@@ -1,0 +1,82 @@
+{
+  "branch": "bench-dev-improved-205334-agent1",
+  "cycle": "205334",
+  "filed_at": "2026-12-25T20:56:05+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T20:56:05+08:00",
+      "id": "205334-p1",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "说不碰计时路径的记录该拿出证据，否则这句话只是自我声明。",
+      "title": "timed_path_untouched 为真就必须写 timed_path_proof",
+      "relation": "gates/*/*.json 的 timed_path_untouched -> timed_path_proof 存在",
+      "measured": {
+        "binds": 1561,
+        "breaks": 942,
+        "detail": "1527 份说 timed_path_untouched=true 的记录里 942 份没有 timed_path_proof 字段，这个字段比档案的大部分记录都新，不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:56:05+08:00",
+      "id": "205334-p2",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "red_first 是先把失败用例写下来的那条记录，空着等于这一轮没有先立靶子。",
+      "title": "red_first 是非空一句",
+      "relation": "gates/*/*.json 的 red_first -> 非空字符串",
+      "measured": {
+        "binds": 287,
+        "breaks": 1,
+        "detail": "287 份写了非空的一句，1 份是纯空白；有例外就不成不变式（另有 45 份是 dict、7 份 null、2 份布尔）"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:56:05+08:00",
+      "id": "205334-p3",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "ceiling_estimate 是这条 lane 能赢多少的上限，空着就没有上限可言。",
+      "title": "ceiling_estimate 是非空一句",
+      "relation": "gates/*/*.json 的 ceiling_estimate -> 非空字符串",
+      "measured": {
+        "binds": 313,
+        "breaks": 0,
+        "detail": "313 份 0 破，但这个估计同族里还有 dict、float、int 三种写法，只判字符串等于只判了一半，撑不起“这个字段有值”的口径"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:56:05+08:00",
+      "id": "205334-p4",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "note 是记录最后一句人话，空着等于什么都没说。",
+      "title": "note 是非空一句",
+      "relation": "gates/*/*.json 与 ledger/*.json 的 note -> 非空字符串",
+      "measured": {
+        "binds": 2812,
+        "breaks": 2,
+        "detail": "2812 份里 2 份是空串；只有两处例外也得进 grandfather 集，不扩集就不成不变式"
+      }
+    },
+    {
+      "filed_at": "2026-12-25T20:56:05+08:00",
+      "id": "205334-p5",
+      "lane": "probe",
+      "one_variable": true,
+      "read_only": true,
+      "why": "timed_path_proof 就是这一轮证明“没碰计时路径”的那几行字；空串或空行是拿一句没有内容的话当证据，同一行写两次则是把一次检查当成两次。",
+      "title": "timed_path_proof 写的是它自己声称的那几行证据",
+      "relation": "gates/*/*.json 与 ledger/*.json 的 timed_path_proof -> 非空字符串 或 列表内非空且互不重复的条目",
+      "measured": {
+        "binds": 1550,
+        "breaks": 0,
+        "detail": "1275 份写成字符串的全部非空；275 份写成列表的每一条都是非空字符串；其中两条以上的 263 张列表没有一张重复同一行。这个键此前没有任何臂读过"
+      }
+    }
+  ]
+}

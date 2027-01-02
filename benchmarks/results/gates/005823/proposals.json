@@ -1,0 +1,38 @@
+{
+ "branch": "bench-dev-improved-005823-agent1",
+ "cycle": "005823",
+ "filed_at": "2027-01-01T00:59:22+08:00",
+ "proposals": [
+  {
+   "binds": 864,
+   "breaks": 0,
+   "detail": "候选一：精度块里每个 case 的 `first_mismatch` 必须是不一致处在那两份 token 列表里的下标，而「逐 token 相同」的那些 case 必须为 null。机械扫描 74 份 `comparison.json`（72 份带精度块）：864 条 case 记录里 `exact` 全为真、`first_mismatch` 全为 null——归档里根本没有一条不一致的 case，所以这条关系只能绑 0 条记录，落下来是一条量不到东西的臂。",
+   "filed_at": "2027-01-01T00:59:22+08:00",
+   "filed_clock": "00:59:22",
+   "id": "005823-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "`first_mismatch` 为 null 当且仅当该 case `exact`",
+   "title": "精度记录的 first_mismatch 下标",
+   "why": "一致的 case 不许报下标，不一致的 case 必须指得出那一位。"
+  },
+  {
+   "binds": 296,
+   "breaks": 0,
+   "detail": "候选二：每轮自己的 `decode_b8`、`decode_b1`、`prefill_512` 取值必须为正的有限数。已读：读「每轮每 case 记的取值」的臂已经读过这一处（正有限取值），本轮再写就是同一句话。",
+   "filed_at": "2027-01-01T00:59:22+08:00",
+   "filed_clock": "00:59:22",
+   "id": "005823-p2",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选",
+   "rel": "每轮每 case 的取值是正的有限数",
+   "title": "每轮自己的三项取值",
+   "why": "取值是门禁比率的来源，负或非有限值描述一次跑不起来的轮次。"
+  }
+ ],
+ "run_id": "005823"
+}

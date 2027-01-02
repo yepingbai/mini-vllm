@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "180159",
+  "created_at": "2026-12-02T18:13:15+0800",
+  "branch": "bench-dev-improved-180159-agent1",
+  "proposal_id": "r174317",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:r174317",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "tooling/correctness landing off the timed path: prelease_publish.py re-derived unfrozen_bundles() only under --check, so the writing path froze at most the newest bundle via version_snapshot --latest and then committed and pushed a tree with accepted=2, versions=1 while check_release_state rejects the same tree afterwards; the refusal now runs on the writing path before any git write. no gate burned, perf_index 1.0",
+  "notes": "base 2c9a646; construction 11467b6 cherry-picked to prerelease as 9da0c99; red-first 1 failed/1 passed on base, 2 passed patched; suite 1178 -> 1180; T0 18:01:59 T+6 18:07:59 commit 18:04:28",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/180159/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

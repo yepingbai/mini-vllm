@@ -1,0 +1,92 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "044216",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-044216-agent1",
+ "base_sha": "1fe4a3fe9000a05b591bfc8879afe248cec2e6b7",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the all-greedy short-circuit argmaxes unscrubbed logits (a NaN or +inf logit silently rewrites the drawn token, and the gate runs every row greedy); correctness-only, no gate burned",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:044216-p5",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "044216-p5",
+ "approved_proposal": "044216-p5",
+ "one_variable": "`mini_vllm/layers/sampler.py` 的 `Sampler.forward` 在 `ban_ids` 写完、`greedy = temperatures <= 1e-5` 之前插一句 `logits = torch.nan_to_num(logits, nan=float(\"-inf\"), posinf=float(\"inf\"), neginf=float(\"-inf\"))`：一次赋值同时覆盖全贪心短路（`:166-167`）与混合批尾部（`:228`）两个 `argmax` 调用点，`+inf`/`-inf` 显式 pass-through 以保留ban 的语义与 `+inf` 的次序。",
+ "proposals": {
+  "filed": [
+   "044216-p1",
+   "044216-p2",
+   "044216-p3",
+   "044216-p4",
+   "044216-p5",
+   "044216-p6",
+   "044216-p7",
+   "044216-p8"
+  ],
+  "approved": "044216-p5",
+  "record": "benchmarks/results/gates/044216/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001, frozen as v011 78.7643590802359. perf_index 1.0 is parity-by-assumption, not a measurement: this round touched the timed path (sampler.py executes on every step) and its honest sign is a 0.03-0.07% regression, recorded in timed_path_proof.json",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/044216/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/sampler.py",
+  "tests/test_sampler_greedy_nonfinite_logits.py",
+  "benchmarks/ledger/044216.json",
+  "benchmarks/results/gates/044216/lane_p1.json",
+  "benchmarks/results/gates/044216/lane_p2.json",
+  "benchmarks/results/gates/044216/lane_p3.json",
+  "benchmarks/results/gates/044216/lane_p4.json",
+  "benchmarks/results/gates/044216/lane_p5.json",
+  "benchmarks/results/gates/044216/lane_p6.json",
+  "benchmarks/results/gates/044216/lane_p7.json",
+  "benchmarks/results/gates/044216/lane_p8.json",
+  "benchmarks/results/gates/044216/no_gate.json",
+  "benchmarks/results/gates/044216/proposals.json",
+  "benchmarks/results/gates/044216/proposals_decision.json",
+  "benchmarks/results/gates/044216/pytest.json",
+  "benchmarks/results/gates/044216/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/044216/pytest.json",
+  "passed": 141,
+  "failed": 0,
+  "suite": [
+   "tests/test_sampler_greedy_nonfinite_logits.py",
+   "tests/test_sampler_degenerate_row_fallback.py",
+   "tests/test_sampler_greedy_nonfinite_penalty.py",
+   "tests/test_sampler_seed.py",
+   "tests/test_sampler_seed_step.py",
+   "tests/test_sampling.py",
+   "tests/test_sampling_params_finite.py",
+   "tests/test_sampling_params_stop_cap.py",
+   "tests/test_sampling_params_stop_token_ids.py",
+   "tests/test_sampling_params_stop_types.py",
+   "tests/test_sampling_params_top_k_range.py",
+   "tests/test_accuracy_engine_config_parity.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "被测对象是采样器的贪心短路，不是吞吐：`Sampler.forward` 对全贪心批在任何有限性守卫之前就 `logits.argmax(dim=-1)`，而那条守卫在 `temperature>0` 分支上、清的是 `probs` 不是 `logits`；`argmax` 的归约里 NaN 必胜、`+inf` 也必胜，所以一个非有限 logit 就能静默改写 token，而 `bench_gate.py:152` 给每一行都发 `temperature=0.0`（整轮都走这条短路）。实测父提交上 `[[0.0, nan, 3.0, inf, -inf, 1.0]]` 返回 1（NaN），有限最大是 2。修法是在 `ban_ids` 之后插一句 `nan_to_num`（`+inf`/`-inf` 显式 pass-through），一次赋值覆盖 `:167` 与 `:228` 两个调用点。它每步要 30-70 µs（0.03-0.07%），是回归不是收益，故按 no_gate 记录、不烧门禁，`timed_path_untouched` 如实记 false。八条 lane 全部低于单变量门槛（单案例需要 1.092727 的乘积），最高的 p4 1.043 还压在一个未验证的前提上。"
+}

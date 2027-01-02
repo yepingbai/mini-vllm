@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 593,
+  "passed": 9148
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope104922.txt)",
+ "cycle": "104922",
+ "failed": 0,
+ "files": 594,
+ "new_tests": 18,
+ "passed": 9166,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "f68534982402dd1058f938b9012273690333c49d",
+  "final_tree": "87ebc7d01f4c88b3f1c5499fbc24fe8b7b8748e8",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-104922-agent1"
+  ]
+ },
+ "recorded_at": "2026-12-29T11:03:49+08:00",
+ "scope": "the 593 files round 101830 ran plus tests/test_check_release_state_scope_names_added_module.py, which round 104922 added; this round changed no source or test file",
+ "suite_size": 9166
+}

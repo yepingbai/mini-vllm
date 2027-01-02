@@ -1,0 +1,48 @@
+{
+ "run_id": "140306",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:tlbind",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_tl_proposal_binding.py"
+ ],
+ "approved": {
+  "id": "tlbind",
+  "landed": {
+   "commit": "43c6464f",
+   "amended_by": "b4c4af57"
+  }
+ },
+ "rejected": [
+  {
+   "id": "tlcensus",
+   "reason": "read-only verification lane, not a construction proposal"
+  },
+  {
+   "id": "tlrisk",
+   "reason": "read-only adversarial lane, not a construction proposal"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  }
+ ],
+ "one_variable": "the release verifier reads tl_proposal_id and requires it to name the row's own proposal_id; no threshold, no golden case, no gate semantic, no benchmark load",
+ "gate": null,
+ "protocol_note": "Deviation, recorded rather than papered over: this round's census was done by the TL directly (a ledger scan plus one grep), so the construction commit 43c6464f at 14:03:45 landed BEFORE the two verification lanes were dispatched. The lanes are therefore not the proposers of the approved variable -- they are the falsification of it, and both were told to try to refute the census and the rule. Preceding rounds (134032) had the same shape with the lanes dispatched first; the ordering here is the honest one for a change whose entire content is a census, and no lane's finding was used to justify the change after the fact.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/140306/pytest.json",
+  "command_summary": "python -m pytest -q -p no:cacheprovider <38 files: 134032's 37 + this round's new module>",
+  "passed": 496,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 485
+ },
+ "lane_findings": {
+  "tlcensus": "5 of 1378 rows carry tl_proposal_id, all rejected, all self-bound, 0 mismatches; no writer and no prior reader anywhere in scripts/; live --ref HEAD problems: []. It also found the field's real population: 436 gates/*/no_gate.json artifacts carry it, 3 cross-wired (232002-r4, 233311, 234002-r2 name scheduler-stats-counters), and no arm reads them -- a better-scoped rule than this one, recorded for the next cycle.",
+  "tlrisk": "verdict amend: two fail-opens (blank id == no proposal; non-object entry skipped) and the docstring omitted that the same five rows carry tl_approval APPROVED:warn-census, a foreign proposal, while tl_approved is true. Both holes are closed in b4c4af57 with three new cases; the omission is now stated in the function's docstring together with why the approval half stays out of scope (194 rejected rows carry a G0_scope square they never made) and where it is tabulated (CYCLE_RUNBOOK.md:1594-1628). It also noted A17 already binds proposal_id to the decision file's approved.id, so this rule only adds the two-sibling-fields-disagree dimension."
+ }
+}

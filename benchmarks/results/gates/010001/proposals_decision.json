@@ -1,0 +1,44 @@
+{
+ "run_id": "010001",
+ "cycle": "010001",
+ "branch": "bench-dev-improved-010001-agent1",
+ "base_sha": "1fdb07a",
+ "lane_count": 1,
+ "filed": [
+  "010001-registry-projection"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "010001-registry-projection",
+  "kind": "release-safety",
+  "single_variable": "whether each entry of the committed benchmarks/results/gate_registry.json -- its run id, decision and timestamp -- is re-derived from the ledger row it names, or trusted because the digest says the file was built from this archive",
+  "why": "A44 pins the registry's digest to the ledger bytes, which says only that the registry was built from this archive at some point. It says nothing about the projection itself, and the projection is what every reader uses: the registry's table states, per cycle, the run id, the decision and the timestamp of the row it summarises, and publish step 2 rebuilds it from the ledger on every pass. An entry whose decision was edited, a row dropped from the table or a row listed twice all leave the digest valid, so the one published per-cycle table could disagree with the archive it claims to project and check_evidence would still pass.",
+  "tl_approval": "approved as the cycle's single construction; A44 pins the bytes, this pins the table, and the table is what readers take.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_registry_projection.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "the registry's entry set must equal the ledger's run-id set with no duplicates, and each entry's run_id, decision and created_at must equal the row it names -- three counted values per entry plus two for the set and duplicate checks",
+   "archive": "1 registry, 1334 values compared with the rows they project (3x444 entries + 2), 1334 matched, 0 unreadable; registry-digest 1/1 unchanged; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "registry-status-classification": "A45 binds identity, not the status column: measured_clean/unstable/not_assessed stays the writer's own derivation.",
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "empty-reason-rows": "85 of 440 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

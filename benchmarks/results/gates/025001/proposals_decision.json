@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "025001",
+  "id": "tl-signoff-is-written-not-read",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/025001/no_gate.json",
+ "base_sha": "540bb489",
+ "branch": "bench-dev-improved-025001-agent1",
+ "cycle": "025001",
+ "decision": "rejected",
+ "filed": [
+  "tl-signoff-is-written-not-read",
+  "tl-signoff-is-written-not-read-w2",
+  "tl-signoff-is-written-not-read-w3",
+  "tl-signoff-is-written-not-read-w4",
+  "tl-signoff-is-written-not-read-w5",
+  "tl-signoff-is-written-not-read-w6",
+  "tl-signoff-is-written-not-read-w7",
+  "tl-signoff-is-written-not-read-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/025001/proposals.json",
+ "run_id": "025001"
+}

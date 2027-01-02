@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "173004",
+  "created_at": "2026-12-05T17:35:46+0800",
+  "branch": "bench-dev-improved-173004-agent1",
+  "proposal_id": "173004-metric-case-set",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:173004-metric-case-set",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a row's metrics block must cover exactly the perf cases benchmarks/golden/golden.json defines. The golden names the three cases every gate measures (decode_b1, decode_b8, prefill_512) and a row records that measurement in metrics. A204 recomputes each ratio inside the block, A214 binds the version manifest's cases and A225 closes the headline over whatever three ratios it finds, but nothing compared the case set itself with the golden's: a row could measure a case the golden does not define, or skip one it does, and every arm above would still pass on the subset it found while the headline combined a different workload than the gate says it ran. A226 reads the golden's perf_cases keys and requires each row that records a non-empty metrics block to publish exactly that set, skipping rows that record no measurement. Measured on 88 rows / 3 golden cases / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over pytest-baseline-chain, new-tests-count, docstring-arm, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id and loadavg-drift, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/173004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

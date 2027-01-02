@@ -1,0 +1,26 @@
+{
+ "filed": [
+  "prefill-sched-143245-admission-headroom",
+  "attention-kv-143245-no-mutating-block-table-clamp",
+  "linear-143245-panel-plan-shape-complete-key",
+  "memory-143245-one-budget-pool-first",
+  "decode-sampling-143245-top-p-row-noop",
+  "verification-143245-recompute-timed-intersection",
+  "correctness-143245-ban-row-attribution",
+  "release-143245-ledger-branch-binding"
+ ],
+ "required": 8,
+ "approved": "release-143245-ledger-branch-binding",
+ "lane_verdicts": {
+  "prefill-sched-143245-admission-headroom": "REJECTED_QUEUED",
+  "attention-kv-143245-no-mutating-block-table-clamp": "REJECTED_QUEUED",
+  "linear-143245-panel-plan-shape-complete-key": "REJECTED_QUEUED",
+  "memory-143245-one-budget-pool-first": "REJECTED_QUEUED",
+  "decode-sampling-143245-top-p-row-noop": "REJECTED_QUEUED",
+  "verification-143245-recompute-timed-intersection": "REJECTED_QUEUED",
+  "correctness-143245-ban-row-attribution": "REJECTED_QUEUED",
+  "release-143245-ledger-branch-binding": "APPROVED"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/143245",
+ "note": "八份提案原文各自保留在 `dsh_output/143245/lane{A..H}/proposal.json`（14:44:20 前落盘，八份全到），filed 列的是 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（见 `proposals_decision.json` 的 `rejection_reasons` 与各 lane 的 proposal.json）。"
+}

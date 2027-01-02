@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "231008-r2",
+  "id": "run-id-suffix-is-clock-collision",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/231008-r2/no_gate.json",
+ "base_sha": "0fab316f",
+ "branch": "bench-dev-improved-231008-r2-agent1",
+ "cycle": "231008-r2",
+ "decision": "rejected",
+ "filed": [
+  "run-id-suffix-is-clock-collision",
+  "run-id-suffix-is-clock-collision-w2",
+  "run-id-suffix-is-clock-collision-w3",
+  "run-id-suffix-is-clock-collision-w4",
+  "run-id-suffix-is-clock-collision-w5",
+  "run-id-suffix-is-clock-collision-w6",
+  "run-id-suffix-is-clock-collision-w7",
+  "run-id-suffix-is-clock-collision-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/231008-r2/proposals.json",
+ "run_id": "231008-r2"
+}

@@ -1,0 +1,66 @@
+{
+  "cycle": "161020",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-161020-agent1",
+  "base_sha": "522fdcd",
+  "approved_proposal": "c160003-r2 (carried from the 160003-r2 correctness lane, where it arrived after that cycle's release; every red re-derived in-repo this cycle): create_app() never admitted its api_key argument, so the only supported entrypoint shipped both halves of an authentication hole -- a falsy key was fail-open at _authorize's `if not api_key: return True`, and a whitespace-padded key could never match the client credential that _authorize trims",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable at app construction: whether create_app admits the api_key it is handed. _authorize opens with `if not api_key: return True`, so `mini-vllm serve --api-key \"$MINI_VLLM_API_KEY\"` with the variable unset forwards \"\", is read as 'authentication is off', listens, serves every /v1 route with no credential and exits 0 -- nothing downstream can notice. The same function compares `header.split(' ',1)[1].strip()` against the configured key untrimmed, so a key with surrounding whitespace can never match any client: that server 401s every request forever. Both are keys the operator did supply and that cannot do what the flag promises, so create_app now refuses a non-None key whose .strip() is empty or differs from itself, with a named-field ValueError. _authorize and the CLI parser are untouched; None still means open and a clean key still enforces.",
+  "changed_files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_api_key_admission.py",
+    "benchmarks/results/gates/161020/no_gate.json",
+    "benchmarks/results/gates/161020/pytest.json",
+    "benchmarks/ledger/161020.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 41267be (cherry-picked to prerelease as d525249) touches two files: mini_vllm/server/api_server.py and the new tests/test_api_server_api_key_admission.py.",
+    "the change is one admission branch executed once per create_app() call, i.e. at server construction; it never runs per request, per decode step or per token.",
+    "`git diff 522fdcd HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "the gate never imports the API server: benchmarks/bench_gate.py imports only torch, transformers.AutoTokenizer and mini_vllm.LLMEngine/SamplingParams, and scripts/run_gate.py drives it through `bench_gate.py --serve` (a JSON-line process), not the FastAPI app.",
+    "full suite on the patched prerelease tree: 1121 passed, 1 warning -- the base commit's 1112 plus the nine new cases in tests/test_api_server_api_key_admission.py."
+  ],
+  "reason": "A correctness/security landing at the server entrypoint, so the 1.03 bar is not in play and no gate was burned. Measured on the unpatched tree at 522fdcd, every line through the real app factory and the real CLI: (a) create_app(api_key=''), create_app(api_key='   ') and create_app(api_key='  s3cret') all return an app with no refusal; (b) POST /v1/completions with no Authorization header against a server built with api_key='' answers 200 -- unauthenticated generation through the documented flag; (c) GET /v1/models on a server built with api_key='  s3cret' answers 401 for 'Bearer s3cret', 'Bearer   s3cret' and 'Bearer s3cret  ' alike, i.e. no client can ever authenticate; (d) cli.main(['serve', ..., '--api-key', '']) returns 0 with uvicorn.run called once, so the process really listens. Fix: refuse at construction, where the operator can read the reason. Proven red first in-repo: `python3 -m pytest tests/test_api_server_api_key_admission.py -q` against the unpatched api_server.py is 7 failed / 2 passed; with the patch it is 9 passed, and tests/test_api_server.py beside it stays green (46 passed together). perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "the new file pins both refusal arms and the two controls that prove the fix is not 'refuse every key'. Refusals: '' (the unset-variable case), '   ' (whitespace-only), and four padded shapes ('  s3cret', 's3cret  ', '\\ts3cret', 's3cret\\n'), each asserting the ValueError message names the field and, for '' , names None as the documented way to disable auth. One case reads the key the way an operator does -- monkeypatch.delenv then os.environ.get(..., '') -- so the fail-open path is exercised end to end rather than by a literal. Controls: api_key='s3cret' still 401s a bare request and 200s the right one, and api_key=None still serves /v1/models and /v1/completions with no credential.",
+    "red_first": "`python3 -m pytest tests/test_api_server_api_key_admission.py -q` with mini_vllm/server/api_server.py reverted to 522fdcd (git stash of that one file): 7 failed, 2 passed in 0.86s. The seven are the two construction refusals, the four padded refusals and the unset-environment-variable case; the two that pass are the well-formed-key and no-key controls, which is exactly what stops the fix from being a blanket refusal. With the patch: 9 passed.",
+    "positive_control": "tests/test_api_server.py's own test_api_key_is_enforced only ever used the well-formed key 's3cret', which is why the hole survived; it stays green with the guard, and tests/test_api_server.py as a whole is 39 passed. The 2 passed controls in the red run are the same evidence from the other side.",
+    "adjacent_regression": "tests/test_api_server_api_key_admission.py + tests/test_api_server.py = 46 passed in 1.97s with the patch. Full suite on the patched prerelease tree: 1121 passed, 1 warning in 55.10s. The wire contract is unchanged -- same statuses, same 'invalid_api_key' error code, same open /health -- because _authorize was not touched."
+  },
+  "rule7_note": "T0 16:10:20, T+6 = 16:16:20. The construction commit 41267be was made at 16:12:12 = T+1:52, inside the box, and cherry-picked to prerelease as d525249 immediately after; the red-first run (7 failed / 2 passed) and the patched run (9 passed) both preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried c160003-r2: it arrived after the 160003-r2 release, all of its reds were re-derived in-repo this cycle against 522fdcd rather than trusted from the proposal text, and the fix is one guarded branch plus one test file. The eight 161020 lanes were still running when the box closed, so no fresh proposal competed for the slot; they are recorded below as deferred.",
+  "proposals": [
+    {
+      "id": "c160003-r2",
+      "lane": "correctness / config / API surface (carried from 160003-r2, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "create_app never admitted api_key: a falsy key was fail-open (server listens unauthenticated, rc 0) and a whitespace-padded key could never match the trimmed client credential (every request 401s). Now refused at construction with a named-field ValueError; None stays open, a clean key stays enforced.",
+      "red_count": 7
+    },
+    {
+      "id": "a161020",
+      "lane": "attention / kernels (arrived after the box closed)",
+      "verdict": "rejected (duplicate of the already-queued a155012; deferred)",
+      "gist": "Attention.scale is dead on the naive/portable backend: _naive_prefill ignores its scale argument and the three decode _sdpa calls pass none, while flash honours softmax_scale -- invisible only because Qwen3's scaling happens to equal SDPA's default.",
+      "red_count": 3
+    }
+  ],
+  "deferred_findings": [
+    "a161020 (3 red; duplicate of the queued a155012, not a new variable): Attention.scale is dead on the naive/portable backend -- _naive_prefill(q,k,v,k_cache,v_cache,context,scale) never reads its scale argument and all three decode _sdpa calls omit it, while flash passes softmax_scale=self.scale; measured max_abs_err 0.554973 prefill / 1.031164 decode at scale=0.9, and scale 0.9 vs 0.05 bit-identical, so the argument is inert. Invisible today only because Qwen3Attention.scaling equals SDPA's default 1/sqrt(head_dim) (qwen3.py:58, sole producer) and the one reference test re-hardcodes the same default on its own side (tests/test_attention_ragged_decode.py:87).",
+    "carried queue unchanged: k160003-r2 (4 red, async handlers run blocking tokenizer work on the event loop), m160003-r2 (3 red, prefill_threads uses host cpu_count instead of the affinity mask), meth-160003-r2 (3 red, check_evidence Z1 compares an HHMMSS cycle id against an ISO frozen_at), rel-160003-r2 (4 red, benchmarks/results/versions/index.json unverified by every release check), l160003-r2 (2 red, loader silently skips known keys), s155012 (2 red, Scheduler.postprocess unguarded zip), rope_scaling silence (5 red), c155012 (2 red, silent max_model_len clamp), k155012 (2 red, unbounded stop string starves streaming), t155012 (3 red, A18 aggregate arm), r155012 (1 red, A19 certificate binding), m155012 (3 red, cgroup v1 memory ceiling), and the older tail through l151114."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1121,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/161020/pytest.json",
+    "result": "1121 passed, 1 warning in 55.10s",
+    "note": "full suite on the patched prerelease tree (d525249): `python3 -m pytest tests -q` -> 1121 passed, 0 failed. That is the base commit's 1112 plus the nine new cases in tests/test_api_server_api_key_admission.py; no existing test needed a fixture change."
+  }
+}

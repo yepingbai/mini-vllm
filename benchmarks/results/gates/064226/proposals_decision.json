@@ -1,0 +1,37 @@
+{
+  "run_id": "064226",
+  "cycle": "064226",
+  "base_sha": "4bb09e4ae638a2982d5f98c0937e2e958e334de0",
+  "branch": "bench-dev-improved-064226-agent1",
+  "recorded_at": "2026-12-19T06:48:38+08:00",
+  "approved": null,
+  "approved_proposal": "",
+  "lane_count": 0,
+  "filed": [],
+  "rejected": [
+    "064226-p1",
+    "064226-p2",
+    "064226-p3",
+    "064226-p4"
+  ],
+  "tl_approval": "NONE (TL self-judged; nothing payable, so no approval line was issued)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "tl_judgement": {
+    "p1insitu": {
+      "verdict": "NOT FILED",
+      "reason": "Measurement, not a candidate, and it closes the only open lever: in one process with a 0.24% A/A null, the head's rows==1 8-panel plan (arm B) is 0.9618 of the shipped step and the body 16-panel plan (arm C) is a true no-op at 1.0017, so the combined arm D is 0.9615 = 2.25 ms of a 58.4 ms batch-1 step (3.8%), with logits bit-identical (max|diff| 0.0) in all three arms and a 40-cycle replication in the same direction (0.9800 / 0.9977 / 0.9728). That is roughly half of the 5.02 ms / 9.3% the bar would need, so 062005-a2's ceiling index 1.0202 is confirmed from above by an end-to-end measurement and the lever is closed as unpayable."
+    },
+    "p2bodysweep": {
+      "verdict": "NOT FILED",
+      "reason": "Measurement: on the four real body shapes at rows==1 with cold weights, panel counts 4/8/16/32 are all within 3% (inside the measured A/A null, max 1.0259 on qkv), so 8 is already the optimum and the per-shape argmins are not separable from it; implied step saving 0.39 ms (~0), and every count is torch.equal to F.linear on every shape. Combined with p1insitu arm C this kills the per-shape body panel tuning idea at both the kernel and the step level."
+    },
+    "p3spec": {
+      "verdict": "NOT FILED",
+      "reason": "Specification: the exact single-file, single-variable diff exists and is clean (rows enters _panel_plan and its cache key; rows>1 and prefill provably never reach the new branch; only the >=64M head at rows==1 changes, 4 -> 8 panels, bit-exact with maxdiff 0.0 on the real 622 MB head), but it costs ten panel-count/cache-key pin updates and it is worth at most index 1.0205. Filed for the record, not approved -- building it would spend the gate on a ceiling below the MDE."
+    },
+    "p4bar": {
+      "verdict": "NOT FILED",
+      "reason": "Ruling: DO NOT SPEND. A batch-1-only change multiplies into perf_index as r_b1^(1/3), so 1.03 needs r_b1 1.092727 = 4.96 ms; the measured 2.25 ms gives ~1.013 and the optimistic additive ceiling 3.46 ms gives ~1.0205, i.e. below the 1.0423 MDE and worth P(pass) 0.244 on a one-shot instrument. The untouched cases cannot be excluded (all three are timed every round and every term stays in the index; sentinel only substitutes thresholds), and a b1 speedup perturbs prefill's thermal start anyway."
+    }
+  }
+}

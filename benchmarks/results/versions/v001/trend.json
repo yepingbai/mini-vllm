@@ -1,0 +1,15 @@
+{
+ "this_version_perf_index": 1.0969167441521719,
+ "cumulative": 1.0969167441521719,
+ "gate": 1.03,
+ "points": [
+  {
+   "n": 1,
+   "run_id": "20261130-004831",
+   "created_at": "2026-11-30T00:55:53+0800",
+   "decision": "accepted",
+   "perf_index": 1.0969167441521719,
+   "cumulative": 1.0969167441521719
+  }
+ ]
+}

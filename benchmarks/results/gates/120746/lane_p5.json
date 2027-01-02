@@ -1,0 +1,33 @@
+{
+ "schema_version": 1,
+ "run_id": "120746",
+ "branch": "bench-dev-improved-120746-agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "lane": 5,
+ "role": "sampling-accuracy",
+ "proposal_id": "120746-r5",
+ "verdict": "NO_ADMISSIBLE",
+ "tl_decision": "rejected",
+ "hypothesis": "The accuracy certificate (12/12 greedy-identical) is not machine-checkable from the archive: rows cite it in prose while their gate dirs store no token evidence.",
+ "evidence": "Measured by the lane on this base, read-only. 129 of 1301 gate dirs carry an accuracy.json, and all 129 are exactly 12/12 with both token arrays present; the other 1172 dirs carry none at all. The ledger's own accuracy block is an all-null dict on every row (0 rows record passed: 12), so a certificate arm would have to read the prose reason / notes fields to know what a row claims -- a prose-dependent relation, and one whose population is mostly the 1172 dirs that predate the certificate schema.",
+ "perf_index_upper_bound": 1.0019,
+ "why": "Not proposed. To fire at all the arm would parse free prose for '12/12'; to stay quiet it would have to grandfather 1172 directories. Both are the failure mode the archive has already paid for twice (135205's fabricated 'carried from 133419', r2's 23.27-vs-23.07 erratum).",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "title": "Machine-checkable 12/12 accuracy certificate",
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "benchmarks/golden"
+ ],
+ "expected_effect": "no perf effect; a prose-dependent WARN class.",
+ "accuracy_risk": "none (a reader, not a producer).",
+ "risk": "prose parsing misfires; grandfathering silently exempts the majority.",
+ "test_plan": "census test only; not attempted.",
+ "rollback": "revert the arm.",
+ "estimated_minutes": 30,
+ "depends_on": [],
+ "conflicts_with": [
+  "120746-r7"
+ ]
+}

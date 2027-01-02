@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "074002",
+  "id": "closed-doors-evidence-resolution",
+  "note": "16 numbered doors carry 26 distinct run ids; the whole doc carries 56, and all 56 resolve (48 ledger+gate, 8 ledger-only, 0 missing). 23 ids sit in the evidence column, 3 only in row prose, 30 only in the errata prose outside the table; no arm checks the id-to-door mapping"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "0999102150fe3019f6ae00c71d00fe432cd6bc73",
+ "branch": "bench-dev-improved-074002-agent1",
+ "cycle": "074002",
+ "decision": "rejected",
+ "filed": [
+  "closed-doors-evidence-resolution",
+  "closed-doors-evidence-resolution-w2",
+  "closed-doors-evidence-resolution-w3",
+  "closed-doors-evidence-resolution-w4",
+  "closed-doors-evidence-resolution-w5",
+  "closed-doors-evidence-resolution-w6",
+  "closed-doors-evidence-resolution-w7",
+  "closed-doors-evidence-resolution-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/074002/proposals.json",
+ "run_id": "074002"
+}

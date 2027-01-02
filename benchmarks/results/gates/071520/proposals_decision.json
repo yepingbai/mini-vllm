@@ -1,0 +1,47 @@
+{
+ "approved": {
+  "id": "071520-p1",
+  "landed": {
+   "commit": "67ac97a32afdac6acaaa01578a1e20e16168bd9b",
+   "files": [
+    "benchmarks/ledger/071520.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/071520/no_gate.json",
+    "benchmarks/results/gates/071520/proposals.json",
+    "benchmarks/results/gates/071520/proposals_decision.json",
+    "benchmarks/results/gates/071520/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_registry_digest.py",
+    "tests/test_check_release_state_registry_ledger_pin.py"
+   ]
+  },
+  "title": "发布出来的登记表仍钉住它身边那本账"
+ },
+ "base_sha": "35a188f5e78c73fc7364605bfd656fa641f9f99a",
+ "branch": "bench-dev-improved-071520-agent1",
+ "cycle": "071520",
+ "decided_at": "2026-12-25T07:17:26+08:00",
+ "filed": [
+  "071520-p1",
+  "071520-p2",
+  "071520-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "071520-p2",
+   "reason": "同行的分位数族已被 _summary_row_is_one_run_its_columns_describe_unbound 覆盖"
+  },
+  {
+   "id": "071520-p3",
+   "reason": "status=ok 却有 preemptions>0，不成不变式"
+  }
+ ],
+ "run_id": "071520",
+ "tl_approval": "APPROVED:071520-p1",
+ "tl_signoff": "APPROVED"
+}

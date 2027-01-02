@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "105040",
+  "created_at": "2026-12-02T11:09:51+0800",
+  "branch": "bench-dev-improved-105040-agent1",
+  "proposal_id": "rel-105040-docs-errata",
+  "agent": "tl",
+  "tl_approval": "rel-105040-closed-doors-dw1: docs/CLOSED_DOORS.md 作废登记 DW1-E1 only; no timed-path variable approved, no tooling",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "No approved performance variable: all 8 lanes returned no_proposal. The round tested the last open explanation for the b8 step's 23.9 GB/s aggregate and falsified the stream-defect premise - at equal M=8 the head streams 34.9 GB/s and the body 32.3 GB/s (ratio 0.93; samp 1.116, mem 1.11), the 2x gap is the M=1->M=8 arithmetic-intensity crossover, and the body already runs at 0.945 of the read wall at M=1 and 0.47-0.60 at M=8. Measured single-variable ceilings 1.0012-1.0279, all closed, illegal, or already shipped; gate-worthiness threshold 1.0376.",
+  "notes": "no gate run: no timed-path byte changed (docs only, +9/-0). Box measured at 1.34-1.62x the archive clock all round (corr decode_b1 102.61 ms vs 63.4455; attn gate_ref b8 133.76 ms vs 99.69), so only in-block ratios/shares are quoted. New docs entry DW1-E1 voids gates/130009's L3-resident b8 linear 43.5 GB/s as a denominator and records door #3's M=8 ascription as measured.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/105040/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

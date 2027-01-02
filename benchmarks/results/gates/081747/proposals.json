@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "批跑与单跑的 logits 最大绝对差在 fp32 下是 5e-06–6.9e-05，而 192 个贪心步的最小余量 1.871 是它的 2.7 万倍；dtype=auto（bf16）把这条差放大到 0.17–0.20。顺带记下分块预填按序列切批时 sampler 调用行数会少于批大小（8×300、预算 2048 → 6 行 + 2 行 + 3 次 8 行）",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "batched-logit-noise-floor"
+  },
+  {
+    "agent": "w2",
+    "claim": "decode 面板 bmm 的操作数换成 weight-major（M=V/C、N=rows）可把 lm_head 的 29.4 GB/s 提到 33.6 GB/s，预期 decode_b1 +3~4%",
+    "measured": false,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-panel-weight-major-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "镜像命中时每层 KV 被写两遍、4 次 index_copy_ 可合成 2 次，微基准 42.8→29.4 µs/层，但空载口径只值 0.4–1.0%，>=3% 只在争用口径成立",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-kv-write-scatter-consolidation-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "lm_head 在 M=1 时 8 面板比 4 面板快 21%（14.07→11.12 ms），可给 decode_b1 −4.7%，但 b8 必须保持 4 面板",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "lmhead-m1-panel-count-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "decode 的分页 KV 写可延后到步界跨层合并（56 次 → 2 次），微基准 1.372→0.136 ms/步，但单 case 折算 perf_index 只到 1.0146",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "kv-paged-store-writeback-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "把 top-p 的作用域收窄到 top-k 的 50 个存活项可省全表排序；但门禁是 temperature=0 贪心短路，采样器在 93.2 ms 步长里只占 0.51%，采样侧任何 >=3% 的假设都不成立",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "topp-over-topk-survivors-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "decoding-only 改动过不了接受函数：perf_index=(r_b1*r_b8*r_pre)^(1/3)，r_pre≈1 时需 b1·b8>=1.0927（各 +4.53%），而逐子系统实测天花板是 1.003–1.028",
+    "measured": false,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-only-bar-arithmetic-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "G7 §8.1 的 24h soak 没有 harness 也没有数字，可用 B=8/L=512 的 RSS 曲线上平台后的斜率给出可检出下限（MB/h），但 10 分钟窗口只给下限、不能宣称 soak 通过",
+    "measured": false,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "soak-detection-floor-w8"
+  }
+]

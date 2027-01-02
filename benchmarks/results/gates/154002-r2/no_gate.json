@@ -1,0 +1,55 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "exception-surface-census",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "ca9366a3339d67ce2126ef515926d0863a9da959",
+ "baseline": null,
+ "branch": "bench-dev-improved-154002-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/154002-r2/no_gate.json",
+  "benchmarks/results/gates/154002-r2/proposals.json",
+  "benchmarks/results/gates/154002-r2/proposals_decision.json",
+  "benchmarks/results/gates/154002-r2/pytest.json"
+ ],
+ "config": null,
+ "cycle": "154002-r2",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: §7.123 异常口径普查。mini_vllm 的 34 个模块里 0 个自定义异常类，80 条 raise 中 ValueError 52、RuntimeError 10、HTTPException 10（全部不带消息）、NotImplementedError 3、FileNotFoundError 1、变量重抛 1、工厂 1、bare raise 2；消息写法是 f-string 43 + 常量 20 + 无消息 11 + 只给类 3；抛出集中在 sampling_params 19、api_server 13、loader 11、config 10，捕获侧 42 个 except 子句落在 8 个模块（Exception 11、BaseException 8）。ValueError 抛 52 而包内只捕 6，api_server 一处不捕获。63 条消息里只有 28 条被 tests/ 的 74 个字面量 match= 模式撞到，config 的四条尺寸校验文本无人钉住。",
+ "one_variable": "",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/154002-r2/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:exception-surface-census",
+ "tl_approved": true,
+ "tl_proposal_id": "exception-surface-census",
+ "tl_signoff": "SIGNED:154002-r2"
+}

@@ -1,0 +1,43 @@
+{
+ "run_id": "143237",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:artbind",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "approved": {
+  "id": "artbind",
+  "landed": {
+   "commit": "b8f479a8"
+  }
+ },
+ "rejected": [
+  {
+   "id": "tlcensus",
+   "reason": "read-only verification lane, not a construction proposal"
+  },
+  {
+   "id": "tlrisk",
+   "reason": "read-only adversarial lane, not a construction proposal"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  }
+ ],
+ "one_variable": "the release verifier now reads each gate artifact's no_gate.json approval receipt and requires it to name the proposal its own proposals_decision.json approved; no threshold, no golden case, no gate semantic, no benchmark load",
+ "gate": null,
+ "protocol_note": "This round answers the question last round left open -- which field states what a cycle approved -- and the answer is the artifact's own proposals_decision.json approved id, not either prose field. Anchored on no_gate.json.approved_proposal the rule binds 427 artifacts and reds 10, seven of which store a lane label (lane8/lane7/lane1 at 143901/152935/161031/170621/175853/190205/200748); anchored on proposals.approved it binds 216 and catches none of the real breaks. The census was again the TL's own work, so construction landed at 14:33:49 before the two verification lanes were dispatched (start 14:32:37, T+6 14:38:37). Recorded, not papered over.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/143237/pytest.json",
+  "command_summary": "python -m pytest -q -p no:cacheprovider <39 files: 140306's 38 + this round's new module>",
+  "passed": 0,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 496
+ }
+}

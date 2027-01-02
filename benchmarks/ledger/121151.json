@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "121151",
+  "created_at": "2026-12-10T12:14:28+0800",
+  "branch": "bench-dev-improved-121151-agent1",
+  "proposal_id": "sampling-params-schema-ledger",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:sampling-params-schema-ledger",
+  "tl_signoff": "SIGNED:121151",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "release-safety record: no perf lane is open; runbook §7.270 added（SamplingParams 校验矩阵）。（1）greedy= temperature<=1e-5：0/0.0/-0.0/5e-324/1e-6/1e-5 贪心，1.0000001e-5/1e-4/1.0/2.0 不贪心。（2）float 收 bool：temperature=True 存为 bool、greedy False、float32 里 1.0、采样器掩码 False；top_p=True 收、top_p=False 拒；int 拒 bool：top_k/max_tokens/min_tokens/seed 的 True 全部 'must be an integer, got True'。（3）numpy：top_k=np.int64(5)/np.int32(5) 拒（'got 5'，与合法 int 同字面），np.bool_(True) 拒；stop_token_ids=[np.int64(7),np.int32(8)] 收→[7,8]；np.array([1,2]) 与 np.array(['a']) 都拒（got ndarray）；temperature=np.float64/float32(0.5) 收。（4）stop：''/['']/['']*5 → []；['','a','b','c','d'] 收（剩 4）；' ' → [' ']、max_stop_len=1；[' ']*4 收、[' ']*5 拒；['a','a'] 收；非 str 条目与标量都点名类型；生成器报 got generator。（5）stop_token_ids：[-5]/[10**12]/[7,7] 收；range(128) 收、range(129) 拒；1.9/True/'7'/None/inf 拒。（6）顺序：nan temp + top_p=0 报 temperature finite；min_tokens=True 报类型而非范围；top_p=0+top_k=-2 报 top_p；seed=1.5+max_tokens=0 报 seed；stop=['a','b','c','d',1] 报条目类型而非名额；stop_token_ids=[True]*129 报条目类型。（7）代码读取：scheduler.py:176 的 length_limit 与 model_runner.py:632 的 ban 窗口，min_tokens 可能永远不可满足（未起引擎）。（8）ignore_eos='false'/skip_special_tokens='no' 存 str 且 truthy；ignore_eos=0/None 也收。（9）check_seed_overflow(MAX,2) 拒、(MAX-1,2)/(MAX,1)/(MAX,0)/(MAX,-3) 过；top_k=0→-1；temperature=0+top_p=0.0 与 temperature=0+top_k=2**31 仍被拒（采样器会给 greedy 行下发 -1/1.0）；max_tokens=2**62/2**63 收；slots 拒绝未知属性（AttributeError）、未知 kwarg TypeError。探针落 /data/home/lucasbai/dsh_output/121151/sampling/{sampling_probe.py,sampling_probe2.py,sampling_probe.json}；不产生性能数字，本轮未改代码。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/121151/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

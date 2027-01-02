@@ -1,0 +1,18 @@
+{
+ "run_id": "164022",
+ "round": "why does a section reference resolve twice",
+ "proposals": [
+  {
+   "id": "headingtwoschemes",
+   "kind": "construction",
+   "title": "pin the runbook's two heading schemes and their two collisions",
+   "claim": "docs/CYCLE_RUNBOOK.md carries 718 numbered headings in two schemes: 481 depth-3 headings numbered 7.1..7.554.1 (the live, append-only ledger) and 82 depth-2 headings written '## §N' numbered 7.319..7.457 (an imported block). Exactly two numbers exist in both -- 7.399 and 7.400 -- so a bare citation is ambiguous there, and neither scheme repeats itself internally. Three pins; no renumbering.",
+   "scope": [
+    "tests/test_runbook_numbering.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  }
+ ],
+ "note": "Found while trying to lint section references: a one-space checker reported §7.384 missing (it has a stray § in its heading) and then the collisions as duplicates -- false findings in both directions. The pins record the parser semantics instead."
+}

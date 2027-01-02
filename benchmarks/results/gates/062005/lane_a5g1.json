@@ -1,0 +1,38 @@
+{
+  "lane": "a5-g1-budget",
+  "admissible": false,
+  "status": "measured, and it overturns the budget assumption used by every recent cycle",
+  "budget": {
+    "lock_ttl_s": 1800,
+    "bookkeeping_s": 300,
+    "gate_s": "200-250",
+    "hard_ceiling_s": 1250,
+    "operative_target_s": 1000,
+    "conclusion": "the old '4 min gate / 46 s suite' assumption is invalid on this tree"
+  },
+  "055236_counter_example": "38% of the suite in 607 s (13x) after a change that zero-filled and copied 2.27 GiB per model build and never evicted it",
+  "rule": "a candidate must keep pytest -q near 46 s and must not retain per-model buffers; prove refresh in the suite, evict per module",
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1",
+  "suite": {
+    "collected": 5367,
+    "test_files": 530,
+    "collect_only_seconds": 4.02,
+    "passed": 0,
+    "failed": 0,
+    "completed": false,
+    "solo_run_seconds_before_timeout": 420.1,
+    "solo_run_progress_dots": 2106,
+    "solo_run_maxrss_mb": 758,
+    "solo_run_errors_observed": 0,
+    "note": "hard timeout at 420 s with zero F/E and no summary line; 38% of collection order"
+  },
+  "per_file_cost": {
+    "ten_percent_stride_sample": "505 passed in 10.03 s (wall 16.25 s)",
+    "all_18_api_server_files": "183 passed in 9.16 s",
+    "the_4_files_at_the_38pct_stall": "49 passed in 0.61 s in isolation"
+  },
+  "blocking_finding": "the 46.00 s / 466 passed baseline does not reproduce: the suite is 5367 tests in 530 files and does not finish in 420 s solo. 055236's '38% in 607 s' is therefore consistent with the suite's true size and host-load sensitivity, NOT proof that its memory-layout change caused a 13x regression -- that rejection rests on an unreproducible baseline and should be re-examined before it is cited as a memory-layout result.",
+  "g1_budget_s": 1250
+}

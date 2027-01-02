@@ -1,0 +1,11 @@
+{
+ "approved": {
+  "cycle": "115001",
+  "id": "perf-trend-note-census",
+  "note": "release-safety census of the PERF_TREND reason column"
+ },
+ "cycle": "115001",
+ "filed": 8,
+ "record": "benchmarks/results/gates/115001/proposals.json",
+ "refuted": 7
+}

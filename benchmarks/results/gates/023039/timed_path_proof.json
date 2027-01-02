@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "run_id": "023039",
+ "claim": "The timed region of the gate executes none of this round's changed bytecode.",
+ "method": "import-graph and call-site inspection, not a timing claim",
+ "changed_product_files": [],
+ "changed_test_files": [
+  "tests/test_accuracy_certificate_batch_shape.py"
+ ],
+ "changed_tooling_files": [
+  "benchmarks/check_accuracy.py",
+  "benchmarks/accuracy_lanes.py"
+ ],
+ "facts": [
+  "The round's non-test changes are the accuracy certificate (benchmarks/check_accuracy.py) and the helper module it now imports (benchmarks/accuracy_lanes.py). Both are gate instrumentation: they decide whether a candidate's accuracy limb passes, and they never execute inside the timed window.",
+  "benchmarks/bench_gate.py drives the timed loop itself: it imports mini_vllm (LLMEngine, SamplingParams) at :66 and calls engine.step() at :161 inside the measured loop; there is no import of check_accuracy or accuracy_lanes anywhere in bench_gate.py (grep -rn 'accuracy_lanes' benchmarks/*.py returns only check_accuracy.py).",
+  "scripts/run_gate.py:767-792 launches the certificate as a separate process (sys.executable benchmarks/check_accuracy.py ...) after decide() has already consumed the timing comparison, and only then attaches its JSON payload to comparison['accuracy']. No certificate bytecode is loaded in the process that measures decode_b1/decode_b8/prefill_512.",
+  "The new module benchmarks/accuracy_lanes.py is imported only by benchmarks/check_accuracy.py and by tests/test_accuracy_certificate_batch_shape.py; nothing under mini_vllm/ imports it, and nothing under scripts/ imports it.",
+  "The engine, model runner, kernels, scheduler, sampler and tokenizer are untouched: git diff --name-status 052bd580..cc990639 lists only benchmarks/accuracy_lanes.py (new), benchmarks/check_accuracy.py (modified), docs/RELEASE_STANDARD.md (modified) and tests/test_accuracy_certificate_batch_shape.py (new).",
+  "Therefore a gate on this branch would compare identical timed bytecode to its baseline and could only report the instrument's noise (this round's r6: 4-round MDE 1.0423 against a 1.03 bar; 7 of 71 archived gates cleared 1.03 and every one died on CV), which is why the cycle is recorded as a no_gate sentinel row with the index pinned at the parity value 1.0 (NOT MEASURED: no comparison ran)."
+ ],
+ "measured_effect_outside_the_gate": {
+  "what_changed": "the accuracy certificate now certifies the batch shapes the gate actually times",
+  "old_semantics": "check_accuracy.py issued one engine.generate() per prompt (loop over cases), so the 12/12 token-identity certificate was a batch-1 certificate while the timed b8 limb runs an 8-deep uniform decode with the dense KV mirror armed; a wrong 8-way mirror at r_b8 = 1.0927 still scores perf_index 1.0300 and passes the gate.",
+  "new_semantics": "the certificate makes 13 generate() calls in four limbs: one batch-12 call over the golden's accuracy_cases, three batch-1 anchors, eight batch-1 references over the decode_b8 prompt ids, and one batch-8 call that must reproduce all eight references token-for-token; a mirror witness (rows>=2, batch>=2, rows>=batch, stride>=prompt_len+max_new, planned_steps>=max_new) must prove the mirror was actually planned and stepped, so the limb fails closed instead of passing blind. unchecked_tail_tokens is reported and required to be 0.",
+  "observed_defect": "red-first on the HEAD certificate: with the two faults injected on scratch worktrees (batch>1 row roll in attention, and lane-i -> i+1 mirror slot write in prepare_decode), the OLD certificate stays green under both (exit 0, 12/12), while the NEW certificate is red under both (exit 1, frozen12 still 12/12 exact, anchors exact, mirror: FAIL (b8-01 lane 0 at 1, planned_steps=16)). Negative control MINI_VLLM_KV_MIRROR_MB=0 gives exit 1 with reason mirror_rows_too_few, planned_steps=0, frozen12 12/12.",
+  "real_artifact_it_applies_to": "every gate that runs with --accuracy: the certificate's passed boolean gates the accuracy limb (run_gate.py:780-790 appends accuracy_failed and comparison.passed becomes False), so a blind certificate is a false-pass mode of the whole gate, not a cosmetic payload field.",
+  "why_red_first_and_not_a_repair": "both certificates are green on unmodified HEAD, so the red must be attributable to the injected fault only: the differential (old green / new red on the same mutant) is the only evidence that the new limb has teeth and that the archived batch-12-only remedy would have been blind."
+ }
+}

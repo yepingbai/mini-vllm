@@ -1,0 +1,52 @@
+{
+ "cycle": "005035",
+ "run_id": "005035",
+ "branch": "bench-dev-improved-005035-agent1",
+ "base_sha": "7fcf451b",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:row-agent-agreement",
+ "tl_signoff": "SIGNED:005035",
+ "decision": "rejected",
+ "approved_proposal": "row-agent-agreement",
+ "approved": {
+  "id": "row-agent-agreement",
+  "landed": {
+   "commit": "7998f098",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_agent.py"
+   ]
+  },
+  "why": "read-only reader arm; zero tok/s claim"
+ },
+ "deferred": [
+  {
+   "id": "row-branch-vs-artifact",
+   "reason": "1323 pairs, 12 differ; two meanings of one field, as with pytest.json"
+  },
+  {
+   "id": "row-base-sha-vs-artifact",
+   "reason": "1276 rows state no base_sha; only 72 pairs remain"
+  },
+  {
+   "id": "landed-files-vs-commit",
+   "reason": "8 measured departures in 89"
+  }
+ ],
+ "rejected": [
+  {
+   "id": "perf-gate",
+   "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE"
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/005035/pytest.json",
+  "command": "python -m pytest -q <79 files>",
+  "passed": 1089,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1074
+ },
+ "one_variable": "a ledger row names the same agent as the artifact it sits beside: 444 pairs, 0 disagreements"
+}

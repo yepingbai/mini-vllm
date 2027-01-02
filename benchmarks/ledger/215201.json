@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "215201",
+  "created_at": "2026-12-01T22:00:07+0800",
+  "branch": "bench-dev-improved-215201-agent1",
+  "proposal_id": "rel-215201",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:rel-215201",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes an irreversible-write defect in the release tool that writes this archive's version of record: a G4-violating run rewrote the very gate_registry.json/GATE_REGISTRY.md that then name its violation and, with --commit, moved HEAD before exiting 1 claiming it had refused to publish. Kept on the branch, not merged.",
+  "notes": "one variable: hoist the registry veto in scripts/prelease_publish.py above every writer and above --commit, then delete the dead late check; +17/-14 in one file plus a 3-test file. red-first 2 failed/1 passed on base -> 3 passed, adjacent prelease/registry/version/ledger subset 87 passed, e2e process-level proof exit 1 with HEAD 9bf1c318->8ec0bf8 and both registry files rewritten on base vs exit 1 with HEAD and registry byte-identical on this tree, patch sha256 bb9043ec..., zero fuzz on 973f98b, full suite green, accuracy 12/12 exact at deb5a4b. code commit deb5a4b on the bench branch; branch kept, not merged.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/215201/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": null,
+    "git_commit": "deb5a4b",
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

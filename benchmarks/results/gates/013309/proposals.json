@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-013309-agent1",
+ "cycle": "013309",
+ "filed_at": "2027-01-02T01:34:10+08:00",
+ "proposals": [
+  {
+   "binds": 1,
+   "breaks": 0,
+   "detail": "趋势页摘要最后一条 bullet 印的日期必须等于该轮台账行 created_at 的日期半边。摘要臂把 run id/指数/三个读数都绑了，日期这一格没读。实测 2026-12-03 对 033005 的 2026-12-03T03:37:06+0800，0 条破。",
+   "filed_at": "2027-01-02T01:34:10+08:00",
+   "filed_clock": "01:34:10",
+   "id": "013309-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（摘要日期 vs 台账创建日）",
+   "rel": "`PERF_TREND.md` 摘要印的日期 == 该轮台账行 `created_at` 的日期前缀",
+   "title": "摘要上的日期就是那一轮跑的日期",
+   "why": "留旧/印重建日/抄邻居日时 run id、指数与下面每行仍自洽，而页面说了个没发布的日子。"
+  }
+ ],
+ "run_id": "013309"
+}

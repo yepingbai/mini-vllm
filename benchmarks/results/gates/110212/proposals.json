@@ -1,0 +1,22 @@
+{
+ "cycle": "110212",
+ "dispatched": 2,
+ "submitted": 2,
+ "note": "Two refutation lanes, not eight: the round opened with a carried candidate and a standing question, and the first lane's verdict voided the candidate before any construction slot could be opened, so no build lane had anything to file. Every lane was read-only, all scratch work in /tmp/v1 and /tmp/v2, no repo edit.",
+ "lanes": [
+  {
+   "lane": "v1supersede",
+   "question": "is the carried candidate (57f9880e 1.0994 / 80d7a174 1.1006 / 114a54a6 1.0935, run 031012) still a live delta against prerelease, or already landed?",
+   "filed": true,
+   "proposal_id": "v1supersede",
+   "finding": "VOID for all three, and the same for a fourth sha. Method: nine ordered `git diff -- mini_vllm/` pairs among the three trees plus `git diff <sha> prerelease -- mini_vllm/platform.py`, blob hashes, and five `git log -S <marker> prerelease` searches. Result: every pair is 0 lines; blob mini_vllm/platform.py = a37f60f2 for all three, for 324e09d6 and for prerelease; tests/test_prefill_threads.py = 2da95180 identical in all five; all five marker searches on prerelease return exactly 324e09d6; `git diff <sha> prerelease -- mini_vllm/platform.py` is 0 lines for all three; all 71 added widen lines are present on prerelease. model_runner.py differs only by unrelated drift (1740 lines over 15 files, e.g. api_server.py +429, the kv-mirror refactor). So 57f9880e/80d7a174/114a54a6 are the same content as the landed 324e09d6 widen; the archive's three 1.09-1.10 readings were the pre-merge arms of a change that has since landed. Re-gating them today would be an A/A run. This also retroactively explains 102652's carried item: it was carried on the strength of its perf_index without a landedness test."
+  },
+  {
+   "lane": "v2hunt",
+   "question": "is there any other already-built, unmerged candidate in the 1368-row archive whose mini_vllm/ delta is genuinely absent from prerelease and plausibly above 1.03?",
+   "filed": true,
+   "proposal_id": "v2hunt",
+   "finding": "No. 21 rows have decision != accepted and numeric perf_index >= 1.025 (17 of them >= 1.03); each candidate.sha resolves to a commit (the field is candidate.sha, not candidate.git_commit -- the only git_commit key in a row is accuracy.git_commit). Landedness was decided by extracting `git archive prerelease mini_vllm` to /tmp/v2/pr and dry-run applying `git diff $(git merge-base S prerelease) S -- mini_vllm/`: forward-applies = unlanded, -R applies clean = already in prerelease. 13 LANDED (80d7a174, 57f9880e, 114a54a6, b85dfe6b, 2e624ccf, 196ec863, ee370a30, 5e8f7667, ffa5a93d, a40026f0, 31b1b4e7, 56058ae1, 6c1266fe -- the last is an A/A same-sha control), 4 VOID-and-unlandable (6e3b6561 pad superseded by the panels path, db95a622 20-thread dominated by the landed 24-wide, a37275e3 head N-tile whose patch target no longer exists, and below-bar siblings), and exactly 1 unlanded survivor above the bar: 5da0d2eb, 1.0311, row 210135, a one-file in-place SwiGLU in mini_vllm/layers/activation.py:13-19. Its own rounds are 1.0076/0.9718/1.0693/0.9921, median 1.0001, sign-disagreeing, with the entire spread in the one case the patch touches, and it was refused on prefill_512 CVs 0.084/0.082/0.081; expected true effect 1.00-1.02, well under the 1.0423 four-round MDE. The 75 rows with non-numeric perf_index are all no_gate/no_approved_proposal; their >=1.03 figures are the MDE constants 1.0423/1.0927, not measurements."
+  }
+ ]
+}

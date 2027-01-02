@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "000137",
+ "cycle": "000137",
+ "created_at": "2026-12-24T00:03:41+08:00",
+ "branch": "bench-dev-improved-000137-agent1",
+ "proposal_id": "000137-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:000137-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm reading the page's universal SLO negative back against the itl_p99 column of every archived trace; no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_slo_verdict_is_the_p99_column_unbound`: reads RESULTS.md §11 as a scan of a measured column -- the heading sets the budget (ITL p99 <= 50 ms), the closing sentence claims no configuration reaches it, so every archived trace's itl_p99_ms must exceed the budget; 32 traces bind (2 S9 traces file no p99 and are skipped), minimum 58.79 ms (S3_B1_L128_out32_T16_r1), 0 breaks, so the page's ceiling is the archive's own. Distinct from the superlative arm (extremum of a column) and from the range/ordering arms: this is a universal negative over a column. Two alternatives measured and rejected this round: summary.csv rows are not single raw traces (14 of 20 rows match no trace -- every row is the mean of its reps, e.g. (32,1) wall_s 14.849 = mean of 27.315 and 2.382, the same reading landed in 232143), and one of the 60 arm names cited by the runbook does not resolve (`_pytest_suite_names_files_the_archive_holds_unbound`). scope 368 -> 369 files; 5881 + 19 = 5900; runbook sections 8.152 (arm) and 8.153 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/000137/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "a1ee8af6bc99070d127cb23aac7fb66e74579006",
+ "changed_files": [
+  "benchmarks/ledger/000137.json",
+  "benchmarks/results/gates/000137/no_gate.json",
+  "benchmarks/results/gates/000137/proposals.json",
+  "benchmarks/results/gates/000137/proposals_decision.json",
+  "benchmarks/results/gates/000137/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_slo_verdict.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "000137-p1",
+  "filed": [
+   "000137-p1",
+   "000137-p2",
+   "000137-p3"
+  ],
+  "record": "benchmarks/results/gates/000137/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 369,
+  "passed": 5900,
+  "failed": 0
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "run_id": "092326",
+ "tl": "lead",
+ "approved": {
+  "id": "trend-figure-rows-092326",
+  "landed": {
+   "commit": "81b8f679",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_figure.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "trend-figure-x-geometry",
+   "why": "the bulk series spaces points by weight, not by index (measured spacings range 0.3 to 11.4 px), so an even-spacing rule would have to first re-derive the layout the generator used; the series membership and the y values are the two facts the figure and the archive can both state"
+  },
+  {
+   "id": "trend-figure-perf-abs",
+   "why": "perf_abs.svg draws throughput per case and its x axis is the case, not the row, so binding it needs a second reading of the bench reports that the metrics.csv arm already covers"
+  },
+  {
+   "id": "trend-figure-legend",
+   "why": "the drawing carries one title string and no legend text; there is no second side to compare"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

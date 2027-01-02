@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "065002-metrics-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "49b6322",
+ "branch": "bench-dev-improved-065002-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/065002/proposals_decision.json",
+  "benchmarks/results/gates/065002/pytest.json",
+  "benchmarks/results/gates/065002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_metrics_identity.py",
+  "README.md",
+  ".orchestrator/proposals/065002/",
+  "benchmarks/ledger/065002.json"
+ ],
+ "cycle": "065002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A165 binds the two copies of the measurement. All 69 gate directories that have both files carry the same block: 207 case pairs, 2760 scalars (rates, TTFTs, CVs, sample counts), 0 drifted. Arms either side read each copy against a different witness (raw.json for the artifact, csv/dashboard for the row) but nothing compared the copies, so an edited or re-generated row could file numbers the gate never produced. Next unowned surface seen while measuring: the raw_sample arms cover the values list length but not the per-case 'samples' meaning, and the 9 legacy comparisons with no provenance block.",
+ "one_variable": "one variable: the measured scalars a comparison reports must equal the ones its ledger row files. A165 compares metrics.<case>.{baseline,candidate} key by key (three gate cases, 9 numeric fields per side, 1e-9 relative tolerance) -- the two copies of the numbers a cycle is judged on that no arm had compared with each other. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "065002-metrics-identity",
+  "filed": [
+   "065002-metrics-identity"
+  ],
+  "record": "benchmarks/results/gates/065002/proposals_decision.json"
+ },
+ "reason": "one variable: the measured scalars a comparison reports must equal the ones its ledger row files. A165 compares metrics.<case>.{baseline,candidate} key by key (three gate cases, 9 numeric fields per side, 1e-9 relative tolerance) -- the two copies of the numbers a cycle is judged on that no arm had compared with each other. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/065002/pytest.json",
+  "baseline": 2549,
+  "delta": 10,
+  "failed": 0,
+  "note": "10 new tests for A165 (a comparison's measured scalars must match its ledger row); the rest of the archive is unchanged.",
+  "passed": 2559,
+  "raw": "PENDING"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_metrics_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

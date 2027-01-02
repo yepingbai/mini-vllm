@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "163558-p1",
+  "title": "第 627 条臂：线程放置探针点名的 cpu 集合就是它自己放置读到的那些（163558，只读）"
+ },
+ "approved_proposal": "163558-p1",
+ "base_sha": "e408ea229bddbdee00d3f5e0abc7ef8e69ddde74",
+ "branch": "bench-dev-improved-163558-agent1",
+ "cycle": "163558",
+ "decided_at": "2026-12-30T16:55:23+08:00",
+ "filed": [
+  "163558-p1"
+ ],
+ "landed": {
+  "commit": "003123ffb",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_named_cpus.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

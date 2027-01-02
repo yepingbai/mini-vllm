@@ -1,0 +1,11 @@
+{
+ "schema_version": 1,
+ "cycle": "092332",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+ "timeout_flag_used": false,
+ "exit_code": 0,
+ "passed": 4548,
+ "failed": 0,
+ "raw": "4548 passed, 1 warning in 1092.22s (0:18:12)",
+ "note": "实测：全量 env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q（不传 --timeout）→ 4548 passed, 1 warning in 1092.22s。相对上一轮 4544 增加的 4 条全部来自新增的 tests/test_record_ledger_proposal_binding.py。诚实边界：这次跑在循环分支树上启动（df82d53d），跑到中途工作树被推进到发布 HEAD（64db8eae），两棵树之间只有 prelease_publish 重新生成的 9 个工件不同（源改动 + 测试 + 记录逐字节相同）；两段都没有失败。"
+}

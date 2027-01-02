@@ -1,0 +1,183 @@
+{
+ "schema_version": 1,
+ "cycle": "135744",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "lane1-bounded-prefill-only-streak",
+   "verdict": "defer",
+   "filed_clock": "14:07:09",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "lane2",
+   "verdict": "defer",
+   "filed_clock": "14:01:50",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "lane3",
+   "verdict": "defer",
+   "filed_clock": "14:04:50",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "lane4",
+   "verdict": "defer",
+   "filed_clock": "14:04:33",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "lane5",
+   "verdict": "defer",
+   "filed_clock": "14:03:31",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "lane6",
+   "verdict": "defer",
+   "filed_clock": "14:01:58",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "lane7",
+   "verdict": "approve",
+   "filed_clock": "14:02:50",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "lane8",
+   "verdict": "defer",
+   "filed_clock": "14:04:27",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "lane7",
+ "record": "benchmarks/results/gates/135744/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 `/data/home/lucasbai/dsh_output/135744/lane*/proposal.json`，每条车道恰好一份文件，mtime 14:01:50–14:07:09；裁决文件写在 2026-12-12T14:08:20+0800，B1 提交在 14:08:51。**提案 → 裁决 → 施工，顺序正确**，三个时钟都能从文件本身复核；`tl/proposal_mtimes.json` 另存了每份提案的 sha256。worker 全程只读仓库（`git status --porcelain` 为空、HEAD 始终 b63557d5）。裁决分布：1 APPROVED（lane7）/ 7 DEFER / 0 REJECT / 0 DROP。",
+ "proposals": [
+  {
+   "id": "lane1-bounded-prefill-only-streak",
+   "worker_id": "lane1-bounded-prefill-only-streak",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "Add one scheduling-fairness guard to Scheduler._schedule(): class attribute max_consecutive_prefill_only_steps = 1 plus an instance counter self.num_prefill_only_streak that is incremented when a step scheduled no token for anyone (chunked prefill) and reset when a prompt completes, with the guard `if self.running and self.num_prefill_only_streak >= self.max_consecutive_prefill_only_steps: return self._schedule_decode()` at the top of _schedule(). The decode pass is extracted verbatim into _schedule_decode(); nothing else (no token accounting, no preemption policy, no KV sizing, no abort path) changes.",
+   "claim": "Scheduler._schedule() has no bound on consecutive prefill-only steps. While the head waiting sequence is chunked (num_cached_tokens + num_scheduled_tokens < num_tokens), the prefill pass returns early with only that head, so resident RUNNING decoders are never scheduled for the entire duration of the long prompt. With max_num_batched_tokens=32 a 900-token prompt freezes a resident decoder for 28 consecutive steps in which it emits zero tokens, i.e. chunked prefill turns into head-of-line blocking / decode starvation. The fix is a bounded prefill-only streak: when self.running is non-empty and the previous step(s) were prefill-only, force one decode pass before continuing the chunked prefill, so every resident decoder makes progress at least every other step.",
+   "declared_timed_path": false,
+   "recommendation": "build - the defect is real on b63557d5 (28 consecutive prefill-only steps freeze a resident decoder; RED test + model-free probe both reproduce it), the patch already exists and applies with fuzz 2, it touches only scheduler.py plus two tests, and the 24-test scheduler suite passes with it. Ask the gate owner to re-run bench_gate.py in both prefix-cache modes and record any plan-sha/timing delta explicitly before landing, since step interleaving changes even though scheduler.py is not itself on the timed path.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane1/proposal.json",
+   "filed_clock": "14:07:09"
+  },
+  {
+   "id": "lane2",
+   "worker_id": "lane2",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "Whether the int64 block-table conversion on the batched decode gather path is non-destructive (copy=True) instead of conditionally aliasing the caller's tensor.",
+   "claim": "In mini_vllm/layers/attention.py:343, `ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)` mutates the caller's context.block_tables whenever the table is already int64: Tensor.to() returns a same-storage view when dtype already matches, so clamp_ writes 0 over the -1 padding sentinels in place. REFUTED AS LIVE, CONFIRMED AS LATENT: every in-repo producer emits int32 (model_runner.py:470 prepare_block_tables → torch.int32, model_runner.py:780 CUDA-graph buffer → torch.int32), and int32→int64 is necessarily a copy, so no current engine step corrupts metadata. The aliasing is nonetheless demonstrable today for a valid int64 Context (the same object type tests construct), so the expression is wrong at the interface, not in the current pipeline.",
+   "declared_timed_path": true,
+   "recommendation": "build — a one-line copy=True change plus an int64 regression test eliminates a real, reproducible in-place mutation of caller metadata at zero cost on the only live (int32) path; however it is latent hardening, not a live-bug fix, so it should not be sold as a correctness recovery.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane2/proposal.json",
+   "filed_clock": "14:01:50"
+  },
+  {
+   "id": "lane3",
+   "worker_id": "lane3",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "The dtype the RoPE cos/sin table and the rotation arithmetic are evaluated in for a float64 model: float32 -> float64. Nothing else in the numeric path changes; for float32/float16/bfloat16 the table stays float32 and the widening branch is untouched, so those shipments must stay bit-identical (verified with torch.equal).",
+   "claim": "A dtype=float64 model runs every RoPE rotation at float32 precision. mini_vllm/layers/rotary_embedding.py:32-33 hardcodes dtype=torch.float (=float32) for inv_freq/positions, so the cos/sin cache is fp32 no matter what the model was built in, and :19 narrows any non-fp32 activation with x.float(). float64 is an admitted runtime dtype (mini_vllm/config.py:24 `_RUNTIME_DTYPES` includes torch.float64, pinned by tests/test_config_dtype_validation.py:118-119), so on real Qwen3-0.6B geometry (head_dim=128, rotary_dim=128, rope_theta=1e6, max_position_embeddings=40960) the shipped table is wrong by up to 3.20e-03 absolute, and the rotation of an fp64 q/k is wrong by 9.43e-04 relative at position 40959 and 3.60e-05 already at position 1024. The error is dominated by the fp32 TABLE, not by the fp32 cast: fixing only line 19 (the obvious fix) leaves 9.433e-04 at position 40959, i.e. it buys nothing beyond short context. Both spots have to move together, mirroring the already-landed float64 fix in mini_vllm/layers/layernorm.py:17/37.",
+   "declared_timed_path": true,
+   "recommendation": "build. It is demonstrably wrong today -- an admitted float64 model gets a 9.4e-04 relative RoPE error on real Qwen3-0.6B geometry, dominated by the fp32 table -- the fix is 20 lines in one file that touch nothing the fp32/fp16/bf16 shipments execute differently (torch.equal true on all three), and it is the exact same defect the repo already fixed in layernorm.py with the same `_wide` pattern, so it is cheap, one-variable and consistent with the tree's own precedent.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane3/proposal.json",
+   "filed_clock": "14:04:50"
+  },
+  {
+   "id": "lane4",
+   "worker_id": "lane4",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "An explicit (num_kvcache_blocks > 0) pool is refused, before torch.empty, when num_kvcache_blocks * block_bytes exceeds the free memory measured after the weights are loaded (available_memory_bytes()); the -1/0 auto-size branch at model_runner.py:233-252 keeps its util-scaled budget unchanged, and explicit counts below the physical limit keep working.",
+   "claim": "num_kvcache_blocks has a floor but no ceiling: Config.__post_init__ only rejects counts below min_blocks (config.py:102-107), and ModelRunner only sizes the pool when the count is <= 0 (model_runner.py:233), so an explicit positive count reaches torch.empty at model_runner.py:271 without ever being compared to a memory budget. A count that cannot fit in the memory left after the weights are loaded is therefore discovered by the allocator (which names bytes, not the config field) instead of by the engine. Refutable by finding an existing budget check on the explicit path, or by showing the allocator is reached while only 4 blocks of budget exist.",
+   "declared_timed_path": false,
+   "recommendation": "build — the field genuinely has no ceiling (measured: 1e12 blocks accepted, 1.6384 TB handed to the allocator after the weights load) and the fix is one post-weights multiply-and-compare in allocate_kv_cache plus a two-line comment erratum and one RED test. It must ride a cycle that already carries a timed-path change (or a fixes channel): model_runner.py/config.py are off the timed path, so alone it yields perf_index 1.0 and would be rejected exactly like 11317570 (1.0237), no matter how correct.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane4/proposal.json",
+   "filed_clock": "14:04:33"
+  },
+  {
+   "id": "lane5",
+   "worker_id": "lane5",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "Whether Sampler carries an opt-in construction-time `vocab_limit: int | None = None` (new `__init__`) plus one 2-line guarded statement in `forward` that narrows the row with a zero-copy view `logits = logits[:, : self.vocab_limit]`, placed after the ban block (sampler.py:134-143) and before `greedy = temperatures <= 1e-5` (sampler.py:144). Default None = today's code path; there are ZERO call-site changes: ModelRunner still does `Sampler()` at model_runner.py:119, LLMEngine, bench_gate, SamplingParams, the scheduler, the KV path, thresholds and golden data are all untouched. Threading a bound in from the engine is deliberately NOT part of this variable.",
+   "claim": "Sampler's only admissible-token bound is logits.size(-1), i.e. the LM-head/embedding row count, so the sampling half of the engine has no way to be constrained to the ids the tokenizer can actually name. On Qwen3-0.6B the table is 151936 rows while len(tokenizer) is 151669, and I measured that the 267 ids [151669, 151936) are a contiguous unnameable suffix (convert_ids_to_tokens -> None, decode -> ''), so the output path admits exactly the ids the input path already refuses at mini_vllm/engine/llm_engine.py:99-104. Refutable by: a Sampler that carries an opt-in bound and, when given one, cannot return an id >= that bound on the greedy path, the temperature/top-k path, or the all-masked degenerate fallback -- with the bound omitted, being bit-for-bit today's behaviour.",
+   "declared_timed_path": true,
+   "recommendation": "build -- as the enabling half of the carried item, in the size the previous decision asked for: 6 lines in one file, the default None is bit-for-bit today's path (measured identical on greedy, seeded, penalty and ban calls), and the only steady-state cost on the gate's greedy path is +7.2 us at B=1 and +10.8 us at B=8, which is 0.011-0.012% of one decode step in the repo's own 130001 gate artifact, with zero allocation. Honest sizing for the lead: this variable alone is INERT on the engine (nobody passes the bound), so its RED tests are capability-TypeErrors plus unit-level hole draws, not the end-to-end 5-of-16-dead-token behaviour -- the user-visible fix is the call-site thread (token_id_upper_bound -> ModelRunner -> Sampler(vocab_limit)) which must be the next, separate variable; if the cycle can only land one variable with a user-visible behavioural change, defer this and land the call site instead.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane5/proposal.json",
+   "filed_clock": "14:03:31"
+  },
+  {
+   "id": "lane6",
+   "worker_id": "lane6",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "One added key in the provenance literal at scripts/run_gate.py:725-737: \"bench_gate_sha256\": hashlib.sha256(BENCH.read_bytes()).hexdigest(), where BENCH = ROOT/\"benchmarks\"/\"bench_gate.py\" (run_gate.py:38, the exact file launched as a subprocess at run_gate.py:465). Nothing else changes: not the measurement, not bench_gate.py itself, not any threshold or verdict.",
+   "claim": "comparison.json records the identity of the launcher (provenance.gate_script_sha256 = sha256 of scripts/run_gate.py, run_gate.py:727) but nothing about the instrument that actually produces the four measured numbers (benchmarks/bench_gate.py: its case list, warmup, sampling params). Refutable statement: 0 of the 69 benchmarks/results/gates/*/comparison.json record any digest of benchmarks/bench_gate.py, so a future edit to bench_gate.py changes what the numbers mean while every provenance field still looks complete and no arm can see it. Corroborating (and correcting) the carried census: all 69 comparisons were verified by reading every file; 60 carry a provenance dict whose key set is exactly [argv, cpu_count, env_end, env_start, gate_script_sha256, platform, python_version, torch_version] and 0 of the 60 contain the live bench_gate.py digest 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523. The queue's second half is true but mis-located and mis-counted: the field that already states this hash is bench_gate_sha256 INSIDE timed_path_check, and it lives in benchmarks/results/gates/*/timed_path_proof.json (37 files have the block, 36 carry exactly that digest), not in comparison.json, and no .py reads either name.",
+   "declared_timed_path": false,
+   "recommendation": "build — the gap is demonstrably real (0/69 comparisons and 0/60 provenance blocks name the instrument, while 36 hand-written timed_path_proof.json already assert the very digest no code reads), the fix is one line at a refutable site (run_gate.py:727) plus one tuple entry in a test that is 5/5 green today, and it changes the recorder rather than the instrument, so timed_path stays false. Caveat stated plainly: this is a record-only change whose effect can only be witnessed by a FUTURE gate round — the current cycle 130626 is a no-gate round (no_gate.json decision 'rejected', 9 changed files, 0 under mini_vllm/ or benchmarks/bench_gate.py), so nothing produced this round can exhibit bench_gate_sha256, and the honest scoreboard entry is 'records the instrument from the next gate onward', not a behaviour improvement. SEPARATE ARM — recommend defer (do not bundle): A64 is genuinely fail-open (same doc, ASCII glyphs, compared/agree/drift [5,5,0] -> [0,0,0] with findings 0, hiding a real 1.03->1.05 drift), but its repair is coupled to A103 at check_evidence.py:10158, which hardcodes the identical [≥≤] class over the same table lines 255-259 — fixing A64 alone would leave the same blindness live 3700 lines later, fixing both is two variables in one round, and the blindness is already recorded as known-deferred in docs/CYCLE_RUNBOOK.md:32826, 32918, 33053 and 33293; the right sequencing is a single later round that replaces both glyph classes with one shared ASCII-folding helper plus a 'compared == 0 is a failure' guard.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane6/proposal.json",
+   "filed_clock": "14:01:58"
+  },
+  {
+   "id": "lane7",
+   "worker_id": "lane7",
+   "lane": "lane7",
+   "status": "approved",
+   "verdict": "APPROVED",
+   "verdict_as_written": "approve",
+   "one_variable": "Whether the direction-documentation guard can fail: the same test, same fixture, same generator; only the assertion expression changes from `A or True` to real predicates (note present in the visible body, raw direction word absent, prefill_512 still classified better:'low').",
+   "claim": "tests/test_live_dashboard.py:191 `assert \"lower_is_better\" not in html or True` is a BooleanOp with a literal True, so test_prefill_direction_is_documented degenerates to its line-190 `assert \"prefill_512\" in html` and cannot fail on the ratio-direction contract it is named after. It is the only executable guard on that contract: no other test asserts the direction-normalisation sentence, so a page that drops it or says the opposite (or leaks the raw metrics.csv vocabulary that would tell a reader to invert the ms column) passes the whole suite.",
+   "declared_timed_path": false,
+   "recommendation": "build - the assertion is provably dead (it returns True for a page containing the very word it forbids) and it is the only guard on a real reader-facing contract; the 34-line replacement is green at HEAD (22 passed) and catches all 5 mutations that today pass 21/21, with no production code, no timing path and no test-count change.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane7/proposal.json",
+   "filed_clock": "14:02:50"
+  },
+  {
+   "id": "lane8",
+   "worker_id": "lane8",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "verdict_as_written": "defer",
+   "one_variable": "Whether a run whose final verdict is a refusal writes anything at all: the two refusals that need no write (ledger_history_violations(), and registry_blocks_publish() against the in-memory preflight registry already built at line 1258) are evaluated before the first write instead of after the last one.",
+   "claim": "scripts/prelease_publish.py decides two refusals -- the append-only ledger-history check (line 1394) and the published row's own G4 block (line 1460, decision at 1480-1481) -- only at the END of main(), i.e. after the first write of the run, which is the run-tree stamp at line 1312 (stamp_run_tree, rewrites benchmarks/results/gates/<run>/pytest.json) and after the step 1-4 writers at 1336-1391. Every other refusal in this file was deliberately moved ahead of the first write (orphan gate dir 1225, unrecorded run 1235, unreadable manifest 1245, freeze violation 1261, proposal mismatch 1275, run-tree problem 1288, each with a comment saying 'before step 1' / 'ahead of the first write'), and the file's own contract at 1456-1459 says a blocking refusal must be decided before the irreversible writes. The two late ones were never moved, so a run that prints 'refusing to publish' and exits 1 has already rewritten an immutable gate-evidence record plus the registry/trend/dashboard.",
+   "declared_timed_path": false,
+   "recommendation": "build: a refused publish currently rewrites 8 repo files including an immutable gate-evidence record, proven on a copy with real exit codes and diffs, and the fix is a ~6-line preflight using data already computed at line 1258; it makes the file's stated contract true for the last two refusals and turns the RED probe green without touching any timed path.",
+   "filed_at": "/data/home/lucasbai/dsh_output/135744/lane8/proposal.json",
+   "filed_clock": "14:04:27"
+  }
+ ]
+}

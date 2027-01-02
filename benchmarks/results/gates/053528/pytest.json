@@ -1,0 +1,19 @@
+{
+  "run_id": "053528",
+  "kind": "pytest",
+  "passed": 1359,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1344,
+  "command": "python -m pytest -q @/tmp/scope053528.txt",
+  "note": "predicted post-publish counts: 1344 baseline + 15 new cases in tests/test_check_release_state_trend_rows.py",
+  "published": {
+    "final_head": "f0a45c58eaec7c0ddb3871b9951cdeb7f833452b",
+    "final_tree": "62722b741872abf84963c4624e4b0969b62553f2",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-053528-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

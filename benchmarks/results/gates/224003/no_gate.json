@@ -1,0 +1,102 @@
+{
+ "cycle": "224003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-224003-agent1",
+ "base_sha": "d64718819f8370fd8119366dd6ac07360ab81f9e",
+ "approved_proposal": "b224",
+ "supplement_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle.",
+ "one_variable": "how G2_accuracy is derived: from a bound, exact, run-local accuracy payload instead of bool(accuracy['passed'])",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "scripts/run_gate.py",
+  "tests/test_ledger_g2_gate.py",
+  "benchmarks/results/gates/224003/no_gate.json",
+  "benchmarks/results/gates/224003/pytest.json",
+  "benchmarks/ledger/224003.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat d647188 -- mini_vllm/ benchmarks/bench_gate.py is empty (0 lines): the change is the ledger's G2 derivation plus the gate script's accuracy hand-off, neither of which runs inside the timed loop",
+  "run_gate.py orchestrates the measurement and loads its own accuracy payload after the timed cases finish; record_ledger.py runs as a separate post-measurement process"
+ ],
+ "reason": "G2 was self-attestation. record_ledger.py:127 did accuracy_ok = bool(accuracy.get('passed')), so G2_accuracy was green for four certifiable-but-false shapes: a payload with total 0 (nothing was compared), a stringified pass such as {'passed': 'false'}, an --allow-approx payload at exact 10/12 agreement 0.9833 against RELEASE_STANDARD 3.2's exact rule, and -- the one with a real producer -- a stale out_dir/accuracy.json copied by run_gate.py before proc.returncode was checked, which re-certifies the previous run's passed:true next to accuracy_failed in the same row. G2 now requires an explicit bool true, zero 0<total==exact, token_agreement 1.0, mode exact-or-absent, no accuracy_failed/missing/unbound reason, and a config that does not say accuracy was off; run_gate deletes a reused --out payload before the check runs and binds the new payload only when that check exited 0, appending accuracy_missing when it wrote nothing. The entry now keeps mode, git_commit, model_sha256, golden_sha256 and invalid_token_ids so a green square is auditable.",
+ "defect_provenance": [
+  "scripts/record_ledger.py:127 accuracy_ok = bool(accuracy.get('passed'))",
+  "scripts/run_gate.py:536 copied out_dir/accuracy.json whenever it existed, i.e. before checking proc.returncode at :537-538",
+  "benchmarks/check_accuracy.py:158-175 defines exact mode as exact == total and agreement == 1.0, which the ledger never looked at"
+ ],
+ "correctness_evidence": {
+  "bite": "pristine d647188 worktree with only tests/test_ledger_g2_gate.py copied in: 14 failed; post-patch 14 passed",
+  "before_after_counts": "patched: 598 passed in the full suite (584 before + 14 new in tests/test_ledger_g2_gate.py)",
+  "archived_blast_radius": "re-derivation over all 104 ledger rows: 33 rows carry G2 true, 0 of them flip (all already exact == total == 12 with agreement 1.0), and all 8 accepted rows keep G2/G3/G4 true",
+  "no_hardcoded_twelve": "the rule requires 0 < total == exact, not total == 12, so the 10/10 and 8/8 fixtures elsewhere in the suite stay legal (pinned by parametrised tests)"
+ },
+ "test_suite": {
+  "result": "598 passed, 1 warning in 18.10s",
+  "baseline": 584,
+  "new_tests": 14
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 6,
+  "lanes": [
+   {
+    "id": "a224",
+    "verdict": "empty",
+    "gist": "attention: attention.py is byte-identical at 643fa56/55ce1f0/d647188 (blob d322b03), so this cycle moved none of its arithmetic. Even with b1 attention at zero the file's own product is 1.018244x1.027792 = 1.046543 (index 1.0153), 4.4% below the 1.0926 bar; extending _cache_view's zero-copy early return to b8 is doubly dead -- as_strided needs constant row spacing and real block runs sit at deltas 5,6,6,6,7,6,6, and the mirror read is already zero-copy at 0.288 ms/step, so only the 0.669 ms fill is removable (r_b8 1.00667); the realisable per-row-view substitute is a 4.1% regression (419.57 vs 182.48 us/layer)"
+   },
+   {
+    "id": "l224",
+    "verdict": "empty",
+    "gist": "linear: the decode weight stream is 2.3839 GB/step (1.7616 body + 0.6223 lm_head) and is IDENTICAL at B=1 and B=8 because panels partition output rows and every weight element is read exactly once; at the 53.6 GB/s wall that is 44.476 ms, leaving 0.247 ms of body slack (r_b1 1.0034). Clearing the bar needs DELETING 176 MB/step (7.39% of the stream), and no admissible layout deletes bytes -- gate/up and qkv are already fused, panels/packed-B only reorder (packed-B measured -14% at +1.76 GB resident); precision would clear it arithmetically (product 2.00) but changes tokens and is barred"
+   },
+   {
+    "id": "m224",
+    "verdict": "pending",
+    "gist": "did not report inside the box; assigned to confirm no per-step KV allocation or context-scaled list beyond prepare_block_tables and the dormant repetition-penalty flatten"
+   },
+   {
+    "id": "k224",
+    "verdict": "pending",
+    "gist": "did not report inside the box; assigned to confirm the bit-exactness of the 28x per-layer host-fact hoist and to hunt uncounted in-loop redundancies"
+   },
+   {
+    "id": "s224",
+    "verdict": "empty",
+    "gist": "sampling: the all-greedy shortcut is already first -- sampler.py:134 returns logits.argmax before scaling/top-k/top-p/softmax -- so the dead work is only the two never-read tensors (apart from ~10.5 us of top_ks/top_ps construction), and zeroing the ENTIRE prepare_sample+seeds+bans tail (0.0346 ms) still caps the index at 1.00034, ~88x short. Confirmed the seeded-RNG defect is real but unobservable in the gate: a fresh torch.Generator is seeded on every forward (sampler.py:91-93), so a fixed seed never advances, and the greedy early return never constructs one"
+   },
+   {
+    "id": "b224",
+    "verdict": "propose",
+    "gist": "G2 is self-attestation: bool(accuracy['passed']) certifies total==0, a stringified pass, an --allow-approx 10/12 payload, and a stale --out payload re-bound before returncode is checked; strict derivation plus a producer-side unlink/bind, verified 0 of 104 archived rows flip",
+    "outcome": "APPROVED and landed (carried in from b223's late audit of cycle 223002 and re-verified here against the archive)"
+   },
+   {
+    "id": "r224",
+    "verdict": "pending",
+    "gist": "did not report inside the box; assigned to audit version_snapshot / sentinel banding / chain-product for another fail-open"
+   },
+   {
+    "id": "p224",
+    "verdict": "pending",
+    "gist": "did not report inside the box; assigned to establish whether the per-step python scheduling cost is inside or outside bench_gate's timed region, and which denominator prefill_512 uses"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "g223 (ready): scripts/check_evidence.py is fail-open AND crashes on a non-object pytest.json root; verified patch (E4 shape, E5 failed-type, E6 failed>0 + survey-string claims, E7 unbacked prose, E2 widened to summary+raw) is byte-identical on all 56 real dirs and flips 20/25 synthetic shapes -- /tmp/deferred-g223.patch + /tmp/deferred-g223-tests.patch",
+  "t223 (ready): tests-only detokenizer floor-scan pin, 7 cases, 569->576; kills the resume-cache mutant (3 failed) and the _first_stop list-order mutant, and fails loudly if a refactor bypasses the probe -- /tmp/deferred-223002-t223/",
+  "b223 leftovers (reported, not fixed): G3_performance inherits the same bool() flattening (a string 'false' coerces to True); G5_review is forced False for every non-accepted row even with a signoff (63 rows); G0_scope/G5_review are plain string truthiness; gate_duration_s keeps 11 zeros; main_touched is the literal False in 104/104 rows, so it reads as a measurement but is a constant",
+  "b223 leftover: nothing binds accuracy.git_commit/model_sha256/golden_sha256 to candidate.sha/model_sha256/sha256(--golden) -- the hashes are now recorded in the entry, but the comparison is not yet refused when they disagree (accuracy_unbound:<field> is wired only for the reason-string path)",
+  "s224: seeded sampling never advances its RNG (sampler.py:91-93 seeds a fresh generator per forward); real fix needs per-sequence RNG state, timed path, and the gate's greedy runs cannot observe it",
+  "a224: the prior lane's own bookkeeping was internally inconsistent -- index 1.0153 implies an 8-token step of 100.96 ms while its r_b8 1.0253 implies 110.65 ms (9.7% apart); the ceiling verdict is insensitive but the figure should not be quoted without saying which denominator",
+  "structural: the release rule is 'merge only if perf_index >= 1.03', so no correctness fix inside mini_vllm/ has a landing path. Three are queued (eos=None, temperature finiteness, sampler RNG). Human decision"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

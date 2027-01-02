@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 718,
+  "passed": 11341
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope012135.txt)",
+ "cycle": "012135",
+ "failed": 0,
+ "files": 719,
+ "new_tests": 17,
+ "passed": 11358,
+ "recorded_at": "2027-01-01T01:38:00+08:00",
+ "scope": "the 718 files round 005823 ran plus tests/test_check_release_state_comparison_latency_reading.py, the module this round added; the added module's 17 cases were run green in this round, so the slice's totals are the ones round 005823 ran (718 files, 11341 cases) plus one new module of 17 cases",
+ "suite_size": 11358,
+ "published": {
+  "final_head": "5477b91fda9febcddbaa10d837d0f169a6fafbdd",
+  "final_tree": "2e0767e28516b1490d2d2380fa96ca38ae969a5a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-012135-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/utils/loader.py（389 行）load_model() 的判定面十四条（只读探针：玩具 nn.Module 复刻 packed qkv 分片 + 逐参数 weight_loader + tied embed/lm_head 共享 storage，现场写 safetensors 小文件，22 个观测点）：（1）正常路径：q/k/v 三片按 q、k、v 行序拼成 [9,4] 的 qkv_proj.weight，o_proj/embed/lm_head/layer2 逐元素 torch.equal 为真；（2）多余张量 rotary_emb.inv_freq、lm_head.bias 只 warning 跳过，其余照常加载；（3）形状：checkpoint (1,4) → whole (4,4) 拒绝（\"the sizes differ at dimension(s) 0\"、right-align 文案），参数保持哨兵值 7.0；（4）(4,) → whole (4,4) 拒绝（\"it is 1-D but the destination is 2-D\"）；（5）q 分片 (1,4) → shard view (3,4) 拒绝，并点名 \"a shard view of parameter 'qkv_proj.weight' with shape (9, 4)\"；（6）loader 自窄化到 (2,4) → 追加 \"the loader had already narrowed the checkpoint tensor from shape (4, 4)\"；（7）int8 4x4 → \"not a floating-point weight … integer codes\"，参数保持 5.0；（8）float8_e4m3fn 4x4 → \"sub-byte floating-point *storage* format\"、点名 *_scale_inv 与 ~448，参数保持 9.0；（9）fp16/bfloat16 → 允许 cast 进 fp32（atol 2e-3/2e-2）；（10）packed 完整性：缺 k/v → \"received ['q'] but needs ['k', 'q', 'v']\"，q/k/v 全缺 → \"received []\"，已融合 qkv_proj.weight → \"already-fused projection 'qkv_proj'\"，mapping 指向 ghost_proj → \"no destination parameter\";（11）tied alias 值不同 → \"both target the same storage … mismatch at the largest element: 1\"，值相同 → 通过且 data_ptr 相等；（12）重复 key 值不同 → \"appears in both a.safetensors and b.safetensors … one destination slot (shard None) … mismatch 2\"，值相同 → 通过；（13）缺 layer2.weight → \"1 parameter(s) never arrived\"，空目录 → FileNotFoundError，loader 抛 RuntimeError → 包装成 ValueError 且保留原始消息；（14）潜在缺陷：顶层（无点）参数名让完整性检查的 param_name.split('.')[-2] 抛 IndexError（真实模型全嵌套，当前不可达）。（15）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "utils/loader.py 的两阶段 plan/apply、copy_ 记录式形状与 dtype 判定、packed 完整性模型侧驱动、tied alias 与重复 key 的写一次规则、缺失/未知张量分流（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "loader-two-phase-admission-guards"
+  },
+  {
+    "agent": "w2",
+    "claim": "只要 copy_ 能成功就说明形状可接受",
+    "measured": false,
+    "variable": "形状判据",
+    "verdict": "refuted",
+    "id": "shape-compatible-only-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "int8 与浮点同形状时允许 cast 省一次转换",
+    "measured": false,
+    "variable": "dtype 判据",
+    "verdict": "refuted",
+    "id": "int-cast-allowed-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "完整性只检查已到达的 shard 更快",
+    "measured": false,
+    "variable": "packed 完整性",
+    "verdict": "refuted",
+    "id": "arrived-driven-completeness-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "owner 用子串匹配能兼容更多命名",
+    "measured": false,
+    "variable": "fused 识别",
+    "verdict": "refuted",
+    "id": "substring-fused-match-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "tied alias 与重复 key 让后写的赢即可",
+    "measured": false,
+    "variable": "写一次规则",
+    "verdict": "refuted",
+    "id": "last-write-wins-tied-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "packed destination 留到 copy 阶段再解析更省一次查找",
+    "measured": false,
+    "variable": "阶段一解析",
+    "verdict": "refuted",
+    "id": "lazy-destination-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "缺失参数降级成 warning 让更多 checkpoint 能跑",
+    "measured": false,
+    "variable": "缺失分流",
+    "verdict": "refuted",
+    "id": "warn-on-missing-k7"
+  }
+]

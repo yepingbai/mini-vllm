@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "234002-r2",
+  "id": "usage-accounting",
+  "note": "release-safety 记录：usage 三个计数的口径与异步统计键集实测"
+ },
+ "filed": [
+  "usage-accounting",
+  "usage-accounting-w2",
+  "usage-accounting-w3",
+  "usage-accounting-w4",
+  "usage-accounting-w5",
+  "usage-accounting-w6",
+  "usage-accounting-w7",
+  "usage-accounting-w8"
+ ],
+ "record": "benchmarks/results/gates/234002-r2/proposals.json",
+ "refuted": [
+  "usage-accounting-w2",
+  "usage-accounting-w3",
+  "usage-accounting-w4",
+  "usage-accounting-w5",
+  "usage-accounting-w6",
+  "usage-accounting-w7",
+  "usage-accounting-w8"
+ ]
+}

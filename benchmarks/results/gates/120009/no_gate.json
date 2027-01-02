@@ -1,0 +1,110 @@
+{
+  "approved_proposal": "verification",
+  "archive_retry_audit": {
+    "accepted_rows": 11,
+    "doc": "docs/ANALYSIS_ARCHIVE_RETRY.md",
+    "environmental_only": 0,
+    "failure_families": {
+      "case_floor": 8,
+      "cell_cv": 16,
+      "rounds_not_consistent": 1
+    },
+    "ledger_rows": 366,
+    "near_miss_pool": 17,
+    "path": "benchmarks/results/gates/120009/archive_retry_audit.json",
+    "script": "benchmarks/results/gates/120009/archive_retry_audit.py",
+    "single_cv_only": [
+      {
+        "perf_index": 1.1006,
+        "reasons": [
+          "decode_b8.baseline.ttft_cv=0.082>0.08"
+        ],
+        "run_id": "011837",
+        "verdict": "dead: scoped prefill widen family (b454f53+80d7a17); 095007 reproduced 2 of 12 redraws, in-situ 0.9206"
+      },
+      {
+        "perf_index": 1.0353,
+        "reasons": [
+          "decode_b8.candidate.primary_tok_s_cv=0.123>0.08"
+        ],
+        "run_id": "023005",
+        "verdict": "dead: LM-head vocab tiling; shipped _linear 4-panel bmm is 3.25x/1.35x/1.92x faster at M=1/2/8 on the same 622 MB tensor, so the patch would be a regression"
+      },
+      {
+        "perf_index": 1.0316,
+        "reasons": [
+          "decode_b1.baseline.ttft_cv=0.090>0.08"
+        ],
+        "run_id": "111224",
+        "verdict": "not a candidate: zero code delta (same-code A/A)"
+      }
+    ]
+  },
+  "b8_basis": "unchanged; not re-measured -- no candidate was built, so run_gate was never started. 80.58 is the decode_b8 candidate primary_tok_s of the same-code A/A run 114004 (prerelease ef5e61f..e5ccbcd; every commit after it is docs/ledger only).",
+  "b8_tok_s": 80.58,
+  "base_sha": "442b0cd",
+  "branch": "bench-dev-improved-120009-agent1",
+  "changed_files": [
+    "docs/ANALYSIS_ARCHIVE_RETRY.md",
+    "benchmarks/results/gates/120009/archive_retry_audit.py",
+    "benchmarks/results/gates/120009/archive_retry_audit.json",
+    "benchmarks/results/gates/120009/head_tile_vs_panel.py",
+    "benchmarks/results/gates/120009/head_tile_vs_panel.json",
+    "benchmarks/results/gates/120009/pytest.json",
+    "benchmarks/results/gates/120009/pytest.txt",
+    "benchmarks/results/gates/120009/no_gate.json",
+    "benchmarks/ledger/120009.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "120009",
+  "decision": "rejected",
+  "head_tile_vs_panel": {
+    "arm_ms_min": {
+      "M1": {
+        "plain_flinear": 34.25,
+        "shipped_linear": 11.29,
+        "tiled_16mb": 36.67
+      },
+      "M2": {
+        "plain_flinear": 27.56,
+        "shipped_linear": 15.07,
+        "tiled_16mb": 20.37
+      },
+      "M8": {
+        "plain_flinear": 57.41,
+        "shipped_linear": 19.6,
+        "tiled_16mb": 37.57
+      }
+    },
+    "bitwise": "tiled_16mb equals shipped _linear for M=1/2/8 (torch.equal True); plain F.linear differs by <=7e-6",
+    "path": "benchmarks/results/gates/120009/head_tile_vs_panel.json",
+    "read_ceiling_gb_s": 65.1,
+    "reading": "023005's own baseline shape reproduces (plain F.linear 57.41 ms at M=8 vs its recorded 57 ms), but the shipped zero-copy 4-panel bmm is already far cheaper than the tiling, so there is no L3-pack win left to collect. CLOSED_DOORS #5 independently caps the whole b1 head-panel lever at index 1.0085-1.0147.",
+    "script": "benchmarks/results/gates/120009/head_tile_vs_panel.py",
+    "threads": 8
+  },
+  "kind": "no_gate",
+  "one_variable": "none built. This cycle audits the 'retry an archived near-miss on a fresh draw' shortcut instead of spending 200 s on it: 366 ledger rows -> 17 rows with perf_index>=1.03 that were never merged -> 0 environmental-only rejects and exactly 3 single-CV rejects, each closed with a decisive measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "reading": "Six consecutive rejected cycles, so this one asks whether any archived near-miss is landable without new code. Answer: no. All 17 near-misses were refused by the measurement itself (CV, case floors, round consistency), none by environment; the three that failed only on one CV cell are respectively a family already disproved, a mechanism already absorbed by the shipped panel path, and a zero-delta A/A. The pre-flight rule for future cycles is in docs/ANALYSIS_ARCHIVE_RETRY.md section 4: check that the diff is still non-empty vs prerelease, that its slow path is not superseded, and that the family is not already in CLOSED_DOORS, before spending 200 s.",
+  "reason": "Desk audit of the archive instead of a fresh draw. After six consecutive rejections the cheap-looking route to a landing is to re-run an archived gate row that already cleared perf_index>=1.03 and was refused on one noisy cell. That route does not exist: of 366 ledger rows, 11 were accepted, 17 reached perf_index>=1.03 and were never merged, none of those 17 was refused on environment alone (reason families: cell_cv 16, case_floor 8, rounds_not_consistent 1), and exactly 3 failed only on a single per-cell CV. Each of the 3 is closed decisively. 011837 (pi 1.1006) is the scoped prefill widen family that 095007 already disproved (2 of 12 redraws reproduced, in-situ 0.9206). 023005 (pi 1.0353, first run 1.055) is LM-head vocabulary tiling whose premise no longer holds: the head no longer calls F.linear, it goes through _linear's zero-copy 4-panel bmm, and on the same 622 MB tensor the shipped path measured 11.29/15.07/19.60 ms at M=1/2/8 against the tiling's 36.67/20.37/37.57 ms, so rebasing that patch would be a 1.35-3.25x regression rather than a retry. 111224 (pi 1.0316) is a zero-delta same-code A/A whose 1.0316 sits in the 2.9% zero-effect tail. A CV refusal is the measurement saying the reading is untrustworthy, not that an effect was suppressed: the measured SD of the 4-round gate statistic is 0.83%, and the shipped configuration has only ~62% power even at a true +3.5%.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/120009/pytest.json",
+    "baseline": 1295,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-120009-agent1 with the ledger row and regenerated derived artifacts in place; no test file was modified this cycle.",
+    "passed": 1295,
+    "raw": "1295 passed, 1 warning in 48.63s"
+  },
+  "timed_path_proof": "No file under mini_vllm/ or benchmarks/golden/ was added or modified this cycle: `git status --porcelain` shows only docs/, benchmarks/results/gates/120009/, benchmarks/ledger/120009.json and the regenerated derived artifacts (registry/trend/dashboard/figs). The gate cases, thresholds, floors, CV limit and accuracy set are untouched because run_gate was never started.",
+  "timed_path_untouched": true
+}

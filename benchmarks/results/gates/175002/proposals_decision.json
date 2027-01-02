@@ -1,0 +1,50 @@
+{
+ "cycle": "175002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-175002-agent1",
+ "base_sha": "5140056",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the dashboard JSON must tally the ledger it ships with",
+ "one_variable": "whether benchmarks/results/dashboard/dashboard.json still tallies the archive it ships with: summary.cycles and cycles[] length against the ledger row count, summary.accepted against the accepted rows, versions[] length against versions/index.json's count, summary.cumulative and the latest version id/run id against the index's newest entry, and the two id sets (cycles listed vs ledger rows, versions drawn vs accepted rows) compared as sets; 9 totals compared, 0 drift; 8 tests; no measurement",
+ "reason": "whether benchmarks/results/dashboard/dashboard.json still tallies the archive it ships with: summary.cycles and cycles[] length against the ledger row count, summary.accepted against the accepted rows, versions[] length against versions/index.json's count, summary.cumulative and the latest version id/run id against the index's newest entry, and the two id sets (cycles listed vs ledger rows, versions drawn vs accepted rows) compared as sets; 9 totals compared, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "175002-dashboard-tallies"
+  ],
+  "approved": "175002-dashboard-tallies",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "ledger test_suite.passed vs the pytest.json it names: probed and REFUSED -- only 4 of 492 rows resolve their named artifact, so an arm on that identity would be vacuous rather than protective."
+  ],
+  "record": "benchmarks/results/gates/175002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dashboard_tallies.py",
+  "benchmarks/results/gates/175002/proposals_decision.json",
+  "benchmarks/results/gates/175002/pytest.json",
+  "benchmarks/results/gates/175002/no_gate.json",
+  ".orchestrator/proposals/175002/",
+  "benchmarks/ledger/175002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/175002/pytest.json",
+  "baseline": 1964,
+  "passed": 1972,
+  "failed": 0,
+  "delta": 8,
+  "raw": "1972 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-175002-agent1 with the dashboard-tallies arm in place (1972 = 1964 baseline, which already carries A77-A90, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. dashboard.json and versions/index.json were read, never written by the arm.",
+ "note": "release-safety lane: the dashboard's 9 totals are the ledger's -- 0 drift."
+}

@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "cycle": "071101",
+ "run_id": "071101",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-071101-agent1",
+ "base_sha": "eba059f41c3c6fb1e1b993d35dcacd4057577837",
+ "lane_count": 8,
+ "filed": [
+  "071101-y1",
+  "071101-y2",
+  "071101-y3",
+  "071101-y4",
+  "071101-y5",
+  "071101-y6",
+  "071101-y7",
+  "071101-y8"
+ ],
+ "approval": "APPROVED:071101-y3",
+ "approved": {
+  "id": "071101-y3",
+  "approval": "APPROVED:071101-y3",
+  "why": "一条臂的两半句：错的是标定，不是图。`A221` 用两个刻度标签（`500`@270.4、`1k`@479.1）插值，再把这条线外推到整页；两个标签都按 0.1 px 打印，误差预算（0.12 cycle 的墨量子 + 0.083 cycle 的锚点偏移 + 0.196 cycle 的斜率误差）合计 0.40 cycle，而容差是裸的 0.3。于是已交付的 `perf_trend.svg` 上第 3/8/13 行被读成 2.64/7.67/12.7 而 ledger 持有 3/8/13——可这三个点就画在 62+(i-1)*542/1298 px 上，正是它们自己的 `created_at` 序位（`grep` 到 62.8,84.9、64.9,54.9、67.0,88.1 各一次）。修法不是加宽容差：010934 的 `max(0.3 cycle, 0.1 px)` 在这里仍等于 0.3，加宽只会连真错一起放过；而是换一个不受打印量化影响的标定量——图框是轴上唯一没有小数量化的墨，`line_chart` 从 `pad_l` 画到 `pad_l + plot_w`（62 与 604），正好是首末被绘 cycle 的精确像。只在「每条刻度标签都能在 1 行内复现」时才采用它，刻度插值原样留作 fallback，所以图例色块、游离横线、或与框不符的标签都退回原行为。实测：已交付图上 A221 从 `[1,24,21,3]` + 1 条 WARN 变成 `[1,24,24,0]` + 0 条；把第 3 行的墨移到第 4 行的像素，改后仍报 1 条并同时点名两个 cycle。残余上限从 0.40 降到 0.12 cycle，容差不必动，`frozen_at` 保持 null、基线一条不加。",
+  "landed": {
+   "commit": "95064b5f3334d5e496a5d9421f66519b8f40258e",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_trend_figure.py"
+   ]
+  },
+  "numeric_delta": "0 个新 finding、0 条基线条目、净 -1 条 WARN：整档扫描（1299 个 ledger 行、1299 个 gate 目录）改后是 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 566; RESULT: PASS`；改前那棵树是 567，唯一差额就是被本条移除的 `A221-trend-figure`（已用 `git show HEAD` 的 pre-patch 模块单独复跑证实：`figpt_counts [1,24,21,3]`、WARN 文本 `2.64`/`7.67`/`12.7` 逐字相同）。`basis-citations`、`call-signature`、A119 的收数与所有其它臂的计数一个字都没变。没有任何 float、dtype、采样或引擎路径被改动。"
+ },
+ "rejected": [
+  {
+   "id": "071101-y1",
+   "why": "Reaches a real ceiling for this debt: correct bails (dirty start, exactly-one-row release) and the wipe regression are both pinned; no further false-negative class remains for these five fields. Not covered: tensor-level content (already owned by the 045120/051002 cases above), and a partial wipe (e.g. only `filled` reset) is caught by the diff but only via the generic per-field report."
+  },
+  {
+   "id": "071101-y2",
+   "why": "6/6 可改；零净行、零 WARN 位移；不需要任何后续轮次维护（计数不再随归档漂移）。"
+  },
+  {
+   "id": "071101-y4",
+   "why": "Bounded and modest, and it should be priced honestly rather than sold on the +71. The +71 is mostly depth on rows that already have coverage: 172002 already has 35 bare citations, so it cannot go uncovered today; 033005 has 384. The genuinely NEW protection is 3 rows / 5 claims (035008, 041002, 091641) that are named as provenance only in full-path form -- if any of those three lost its metrics tomorrow, no arm would fire. So the true ceiling is 'close a whole spelling of the claim, add 3 rows to the guarded set', not 'catch 71 new bad numbers'. Confidence that the archive stays at 0 findings: high (simulated against all 1140 artifacts, 0 findings; the only unitless row reachable, 181004, is absorbed by the own-skip). Confidence the widened arm can fail for the right reason: proven by the fixture in test_plan step 1 vs 2."
+  },
+  {
+   "id": "071101-y5",
+   "why": "index 等价膨胀 +0.73pp（1.0222^(1/3)=1.007346）；bar 等价 1.0225 而非 1.03；判定力增益 0.00pp；b1 全清空的 sd 天花板 1.75→1.70pp；P(pass|+3%) 在任何 sd>0 下都 <=50%（bar 与真值同点）。"
+  },
+  {
+   "id": "071101-y6",
+   "why": "0x on performance, 0 gate headroom, 0 new coverage. Realistic ceiling is 'the advisory WARN is clean on exactly this tree', worth ~1 WARN out of the audit's several hundred, and it survives only until the next test-count change. Cost side: the edit itself is ~2 minutes, but A119 pays 8.5-10.0 s of pytest collect on EVERY audit whenever README has a match, and that cost is unchanged by the fix. Compare: a perf lane's ceiling here is 1.03-1.09 on a gated ratio; this is 1.000."
+  },
+  {
+   "id": "071101-y7",
+   "why": "perf ceiling 1.0000 (validator + generator ordering only). Durability ceiling: the class 'artifact cites a SHA a reader cannot resolve' goes from possible-every-round to impossible, because the check runs on every publish. Priced at one round; the pre-existing ledger-projection gap is explicitly NOT bundled."
+  },
+  {
+   "id": "071101-y8",
+   "why": "1.0000 (no headroom). This lane produces no speedup and claims none: the observed +1.02% (rep1) / +1.76% (median) sits at 0.20 sd / 0.35 sd of the b8 null band, i.e. inside measurement noise. The one substantive finding is corroborative, not additive: the implied 99.81 ms/step independently reproduces the 99.69 ms/step (+0.12%) that the 1.0008 / 1.037 / 1.010 / 1.016 / 1.00000 lane ceilings are priced against, so those ceilings need no restatement."
+  }
+ ],
+ "one_variable": "「横轴到底从哪儿读」这一个判定：`px -> cycle` 的标定量从两个刻度标签的两点外推，换成图框的两端（行 1 -> 左框、行 N -> 右框），刻度标签降级为 1 行以内的一致性交叉校验、原插值留作 fallback。不改容差、不改绘制、不改任何一个数字、不新增基线条目、不改其它任何一条检查的语义。",
+ "note": "TL 裁决写在 proposals.json 的 `record` 里；施工只碰被批准的两处。"
+}

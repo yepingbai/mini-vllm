@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-064020-agent1",
+ "cycle": "064020",
+ "filed_at": "2026-12-30T06:42:51+08:00",
+ "proposals": [
+  {
+   "binds": 26,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 proposals.json 的 no_proposal_returned（26 份写了这个字段，检查器读了 submitted / returned / lane_count / lanes，没读缺席名单），并量掉同族的另两个候选（submitted/returned 直接对 lanes 条数，105 份里 10 份本来就有 worker 没交提案；census 大号写法 22 份里 8 份 deferred 与其余几项不互斥），加第 607 条臂 `_a_proposal_ledger_counts_the_lanes_that_returned_nothing_unbound`：returned 是数字、no_proposal_returned 与 lanes 是清单时，两者相加等于名单长度；实测 26 份，破 0 条（24 份全员交回，031039 是 7 回 1 缺席），无需 grandfather 集；同时按 AST 重生成臂索引 606→607 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T06:42:51+08:00",
+   "filed_clock": "06:42:51",
+   "id": "064020-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "proposals.json 的 returned + len(no_proposal_returned) -> len(lanes)",
+   "title": "第 607 条臂：交回提案的 lane 数加缺席的 lane 数就是名单（064020，只读）",
+   "why": "一份 8 路里回来 7 路的台账，却一条缺席都不记，读的人会去找一份从没交上来的提案。"
+  }
+ ],
+ "run_id": "064020"
+}

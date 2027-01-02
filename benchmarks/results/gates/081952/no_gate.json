@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "081952",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-081952-agent1",
+ "base_sha": "77167619e262e239f734cbe1dad8e5bfa8513c90",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the approved variable is prose (six tense words in docs/RELEASE_STANDARD.md), so there is no performance variable to gate: perf_index stays 1.0 by assumption, not by measurement, and no timing byte was touched. What the round buys is that the six live counts in that page stop being claims a reader can check and fail: `818 行` and `今天是 18` are dated to 5c03d9ba, `772 轮` to 1ec28a13, and `744 份` with `254/196/294` and `490 份` to 7348e3e1, while the integers themselves are unchanged -- the ledger is 1302 rows today and the A52 count is 30, so leaving the words in the present tense made the page wrong in four of six places. A reader can now re-derive each number at the commit it names (`git ls-tree <commit>^ benchmarks/ledger`). +5/-5 lines, 34 passed across the five suite files that read this document, and the archive scan moves 567 -> 568 only through the previous cycle's delayed A317 (23 paths in 6c0551a9..77167619), with nothing attributable to this edit. Seven further lanes are filed and deferred: y2 measures the A183 laundering channel this cycle's predecessor exposed (floats-only witness would report 116 unbacked doc decimals, and every narrow string rule still leaves 50-113, so the repair is a docs cleanup rather than a predicate), y3 widens A113 (434 -> 505 claims, 0 new findings), y4 records that a landed sha is unreachable from prerelease, y5 shows A317 fires one cycle late by construction, y6 is the README count, y7/y8 keep the decode-only and prefill-only axes closed. Crossing 1.03 still needs a structural change, and the fast lane (quantisation, bf16) is pinned shut by RELEASE_STANDARD.md:108.",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:081952-y1",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "081952-y1",
+ "approved_proposal": "081952-y1",
+ "one_variable": "The tense of six live counts in docs/RELEASE_STANDARD.md: from `today` to the commit whose archive each number measured.",
+ "proposals": {
+  "filed": [
+   "081952-y1",
+   "081952-y2",
+   "081952-y3",
+   "081952-y4",
+   "081952-y5",
+   "081952-y6",
+   "081952-y7",
+   "081952-y8"
+  ],
+  "approved": "081952-y1",
+  "record": "benchmarks/results/gates/081952/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption: the edit is prose only, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/081952/timed_path_proof.json",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/results/gates/081952/pytest.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/081952/pytest.json",
+  "passed": 34,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_standard_thresholds.py",
+   "tests/test_check_evidence_document_references.py",
+   "tests/test_check_evidence_a103_direction.py",
+   "tests/test_check_evidence_sampling_contract.py",
+   "tests/test_check_evidence_a64_summary_row.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "Docs-only round: no gate, no accuracy run, B8 reused from v011."
+}

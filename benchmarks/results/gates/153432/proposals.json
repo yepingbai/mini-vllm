@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-153432-agent1",
+  "cycle": "153432",
+  "filed_at": "2026-12-24T15:35:30+08:00",
+  "proposals": [
+    {
+      "id": "153432-p1",
+      "lane": "verification",
+      "one_variable": true,
+      "read_only": true,
+      "title": "快照不能早于它冻结的那行台账",
+      "relation": "versions/v*/manifest.json snapshot_at -> benchmarks/ledger/<run_id>.json created_at",
+      "measured": {
+        "binds": 11,
+        "breaks": 0,
+        "detail": "11 个快照的 snapshot_at 都不早于其 run_id 所指台账行的 created_at"
+      },
+      "filed_at": "2026-12-24T15:35:30+08:00"
+    },
+    {
+      "id": "153432-p2",
+      "lane": "evidence",
+      "one_variable": true,
+      "read_only": true,
+      "title": "收据 test_suite 的 files/skipped 应与旁边 pytest.json 一致",
+      "relation": "gates/*/{no_gate,gate}.json test_suite.files,skipped -> gates/*/pytest.json",
+      "measured": {
+        "binds": 330,
+        "breaks": 0,
+        "detail": "330 处对得上，但既有臂 _receipt_suite_size_is_the_counts_it_reports_unbound 已读同一批字段，不重提"
+      },
+      "filed_at": "2026-12-24T15:35:30+08:00"
+    },
+    {
+      "id": "153432-p3",
+      "lane": "release",
+      "one_variable": true,
+      "read_only": true,
+      "title": "pytest.json 的 new_tests 应等于用例增量",
+      "relation": "pytest.json new_tests -> passed - baseline.passed",
+      "measured": {
+        "binds": 70,
+        "breaks": 0,
+        "detail": "70 份对得上，但只有 70 份同时给出 new_tests 与 baseline.passed，覆盖面太窄，不足以立项"
+      },
+      "filed_at": "2026-12-24T15:35:30+08:00"
+    }
+  ]
+}

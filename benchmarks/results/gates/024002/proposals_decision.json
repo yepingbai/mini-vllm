@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "024002",
+  "id": "cpu-kv-pool-formula",
+  "note": "写 §7.190：CPU 上 KV 池的 min(最坏情况, 内存×0.5/块字节) 公式、0.9 被砍成 0.5、362 块 19.8 GiB、util=0.1 时启动期失败"
+ },
+ "filed": [
+  "cpu-kv-pool-formula",
+  "cpu-kv-pool-formula-w2",
+  "cpu-kv-pool-formula-w3",
+  "cpu-kv-pool-formula-w4",
+  "cpu-kv-pool-formula-w5",
+  "cpu-kv-pool-formula-w6",
+  "cpu-kv-pool-formula-w7",
+  "cpu-kv-pool-formula-w8"
+ ],
+ "record": "benchmarks/results/gates/024002/proposals.json",
+ "refuted": [
+  "cpu-kv-pool-formula-w2",
+  "cpu-kv-pool-formula-w3",
+  "cpu-kv-pool-formula-w4",
+  "cpu-kv-pool-formula-w5",
+  "cpu-kv-pool-formula-w6",
+  "cpu-kv-pool-formula-w7",
+  "cpu-kv-pool-formula-w8"
+ ]
+}

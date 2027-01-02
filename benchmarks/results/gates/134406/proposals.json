@@ -1,0 +1,32 @@
+{
+ "run_id": "134406",
+ "agent": "agent1",
+ "base_sha": "d00dbc3d9e19c0499a64a8db2b59beb2403579d7",
+ "proposals": [
+  {
+   "id": "134406-reader-bundle-baseline",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a bundle states the baseline its own gate measured",
+   "why": "version bundles already report a baseline_sha next to their factor, but nothing compares it with the baseline recorded inside that round's gate artifact, so a bundle could name a commit the gate never divided by",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_baseline_is_the_sha_its_gate_measured.py"
+   ]
+  },
+  {
+   "id": "134406-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "134406-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

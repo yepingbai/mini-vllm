@@ -1,0 +1,58 @@
+{
+  "base_sha": "84d7114181d5c402cafe36f4c6b4a70d2973aa63",
+  "branch": "bench-dev-improved-024439-agent1",
+  "changed_files": [
+    "benchmarks/ledger/024439.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/024439/no_gate.json",
+    "benchmarks/results/gates/024439/proposals.json",
+    "benchmarks/results/gates/024439/proposals_decision.json",
+    "benchmarks/results/gates/024439/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_baseline_not_above_total.py"
+  ],
+  "cycle": "024439",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 587 条臂：记录说这轮之前有多少用例，就不能比它报的总数还多（024439，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the suite size a pytest record says it inherited -- the stated baseline may not exceed the total the same record reports -- so a round can no longer claim the suite shrank while still counting what it added",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "024439-p1",
+    "filed": [
+      "024439-p1"
+    ],
+    "record": "benchmarks/results/gates/024439/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined the artifact families with probe_relation.py --mine --unread and pytest.json still held three columns nothing reads at 25 records or more -- baseline_note and flake.why_one_run are prose, and baseline_before_this_cycle is a bare integer 25 records state. Beside it the checker reads the baseline mapping, predicted, the file list and the counts bound to the ledger row, never this scalar, so a record can state it inherited 900 cases, report 890 after adding a module, and every reader stays green -- the number saying where the round began is the one number nothing compares with the one it ended on. The round lands arm 587, _a_baseline_count_is_not_above_the_total_unbound, which requires an integer baseline to be no larger than the passed count the same record reports, equality allowed; measured on the archive, 25 records state the scalar, all report at least the baseline they name, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 587 条臂：记录说这轮之前有多少用例，就不能比它报的总数还多（024439，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/024439/pytest.json",
+    "failed": 0,
+    "files": 622,
+    "passed": 9671
+  },
+  "timed_path_proof": "`git diff --stat` against base 84d711418 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

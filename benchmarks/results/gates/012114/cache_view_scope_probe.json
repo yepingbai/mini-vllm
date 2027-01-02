@@ -1,0 +1,223 @@
+{
+  "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+  "torch": "2.15.0+cpu",
+  "rows": [
+    {
+      "arm": "b1 / prefix-off (gate), 1 run",
+      "prefix_cache": false,
+      "runs": 1,
+      "n_seqs": 1,
+      "per_run": [
+        {
+          "calls": 420,
+          "hits": 420,
+          "gathers": 0
+        }
+      ],
+      "calls": 420,
+      "hits": 420,
+      "misses": 0,
+      "gathers": 0,
+      "first_tables": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "arm": "b1 / prefix-off (gate), 5 runs",
+      "prefix_cache": false,
+      "runs": 5,
+      "n_seqs": 1,
+      "per_run": [
+        {
+          "calls": 420,
+          "hits": 420,
+          "gathers": 0
+        },
+        {
+          "calls": 420,
+          "hits": 420,
+          "gathers": 0
+        },
+        {
+          "calls": 420,
+          "hits": 420,
+          "gathers": 0
+        },
+        {
+          "calls": 420,
+          "hits": 420,
+          "gathers": 0
+        },
+        {
+          "calls": 420,
+          "hits": 420,
+          "gathers": 0
+        }
+      ],
+      "calls": 2100,
+      "hits": 2100,
+      "misses": 0,
+      "gathers": 0,
+      "first_tables": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "arm": "b1 / prefix-on (225740 probe), 5 runs",
+      "prefix_cache": true,
+      "runs": 5,
+      "n_seqs": 1,
+      "per_run": [
+        {
+          "calls": 420,
+          "hits": 420,
+          "gathers": 0
+        },
+        {
+          "calls": 420,
+          "hits": 0,
+          "gathers": 476
+        },
+        {
+          "calls": 420,
+          "hits": 0,
+          "gathers": 476
+        },
+        {
+          "calls": 420,
+          "hits": 0,
+          "gathers": 476
+        },
+        {
+          "calls": 420,
+          "hits": 0,
+          "gathers": 476
+        }
+      ],
+      "calls": 2100,
+      "hits": 420,
+      "misses": 1680,
+      "gathers": 1904,
+      "first_tables": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "arm": "b8 / prefix-off (gate)",
+      "prefix_cache": false,
+      "runs": 1,
+      "n_seqs": 8,
+      "per_run": [
+        {
+          "calls": 0,
+          "hits": 0,
+          "gathers": 0
+        }
+      ],
+      "calls": 0,
+      "hits": 0,
+      "misses": 0,
+      "gathers": 0,
+      "first_tables": []
+    },
+    {
+      "arm": "b8 / prefix-on (default)",
+      "prefix_cache": true,
+      "runs": 1,
+      "n_seqs": 8,
+      "per_run": [
+        {
+          "calls": 0,
+          "hits": 0,
+          "gathers": 0
+        }
+      ],
+      "calls": 0,
+      "hits": 0,
+      "misses": 0,
+      "gathers": 0,
+      "first_tables": []
+    }
+  ]
+}

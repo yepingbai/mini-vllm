@@ -1,0 +1,51 @@
+{
+ "cycle": "231004",
+ "run_id": "231004",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-231004-agent1",
+ "base_sha": "52d106a3",
+ "approved_proposal": "pass-means-unanimous-agreement",
+ "tl_approval": "APPROVED:pass-means-unanimous-agreement",
+ "tl_signoff": "SIGNED:231004",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_pass_token_agreement.py",
+  "benchmarks/ledger/231004.json",
+  "benchmarks/results/gates/231004/proposals.json",
+  "benchmarks/results/gates/231004/proposals_decision.json",
+  "benchmarks/results/gates/231004/no_gate.json",
+  "benchmarks/results/gates/231004/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/231004/pytest.json",
+  "command": "python -m pytest -q <72 files>",
+  "passed": 984,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 969
+ },
+ "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "a passing accuracy block reports unanimous token agreement: 257 blocks state a pass, all 257 state 1.0",
+ "reason": "tooling, zero tok/s. The verdict and the fraction sit in the same block and state the same reading; a pass beside a fraction below 1.0 is a verdict the twelve exact cases under it cannot have produced, and every number in the block reads fine alone.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "notes": "Suite 984 = 969 + 15 new cases; timed roots untouched."
+}

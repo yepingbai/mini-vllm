@@ -1,0 +1,59 @@
+{
+  "lane": "q2b1sum",
+  "admissible": true,
+  "question": "Re-audit the b1 census lever list: which items are still available at this HEAD, and does the sum reach the 5.02 ms bar?",
+  "levers": [
+    {
+      "name": "KV gather index_select",
+      "claimed_ms": 2.95,
+      "still_available": false,
+      "ms": 0.0,
+      "evidence": "SPENT before the census was written. _cache_view exists at mini_vllm/layers/attention.py:196 and is the batch-1 read path (:305); _gather_cached is only the fragmented/-1 fallback (:307) and the prefill path (:238). Batch-1 metadata is memoised once per step (block_ids/len0, :296-303) and the mirror write is explicitly skipped for batch-1 (engine/model_runner.py:481-486). Runbook 7.522.1: instrumented counters over a full run read {gather: 0, view: 140}; forcing the gather back on and swapping index_select gives 61.080 -> 61.084 ms/step (1.0001 against a 0.9996 A/A). tests/test_cache_view_scope.py pins the single call site. The item is also absent from the census's own segment map (gather_misc 0.9), i.e. the 2.95 predates 622c4159 and is doubly counted."
+    },
+    {
+      "name": "in-place RMSNorm",
+      "claimed_ms": 0.53,
+      "still_available": true,
+      "ms": 0.53,
+      "evidence": "Unbuilt at HEAD: layernorm.py:44-46 `return out * self.weight` allocates, add_rms_forward:53-59 builds `total = x + residual` and re-binds; no mul_/add_/copy_ in the file. Magnitude is an estimate: the closest measured analogue, F.rms_norm, cut the norm class 4.84 -> 4.33 ms/step (0.51 ms, 4.4 us/call) yet moved the step only 55.92 -> 55.75 (0.17 ms) inside a 0.65 ms spread (063015). Treat 0.53 as an upper bound; step-level yield 0.17-0.53."
+    },
+    {
+      "name": "cached cos/sin slice",
+      "claimed_ms": 0.31,
+      "still_available": true,
+      "ms": 0.31,
+      "evidence": "The table is cached (rotary_embedding.py:35-36 register_buffer) but the per-step slice is not: forward() does `self.cos_sin_cache[positions]` + chunk every call (:40-42), and get_rope is lru_cache'd (:46) so all 28 layers share one module and recompute the identical index+chunk 28x/step. Unbuilt. 0.31 is 052240's estimate; scale check: rope is 2.51 ms/28 = 89.4 us/call (062016), and the neighbouring rewrite rope_no_cat went the wrong way (56.38 vs 55.92), so treat 0.31 as an upper bound."
+    },
+    {
+      "name": "host hoists",
+      "claimed_ms": 0.62,
+      "still_available": false,
+      "ms": 0.06,
+      "evidence": "Not reconstructible at this HEAD and both named sites are spent. (i) The three .tolist()/.item() calls on the decode path were 57 us/step total and are ALREADY LANDED as the step-scoped memo at attention.py:296-303. (ii) prepare_decode's six torch.tensor(list) conversions measure a paired median of 0.0603 ms/step with a hard 0.135 ms ceiling, and the whole Python engine ring is 0.272-0.370 ms/step. The 0.62 looks like a b1 rescale of the b8 'two hoists = 0.87 ms' reading with no b1 artifact behind it. Honest residual: 0.06 ms."
+    },
+    {
+      "name": "sampler epilogue",
+      "claimed_ms": 0.14,
+      "still_available": true,
+      "ms": 0.05,
+      "evidence": "Cost is real and in the tree: sampler.py:166 logits.float(), :196-198 torch.nan_to_num allocating a 0.6 MB copy, :206 logits.max returning values+indices, plus the isneginf/any guard. But 0.14 is ~10x the only measured slice: c5 priced nan_to_num removal at 0.0145 ms/step b1, and Sampler.forward is 0.242-0.358 ms with greedy short-circuiting before the softmax branch; the census's own sampler_tail segment is 0.34 ms. Available but ~0.02-0.05."
+    }
+  ],
+  "available_sum_ms": 0.95,
+  "bar_ms": 5.02,
+  "residue_ms": 3.13,
+  "residue_mechanism": "Not unexplained -- it is the census's own last line-item, 'allocator_copies_dispatch_unaccounted 3.1'. Summing the segment map (qkv 7.9 + gate_up 11.3 + down 5.9 + o_proj 4.4 + lm_head 11.25 + sdpa 2.8 + kv_store_scatter 2.0 + gather_misc 0.9 + rmsnorm_x113 5.1 + rope_x28 2.6 + silu_x28 0.74 + sampler_tail 0.34 + host_schedule_postprocess 0.036) gives 55.266, leaving 3.134 ms, so the map closes to rounding with zero unlabelled time. Mechanism: per-op aten dispatch of model-level glue outside every instrumented leaf class (~570 dispatches at the measured 6.1 us in-situ cost; 063015 reports 2816 dispatches/step and a 16.9 ms small-op class) -- NOT python host time (0.272-0.370 ms/step for the whole engine ring) and NOT allocator (allocation churn 0 ms, mallinfo2 deltas 0.0 kB). Independent confirmation: 062016 unaccounted 3.48 of 55.9 ms; b8 leaf attribution leaves 3.62/3.89 ms (3.3-3.4%). Not addressable as a mechanism: it is the dispatch floor of ~570 spread ops, and shrinking it means deleting or fusing real work, which is the exhausted op-rewriting lane.",
+  "missed_lever": {
+    "name": "fuse q_norm+k_norm into one RMSNorm call per layer (28 calls/step saved; 56 of the 113 norm calls are here)",
+    "ms": 1.0,
+    "single_variable": true,
+    "bit_exact": "assumed",
+    "expected_perf_index": 1.0057,
+    "evidence": "qwen3.py:79-80 makes two separate RMSNorm.forward calls per layer on 16x128 and 8x128 rows; RMSNorm.forward is 6 dispatches (pow/mean/rsqrt/mul/mul(weight)/to) and insitu_norm_decomp measures 36.7 us median per norm forward against a 6.1 us dispatch cost, so each q/k call is ~85% dispatch. Concatenating q and k on dim 1 and running one _norm over [1,24,128] with a stacked weight is row-local (reduction over last dim only) and saves ~28x6 dispatches = ~1.0 ms, index 1.0057 -- still 5x short of the bar, so it does not reopen the cycle, but it is a real bit-exact mechanism absent from all five lever lists and from the census's rmsnorm_x113 segment. It needs a torch.equal pin before it can be called bit-exact."
+  },
+  "census_error": "The census overstates the addressable pool by ~64%. Its 4.58-4.72 ms total is dominated by the 2.95 ms gather that 7.522.1 proved is already in the tree, so removing the stale item leaves 1.63-1.77 ms, and re-pricing the unsourced host-hoist and sampler items against their only measurements (0.0603 and 0.0145 ms) leaves 0.95 ms = 1.6% of the step against a 5.02 ms bar -- a factor of 5.3 short. The segment map closes to 0.03 ms; it is the lever list that double-counts, because the 2.95 gather is not in the 58.4 map at all and the map already contains the post-622c4159 zero-copy reality.",
+  "also_recorded_for_next_census": "The b1 mirror write is already skipped (model_runner.py:481-486) and _store_kvcache_torch already takes the slots_nonneg fast path (attention.py:71-78), so the 2.0 ms kv_store_scatter cannot be attacked by either obvious route.",
+  "confidence": "medium",
+  "notes": "Nothing in the census is double-counted in the segment map, but the lever list is: stale (gather), already-landed (host hoists), and unmeasured-presented-as-fact (0.53/0.31/0.14, all from one lane's assertion in 052240/lane_p6.json). The one variant actually measured end to end (F.rms_norm, 0.51 ms at call level) degraded to 0.17 ms at step level -- the small-op class is dispatch-bound, so per-call savings are absorbed, which is why 7.522.4's arithmetic optimism does not survive contact with the step. Read-only: no repo edits, no git writes, no benchmarks run.",
+  "run_id": "065557"
+}

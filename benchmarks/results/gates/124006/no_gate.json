@@ -1,0 +1,53 @@
+{
+  "base_sha": "3eb8375713a6a7c0bed28596938c647755d231c0",
+  "branch": "bench-dev-improved-124006-agent1",
+  "changed_files": [
+    "benchmarks/ledger/124006.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/124006/no_gate.json",
+    "benchmarks/results/gates/124006/proposals.json",
+    "benchmarks/results/gates/124006/proposals_decision.json",
+    "benchmarks/results/gates/124006/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "124006",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: nothing was committed by the T+6 box (12:46:06)"
+  ],
+  "gist": "一轮把施工盒用在臂索引重生成上，未提交施工（超时，124006）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: none landed -- no engine file, gate clause, threshold or checker arm moved; the round stopped at the construction box",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "124006-p1",
+    "filed": [
+      "124006-p1"
+    ],
+    "record": "benchmarks/results/gates/124006/proposals_decision.json"
+  },
+  "reason": "a round whose construction box closed with a found relation but no commit: the offsets of a round's filing stamp and its decision stamp are a relation no arm reads -- 541 rounds, every pair in the same zone, 0 breaks -- and the arm was written and wired, but regenerating the arm index moved every row's line number, and the T+6 box closed before the construction commit could land, so the round stops there and files no arm, no gate and no perf claim",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 12:40:06. the T+6 box (12:46:06) closed with no construction commit: the round stops, reverts the arm it wrote and burns no gate.",
+  "runbook_heading": "超时轮：时区偏移关系已探明但未提交（735）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/124006/pytest.json",
+    "failed": 0,
+    "files": 769,
+    "passed": 12295
+  },
+  "timed_path_proof": "`git diff --stat` against base 3eb8375713a6a7c0bed28596938c647755d231c0 lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

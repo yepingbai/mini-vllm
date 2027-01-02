@@ -1,0 +1,32 @@
+{
+  "lane": "q8guard",
+  "admissible": true,
+  "question": "Verify this round's rails, the artifact schema obligations for an empty-filed round, and whether a 4-round gate plus a real G1 fits the lock.",
+  "rails_verified": [
+    "branch created by cycle_guard.py start, not by git checkout -b; HEAD == base_sha == prerelease == 2b6f5c7d",
+    "main untouched at 882232ae",
+    "runbook sections append-only; next free section is 7.524",
+    "no benchmarks run in this round, so no lane microbenchmark could overlap a gate",
+    "no gate clauses/thresholds/floors/CV/consistency touched; --sentinel-cases and --no-consistency not used"
+  ],
+  "empty_filed_legal": true,
+  "empty_filed_note": "A18 requires lane_count == len(filed) and permits len(filed) == 0 only when proposals_decision.json and no_gate.json agree on run_id, cycle, base_sha, branch and proposals.{approved,filed,record}; no_gate.json decision must parse as passed|rejected, so this round writes 'rejected' even though the ledger row's kind is no_gate.",
+  "g1_budget_s": 1250,
+  "g1_budget_derivation": "1800 s lock - 300 s bookkeeping - 250 s gate",
+  "suite_size": {
+    "tests": 5367,
+    "files": 530,
+    "collect_only_s": 4.2
+  },
+  "g1_vs_gate_conflict": "A 4-round gate (~6 min) and a real full-suite G1 cannot both fit a 30-minute lock: a solo full run hit a 420 s cap at 2106 dots with no summary, so G1 is not earnable inside 1250 s on this host. Rounds that need G1 must therefore either earn it in a fresh lock or accept kind:no_gate.",
+  "bookkeeping_quirks_restated": [
+    "no_gate.json 'decision' must parse as passed|rejected regardless of the ledger row's kind",
+    "run_gate.py computes candidate_dirty from git status --porcelain, so the tree must be committed before gating",
+    "pytest.json needs int passed/failed, and any 'raw' line must be consistent with them",
+    "record_ledger.py refuses to rewrite an existing row ('ledger entries are immutable'); errata go into the row's notes",
+    "scripts/check_evidence.py's B1 arm only accepts passed|rejected in the artifact"
+  ],
+  "confidence": "high",
+  "notes": "Read-only lane: no repo edits, no git writes, no benchmarks.",
+  "run_id": "065557"
+}

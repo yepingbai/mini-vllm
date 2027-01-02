@@ -1,0 +1,27 @@
+{
+ "id": "084039-y3",
+ "lane": "y3-a183-witness-scoping",
+ "verdict": "PROPOSABLE (deferred, rider on y2)",
+ "hypothesis": "y2's floats-only witness is only adoptable if the pages it lights up can be paid for: 116 of the 119 unbacked decimals live in docs/CYCLE_RUNBOOK.md, whose historical sections are frozen, and 3 in docs/RELEASE_STANDARD.md. The repair therefore has to scope the arm by page, not clean the pages.",
+ "single_variable": "Would be: the set of pages A183 reads, not the witness rule that is y2.",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "A witness rule that cannot be laundered by string quoting, without a hundred edits to a frozen archive.",
+ "risk": "Medium-low: the 3 RELEASE_STANDARD decimals would need dating or backing before the strict witness ships.",
+ "test_plan": "Fixture: a live docs page quoting an unbacked decimal is reported; a frozen runbook section is not read.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "unbacked_total": 119,
+  "unbacked_runbook": 116,
+  "unbacked_release_standard": 3,
+  "float_witnesses": 43627
+ },
+ "evidence": [
+  "benchmarks/results/gates/082530/lane_p8.json",
+  "scripts/check_evidence.py:17017-17090"
+ ],
+ "patch_sketch": "read the frozen runbook only through a section boundary, or keep the string harvest for it.",
+ "red_first": "Measured: shipped arm 0 findings, floats-only 119, 116 of them unfixable.",
+ "transcribed": false
+}

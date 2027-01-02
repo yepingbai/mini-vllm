@@ -1,0 +1,16 @@
+{
+ "lane": "y5-sampling",
+ "proposal_id": "052003-y5",
+ "hypothesis": "Decode is not where sampler time is. In the b8 greedy gate config the whole Sampler.forward costs 246.5 us of a 99.69 ms step (0.247%), so deleting the dead argmax or making the 050002 guard static cannot move perf_index. The expensive sampler case is prefill: for a 512-token prompt logits are [512,151936] = 311 MB and the unconditional torch.nan_to_num at sampler.py:205-207 allocates a SECOND 311 MB tensor whose cost is first-touch, not arithmetic (fresh alloc 88.0 ms vs 13.7 ms into a reused buffer for a pure copy). Making the repair lazy (max on raw logits, scrub only the rows whose max is NaN/-inf) removes ~80-90 ms of a ~890 ms prefill_512 ttft.",
+ "single_variable": "Replace the unconditional whole-logits torch.nan_to_num in Sampler.forward (mini_vllm/layers/sampler.py:205-207) with a lazy row-local repair: max() on the raw logits, then only if isNaN(best)|isneginf(best) has a true row, nan_to_num+max on logits[bad] and scatter back. One change, one file, decode output unchanged.",
+ "files": [
+  "mini_vllm/layers/sampler.py"
+ ],
+ "expected_effect": "prefill_512 ttft ~890 ms -> ~810 ms (S=80 ms) => r_prefill 1.0988 => perf_index cbrt = 1.0319. Measured S on this box: B=512 Sampler.forward 102.94 -> 12.67 ms (90.3 ms saved, bit-exact). Range 60-90 ms => perf_index 1.024-1.036, CV of that case is 1.5-1.8%, so it is a bar-adjacent lever that needs the gate to confirm. b1/b8 unchanged (sampler is 0.247% of a decode step; the same lazy shape saves only 38 us there = 0.04% of the step).",
+ "risk": "MEDIUM",
+ "test_plan": "pytest -q tests/test_sampler_greedy_nonfinite_logits.py tests/test_sampler_greedy_nonfinite_penalty.py tests/test_sampler_greedy_degenerate_row_bans.py tests/test_sampler_degenerate_row_fallback.py tests/test_min_tokens_pre_draw_ban.py tests/test_sampler.py (subset only; no full suite, no run_gate). Then one A/B gate run reading prefill_512 ttft_p50_ms and confirming b8 within noise. Checks: +inf passthrough, all--inf row with a ban, all-NaN row, ban_ids shape [4]x[1] broadcast, and that both argmax sites see the same values as today.",
+ "verdict": "proposable",
+ "ceiling_estimate": "perf_index_max=1.032 with 890/810=1.0988 -> 1.0988^(1/3)=1.0319 (S=80 ms of prefill ttft); S=60 -> 890/830=1.0723 -> 1.0235; S=90 -> 890/800=1.1125 -> 1.0361. Decode factor stays 1.000: b8 sampler 246.5 us/99.69 ms = 0.00247 -> cbrt(1.00247)=1.00082 if the whole sampler vanished.",
+ "evidence": "sampler.py:205-207 unconditional nan_to_num; :215 max(dim=-1); :216-223 isneginf+any guard (5.6 us on [8]); :178-187 ban index_put (None in gate); :137 dead probs.argmax before the :288 overwrite, never reached when seeds is None (:287 torch.multinomial) so 0 cost in gate, 245 us if reached; :31-43 _first_admissible_token 4.8 ms, degenerate rows only. Measured b8 [8,151936] 8 threads: Sampler.forward 246.5 us=0.247% of 99.69 ms; max 180.2 us, nan_to_num 32.4 us, penalty probe 22.7 us, guard 5.6 us, .float() 0.8 us. Measured B=512: forward 78.9-102.9 ms, nan_to_num 82.5 ms, clone 88.0 ms vs reuse 13.7 ms, max 20.8 ms; lazy 12.7 ms, exact=True on finite/NaN/+inf/all--inf/all-NaN rows. prefill_512 ttft 876.6 ms docs/CLOSED_DOORS.md:231, 910.9-916.6 ms docs/CYCLE_RUNBOOK.md:39526.",
+ "transcribed": false
+}

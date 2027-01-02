@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "cycle": "191509",
+  "passed": 4931,
+  "failed": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "errors": 0,
+  "raw": "4931 passed, 1 xfailed, 1 warning in 1245.47s (0:20:45)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider",
+  "history": [
+    {
+      "log": "prod/full_suite.log",
+      "raw": "8 failed, 4923 passed, 1 xfailed, 1 warning in 990.02s (0:16:30)",
+      "exit_code": 1,
+      "recorded": false,
+      "note": "First pass, on the clean tree of M1 but BEFORE the gate artifact was written.  All 8 failures were archive-state assertions in the evidence validator, not behavioural tests: A0-no-evidence reported that benchmarks/results/gates/191509 had neither no_gate.json nor gate.json yet (comparison.json, raw.json, the four server logs and accuracy.json were already in place).  test_check_evidence.py, test_check_evidence_ledger.py and test_check_evidence_scan_scope.py were re-run after gate.json was authored: exit 0, green."
+    },
+    {
+      "log": "prod/full_suite2.log",
+      "raw": "4931 passed, 1 xfailed, 1 warning in 1245.47s (0:20:45)",
+      "exit_code": 0,
+      "recorded": true,
+      "note": "Recorded pass.  Same M1 bytes plus the finished gate artifact and the ledger row, i.e. the exact tree this record describes.  This is the reading in the top-level fields above."
+    }
+  ],
+  "head": "231d0c29b433ef764f463b936454309917973d69",
+  "run_head": "231d0c29b433ef764f463b936454309917973d69",
+  "note": "This pass ran on the CLEAN tree of M1 231d0c29b433ef764f463b936454309917973d69 (git status --porcelain -uall was empty before it started), so the bytes the suite read are the bytes that were committed.  prod/pretest_snapshot.txt records git rev-parse HEAD HEAD^{tree} = 231d0c29b433ef764f463b936454309917973d69 / 3dfd469f1192c2411193ab77badf4280936bebc1.  No OMP_NUM_THREADS pin: tests/test_prefill_threads.py owns that variable (§7.377.E).",
+  "exit_code": 0,
+  "duration_s": 1245.47,
+  "new_tests": 7,
+  "created_at": "2026-12-13T20:31:15+08:00",
+  "published": {
+    "final_head": "231d0c29b433ef764f463b936454309917973d69",
+    "final_tree": "3dfd469f1192c2411193ab77badf4280936bebc1",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-191509-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

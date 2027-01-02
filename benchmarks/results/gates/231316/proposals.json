@@ -1,0 +1,28 @@
+{
+ "run_id": "231316",
+ "agent": "agent1",
+ "base_sha": "fd51d9f0e1108d6675fdd3c02f1a166300102dd9",
+ "proposals": [
+  {
+   "id": "231316-reader-version-factor-echo",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the version index quotes its bundle's factor",
+   "why": "the cumulative curve multiplies indexed factors while the release notes quote the manifest",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_echoes_manifest_factor.py"
+   ]
+  },
+  {
+   "id": "231316-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "fused rmsnorm residual",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

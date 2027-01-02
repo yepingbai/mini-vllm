@@ -1,0 +1,37 @@
+{
+  "run_id": "060810",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:trend-summary",
+  "decision": "accepted",
+  "approved": {
+    "id": "trend-summary",
+    "landed": {
+      "commit": "924cb17315d37c98653bcd92c7ecb8f23f29b715",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_trend_summary.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "endpoint-citation",
+      "measured": {
+        "note": "endpoint A/B is external to this tree"
+      }
+    },
+    {
+      "id": "board-ordinal",
+      "measured": {
+        "entries": 1444,
+        "rows_with_cycle_field": 0
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

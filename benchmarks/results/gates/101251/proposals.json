@@ -1,0 +1,130 @@
+{
+ "schema_version": 1,
+ "cycle": "101251",
+ "filed": 8,
+ "note": "8 条只读车道的原始提案逐条落盘在 /data/home/lucasbai/dsh_output/101251/<lane>/proposal.json；这里是 TL 视角的登记表。approved 恰好 1 条（w7）；w6 是审计车道（recorded，不产出代码），它与其余 6 条 ready 变量一起排队。w6 提出的 new_defect #1（record_ledger.py 的 approved 非 dict 崩溃）是本名单第一位，patch 规格写在 proposals_decision.json 的 note_extra 与 runbook §7.314.E。",
+ "proposals": [
+  {
+   "id": "101251-detokenize-vocab-bound",
+   "lane": "w7: server / API surface correctness",
+   "status": "approved",
+   "verdict": "ready",
+   "title": "POST /v1/detokenize turns an out-of-vocabulary token id into a 500 server_error instead of the contract's 400 invalid_request_error",
+   "one_variable": "`/v1/detokenize` 在 `tokenizer.decode` 之前，复用 prompt 路径已有的 `_model_vocab_size` + `_first_invalid_token_id` 做词表边界校验：越界 id（-1、2**32、表/词表间隙 9999）→ 400 invalid_request_error，合法 id 与空列表行为不变；+19 行（1 处守卫），0 删除，`mini_vllm/server/api_server.py` 单文件",
+   "evidence": {
+    "before": "POST /v1/detokenize {\"tokens\":[-1]} → 500 {\"error\":{\"message\":\"internal server error\",\"type\":\"server_error\"}}；{2**32} 同；{9999} → 200 {\"text\":\"\"}（静默空解码）。同一 id 在 /v1/completions 上是 400 'prompt token id -1 is outside the model vocabulary [0, 128)'",
+    "root_cause": "C tokenizer 对 -1 / >2**32-1 抛 OverflowError（不是 ValueError），落到通用 handler → 500；tokenizer.decode 从不校验词表",
+    "reuse_not_new": "_model_vocab_size (api_server.py:66) 与 _first_invalid_token_id (:90) 是 completions 路径已在用的函数，本守卫只调用，不新增机制",
+    "after": "-1 / 4294967296 / 9999 → 400 invalid_request_error + 'token id <id> is outside the model vocabulary [0, 128)'；[3,4] → 200 'w3 w4'；[] → 200 ''",
+    "new_tests": {
+     "file": "tests/test_api_server_detokenize_bounds.py",
+     "unpatched": "4 failed, 1 passed（-1 / 2**32 / 9999 三条参数化 + 跨端点一致性；合法 id 控制通过）",
+     "patched": "5 passed"
+    },
+    "adjacent": "tests/test_api_server.py + tests/test_api_server_error_envelope.py + 新文件 → 45 passed",
+    "fails_closed": "词表大小取不到时返回 500 server_error（与 prompt 路径同一 fail-closed 姿态），不猜测边界",
+    "honest_gap": "只探了 tiny WordLevel tokenizer（vocab 128）；真实 Qwen3-0.6B 的 151669 上界与 267 个表/词表间隙 id 来自 runbook，未在真实 tokenizer 上重测；只走 Starlette TestClient，未验 uvicorn keep-alive 行为"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w7/proposal.json"
+  },
+  {
+   "id": "101251-a16-accuracy-arm-id",
+   "lane": "w1: evidence/ledger tooling",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "Report the certificate-admission finding under A16, the arm that declares it, instead of under A17 (A273: one id, one function)",
+   "one_variable": "check_ledger_accuracy 的准入发现从 'A17-accuracy-unadmitted' 改报 'A16-accuracy-unadmitted'，连同命名常量/注释/docstring 与两条断言它的测试；2 文件 +38/−24",
+   "evidence": {
+    "before": "check_evidence.py: exit 0, 801 行, ERRORS 0, WARNINGS 498, 1 条 A273-arm-id-ownership（A16 声明、A17 上报）",
+    "after": "exit 0, 800 行, ERRORS 0, WARNINGS 497，A273 消失且无新告警",
+    "tests": "两文件 30 passed；445 条可绑行 0 mismatch"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w1/proposal.json"
+  },
+  {
+   "id": "101251-config-max-model-len-warning",
+   "lane": "w2: config validation / diagnostics",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "Config: an explicit max_model_len above the checkpoint limit is clamped with no diagnostic",
+   "one_variable": "max_model_len 被 min(requested, max_position_embeddings) 静默钳位时发一条 WARNING（重提，第 3 次）；mini_vllm/config.py 单文件 +17/−1",
+   "evidence": {
+    "before": "tiny 256 传 1024 → max_model_len=256，0 warning；Qwen 传 65536 → 40960，0 warning",
+    "after": "各 1 条 WARNING；stdout 逐字节不变 702c1be8…",
+    "tests": "新测试 1 failed+1 passed → 2 passed；子集 76 → 77 passed"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w2/proposal.json"
+  },
+  {
+   "id": "101251-perf-trend-chain-count",
+   "lane": "w3: release bookkeeping / generated-artifact truth",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "PERF_TREND.md 第 9 行仍印冻结的「8 版」，而同页第 10 行是「11 / 1143」：把链长改为由账本派生（第三次重提）",
+   "one_variable": "链长 N（'N 版逐轮…' 里的 N）从冻结常量改为渲染时由账本/清单派生；阈值、计时路径、mini_vllm/ 未触碰；4 文件 +20/−6 + 72 行测试",
+   "evidence": {
+    "recount": "1143 个账本文件：accepted 11 / rejected 1106 / timeout 17 / inconclusive 9；versions/index.json 11 条、累计 2.8371683108159402",
+    "tests": "4 failed → 4 passed；204 条回归 passed；stale_trend_paths() → []"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w3/proposal.json"
+  },
+  {
+   "id": "101251-a243-witness-intersection",
+   "lane": "w4: evidence tooling correctness (re-submission)",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "A243 never opens the timed_path_proof witness: a no-gate row can swear the timed path untouched while its own proof lists files that moved on it",
+   "one_variable": "check_no_gate_parity 把一行计为 parity 后解析它的 timed_path_proof 指针（先 gate-dir 相对、再 repo 相对），witness 的 measured=True 且交集非空即 A243 ERROR；check_evidence.py 单文件 +29 行",
+   "evidence": {
+    "before": "伪造 witness：RESULT: PASS，无 A243 行，exit 0",
+    "after": "RESULT: FAIL（1 new error），恰好 1 条 A243 ERROR，exit 1；干净归档仍 PASS，problems: []",
+    "archive": "1108 gate 目录 / 1037 no_gate / 124 timed_path_proof / 999 条 parity 行（全部 pin 1.0）",
+    "tests": "5 例 2 failed+3 passed → 5 passed"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w4/proposal.json"
+  },
+  {
+   "id": "101251-max-num-batched-tokens-floor",
+   "lane": "w5: model construction / config counts",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "Config silently rewrites a non-positive max_num_batched_tokens to kvcache_block_size; every sibling count is refused",
+   "one_variable": "max_num_batched_tokens <= 0 时抛 ValueError，而不是静默改写成 kvcache_block_size（正值的既有钳位不变）；config.py 单文件 +9 行",
+   "evidence": {
+    "before": "--max-num-batched-tokens=-1000 → exit 0 并正常生成（静默改写）",
+    "after": "exit 1，ValueError: max_num_batched_tokens must be positive, got -1000（config.py:76）",
+    "tests": "新测试 1 failed+1 passed → 2 passed；子集 69 → 71 passed"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w5/proposal.json"
+  },
+  {
+   "id": "101251-release-ref-bundle-existence",
+   "lane": "w8: release engineering / gate consistency",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "check_release_state.py never looks for the frozen versions/vNNN bundle on --ref, so a publish that landed the ledger row and the dashboard but not the bundle's evidence still prints ok:true and exits 0",
+   "one_variable": "check_release_state.py 在读完本地 manifest 后，对 --ref 树做同一份 bundle 的存在性校验（缺失即 problem）；脚本 +20、测试 +25",
+   "evidence": {
+    "before": "fixture：本地有 v001 bundle、ref 没有 → ok:true, problems: [], exit 0",
+    "after": "ok:false, 1 条 problem, exit 1；干净归档 exit 0",
+    "tests": "新测试 1 failed → 22 passed"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w8/proposal.json"
+  },
+  {
+   "id": "101251-audit-092332",
+   "lane": "w6: independent audit of 092332",
+   "status": "recorded",
+   "verdict": "mixed",
+   "title": "092332 的 14 条声明独立复核：11 verified / 2 真但过窄 / 1 false，6 处订正、7 项新发现",
+   "one_variable": "无（只读审计车道，不产出代码）。它的 new_defect #1 是下一轮的第一顺位变量：`record_ledger.py` 的 `(decision.get('approved') or {}).get('id')` 在 approved 是 truthy 非 dict（如 {\"approved\":\"lane-a\"}）时抛 AttributeError，A17 用 isinstance 静默跳过；修法是同样的 isinstance 守卫 + 1 条测试，约 3 行，fail-closed 已成立（不会写出坏行）",
+   "evidence": {
+    "claims": "14 条：11 verified、2 true-but-narrow、1 false（§7.313.E 的拒绝集方向写反：writer 的拒绝集是 prelease 的真子集，不是超集）",
+    "errata": "6 条（:368-375 应为 :332-336、§7.313.E 方向、§7.313.I#5 的指针未改、非 dict approved 未守卫、3438-test/2.45s/0.14s 无产物支撑、不可读裁决文件的归属）",
+    "new_defects": "7 项（含上面排第一的 AttributeError；另有 64db8eae 已非发布 HEAD 的记账、A17 顶层非 dict 的既有不对称）",
+    "new_defect_1": "{'approved':'lane-a'} → AttributeError: 'str' object has no attribute 'get'（w6 复现，TL 复核）；A17 check_evidence.py:2112-2114 用 isinstance 守卫；未写出坏行，属健壮性/报错形态缺陷"
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/101251/w6/proposal.json"
+  }
+ ]
+}

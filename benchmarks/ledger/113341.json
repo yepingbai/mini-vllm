@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "113341",
+  "created_at": "2026-12-01T11:43:47+0800",
+  "branch": "bench-dev-improved-113341-agent1",
+  "proposal_id": "gemm-linear-113341-packed-orphan",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:gemm-linear-113341-packed-orphan",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "The packed branch of the weight loader returned its fused destination without resolving it, so a checkpoint declaring a missing layer was rejected inside the copy loop as AttributeError after every earlier parameter had been overwritten. It now resolves in phase 1 and raises the loader's named ValueError before any byte is copied; accuracy re-measured 12/12, gate checkpoint provably unaffected (311 keys, 0 orphans).",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/113341/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "858f32f80ca688cac0d335f1f37171cec630144c",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

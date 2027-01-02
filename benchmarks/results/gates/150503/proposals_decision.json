@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "150503-p1",
+  "title": "第 624 条臂：线程放置 run 汇总的 cpu 集合都是它探针见过的（150503，只读）"
+ },
+ "approved_proposal": "150503-p1",
+ "base_sha": "d09bea080310202e4fabef25e6974c7743203ef5",
+ "branch": "bench-dev-improved-150503-agent1",
+ "cycle": "150503",
+ "decided_at": "2026-12-30T15:23:56+08:00",
+ "filed": [
+  "150503-p1"
+ ],
+ "landed": {
+  "commit": "ab84f41d4",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_cpu_summary.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

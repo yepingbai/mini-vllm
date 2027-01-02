@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "kvcache_block_size=1 是合法配置，记账不变量全部成立而开销按块数线性上升。BlockManager._needs_new_block（block_manager.py:191-198）用 (len(seq)-1)//block_size + 1 而不是 len(seq)%block_size==1，正是为了 bs=1（取模恒为 1）。实测（Scheduler+真实 BlockManager，无模型）：（1）10-token prompt 后连续 12 个 decode 步，bs=1 与 bs=4 都满足 cached == num_tokens-1（12/12）与块表 == ceil(num_tokens/bs)（12/12）；bs=1 每步都需新块（12/12）、块表每步 +1，bs=4 只在第 3/7/11 步需要；（2）32-token prompt、512 块池：num_blocks/块表/哈希索引/预填 hash_blocks 调用次数在 bs=1 是 33/32/32/32，bs=2 是 17/16/16/16，bs=4 是 9/8/8/8，bs=8 是 5/4/4/4，bs=16 是 3/2/2/2（bs=1 的块槽是 bs=16 的 11 倍、索引 16 倍）；（3）admission 哈希成本取决于冷/热而非块大小：冷 admit 恒为 1 次（can_allocate 首个未命中 break，:154），热 admit 为 2*(num_blocks-1) 次（can_allocate:150-156 + allocate:166-169 各算一遍）——bs=1 62 次、bs=2 30、bs=4 14、bs=8 6、bs=16 2；（4）前缀复用粒度最细：32-token prompt 第二次可命中 32/33 块，第二次请求的 hash_blocks 只 1 次调用；10-token 同 prompt 命中 9/10，free 54→53，索引条目保持 10；（5）池子太小时的拒绝信息显式包含块大小：4 块 + 8-token prompt → 'KV cache is too small to run a single sequence: 4 total blocks x 1 tokens, sequence 11 needs 8 blocks ...'（can_allocate -1 → schedule 抛 RuntimeError，scheduler.py:127-135）。纯调度器/块管理器算术，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "kvcache_block_size=1 的块表/哈希/共享几何（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "kvcache-block-size-1-geometry"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

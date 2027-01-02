@@ -1,0 +1,100 @@
+{
+ "schema_version": 1,
+ "cycle": "203845",
+ "filed": [
+  "203845-w1-approved-shape",
+  "203845-w2-frozen-errata",
+  "203845-w3-scanner-shape-guards",
+  "203845-w4-stamp-provenance",
+  "203845-w5-pinned-config",
+  "203845-w6-nan-mask",
+  "203845-w7-evidence-boundary",
+  "203845-w8-adversarial-review"
+ ],
+ "lane_count": 8,
+ "approved": "203845-w8-adversarial-review",
+ "record": "benchmarks/results/gates/203845/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/203845/w*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于 B1 提交 20:51:02；也早于裁决 20:50:25，本轮无迟到登记）。approved 恰好 1 条（w8：读不出的 created_at 不能把 G1 义务关掉）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.325.E。",
+ "proposals": [
+  {
+   "id": "203845-w1-approved-shape",
+   "lane": "w1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Guard the `approved` shape in prelease_publish.proposal_approval_mismatch so a truthy non-dict is a readable refusal, not AttributeError",
+   "one_variable": "scripts/prelease_publish.py:450 的 approved 形状守卫：approved 不是对象时给出可读错误而不是 AttributeError，绑定规则不动。",
+   "tl_note": "TL 自数 769 份 gates/*/proposals_decision.json = dict 456 / absent 310 / null 3 / truthy-non-dict 0，今天 0 命中；自报 +4/−1，且 archive_proposal_mismatches()（:1216）在任何写之前就崩整个 publish。留作下一轮最小项（队列第 0 顺位保持），本轮让位给能改判决的 w8。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w1/proposal.json"
+  },
+  {
+   "id": "203845-w2-frozen-errata",
+   "lane": "w2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Append-only ERRATA for the three frozen READMEs that print '8 版' (true chain length 9/10/11)",
+   "one_variable": "新增 append-only 的 benchmarks/results/versions/ERRATA.md，更正 v009/v010/v011 README:8 的「8 版」（真值 9/10/11），冻结文件字节不动。",
+   "tl_note": "自报：三个冻结 README 的 sha256 在各自 freeze commit 与 HEAD 相同（字节未动），真值 9/10/11 由 math.prod(perf_index) 复算与 git ls-tree 双向见证；A110 只有一条正是『ERRATA.md 被引用但树里没有』，新增即可清掉（自报 WARN 3605→3604）。纯文档、不改任何判决，本轮不夹带。队列第 1。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w2/proposal.json"
+  },
+  {
+   "id": "203845-w3-scanner-shape-guards",
+   "lane": "w3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Guard json.load results in scripts/check_evidence.py with one shared dict-shape loader",
+   "one_variable": "scripts/check_evidence.py 的裸 json.load 读点改走 load_json_object() 共享 helper（ERROR 级 + 按路径去重）。",
+   "tl_note": "自报 AST 普查 301 个 json.load(s) 调用：7 处完全裸用（214/2107/2297/2376/4108/10939/28776）、4 处 `or {}` 只挡 []/null 不挡 42；/tmp 副本注入后 4 个站点崩、0 行 finding、整个 69s 扫描作废（exit 1 属意外 fail-closed）。设计 22 行 helper + 约 10 个接入点 ≈ 50–65 行，且必须按路径去重（同一份 proposals_decision.json 单次运行中位数被解析 15 次、最多 100 次）。体量超出单变量预算，下一轮专门做。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w3/proposal.json"
+  },
+  {
+   "id": "203845-w4-stamp-provenance",
+   "lane": "w4",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "title": "Stamp self-identifying: give the suite stamp a machine-derived head, and defer the equality arm (prerequisite = write side only)",
+   "one_variable": "pytest.json 套件戳由 scripts/ci_local.sh 写入 git 派生的 head 与 contract 标记（本轮只做写端，读端 equality 推迟）。",
+   "tl_note": "自报普查：1119 个 gate 目录 / 1101 份 pytest.json，仅 44 份带 commit 形状的键、81 种键签名，4 条 G1-true accepted 行 0 命中；仓里没有自动写端（只有 ci_local.sh:41,44,46 三个裸字面量），run_gate.py 已经算出 candidate_sha 却不写戳。要求新键会让 4/4 现有 accepted 行 fail-closed，所以只能先落写端。按 DEFER 处理，队列第 6。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w4/proposal.json"
+  },
+  {
+   "id": "203845-w5-pinned-config",
+   "lane": "w5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "tests/test_kv_mirror_budget.py: replace the host-absolute Qwen3-0.6B config.json read with a byte-identical committed copy under benchmarks/golden/ and delete the now-dead skip",
+   "one_variable": "tests/test_kv_mirror_budget.py:146 的 config 来源：宿主绝对路径 → 仓内字节副本 benchmarks/golden/Qwen3-0.6B-config.json，并删掉 :258 的 skip。",
+   "tl_note": "自报：宿主文件 726 B / sha256 660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd，仓内 0 份同 sha 副本；单文件 baseline 6 passed in 0.12s；无测试钉住该 skip，A297 只扫 scripts/ 所以警告普查不动。测试基建改善，不动任何发布判据，队列第 3。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w5/proposal.json"
+  },
+  {
+   "id": "203845-w6-nan-mask",
+   "lane": "w6",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Ragged-decode key_mask does not contain NaN: a non-finite pad token poisons the whole row",
+   "one_variable": "mini_vllm/layers/attention.py::_naive_decode 在 masked _sdpa 之前把 pad 位置的 k/v masked_fill 成 0.0（单一变量：pad 位置先变成有限值）。",
+   "tl_note": "w6 改正了上一轮的行号归因：attention.py:337-338 传的是布尔 key_mask，由 torch 内部转成 −inf，所以『NaN + (−inf)』是 torch 内部行为；实测（torch 2.15.0+cpu）只往被 mask 的 pad 列注入 NaN，整行输出变 NaN，ragged 3/40/70 两处 seam 都复现，最长行保持有限；有限输入下 masked_fill 修法实测逐位相同（torch.equal True）。但生产可达性 UNKNOWN（没有确定性非有限来源，只有 model_runner.py:271,319 的 torch.empty footprint），且 mini_vllm/ 热路径改动按发布标准要先拿到可复现 RED 判据与门禁背书。继续压住，队列第 4。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w6/proposal.json"
+  },
+  {
+   "id": "203845-w7-evidence-boundary",
+   "lane": "w7",
+   "status": "confirmed",
+   "verdict": "CONFIRM",
+   "title": "KEEP TEST_EVIDENCE_SINCE hardcoded; derive-check it in a test, do not derive it at runtime",
+   "one_variable": "TEST_EVIDENCE_SINCE 的来源：保持硬编码常量（不改），而不是从账本 min(created_at) 派生。",
+   "tl_note": "判 CONFIRM，与本轮变量一致（本轮只改比较方式，不动常量）。自报：派生边界 = 2026-11-30T17:26:54+0800（172002），今天与常量集合差 ∅（0 FP / 0 FN）；但 created_at 由写端 time.strftime 生成、ledger_integrity 只校验形状，min() 非增，豁免窗口会随账本追加单向变宽 26m54s，且该窗口非空（165003/170256/171253 三条 rejected 落在里面）；派生域本身还有约 15h 歧义（全体 decisions vs 仅 accepted）。更小的硬化（测试把常量钉到档案里第一条带 G1 的 accepted 行）留下轮。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w7/proposal.json"
+  },
+  {
+   "id": "203845-w8-adversarial-review",
+   "lane": "w8",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "Close the grandfathering hole between _accepted_without_test_evidence and _accepted_test_evidence_unbound",
+   "one_variable": "check_release_state 的豁免判据从「字符串前缀比较」改成「可解析时刻比较」：只有能被解析、且确实早于 2026-11-30T17:00:00+08:00 的 created_at 才豁免；缺失/空/非字符串/无时区/不可解析一律进判决。",
+   "tl_note": "本轮唯一变量。TL 亲验：1154 行账本 accepted 11 行，旧判据 judged 0 / 新判据 judged 0（集合差为空，0 回翻）；账本唯一无时区时间戳是 rejected 行 084008（2026-11-30T08:52:29），不进本 check。RED 补丁前 4 failed 5 passed、GREEN 9 passed（相邻 test_release_state.py 25 passed 合计 34 passed）；真档案 check_release_state.py exit 0 / problems []。缺陷本体：C2 anchor 把 G1_tests != True 的格子交给 C1（:92 注释），而 C1 是裸字符串比较，于是 created_at 缺失/空/epoch 的 accepted 行被当成『早于边界』祖父化，两条 check 都不判——accepted 行可以没有任何测试证据通过发布判据；另有一条真错判：UTC 拼写 2026-11-30T10:00:00Z（=18:00+0800，在边界之后）按字符串排在边界之前而被豁免。",
+   "filed_at": "/data/home/lucasbai/dsh_output/203845/w8/proposal.json"
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "195515",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-195515-agent1",
+  "base_sha": "2e932e4d0b19a6d276f11598767e9eb80735e2c1",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:loader-two-phase-admission-guards",
+  "tl_signoff": "SIGNED:195515",
+  "tl_approved": true,
+  "tl_proposal_id": "loader-two-phase-admission-guards",
+  "approved_proposal": "loader-two-phase-admission-guards",
+  "one_variable": "文档记录：loader.py 的两阶段 plan/apply、形状与 dtype 类型判定、packed 完整性模型侧驱动、tied alias 与重复 key 的写一次规则、缺失与未知张量分流",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/195515/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/195515/no_gate.json",
+    "benchmarks/results/gates/195515/proposals.json",
+    "benchmarks/results/gates/195515/proposals_decision.json",
+    "benchmarks/results/gates/195515/timed_path_proof.json",
+    "benchmarks/results/gates/195515/pytest.json",
+    "benchmarks/ledger/195515.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/195515/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1061.93s (0:17:41)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.286",
+  "runbook_heading": "mini_vllm/utils/loader.py：两阶段装载与「张量不是权重值」的六类拒绝",
+  "probe_dir": "/data/home/lucasbai/dsh_output/195515/loader",
+  "note": "release-safety record: no perf lane is open; runbook §7.286 added（utils/loader.py 两阶段装载）。（1）packed q/k/v 按 q、k、v 行序落位 [9,4]，plain 参数逐元素 torch.equal 为真。（2）未知张量 rotary_emb.inv_freq/lm_head.bias 只 warning 跳过。（3）(1,4) → (4,4) 拒绝且参数保持哨兵 7.0；(4,) → 1-D 拒绝；shard (1,4) → (3,4) 拒绝并点名 (9,4)。（4）loader 自窄化 → 追加 \"had already narrowed … from (4, 4)\"。（5）int8 拒绝（integer codes），参数保持 5.0；fp8_e4m3fn 拒绝（sub-byte、*_scale_inv、~448），参数保持 9.0。（6）fp16/bf16 cast 进 fp32 允许。（7）packed 缺片 received ['q'] vs 全缺 received [] 同一错误；已融合 checkpoint 与 ghost destination 各自拒绝。（8）tied alias 冲突拒绝（mismatch 1）、一致通过且 data_ptr 相等。（9）重复 key 冲突拒绝（appears in both、one destination slot、mismatch 2）、一致通过。（10）缺 layer2.weight → 1 parameter(s) never arrived；空目录 FileNotFoundError；loader 异常包装成 ValueError。（11）潜在缺陷：无点参数名 → IndexError（真实模型不可达）。探针落 /data/home/lucasbai/dsh_output/195515/loader/{loader_probe.py,loader_probe.json}（22 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1061.93s (0:17:41), EXIT=0。"
+}

@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "192002-manifest-snapshot-order",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "2b215450",
+ "branch": "bench-dev-improved-192002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_manifest_snapshot_order.py",
+  "README.md",
+  ".orchestrator/proposals/192002/",
+  "benchmarks/results/gates/192002/no_gate.json",
+  "benchmarks/results/gates/192002/proposals_decision.json",
+  "benchmarks/results/gates/192002/pytest.json",
+  "benchmarks/ledger/192002.json"
+ ],
+ "cycle": "192002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "every frozen manifest carries created_at and snapshot_at; no arm in check_evidence.py ever read the pair's order. 11 manifests read, 11 carrying both stamps, 11 ordered, 0 that predate the record.",
+ "one_variable": "one variable: a frozen version's snapshot may not predate the version record it froze. prelease_publish.py stamps created_at when the record is minted and snapshot_at when the bundle is copied beside it; A13 re-reads the manifest's copied scalars and case triples and the bundle arms its projection, but the pair's order was re-read by no arm, so a bundle could assert a timeline whose evidence ran backwards while every other arm stayed green. A235 reads 11 manifests: 11 carry both stamps, 11 are ordered (snapshot_at >= created_at on parsed offsets), 0 predate, and a manifest missing a stamp or carrying one that does not parse in the archive's %Y-%m-%dT%H:%M:%S%z form makes no claim. No threshold, no golden byte and no measurement path changed. Chosen over shipped pytest collected closure (A234, landed last cycle), row gate_duration_s (A233), accepted-row tree state (A232), manifest created_at vs its ledger row (the seven backfilled v001-v007 stamps were written at one retroactive instant), snapshot ordering across versions (the same backfill), env.json machine scalars (no second side in the archive) and failed_tests vs failed (all 18 lists empty).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "192002-manifest-snapshot-order",
+  "filed": [
+   "192002-manifest-snapshot-order"
+  ],
+  "record": "benchmarks/results/gates/192002/proposals_decision.json"
+ },
+ "reason": "no frozen version bundle may claim it was snapshotted before the version it freezes. prelease_publish.py writes two stamps into every benchmarks/results/versions/vNNN/manifest.json -- created_at when the record is minted and snapshot_at when the bundle is copied beside it -- and A13 re-reads the copied scalars and case triples against the artifact while the bundle arms re-read the projection, but snapshot_at was named nowhere in check_evidence.py, so a release whose evidence says its own history ran backwards stayed green. A235 reads 11 manifests: all 11 carry both stamps and all 11 are ordered; a manifest missing either stamp makes no claim and an unparseable stamp is counted apart. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/192002/pytest.json",
+  "baseline": 3380,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A235 (a frozen version's snapshot must not predate its own record); the rest of the archive is unchanged.",
+  "passed": 3394,
+  "raw": "3394 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

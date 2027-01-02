@@ -1,0 +1,47 @@
+{
+ "schema_version": 1,
+ "id": "042831-l7",
+ "lane": "prefill-lever-census",
+ "agent": "specialist-l7",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "prefill_512 is compute-bound at 92.6% of the 24-thread sgemm peak; there is no >=4.4 ms bit-exact single-variable lever, and no 41 ms one",
+ "hypothesis": "Prefill is a large-M regime where a single-variable change can still buy 4.7% (41 ms), or at least 4.4 ms as a component of a two-case lever.",
+ "measurements": {
+  "measured_24t_sgemm_peak": "780 GFLOPS (2048^3, 22.03 ms)",
+  "measured_24t_read": "70.2 GB/s",
+  "ridge": "11.1 FLOP/byte",
+  "pass_flops": "511 GFLOP",
+  "pass_weight_bytes": "2.384 GB",
+  "intensity": "214 FLOP/byte -> compute-bound by 19x",
+  "budget_ms": {
+   "four_projections_x28": 625.5,
+   "attention_sdpa_x28": 97.6,
+   "lm_head_last_token": 11.45,
+   "norms_rope_silu_kv_host": 15.0,
+   "residual": 127.1,
+   "sum": 876.65
+  },
+  "per_layer_gemm_M512_ms": {
+   "qkv": 5.88,
+   "o_proj": 2.76,
+   "gate_up": "9.41-9.61",
+   "down": 4.09,
+   "sum": 22.34
+  },
+  "projections_gflops": "722 GFLOPS = 92.6% of 780",
+  "lm_head_prefill": "already M=1 (ParallelLMHead slices cu_seqlens_q-1) at 11.45 ms / 54 GB/s - the 'head over 512 rows' suspicion is false",
+  "attention": "SDPA causal 3.48 ms/layer = 97.6 ms at ~300 GFLOPS; the explicit matmul+softmax chain is 11.45 ms/layer, 3.3x worse",
+  "chunked_prefill": "gate_up at M=128/256/512 = 443/602/704 GFLOPS, so chunking lowers throughput 37% at M=128, adds a last-token head pass per chunk and forces the mid-sequence mask branch; strictly worse TTFT",
+  "largest_honest_knob": "lm_head panels 4->8 at 24 threads: 11.45 -> 9.36 ms = 2.09 ms, below the 4.405 ms per-case bar and in the decode-shared class"
+ },
+ "why": "Prefill is at its own wall. The pass is 214 FLOP/byte against an 11.1 FLOP/byte ridge, and its 71%-of-TTFT projection block already runs at 92.6% of the machine's measured 24-thread sgemm peak, leaving <=47 ms of theoretical headroom for the whole block and 0 ms reachable without a kernel substitution. Both suspicions that could have made a lever are measured false: the prefill lm_head is already last-token-only (11.45 ms, not ~370 ms, because ParallelLMHead slices by cu_seqlens_q) and attention is already on the causal SDPA fast path (the explicit chain is 3.3x worse, re-confirming 031204 from the cost side). Chunking is strictly worse because per-shape GEMM throughput falls 37% at M=128 and each chunk adds its own last-token head pass. The largest honest prefill-side knob is 2.09 ms, so r_pre ~= 1.000 and the prefill half of a two-case lever is empty.",
+ "files": [],
+ "expected_effect": "0 ms honest; largest knob 2.09 ms vs a 4.405 ms per-case bar",
+ "risk": "none (read-only lane)",
+ "test_plan": "none",
+ "edits": 0
+}

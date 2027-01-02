@@ -1,0 +1,58 @@
+{
+  "base_sha": "9e1c59248a5328fc7f7aff4d126e2ade46664c59",
+  "branch": "bench-dev-improved-212018-agent1",
+  "changed_files": [
+    "benchmarks/ledger/212018.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/212018/no_gate.json",
+    "benchmarks/results/gates/212018/proposals.json",
+    "benchmarks/results/gates/212018/proposals_decision.json",
+    "benchmarks/results/gates/212018/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_step_means.py"
+  ],
+  "cycle": "212018",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 637 条臂：线程放置 run 的两侧均值各自平均自己那一侧的探针（212018，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a placement run's pre_mean and post_mean against the arithmetic mean of the probes on their own side of the step -- a mean off by more than the last filed digit is a break -- so a run can no longer state a level no probe of it read",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "212018-p1",
+    "filed": [
+      "212018-p1"
+    ],
+    "record": "benchmarks/results/gates/212018/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a run files values, one decode rate per probe, and a step, the largest split it found, carrying the index of the probe it splits after plus pre_mean and post_mean, the throughput it read on each side; a mean that does not average the probes of its own side states a level no probe of this run read, so a reader who takes the two means as the size of the fall attributes it to a window the series does not show, while each mean looks like a plausible rate on its own. The round lands arm 637, _a_placement_run_averages_the_probes_each_side_of_its_step_unbound, measured on the archive: 2 runs file means with probes on both sides and all four means average their own side (17.286/17.0757 and 17.3299/17.2402), 0 breaks, no grandfather set. Arms 610-636 read the same records' cpus against the placement, thread counts, thread sets, the change list, the movement count against its own maps, pin state against the file name and against the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage and self-dedup, the affinity's self-dedup, the named cpus against the declared affinity, the window count against the rows, the step's probe index against the rows, the step's stated slip against the series, the step's probe number against the fall's start and the step's clock against the t_s of the probe it lands on; this one reads each side's mean against the probes of that side, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 637 条臂：线程放置 run 的两侧均值各自平均自己那一侧的探针（212018，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/212018/pytest.json",
+    "failed": 0,
+    "files": 672,
+    "passed": 10557
+  },
+  "timed_path_proof": "`git diff --stat` against base 9e1c59248 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

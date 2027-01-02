@@ -1,0 +1,11 @@
+{
+ "baseline": 3190,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 13,
+ "note": "13 new tests for A220 (an approval must be among the proposals the record filed); the rest of the archive is unchanged.",
+ "passed": 3203,
+ "raw": "3203 passed, 1 warning",
+ "skipped": 0
+}

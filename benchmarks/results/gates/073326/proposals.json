@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-073326-agent1",
+  "cycle": "073326",
+  "filed_at": "2026-12-26T07:35:51+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T07:35:51+08:00",
+      "filed_clock": "07:35:51",
+      "id": "073326-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 72,
+        "breaks": 8,
+        "detail": "本轮实测 72 份 viable：8 份写 viable: false 却没有 abstain_reason（130743/121604），有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-26T07:35:51+08:00",
+      "filed_clock": "07:35:51",
+      "id": "073326-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 222,
+        "breaks": 44,
+        "detail": "本轮重测 222 组 below_bar / perf_index_max：44 组对不上（1.03 却写 true、1.0 却写 false），口径不统一，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-26T07:35:51+08:00",
+      "filed_clock": "07:35:51",
+      "id": "073326-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 54,
+        "breaks": 34,
+        "detail": "本轮实测 54 个 cluster：34 个的 n_branches 与它自己列的 subjects 条数不同，三份名单补齐过，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-26T07:35:51+08:00",
+      "filed_clock": "07:35:51",
+      "id": "073326-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 84,
+        "breaks": 84,
+        "detail": "本轮实测 84 行 t_s/wall_s：没有一行的 wall_s 大于等于 t_s（同一段时间的两种口径，方向相反），不立臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，往后写离散度必须让 low_run 落在 n 里面，多出来的会在提交前被拦下来。",
+      "filed_at": "2026-12-26T07:35:51+08:00",
+      "filed_clock": "07:35:51",
+      "id": "073326-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 348,
+        "breaks": 0,
+        "detail": "348 份记录同时写了这两个数，每一份都把低跑次数关在自己的总体里，0 破、不需要任何例外；只写一个数的不判、不是数值的不判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/*.json 里同一格的 low_run -> 0 <= low_run <= n",
+      "title": "报出来的低跑次数，不能多于它自己数的那批跑次",
+      "why": "离散度记录里有两个数：n 是进了这次统计的跑次，low_run 是其中低到要被点名的那几次。比自己数过的那批还多的低跑次数，不是一次噪声大的测量，而是两个来自不同行的数——读者拿 low_run 去比旁边的离散度，读到的频率这批跑次里根本没出现过。"
+    }
+  ]
+}

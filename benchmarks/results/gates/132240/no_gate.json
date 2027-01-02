@@ -1,0 +1,106 @@
+{
+ "cycle": "132240",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-132240-agent1",
+ "base_sha": "5dee64d",
+ "approved_proposal": "corr-132240-a12-artifact-verdict-unbound: bind the cited comparison record's top-level `passed` into A12 as gate_passed",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is one evidence-integrity variable in scripts/check_evidence.py: A12 now compares the accepted row's gates.G3_performance against the cited comparison record's top-level `passed`, so a row that claims an accepted gate while citing an artifact whose own verdict is False is an ERROR instead of silence. Two added lines in _a12_view plus one fixture line in the test helper; off the timed path by construction; no benchmark input, threshold, golden file or measurement convention touched.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger.py",
+  "benchmarks/results/gates/132240/no_gate.json",
+  "benchmarks/results/gates/132240/pytest.json",
+  "benchmarks/ledger/132240.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "scripts/check_evidence.py is the archive validator. scripts/run_gate.py imports it lazily and only inside _evidence_reader() (scripts/run_gate.py:202-216) for the A15 stale-marker rule (in_flight_state); nothing in _a12_view -- and therefore nothing on this cycle's edited lines -- is reachable from a gate, because run_gate.py never calls check_evidence.run().",
+  "the engine, the server and benchmarks/bench_gate.py never import check_evidence at all: `grep -rn 'check_evidence' --include=*.py mini_vllm/ benchmarks/` returns prose only.",
+  "the edit opens files only on the validator's own CLI path, for accepted rows whose cited artifact already resolved inside benchmarks/results/gates/ (3 of 10 accepted rows today).",
+  "no benchmark input, golden file, threshold or measurement convention was touched: benchmarks/golden/, benchmarks/bench_gate.py and scripts/run_gate.py are unmodified (`git diff --stat 5dee64d 0caacff` = 2 files, 26 insertions, 0 deletions).",
+  "the real archive's report is byte-for-byte unchanged by the edit: `python3 scripts/check_evidence.py --since 131001` reports ERRORS 0 (0 baselined, 0 new), WARNINGS 14, RESULT: PASS before and after, and the binding coverage line reads identically both ways -- 'bind: 3 accepted row(s) re-read against their cited artifact, 0 disagreement(s), 0 unreadable'."
+ ],
+ "reason": "A correctness landing in the evidence validator, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: corr-132240-a12-artifact-verdict-unbound. The defect: _a12_view (scripts/check_evidence.py:741-753) re-reads the cited comparison record field by field, but the list it compares (A12_COPIED at :103-104) covers kind/config/rounds/metrics/failure_reasons/candidate/baseline/provenance plus perf_index, the model path/sha256 and the nested accuracy block -- and NOT the record's own top-level `passed`. record_ledger.py:336-344 derives the row's gates.G3_performance from comparison[\"passed\"], so an accepted row's headline claim is exactly the field A12 did not bind. Flipping gates/172002/comparison.json's `passed` to False left 0 disagreements, 0 errors and PASS. corr's first, cheaper version bound the row's top-level `passed` instead; that key does not exist in any of the 10 accepted rows (they carry accuracy.passed + gates.G3_performance), so it would have been a second silent no-op -- the row-side anchor is gates.G3_performance, confirmed against the live archive. The binding is unconditional on the artifact side (not `if key in art`): a row that cites a comparison record and carries no gates block cannot evidence the verdict, so it must be reported, exactly as accuracy.passed already is; the real archive is clean under that rule (3/3 bindable rows agree today). Zero findings on the real archive, so no bootstrap date was needed.",
+ "correctness_evidence": {
+  "bite": "In-repo, not just in a /tmp copy: tests/test_check_evidence_ledger.py::test_the_artifacts_own_verdict_is_bound_not_just_its_accuracy_block builds a faithful row+artifact pair via bind_cycle, asserts A12 is silent on it, then flips ONLY the artifact's `passed` to False and rewrites the comparison record. With the shipped (unpatched) script that produced `AssertionError: []` -- the arm had nothing to say about an accepted row citing a gate that says it failed. With the patch it produces exactly one ERROR, A12-row-vs-artifact, 'gate_passed: row True vs artifact False', exit 1.",
+  "red_first": "Two-stage red, both recorded on the cycle branch before the fix: (a) test appended alone -> 1 failed with KeyError: 'gates' (the fixture had to carry the field record_ledger.py always writes); (b) fixture line added, script still unpatched -> 1 failed with `assert [f['check'] for f in bad] == ['A12-row-vs-artifact']` / `AssertionError: []`. With the 2-line patch: the file is 60 passed together with tests/test_check_evidence_scan_scope.py.",
+  "positive_control": "The green half asserts silence on the faithful pair before the flip, so the arm cannot pass by firing on every row; and the whole pre-existing A12 battery (12 tests) stays green only because bind_cycle now also writes the gates block record_ledger.py actually copies -- no test asserted the old silence. On the real archive: 3 accepted rows re-read, 0 disagreements, 14 warnings, PASS, identical before and after."
+ },
+ "rule7_note": "T0 13:22:40. The construction result was committed at 13:28:27 = T+5:47, inside the T+6 box (branch commit d247457, cherry-picked onto prerelease as 0caacff). The full suite finished at 13:28:20 (1041 passed). No gate existed to start, so the T+7 gate-launch clause is moot; the record/publish step ran after T+6, which is bookkeeping, not construction.",
+ "proposals": [
+  {
+   "id": "corr-132240-a12-artifact-verdict-unbound",
+   "lane": "correctness/tests",
+   "verdict": "ACCEPTED and landed",
+   "gist": "A12 binds every labelled field of the row to the comparison record it cites, except the record's own top-level `passed`. Add `rv['gate_passed'], av['gate_passed'] = rg.get('G3_performance'), art.get('passed')` at the end of _a12_view (:751-752), unconditionally on the artifact side, plus one fixture line in tests' bind_cycle (`gates: {G3_performance: art['passed']}`) because record_ledger.py:336-344 always writes it. Blast radius on the real archive: 0 errors / 14 warnings / PASS both ways; flipping 172002's `passed` is silent unpatched and a single ERROR patched. The correction to its own prior item: the row-side anchor is gates.G3_performance, not top-level `passed`, which no accepted row has."
+  },
+  {
+   "id": "rel-132240-a17-accuracy-unadmitted",
+   "lane": "release/evidence",
+   "verdict": "reproduced, deferred (strongest runner-up)",
+   "gist": "A16 (landed last cycle) tests only `exact != total`, so a certificate that the writer's own predicate would refuse -- record_ledger.accuracy_gate() requires 0 < total == exact, token_agreement == 1.0 and mode in (None, 'exact') -- still reads as exact: 0/0, '12'/'12', 12/12 with token_agreement 0.5, or mode 'approx'. Patch +58/-4 (accuracy_admission(), one call site, a 4th counter, a print change), 4 new tests. Real archive unchanged (0 errors / 14 warnings / PASS, coverage line gains '0 not admitted as exact'), red-first on 3 damaged certs. Deferred, not rejected on merit: it edits the arm landed one cycle ago, it is 30x the size of the accepted variable, and two evidence-arm landings in consecutive cycles should not ride on each other's fixtures."
+  },
+  {
+   "id": "sched-132240-p16-door-no-mirror-stack",
+   "lane": "scheduler/census",
+   "verdict": "no door, corrects a tempting double count",
+   "gist": "The 6.14 ms P8->P16 panel door must NOT have the 4.17 ms mirror saving added on top: mirror-on is HEAD's default decode path (model_runner.py:296 default MINI_VLLM_KV_MIRROR_MB=300, shipped in 28873c6, an ancestor of 5dee64d), so that benefit is already inside the 99.688 ms step. b8-only ceiling stays 1.0214; the only non-double-counting stack is 6.14 + 0.549 + <=0.504 = 7.193 ms -> 1.0253, still 1.266 ms (15%) short of the 8.459 ms bar. P16 is a compute (sgemm panel) saving, not a traffic one: same 2.384 GB, 29.97 -> 33.47 GB/s versus 49.16 at rows=1, and in-engine it delivered only 2.75 ms (b8 1.0284, run 170725). The one genuinely open number is 16-thread b8 decode, and it is unmeasured, not stored."
+  },
+  {
+   "id": "attn-132240-errata-execution-post-mirror-qualifier",
+   "lane": "attention/kv-cache",
+   "verdict": "errata only, deferred to the errata register",
+   "gist": "Four stored attention numbers omit an 'after the mirror' qualifier and one claim is simply false: 114552 why_no_timed_variable.attn, 102416 proposals[1].why, 115006 lane_summary.attention_kv.measured, 125347 lane_summary.attention_kv_b1.measured -- the last asserts the b1 attention share was 'flagged as a 3.5x outlier', which has 0 grep hits anywhere in the archive. No code change."
+  },
+  {
+   "id": "lin-132240",
+   "lane": "gemm-linear",
+   "verdict": "citation confirmed with one wording fix",
+   "gist": "The b1 price 46.73 ms / 51.0 GB/s is right but it is a SUM OF TWO MEASURED PARTS (body 35.23 ms + head 11.50 ms, composed in gates/120335), not a single stored total in either artifact, and the body rate must be quoted as 50.0 GB/s, not 50.8. No stored b1 full-pass rate beats 52.9 GB/s (run 115006). The 2,383,937,536 B/step ledger is exact by construction and 113 bmm calls/step is confirmed; no lever."
+  },
+  {
+   "id": "mem-132240-cgroup-memory-high-guard-widen",
+   "lane": "memory/allocator",
+   "verdict": "constructible, low value, deferred",
+   "gist": "memory.high is never read (mini_vllm/platform.py:180-190, the `if limit is None: continue` at :181-182), so a memory.high-only ancestor is invisible to the KV sizer. A 2-line widening (read `high`, `if limit is None and high is None: continue`, `ceiling = limit if limit is not None else high`) fixes one misconfiguration class with no effect on the fleet default (high = 'max' or absent) -- but it can newly flip a merely-throttled high-only cgroup to 0 headroom and refuse to start, so it needs a case-F carve-out and new _make_cgroup(high=..., ancestor_highs=...) fixtures. Zero gate-time effect; the only consumer is one startup call (model_runner.py:246)."
+  },
+  {
+   "id": "cycle-132240-samp-revalidate-round-sides-and-loadavg-start",
+   "lane": "sampling/dispersion",
+   "verdict": "commit-ready, deferred",
+   "gist": "Revalidated at 5dee64d: `git apply --check` rc=0. Additive recording only -- row['sides'][case] beside scripts/run_gate.py:659 and 'loadavg_start': None at :599 filled pre-run at :680, storing per-side CVs. perf_index untouched (decide() reads only pooled metrics, :420), record_ledger.py:382 copies `rounds` verbatim so A12 is safe, +1,623 B (+8.9%) per run. It is the only route to a round-level dispersion claim the ledger can verify, because A11's bootstrap treats 4 rounds x 2 samples as 8 independent draws."
+  },
+  {
+   "id": "cycle-132240-meth-null-calibration-final",
+   "lane": "methodology/statistics",
+   "verdict": "landable, deferred",
+   "gist": "An 18-line level-4 subsection appended after docs/RELEASE_STANDARD.md:175, superseding :167-175: the clean-six between-draw mean 1.00504, n-1 sd 0.0202660, one-sided 5% line 1.038374, per-read FAR at 1.03 = 10.90% clean (14.08% all-eight, 18.05% frozen-four), and the rule that 4.3951 is not citable until its estimator is named (only the inputs at benchmarks/ledger/064432.json:198 and :227 are stored; the citable CV is 4.5714%). Docs only, zero code change; deferred so the cycle keeps a single variable."
+  }
+ ],
+ "deferred_findings": [
+  "rel-132240: land A17-accuracy-unadmitted next -- A16's own predicate must be the writer's predicate (0 < total == exact, token_agreement == 1.0, mode in (None, 'exact')). +58/-4 in scripts/check_evidence.py, 4 red-first tests, zero real-archive diff. Paste-ready in /data/home/lucasbai/dsh_output/cycle-132240/rel/proposal.json.",
+  "corr-132240 residual: bind_cycle now writes gates.G3_performance; any future A12 fixture that omits `gates` will tamper-test the wrong thing. Do not extend the binding to run_id/created_at/schema_version -- those legitimately differ between a row and its artifact (proven: the pair disagrees on them by design).",
+  "sched-132240: the b8 mirror benefit (4.17 ms/step) is already banked in 99.688 ms. Any future 'stack' arithmetic that adds it to a b8 door is a double count; the only legal stack is 7.193 ms -> 1.0253. 16-thread b8 decode remains the one unmeasured b8 number.",
+  "mem-132240: widen the memory.high-only-ancestor guard (mini_vllm/platform.py:181-182) with a case-F carve-out (current > high and limit is None -> continue) so a throttled host does not refuse to start.",
+  "samp-132240: commit row['sides'][case] and loadavg_start in scripts/run_gate.py (:261, :439, :594-596, :603, :653-656, :679-682) with its round-sides test file; 5 tests fail at HEAD, pass patched.",
+  "meth-132240: publish the null-calibration block into docs/RELEASE_STANDARD.md after :175, superseding :167-175.",
+  "lin-132240: the final report must price b1 as a composed 46.73 ms (35.23 body @ 50.0 GB/s + 11.50 head @ 54.1 GB/s), not a single stored total, and never as 35.41 ms (that is an all-bytes projection onto an unachieved 67.3 GB/s wall).",
+  "attn-132240: four errata rows for the 'after the mirror' qualifier (114552, 102416, 115006, 125347) and delete the fabricated '3.5x outlier' claim at 125347.",
+  "Backlog unchanged: scripts/run_gate.py:680 records loadavg end-of-run only; scripts/check_evidence.py:255's timeout regex accepts only (passed|rejected|timeout); a broken symlink at the certificate path still reads as absent (:585-586, needs os.path.lexists); duplicate JSON keys are last-wins (:583, no object_pairs_hook); the envelope max has no upper bound (max=1.5 -> 10 WARNs); scripts/run_gate.py is 0755 with no shebang; the dashboard head_sha is one commit stale; and the 'damaged input read as absent/benign' class now has 8 open instances."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1041,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/132240/pytest.json",
+  "result": "1041 passed, 1 warning in 40.55s",
+  "note": "full suite on the patched tree: `python3 -m pytest tests -q` -> 1041 passed, 0 failed. That is 5dee64d's 1040 plus the 1 new A12 verdict-binding case. It was run red first twice (KeyError: 'gates', then AssertionError: [] -- the fail-open itself). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

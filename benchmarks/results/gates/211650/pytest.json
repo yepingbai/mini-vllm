@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 747,
+  "passed": 11877
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope211650.txt)",
+ "cycle": "211650",
+ "failed": 0,
+ "files": 748,
+ "new_tests": 19,
+ "passed": 11896,
+ "recorded_at": "2027-01-01T21:17:49+08:00",
+ "scope": "the same 747 files round 202816 ran, including tests/test_check_release_state_cycle_packet_walk.py, plus this round's tests/test_check_release_state_arm_index_line.py: 748 files and 11896 cases, the 747/11877 standing counts plus this round's 19 cases",
+ "suite_size": 11896,
+ "published": {
+  "final_head": "0a7931cca4987768f30de21c9d6696dfe577c703",
+  "final_tree": "92c94b19751b56910fb2bf95779e45b41ad00dba",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-211650-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

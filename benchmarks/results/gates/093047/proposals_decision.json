@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "cycle": "093047",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:093047-y1",
+  "approved": {
+    "id": "093047-y1",
+    "approval": "APPROVED:093047-y1",
+    "why": "One variable, no timed path, and it is the missing half of the rule the last two rounds wrote: the exemption A317 grants exists only if the record states the paths, and the tool that wrote them is the only party that knows. Verification is mechanical (six cases; 73 related prelease cases still green), and this round's own record is the demonstration -- 18 authored paths declared, 9 projections left to the stamp. The other seven are filed with measurements: y2/y3 price the A183 laundering channel and its page-scoping exit (119 unbacked decimals, 116 frozen history, 3 in scope after scoping), y4 records that a cycle-branch sha stays unreachable from prerelease, y5 prices the A119 ratchet (fourth round bitten, 5281 -> 5288), y6/y7 are the two large immutable historical classes (A57 123, A56 69) that must not be silenced, and y8 stays blocked on the counter-example convention.",
+    "landed": {
+      "commit": "169da3304029b2f981954399a4ba6427285de17f",
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_stamp_regenerated_artifacts.py",
+        "README.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "093047-y2",
+      "why": "filed, not this round: one variable (093047-y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "093047-y3",
+      "why": "filed, not this round: one variable (093047-y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "093047-y4",
+      "why": "filed, not this round: one variable (093047-y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "093047-y5",
+      "why": "filed, not this round: one variable (093047-y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "093047-y6",
+      "why": "filed, not this round: one variable (093047-y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "093047-y7",
+      "why": "filed, not this round: one variable (093047-y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "093047-y8",
+      "why": "filed, not this round: one variable (093047-y1); see the lane file for the measured basis."
+    }
+  ],
+  "one_variable": "Who declares the artifacts publication itself regenerates: whether a round has to hand-list the projections `prelease_publish.py` renders from the ledger, or the tool that rendered them states them in the record.",
+  "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

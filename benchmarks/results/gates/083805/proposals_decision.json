@@ -1,0 +1,37 @@
+{
+  "run_id": "083805",
+  "cycle": "083805",
+  "branch": "bench-dev-improved-083805-agent1",
+  "base_sha": "612e01c2dcdc39989c22103c154ef6d11dd5e927",
+  "filed": [
+    "083805-p1",
+    "083805-p2",
+    "083805-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "083805-p1",
+    "title": "pytest 记录的 suite_size 必须是它自己几项件数之和",
+    "landed": {
+      "commit": "f6038183",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_suite_size.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "083805-p2",
+      "reason": "只有 36 处能同时读到两侧（早期轮的 proposals.json 没有 filed_at），绑定位太少，单独成臂不值当"
+    },
+    {
+      "id": "083805-p3",
+      "reason": "50 处破口全是早期 comparison/attempt-*.json 自报的内部 attempt id（如 20261203-005207），那是它们合法的自我标识，不该进祖父集"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:083805-p1",
+  "decided_at": "2026-12-23T08:41:04+08:00"
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "233311",
+  "id": "platform-env-resolution",
+  "note": "release-safety 记录：三个平台环境变量的三种解析规则实测"
+ },
+ "filed": [
+  "platform-env-resolution",
+  "platform-env-resolution-w2",
+  "platform-env-resolution-w3",
+  "platform-env-resolution-w4",
+  "platform-env-resolution-w5",
+  "platform-env-resolution-w6",
+  "platform-env-resolution-w7",
+  "platform-env-resolution-w8"
+ ],
+ "record": "benchmarks/results/gates/233311/proposals.json",
+ "refuted": [
+  "platform-env-resolution-w2",
+  "platform-env-resolution-w3",
+  "platform-env-resolution-w4",
+  "platform-env-resolution-w5",
+  "platform-env-resolution-w6",
+  "platform-env-resolution-w7",
+  "platform-env-resolution-w8"
+ ]
+}

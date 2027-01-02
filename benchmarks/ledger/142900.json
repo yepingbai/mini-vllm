@@ -1,0 +1,62 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-142900-agent1",
+  "candidate": null,
+  "changed_files": [
+    "benchmarks/ledger/142900.json",
+    "benchmarks/results/gates/142900/no_gate.json",
+    "benchmarks/results/gates/142900/proposals.json"
+  ],
+  "config": null,
+  "created_at": "2026-12-16T14:43:57+08:00",
+  "decision": "timeout",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gate_artifact": "benchmarks/results/gates/142900/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "Filed in the 111851/164622 timeout shape (ledger decision=timeout, failure_reasons=[construction_timeout], artifact decision=rejected, RELEASE_STANDARD.md:361) and the 115807/121604/123423/124836/130743/132118/133217/134905/141730 pre-schema key set (schema_version 1, no cycle key, no test_suite key), because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Anti-duplication check before launching: every lane was handed the measured-ceiling table and the do-not-refile list from dsh_output/cycle-142900/scratch/STATE.md, and each was told to grep benchmarks/ledger/*.json, benchmarks/results/gates/*/gate.json candidate_changed_files and `git log --all -S` before proposing. The two lanes that did not file are recorded as not filed rather than clean: the attention/KV lane had nothing new beyond the mirror and paged-scatter measurements that already close it, and the sampling lane would have swept a request surface that has already produced four landed declare-and-refuse units. Queue for the next window, in order: 142900-docs-perf-abs-axis-names-out-tok-s (one label string plus the regenerated perf_abs.svg, and a 79%-mislabeled baseline in ledger 010008 proves the consequence), 142900-meth-readme-loc-count (README.md:6 says 5.2k lines where the tree has 81567), 141730-p8-docs-r4-warmup-ratio-literal, and the pair that needs one paid gate window together: 141730-p7-corr-finish-stale-gauges plus 142900-corr-facade-preemption-counter-dropped (both are _refresh_stats in mini_vllm/engine/async_engine.py). perf_index is null rather than 1.0 because null states 未测量 while 1.0 would claim a parity nobody measured.",
+  "passed": false,
+  "perf_index": null,
+  "proposal_id": null,
+  "proposals": {
+    "approved": 0,
+    "filed": 8,
+    "record": "benchmarks/results/gates/142900/proposals.json"
+  },
+  "provenance": null,
+  "reason": "construction timeout: the six-minute box closed before any lane could be approved and built. This round was measurement-only -- eight read-only lanes were launched, six filed, and every filed lane either proved its lever is below the bar or arrived after the box. The arithmetic that closed the perf lanes: whole host frame 0.505/1573.018 ms (b1) and 0.905/5180.195 (b8) => index <= 1.00018; M=1 head 86-87% of the 57.0 GB/s read ceiling and M=8 head at 131.5 vs 130 GFLOP/s => index <= 1.0057; remaining allocations <= 0.27 ms of 128.2 ms => index ~1.0007. Neither paged-scatter nor mirror work is refiled: both were measured in 133419/141730 at 1.0143 and 1.0278. Nothing was edited, no gate was run, no full suite was run; the branch is left in place and the lock is released.",
+  "rounds": null,
+  "run_id": "142900",
+  "schema_version": 1,
+  "tl_approval": "NO_LANE_APPROVED_TIMEOUT",
+  "tl_signoff": ""
+}

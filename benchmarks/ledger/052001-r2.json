@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-052001-r2-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-30T05:22:04+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/052001-r2/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：05:20:01 取锁，05:21:48 提交 `4d5b1dca5`，按 `--mine --unread` 挖 `timed_path_proof.json` 的 `timed_path_intersection` 与 `changed_files_this_cycle`（检查器只读交集与 `timed_path_untouched` 是否自洽，没读交集与旁边那份改动清单是否自洽），并量掉一个不成立的候选（按 `TIMED_ROOTS` 重算交集并要求散文分支一致：9 份说没碰计时路径却躺着 `mini_vllm/` 文件、1 份说改在路径上却交集为空，共 10 条破，需 10 个豁免，弃用），加第 599 条臂 `_a_timed_path_intersection_is_files_the_record_changed_unbound`（交集里每个文件都必须出现在同一份记录的 `changed_files_this_cycle`；实测 99 份记录、破 0 条），按 AST 重生成 docs/CHECKER_ARM_INDEX.md（598→599 行），并加 18 个用例的测试模块（本轮单独跑绿：18 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim；套件记 634 文件 9887 用例（上一轮 633/9869 加本轮一个模块 18 个用例）",
+ "perf_index": null,
+ "proposal_id": "052001-r2-p1",
+ "proposals_record": "benchmarks/results/gates/052001-r2/proposals.json",
+ "provenance": null,
+ "reason": "construction landed a read-only checker arm with no performance claim: the round mined the two lists timed_path_proof.json writes about the same question -- timed_path_intersection, the files the round found on the timed path, and changed_files_this_cycle, the files it says it changed. The checker reads the intersection against the claim timed_path_untouched beside it, but never against the change list, so a proof can name a file on the path its own change list does not. A prettier candidate from the same family was measured and rejected as not an invariant: recomputing the intersection under TIMED_ROOTS and holding it empty whenever the record's prose says nothing it changed is on the timed path breaks 10 times (9 records say untouched while a mini_vllm/ file sits in the change list, 1 says changed on the path over an empty intersection), which would need 10 exemptions. What does hold is the subset: every entry of the intersection appears in the same record's changed_files_this_cycle. The round lands arm 599, _a_timed_path_intersection_is_files_the_record_changed_unbound, measured on the archive: 99 proofs state both lists, 0 breaks, no grandfather set. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "052001-r2",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 6f0f821dd lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:052001-r2-p1",
+ "tl_signoff": "REJECTED"
+}

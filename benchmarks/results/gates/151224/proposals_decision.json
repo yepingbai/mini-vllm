@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "run_id": "151224",
+ "cycle": "151224",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-151224-agent1",
+ "base_sha": "5067674cadfe9fd79320f0a0d35a58f3365bda20",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED",
+ "approved": null,
+ "approved_proposal": null,
+ "filed": [
+  "151224-l2"
+ ],
+ "lane_count": 1,
+ "dispatched": 8,
+ "rejected": [
+  {
+   "id": "151224-l2",
+   "title": "_BMM_PANELS_LARGE 4 -> 16 at mini_vllm/layers/linear.py:47 so the 622 MB [151936,1024] head streams on 16 panels",
+   "why": "Refused on magnitude and on scope, though it is the round's only measured, bit-exact, single-constant win. Magnitude: 16 panels measures 13.352/13.707 ms on the head against the shipped 4-panel 14.370/15.405 ms (46.6 vs 43.3 GB/s), which is 1.0-1.7 ms of a 63.4455 ms step, cbrt 1.006-1.009; even the 32-panel point (11.651 ms, 53.4 GB/s) only reaches ~1.011 against a 1.0927 single-case bar, and b1 carries the archive's largest per-round sample sd (4.39%), so the round would be spending a gate on noise. Scope: linear.py:40-47 selects this constant by numel >= 64,000,000, not by M, so raising it also changes every M<=8 body weight - and the code's own measured comment there records 8 panels at 34 GB/s versus 4 panels at 52 GB/s, i.e. the shipped value wins exactly in the b8 case that carries two thirds of the cube root. Its 0.09-0.15 ms body cells are cache-resident (285 GB/s on gate_up) and cannot be summed into a step."
+  }
+ ],
+ "one_variable": "no variable was spent, but unlike the previous round one WAS filed and refused on measurement. The round's single filing is l2: raise _BMM_PANELS_LARGE from 4 to 16 at mini_vllm/layers/linear.py:47 so the 622 MB [151936,1024] lm_head streams on 16 panels instead of 4. It is the only measured, bit-exact, single-constant win any of the eight lanes produced: on the head, 16 panels measures 13.352/13.707 ms against the shipped 4-panel 14.370/15.405 ms (46.6 vs 43.3 GB/s), torch.equal holds with max|diff| 0.0 for every panel count 1..32 and fails only at 64/128, and the aggregate 28-layer + head pair moves 26.024/28.677 -> 25.03/26.979 ms. The TL refuses it for three measured reasons. (1) Magnitude: 1.0-1.7 ms of a 63.4455 ms step is cbrt 1.006-1.009, and even the 32-panel point (11.651 ms, 53.4 GB/s) only reaches ~1.011 - an order of magnitude under the 1.0927 single-case bar, so the gate would be spent measuring noise on the one case with the archive's largest per-round sample sd (4.39%). (2) Scope: the branch at linear.py:40-47 selects on numel >= 64,000,000, not on M, so the same constant governs the M<=8 body weights - and the code's own comment there records the opposite ordering (8 panels 34 GB/s vs 4 panels 52 GB/s), which is exactly the b8 case that carries two thirds of the cube root. (3) The lane's 0.09-0.15 ms body cells are cache-resident (285 GB/s on gate_up) and cannot be summed into a per-step saving. The other seven lanes spent the round closing the b1 case from every direction and each closure is a measurement: l1's same-process control kills the premise that b1 carries unattributed overhead (83.10 ms engine-shaped step vs 69.78 ms for a byte-identical read of the same 2,383,937,536 B, ratio 1.191); l3 corrects the archive's attention provenance and leaves only an inadmissible 1.925 ms batched SDPA that fails torch.equal (max|diff| 2.38e-07); l4 finds the b1 residue is arithmetic, not glue (6.9160 of 8.0318 ms), leaving 0.1492 ms for the best bit-exact fusion; l5 shows prefill is compute-bound at 68% of the same-process sgemm peak with every panel variant slower at M=512; l6 shows the head's consumer is 2.01% and that chunked-vocab argmax, while bit-identical over 900 tokens, is 74-265% slower; l7 shows the whole host-side per-step cost is 0.56 ms at b1, 9.6x short of what the bar needs; l8 proves the b1 anchor is 41 commits stale, so no b1-only lever measured today has gate power. The round therefore approves nothing and runs no gate.",
+ "note": "One filed, none approved, no gate. lane_count is 1 because exactly one lane filed a proposal (l2) and A18 compares it against len(filed); approved is null because the filing was refused on measurement and A220 has no non-empty approved list to check. Seven lanes returned no_admissible. Artifacts: lane_p1..p8.json, proposals.json, pytest.json (466 passed), timed_path_proof.json, no_gate.json, plus this decision."
+}

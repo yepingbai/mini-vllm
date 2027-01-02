@@ -1,0 +1,58 @@
+{
+  "base_sha": "1cdaed5a48669060bd3c72666bd716af889e37cc",
+  "branch": "bench-dev-improved-035015-agent1",
+  "changed_files": [
+    "benchmarks/ledger/035015.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/035015/no_gate.json",
+    "benchmarks/results/gates/035015/proposals.json",
+    "benchmarks/results/gates/035015/proposals_decision.json",
+    "benchmarks/results/gates/035015/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_placement_affinity_gap.py"
+  ],
+  "cycle": "035015",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 643 条臂：线程放置 run 声明的 affinity 在 cpu 之间不留空隙（035015，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads the distinct cpus of a placement run's affinity for a gap -- adjacent cpus that are not neighbours are a break -- so a run can no longer declare a ground it did not measure on",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "035015-p1",
+    "filed": [
+      "035015-p1"
+    ],
+    "record": "benchmarks/results/gates/035015/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a run files the affinity it measured on, the cpus its threads were allowed to sit on, and every placement it files puts a thread on one of those cpus. The set is the ground the measurement was taken on: a set that skips a cpu states a machine wider than the run measured, and a reader who takes the affinity as the span the probe covered counts a move across the gap as an ordinary move between neighbouring cpus, while each cpu in the list is one the run could pin to. The round lands arm 643, _a_placement_run_declares_an_affinity_without_a_gap_unbound, measured on the archive: 2 runs declare 32 cpus each and both are consecutive runs from 0 to 31, 0 breaks, no grandfather set. Arms 610-642 read the same records' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup and size, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order; this one reads the affinity's own continuity, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 643 条臂：线程放置 run 声明的 affinity 在 cpu 之间不留空隙（035015，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/035015/pytest.json",
+    "failed": 0,
+    "files": 678,
+    "passed": 10659
+  },
+  "timed_path_proof": "`git diff --stat` against base 1cdaed5a4 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

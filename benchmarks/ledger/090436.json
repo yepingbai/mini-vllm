@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "090436",
+  "created_at": "2026-12-01T09:26:35+0800",
+  "branch": "bench-dev-improved-090436-agent1",
+  "proposal_id": "090436-api-server-prompt-token-range",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:090436-api-server-prompt-token-range",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "One schema-legal POST kills the server: an out-of-vocabulary or negative prompt token id passes request validation, raises IndexError on the engine thread at embed_head.py:35, and every later request returns 500 with /health 200 -> 503 until restart. Undetected, unrecoverable and self-propagating, on the ordinary remote request path. Ids are now validated against engine.config.vocab_size before admission, negatives rejected, unknown bound fails closed.",
+  "notes": "no_gate cycle: correctness guard only, no timing burned, perf_index 1.0, b8 carried at the v008 accepted level 79.2357 tok/s. Unpatched 6 failed/1 passed, patched 7 passed; suite 847 -> 854; accuracy 12/12 exact.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/090436/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

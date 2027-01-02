@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "060001",
+  "created_at": "2026-12-05T06:03:13+0800",
+  "branch": "bench-dev-improved-060001-agent1",
+  "proposal_id": "060001-gate-duration-containment",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:060001-gate-duration-containment",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "advisory release-safety arm only: A160 contains a gate's accuracy pass inside the gate's own duration; no threshold, golden byte or measurement path changed, so no gate was run",
+  "notes": "A160 binds comparison.duration_s and comparison.accuracy.duration_s, two clocks no arm read. 67 gate artifacts record both; the accuracy pass runs 4.8-6.2% of the wall in every one, 0 drifted. checks: gate_registry 566 entries up to date, check_evidence 0 ERROR / 355 WARN, pytest 2514 passed.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/060001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

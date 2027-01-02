@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "200750-p1",
+  "landed": {
+   "commit": "cd804748a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_stamp.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "批准章必须点名它批准的那个提案"
+ },
+ "base_sha": "069559bde83b997717ee287812edd2ff283a69dc",
+ "branch": "bench-dev-improved-200750-agent1",
+ "cycle": "200750",
+ "decided_at": "2026-12-24T20:08:28+08:00",
+ "filed": [
+  "200750-p1",
+  "200750-p2",
+  "200750-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "200750-p2",
+   "reason": "178 轮同 lane 交多份提案，不是约定"
+  },
+  {
+   "id": "200750-p3",
+   "reason": "登记表用旧 id 且条目数与目录数本就不等"
+  }
+ ],
+ "run_id": "200750",
+ "tl_approval": "APPROVED:200750-p1",
+ "tl_signoff": "APPROVED"
+}

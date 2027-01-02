@@ -1,0 +1,13 @@
+{
+ "passed": 1799,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1792,
+ "raw": "1799 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_sampling_contract.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-144001-r2-agent1: 1799 = 1792 baseline + 7 new tests for the sampling-contract arm."
+}

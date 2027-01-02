@@ -1,0 +1,58 @@
+{
+ "run_id": "004636",
+ "cycle": "004636",
+ "branch": "bench-dev-improved-004636-agent1",
+ "filed_at": "2026-12-24T00:47:40+08:00",
+ "proposals": [
+  {
+   "id": "004636-p1",
+   "lane": "tooling",
+   "title": "登记的上限必须容得下它自己跑过的每一条 trace（max_model_len 装 prompt+output，max_num_seqs 装 batch）",
+   "relation": "env.json.extra.max_model_len / max_num_seqs -> every raw summary's prompt_len+output_len / batch",
+   "measured": {
+    "binds": 64,
+    "breaks": 0,
+    "traces": 32,
+    "limits": {
+     "max_model_len": 2304,
+     "max_num_seqs": 32
+    },
+    "max_seen": {
+     "prompt_plus_output": 2080,
+     "batch": 32
+    }
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:47:40+08:00"
+  },
+  {
+   "id": "004636-p2",
+   "lane": "tooling",
+   "title": "max_num_batched_tokens 必须容得下 batch×(prompt+output)",
+   "relation": "env.json.extra.max_num_batched_tokens=4096 -> batch*(prompt_len+output_len) of every trace",
+   "measured": {
+    "binds": 34,
+    "breaks": 2,
+    "detail": "S8_B8 4352、S8_B32 17408"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:47:40+08:00"
+  },
+  {
+   "id": "004636-p3",
+   "lane": "tooling",
+   "title": "env.json 的 reps 等于每格 raw trace 的条数",
+   "relation": "env.json.extra.reps=2 -> count of raw files per (scenario,batch,prompt,output,threads)",
+   "measured": {
+    "binds": 8,
+    "breaks": 7,
+    "detail": "4 格 1 条、1 格 2 条、1 格 6 条、1 格 10 条、1 格 12 条"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T00:47:40+08:00"
+  }
+ ]
+}

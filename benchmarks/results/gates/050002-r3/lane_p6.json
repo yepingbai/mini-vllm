@@ -1,0 +1,33 @@
+{
+  "id": "050002-x6",
+  "lane": "基准方法学 / 证据一致性（只读复算，不烧门禁）",
+  "hypothesis": "045120 的门禁件与新合入的 045120-p7 代码事实、以及归档自身的 B8 出处是否自洽：one_variable 两份拷贝是否逐字同句、timed_path_untouched/perf_index 是否满足 A243 的 parity、test_suite 计数是否等于当前树实测、runbook §7.462 描述是否等于 model_runner.py 实际代码。复算结果：四项里有三项成立（one_variable 277 字符两份逐字相同；A243 parity 成立：timed_path_untouched=true + perf_index=1.0 + timed_path_proof.measured=false 且无 timed_path_intersection；21 == `pytest -q --collect-only` 五套件实测 21；runbook §7.462 A/D 与 model_runner.py:487 的 `filled[row] != start and start > 0 and not seq.block_table` 一致），但 `b8_basis` 的出处是错的：它把 78.76 记成『在 cycle 025001 测得』，而 025001 这一行自己的 metrics/candidate 都是 null、其门禁件还明说『not measured this cycle. 78.76 is row 033005's candidate』；该数真正的冻结源是 033005（78.7643590802359，v011 manifest 同值）。这是『一个数字被绑到错误的行』，而现有 A121/A113 只解析 b8_basis 里点到的六位行号是否存在、不把被引行的 metrics 与句子里的数字对读，所以这条错出处今天完全静默。",
+  "single_variable": "只改一句出处：`benchmarks/results/gates/045120/no_gate.json:35` 的 `b8_basis` 把 `measured 78.76 tok/s at cycle 025001, frozen as v011 78.7643590802359` 改成 `measured 78.76 tok/s at cycle 033005, frozen as v011 78.7643590802359`（该行 metrics.decode_b8.candidate.primary_tok_s=78.7643590802359，与 benchmarks/results/versions/v011/manifest.json:27 的 candidate 同值；025001 未测量且其 gates/025001/no_gate.json:15 已自行声明此数属 033005）——因为门禁件不可回改，落地形式是同一轮内『一处 errata/更正声明 + 一条读 b8_basis 的行号→该行 metrics 数字对读的新审计臂』，不碰任何 mini_vllm/ 或 benchmarks/bench_gate.py 代码。",
+  "files": [
+    "benchmarks/results/gates/045120/no_gate.json:35",
+    "benchmarks/ledger/025001.json:39-42",
+    "benchmarks/results/gates/025001/no_gate.json:15",
+    "benchmarks/ledger/033005.json",
+    "benchmarks/results/versions/v011/manifest.json:27",
+    "scripts/check_evidence.py:11819-11950",
+    "scripts/check_evidence.py:28843-28900",
+    "docs/CYCLE_RUNBOOK.md:45102-45145"
+  ],
+  "expected_effect": "零吞吐影响（perf_index 恒为 1.0，b8_tok_s 数值本身不改，只改它被绑到哪一行）；效果是让 045120 这一行的 B8 出处与其自身档案不再互相矛盾，并新增一条真正对读『b8_basis 点到的行号 → 该行 metrics 的数字』的审计臂——今天的 A113 只查行号解析、A121 只认两种自证句式，这句话属于第三种句式，两臂都不读数字，所以一个错的出处能一路静默进 dashboard 与 PERF_TREND。",
+  "ceiling_estimate": 1.0,
+  "risk": "低。风险全在『门禁件不可回改』这条铁律：直接编辑 045120/no_gate.json 会改写已裁决记录、也会让 A169 类拷贝对读与 dashboard 历史失去锚点，所以正确做法只能是追加 errata（新行/更正声明）而不是改旧行；若本轮 TL 只接受新审计臂、不接受 errata，则旧的错出处保留为已知 WARN，仍需在脑内记住 78.76 的来源是 033005 而不是 025001。次要风险：b8_basis 属自由散文，新臂若用正则过度匹配会误伤 800+ 行历史 no_gate（必须限定『X tok/s at cycle NNNNNN』与『vNNN <float>』两种显式句式，且只在该行 metrics 为 null 或数值不符时告警）。",
+  "test_plan": "（全部只读）① `python -m pytest -q tests/test_check_evidence_b8_provenance.py`（新臂的红先：用 045120 这一行做 fixture，断言 b8_basis 点到的 025001 metrics 为 null 时必须报错/告警）；② 对全档跑新臂，确认只有 045120 命中、WARNINGS 净增 1（或 errata 落地后归零），其余 800+ 行零发现；③ `python -m pytest -q --collect-only tests/test_kv_mirror_plan_atomic.py tests/test_kv_mirror.py tests/test_kv_mirror_budget.py tests/test_kv_mirror_alloc.py tests/test_kv_mirror_mixed_length.py` 仍为 21（本轮不碰测试）；④ 复核 A243 仍为 parity（timed_path_untouched=true, perf_index=1.0, measured=false, 无 timed_path_intersection），A169 两份 one_variable 仍逐字相同（本轮不改这句）。",
+  "evidence": [
+    "no_gate.json:35 原文：\"reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001, frozen as v011 78.7643590802359\"。",
+    "benchmarks/ledger/025001.json 的 metrics/candidate/baseline 全为 null，perf_index=1.0，reason 是 release-engineering 议题（tl_signoff 写了没人读），本轮根本没有计时。",
+    "benchmarks/results/gates/025001/no_gate.json:15 自证：\"not measured this cycle. 78.76 is row 033005's candidate decode_b8, whose baseline side was 80.30 (ratio 0.9808)\"。",
+    "benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s = 78.7643590802359（baseline 80.30323841966828），与 benchmarks/results/versions/v011/manifest.json:27 的 candidate 78.7643590802359 同值——v011 的 B8 来自 033005，不是 025001。",
+    "one_variable 同句检查：no_gate.json 与 proposals_decision.json 的 one_variable 经 json 相等比较为 True，长度均 277 字符，逐字相同（A169 通过）。",
+    "A243 parity 检查：no_gate.json 的 timed_path_untouched 为 true，perf_index 为 1.0（float 相等），timed_path_proof.json 的 measured=false 且不含 timed_path_intersection 键 → A243-no-gate-parity 与 A243-timed-path-proof-intersection 均不触发。",
+    "test_suite 计数：pytest.json 声明 21 passed / 五套件；实测 `python -m pytest -q --collect-only` 同一五套件为 \"21 tests collected\"，tests/test_kv_mirror_plan_atomic.py 内 `def test_` 5 个（3 个 041554 旧例 + 2 个新真张量例），与提交 ee43e56d 的 +117 行一致。",
+    "runbook §7.462 与代码：A 段写 `filled[row] != start and start > 0 and not seq.block_table`、D 段只写拒绝条件 `start > 0 and not seq.block_table`；model_runner.py:487 实际为 `if filled[row] != start and start > 0 and not seq.block_table:`，A 段精确、D 段是『只引用拒绝半句』的口径，不构成与代码矛盾（但与门禁件 one_variable 的写法同样省略了 `filled[row] != start`，属可接受的措辞省略，不作为本轮变量）。",
+    "行号核对：proposals_decision 与 runbook 引用的 `model_runner.py:418-419` 对 pre-patch 677ff8d9 精确（`git show 677ff8d9:...| grep -n` 得 418 行 `self.kv_mirror[0, layer_id, row, :start] = k_i`），HEAD 上因新增注释仍在 418；未被改动路径的行号引用无误。",
+    "no_gate.json 的 changed_files 含 docs/CYCLE_RUNBOOK.md，且 677ff8d9..HEAD 范围内 docs/CYCLE_RUNBOOK.md 确由 544e0f44 修改（§7.462 即该提交写入），声明与提交范围一致。"
+  ],
+  "verdict": "proposable"
+}

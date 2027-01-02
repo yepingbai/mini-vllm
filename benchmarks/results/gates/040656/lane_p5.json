@@ -1,0 +1,60 @@
+{
+  "id": "040656-p5",
+  "lane": "tokenizer / sampling / decode tail (mini_vllm/layers/sampler.py and callers)",
+  "agent": "r5-040656",
+  "hypothesis": "The greedy sampler surface is already ~34.5 us/step against a ~101.6 ms/step B8 budget, so no single-variable edit in the sampler can approach the 1.092727 bar; the best remaining edit (replace the per-step device-side bool(greedy.all()) reduction/host read at sampler.py:166 with a host-side all_greedy flag computed in ModelRunner.prepare_temperatures) is worth at most 0.034% and is therefore not worth landing for perf. Meanwhile the two queued defects diverge: the seeded-generator one is already fixed upstream of the sampler (mix_seed_with_step), the NaN-logit one is a real silent-wrongness hole on the greedy path.",
+  "single_variable": "Replace the per-step device-side greedy reduction + host read (greedy = temperatures <= 1e-5; if bool(greedy.all())) with a Python-level all_greedy boolean computed once per step in ModelRunner.prepare_temperatures (mini_vllm/engine/model_runner.py:596-618) and passed into Sampler.forward, leaving every downstream op untouched.",
+  "files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/model_runner.py"
+  ],
+  "expected_effect": "Removes one full-batch comparison + reduction + device->host read per decode step, i.e. a few microseconds out of a 34.5 us/step greedy surface. Absolute best case (the entire 34.5 us vanishes) is +0.034% step time; realistic saving is well under 1 us.",
+  "perf_index_max": 1.00034,
+  "below_bar": true,
+  "ceiling_basis": "Arithmetic: B8 = 78.76 tok/s over 8 rows => 9.845 steps/s => 101.57 ms per step. Whole greedy sampler surface = 34.5 us/step => 34.5e-6 / 101.57e-3 = 3.40e-4 = 0.034% of step time. Even deleting 100% of the surface yields perf_index = 101.57/(101.57-0.0345) = 1.00034, versus the required 1.092727 (a 9.27% step-time cut, i.e. ~9.4 ms/step). The bar must be won in the model forward / attention / KV path, not here: the ceiling is off by a factor of ~270x.",
+  "measurements": [
+    {
+      "what": "frozen B8 throughput baseline",
+      "value": "78.76 tok/s",
+      "source": "task brief (frozen baseline, Qwen3-0.6B CPU fp32, 8 threads)"
+    },
+    {
+      "what": "derived per-step wall time",
+      "value": "101.57 ms/step (8/78.76 = 0.10157 s)",
+      "source": "computed from frozen B8 throughput"
+    },
+    {
+      "what": "whole greedy sampler surface per step",
+      "value": "34.5 us/step",
+      "source": "task brief (lane scope measurement)"
+    },
+    {
+      "what": "sampler surface as fraction of step",
+      "value": "0.034% (34.5e-6 / 0.10157)",
+      "source": "computed"
+    },
+    {
+      "what": "perf_index if the entire sampler surface were eliminated",
+      "value": "1.00034",
+      "source": "computed: 101.57/(101.57-0.0345)"
+    },
+    {
+      "what": "single-case bar",
+      "value": "1.092727",
+      "source": "task brief"
+    },
+    {
+      "what": "torch.argmax NaN/Inf selection behaviour",
+      "value": "argmax over [nan at idx 3, inf at idx 5] returns [3, 5] - non-finite entries WIN the reduction",
+      "source": "local torch probe in repo venv (torch.argmax(x, dim=-1).tolist())"
+    },
+    {
+      "what": "seeded rows are advanced per step, not reset to stream position 0",
+      "value": "mix_seed_with_step(seed, step) returns seed at step 0 else (seed*6364136223846793005 + step*1442695040888963407) & MASK",
+      "source": "mini_vllm/engine/model_runner.py:36-54, called at :633"
+    }
+  ],
+  "risk": "Very low functional risk (pure hoisting of a host-side predicate; semantics identical because temperatures is a static per-step CPU-built list). Non-trivial risk is the opposite: spending a lane on 0.03% while the 9.3% bar needs the forward path. For defect (ii), fixing it changes greedy token choice only on non-finite logits, where today's behaviour is an arbitrary NaN-picking argmax, so the fix is strictly a correctness improvement but does touch the hot all-greedy return and must stay a static, sync-free guard.",
+  "test_plan": "(i) SEEDED STREAM - claim REFUTED, no fix needed. Evidence: sampler.py:118-125 does build a fresh torch.Generator and manual_seed per row per step, but the seed handed in is not the request seed: ModelRunner.prepare_seeds (:620-636) calls mix_seed_with_step(seed, seq.num_completion_tokens) at :633, and mix_seed_with_step (model_runner.py:36-54) mixes the completion-token index into the seed, so each step restarts the stream at a DIFFERENT seed. Restarting at position 0 is a design property (draw is a pure function of (seed, step, row probs)), not a stutter. Guard already exists: tests/test_sampler_seed_step.py (asserts mix_seed_with_step(7,0)==7, distinct draws across 256 steps, per-row independence, -1 falls back to global stream). A regression test asserting non-repetition already exists; adding one would duplicate it. (ii) NON-FINITE GREEDY LOGITS - claim CONFIRMED, real silent-wrongness bug. sampler.py:166 'if bool(greedy.all()): return logits.argmax(dim=-1)' returns before the only finiteness guard at :175, and that guard scrubs probs, never logits, so even on the mixed-temperatures path the final 'torch.where(greedy, logits.argmax(dim=-1), samples)' at :229 lets a non-finite greedy row's argmax pick the NaN/Inf id (probe: argmax returns the NaN index). The file's own comment at :70-84 documents that this exact class of NaN previously made the suppressed id win argmax via _apply_repetition_penalty, which was scrubbed locally - the model-output path is still open. Minimal red-first test: build logits = torch.zeros(2, 8) with logits[0,3]=nan and logits[1,5]=inf, temperatures = torch.zeros(2) (all greedy), call Sampler().forward, assert the returned ids are NOT 3 and NOT 5 and equal argmax over the finite support (0). It fails today (returns 3 and 5) and turns green once the guard is hoisted above the all-greedy return, e.g. logits = torch.nan_to_num(logits, nan=-inf) (or a finite-support argmax) applied before :166 under a static isfinite check that does not sync in the common case.",
+  "transcribed": false
+}

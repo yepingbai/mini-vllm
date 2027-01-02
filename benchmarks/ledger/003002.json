@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "003002",
+  "created_at": "2026-12-06T00:30:19+0800",
+  "branch": "bench-dev-improved-003002-agent1",
+  "proposal_id": "003002-deadline-audit",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:003002-deadline-audit",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "audit-only arm: cycle 003002 hit the T+6 deadline with no construction commit, so it closes rejected. Probes and their outcome: prose metrics quoted by doc pages (7 in README.md + 181 across docs/*.md outside PERF_TREND.md and versions/, pattern `<d.dd> tok/s|ms` -- unowned; A262 resolves version names and A263 the snapshot READMEs, but no arm resolves a bare measured number a prose page prints back to a ledger row, so a page can quote a figure no run produced; carried with the plan of matching each quote against the metric block of every benchmarks/ledger row); snapshot metrics.csv vs its ledger copy (refused -- owned by A211); snapshot ledger.jsonl vs the row it names (refused -- owned at check_evidence.py:21907); versions/index.json (refused -- owned at :9000); relative doc links (refused -- A184); gate_shape.md prose (14 free-form pages, no uniform claim to resolve). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/003002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

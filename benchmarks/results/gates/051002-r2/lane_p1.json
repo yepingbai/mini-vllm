@@ -1,0 +1,57 @@
+{
+  "id": "051002-y1",
+  "lane": "scheduler/batching host side (prepare_decode / prepare_prefill path, model_runner.py)",
+  "hypothesis": "Some operation on the prepare_decode/prepare_prefill path is executed on every step and still costs >0.3 ms/step in-process (A/B measurable), i.e. the host tail is not actually closed and a single-variable deletion could move a single case toward the 1.092727 bar.",
+  "single_variable": "Delete (or cache) exactly one of {prepare_block_tables, plan_kv_mirror, _release_finished_mirror_rows, set_context} from the per-step path, everything else byte-identical; measured as a same-process paired A/B on one case.",
+  "files": [
+    {
+      "symbol": "prepare_block_tables",
+      "where": "mini_vllm/engine/model_runner.py:563-566",
+      "calls_per_step": "1 per decode step (prepare_decode -> line ~645); in prefill only when cu_seqlens_k[-1] > cu_seqlens_q[-1], i.e. chunked prefill / cached prefix, so 0 per ordinary prefill step",
+      "work": "python list build: [seq.block_table + [-1]*(max_len-len) for seq in seqs], then _to_device(nested list -> torch.int32 tensor -> .to(device)). CPU-only run: no H2D, just a small tensor construction.",
+      "per_step_upper_bound_ms": "<= 0.082 ms/step, and that 0.082 ms is the WHOLE prepare_decode, not this one function (CLOSED_DOORS #11: 'prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms'). At b8 / 128-token prompts the payload is ~8 blocks x 8 seqs = 64 int32 (~256 B); realistic cost 20-40 us/step, i.e. 0.02-0.04% of the 99.69 ms b8 step."
+    },
+    {
+      "symbol": "plan_kv_mirror",
+      "where": "mini_vllm/engine/model_runner.py:449 (body), called once per step from _execute_model at mini_vllm/engine/model_runner.py:841",
+      "calls_per_step": "1 per step (both prefill and decode)",
+      "work": "pure Python bookkeeping; early-returns immediately when self.kv_mirror is None (line ~460), when len(seqs) > mirror_seqs, when decode batch < 2, and when decode lengths are ragged. No tensor op on the accepting path (only dict/int staging, reserve-then-commit).",
+      "per_step_upper_bound_ms": "<= 0.082 ms/step (same prepare_decode envelope); the function itself does O(batch) dict writes with no allocation of any device tensor, realistic <= 30 us/step. It cannot be 0.3 ms: 0.3 ms of pure-Python dict/int work at ~8 entries is ~2 orders of magnitude above what this loop does."
+    },
+    {
+      "symbol": "_release_finished_mirror_rows",
+      "where": "mini_vllm/engine/model_runner.py:391-398, called from plan_kv_mirror (line ~462)",
+      "calls_per_step": "1 per step, and only when plan_kv_mirror got past the kv_mirror None check",
+      "work": "single pass over list(self._mirror_row_of.items()) i.e. <= mirror_seqs (<= 32) entries; per entry one attribute read seq.is_finished and, on the rare finishing step, three list writes. list() copies a tiny dict.",
+      "per_step_upper_bound_ms": "< 0.01 ms/step (<= 32 iterations of a bool attribute test). It is inside the 0.082 ms prepare_decode/plan envelope and is not separately resolvable above the noise floor."
+    },
+    {
+      "symbol": "set_context",
+      "where": "mini_vllm/utils/context.py:52-77",
+      "calls_per_step": "exactly 1 per step (prepare_prefill calls it at model_runner.py:~614, prepare_decode at ~648)",
+      "work": "constructs one fresh Context dataclass instance and rebinds the module global _CONTEXT. No copying of tensors, no device work, ~10 field assignments.",
+      "per_step_upper_bound_ms": "~0.001-0.005 ms/step; upper bound <= 0.082 ms/step (inside the measured prepare_decode envelope). Three orders of magnitude below 0.3 ms/step."
+    }
+  ],
+  "expected_effect": "None. Summing the four callables at their measured/generous bounds gives <= 0.082 ms/step (the entire prepare_decode), <= 0.09 ms/step even after adding plan_kv_mirror and set_context as separate line items, i.e. <= 0.09% of the b8 step (99.69 ms) and <= 0.14% of the b1 step (63.45 ms). A single-variable deletion of any one of them is expected to land at perf_index 1.000 +/- the A/A null band (sd 0.900 pp, so any reading below ~1.02 is indistinguishable from noise), and to be CV-rejected for lack of separation, not accepted.",
+  "ceiling_estimate": {
+    "best_case_perf_index": 1.0081,
+    "best_case_single_case_index": 1.004306,
+    "whole_lane_ceiling_index": 1.00557,
+    "basis": "CLOSED_DOORS #11 (docs/CLOSED_DOORS.md:20) measures the ENTIRE host tail - deleting prepare_decode + prepare_sample + sampler + tolist + schedule together, i.e. strictly more than this whole lane - at 0.504 ms/step, worth only 1.0081*, and benchmarks/results/gates/133419 actually measured that deletion end-to-end: b1_host_tail_case_ratio 1.008059, gate index 1.004306 (the instrumented-shell 1.0040 figure). benchmarks/ledger/103024.json independently gives the sched lane 1.00557 from a full per-callable census with 0.000 ms unaccounted, and benchmarks/ledger/113627.json records the same 'whole host tail 1.00557' as the archive-wide best honest host-side lever. Deleting the four named callables alone is a strict subset of those two experiments, so its ceiling is <= 1.0081 single-case and <= 1.00557 on the gate index.",
+    "distance_to_bar": "The single-case bar is 1.092727, i.e. ~8.5 ms/step at b8 (99.69 ms) or ~5.9 ms/step at b1 (63.4455 ms). 0.3 ms/step is only 0.30% of the b8 step and 28x short of the required saving; the whole host tail (0.504 ms) is 0.5% and 17x short. Even a hypothetically free host path leaves the measured 1.0055, 1.087x below the bar.",
+    "conclusion": "no_admissible_variable"
+  },
+  "risk": "Read-only inspection only; nothing in the repo was modified and no git write was issued. Two caveats for the TL: (1) `git status --porcelain` reports `M mini_vllm/engine/model_runner.py` on bench-dev-improved-051002-r2-agent1 at HEAD e0adee44 - that dirty file is not mine (my only write is this JSON), so line numbers below were taken from the working-tree copy and drifted by up to +28 between two reads within this session, which suggests another lane is editing the same file concurrently; re-resolve line numbers before any patch. (2) The 0.082 ms prepare_decode figure is a b1/b8-quiet-host measurement from 110009/091006; on a loaded box it inflates (the archive's high-load 200.7 us/layer KV figure vs 162.1 quiet is the same effect), but inflation is shared by baseline and candidate in a paired A/B, so it does not open a lever - it only makes the CV worse.",
+  "test_plan": "Not worth running (this is a closed verdict), and per the task constraints run_gate/bench_gate were not executed. If it ever had to be falsified: patch only prepare_decode to take a prebuilt block-table tensor cached per step, A/B in one process, n>=28 paired reps on decode_b8 and decode_b1, and require the paired delta to exceed the 0.900 pp method sd before spending a gate. Prediction: |delta| < 0.1% and CV breach.",
+  "evidence": [
+    "docs/CLOSED_DOORS.md:20 (#11 host-side row): schedule 0.0082-0.0117 + postprocess 0.0177-0.0280 = 0.0259 ms = 0.041% of the b1 step (63.4455 ms) and 0.026% of the b8 step (99.69 ms); whole post-LM-head tail deletion prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms is worth only 1.0081*.",
+    "benchmarks/results/gates/133419: b1_host_tail_case_ratio 1.008059, index 1.004306 - the actually-measured whole-tail deletion (the 'instrumented shell 1.0040').",
+    "benchmarks/ledger/103024.json: 'sched 1.00557 (full per-callable census, 0.000 ms unaccounted)' - the per-callable census closed the scheduler lane with zero unaccounted milliseconds; gate not burned because the highest surviving ceiling in the whole cycle was 1.019 against a ~1.039 threshold.",
+    "benchmarks/ledger/113627.json: ranks the host lane as 'whole host tail 1.00557' among the archive's best honest levers (vs KV mirror 1.0278, THP 1.0240, panel 1.0085-1.0147) - all still below 1.03.",
+    "benchmarks/ledger/123009.json: 11th same-code A/A draw, perf_index 1.00432 (rounds 0.986/0.999/0.992/0.997) on the quietest host (loadavg 1.30) - establishes that the whole measurement floor for same-code runs is ~1.004-1.006 with sd 0.900 pp, so any sub-0.1% host delta is unmeasurable, and that the 'quiet host buys a CV pass' hypothesis is itself closed.",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md:1-80 (§2 table, decode-only 101.3 ms/step): decode time is bmm 70.6% + SDPA 13.0% = 83.7% GEMM/attention; aten::mm count in the decode window is 0; no non-GEMM operator family appears that 071007 had not already recorded. The profiler's only host-ish entry is index_copy_ (KV store, 77.35 ms over 16 forwards ~= 4.8 ms/step), which belongs to the KV lane (#1, 1.0278), not to this lane.",
+    "Code, working tree at e0adee44 (+concurrent local edits): prepare_block_tables mini_vllm/engine/model_runner.py:563-566 (1x/step decode, 0x ordinary prefill); prepare_prefill :568-625; prepare_decode :627-656; plan_kv_mirror :449 with early returns at :460 (kv_mirror is None), :463 (len(seqs) > mirror_seqs), :465 (decode batch < 2), :471 (ragged decode lengths), called once per step at :841; _release_finished_mirror_rows :391-398 (<= mirror_seqs iterations); set_context mini_vllm/utils/context.py:52-77 (one dataclass construction per step)."
+  ],
+  "verdict": "closed"
+}

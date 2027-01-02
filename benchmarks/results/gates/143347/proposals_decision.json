@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "run_id": "143347",
+ "cycle": "143347",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-143347-agent1",
+ "base_sha": "f0cc8d3bd97380b5c2aec1a61790ea02281aca1e",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED",
+ "approved": null,
+ "approved_proposal": null,
+ "filed": [
+  "143347-r5"
+ ],
+ "lane_count": 1,
+ "dispatched": 8,
+ "rejected": [
+  {
+   "id": "143347-r5",
+   "title": "raise the b8 M=8 weight-GEMM streaming rate from 31.6-32.6 GB/s to 36.9 GB/s by bit-exact tiling/panel work",
+   "why": "Refused, though it is the round's most valuable finding. The premise correction is accepted: the 35.2 GB/s streaming wall the archive has divided by since 140945 is a taskset -c 0-7 artefact (33.9 best / 21.2 median) and the gate constrains no affinity (0 grep hits for taskset/numactl/cpuset/sched_setaffinity; affinity 32, cpu_count 32), while full-affinity streaming reaches 63.81 GB/s best / 52.45 median at 2.38 GB. But the filing asks for a rate, not a transformation: no tiling order, panel count or packing is named, so there is nothing to implement and nothing a gate could accept or refuse on merit. The space it points at was swept today by r2, where the shipped 4-panel bmm (24.18 ms, 25.7 GB/s) beat F.linear 58.3 ms, chunk-2 63.9, chunk-4 60.6 and mm(x,W.t()) 65.3, all torch.equal true - so if 63.8 GB/s were reachable for this segment the shipped form would be 40% of wall and some equal alternative would have beaten it. And the gap is not a fixed fraction: the same byte class measured 17.6 GB/s (W.sum), 25.7 (lm_head), 31.0-31.6 (gemm), 34.7 (KV) and 37.58 (b1 GEMV) inside one cycle on a host loaded by these eight lanes, so the 51% is contention, not code. What lands instead is the correction itself: §7.511.2 re-states 7.510.2's '94% of wall' as ~51% of the idle streaming wall and ~60% of the loaded one, and the next b8 hypothesis starts from the right denominator."
+  }
+ ],
+ "one_variable": "none spent. One proposal was filed (143347-r5) and the TL refused it: it asked for the b8 M=8 weight GEMM to stream at 36.9 GB/s instead of 31.6-32.6 GB/s, which is a target rate rather than a named bit-exact transformation - no tiling order, no panel count, no packing is specified, and the space it points at was timed this round by r2, where the shipped 4-panel bmm at 24.18 ms beat F.linear 58.3, chunk-2 63.9, chunk-4 60.6 and mm(x,W.t()) 65.3 ms with torch.equal true throughout. So the round spends no variable and runs no gate.",
+ "note": "One filing, zero approvals, no gate. r5 is refused for being a target rather than a mechanism and its premise correction is recorded and promoted to the runbook; the seven lanes that closed themselves are listed in proposals.json. filed artifacts: lane_p1..p8.json, proposals.json, pytest.json (466 passed), timed_path_proof.json."
+}

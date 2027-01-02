@@ -1,0 +1,35 @@
+{
+ "id": "004012-p1",
+ "lane": "Scheduling / batching",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The step loop's non-model work (schedule, postprocess, prepare_decode/sample/seeds/bans, plan_kv_mirror, step assembly, sampler tail) is the only surface this lane owns, and deleting 100% of it cannot reach the bar. A second candidate -- batch fairness / prefill starvation -- is a latency defect with exactly zero effect on the gate metric, because the decode cases are scored on a decode-only window.",
+ "single_variable": "Delete 100% of the per-step host path in mini_vllm/engine/ (an unachievable upper bound, not a patch).",
+ "files": [
+  "mini_vllm/engine/llm_engine.py:157-180",
+  "mini_vllm/engine/scheduler.py:105-211",
+  "mini_vllm/engine/scheduler.py:276-303",
+  "mini_vllm/engine/model_runner.py:463-566",
+  "mini_vllm/engine/model_runner.py:641-670",
+  "mini_vllm/engine/model_runner.py:684-707",
+  "mini_vllm/engine/model_runner.py:853-879",
+  "benchmarks/bench_gate.py:143-201"
+ ],
+ "expected_effect": "Zero measurable: index ceiling 1.0045, i.e. product 1.0136 against the 1.092727 required.",
+ "risk": "No change proposed. Deleting postprocess breaks KV/token accounting and block deallocation; deleting plan_kv_mirror makes the b8 dense mirror read a row it did not write this step (token-changing) -- and both are ~1.004 even when made free.",
+ "test_plan": "No probe needed: the delete-100% upper bound is arithmetic on the existing measured census. Any re-open must first show >2.75 ms/step (b1) and >4.40 ms/step (b8) of removable engine-side time on the timed path.",
+ "ceiling_estimate": "index 1.0045. Host tail = prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 (of which argmax 0.217 is irreducible) + tolist 0.006 + schedule 0.024 = 0.504 ms/step. Delete all of it: r_b1 = 63.4455/62.9415 = 1.00801; r_b8 = 101.5696/101.0656 = 1.00499; r_pre = 876.6/876.096 = 1.00058; product 1.01365 -> index 1.0045. The passable two-case shape needs 2.75 ms/step at b1 and 4.40 ms/step at b8, i.e. 5.5x-8.7x MORE than the entire host path that exists.",
+ "measurements": "Read-only: llm_engine.step() is schedule -> model_runner.run -> postprocess; scheduler is pure Python over <=8 sequences; run() builds 7-9 tiny tensors from <=8-element lists per decode step; plan_kv_mirror copies three 8-element lists and one dict per step (~10 us, below resolution). bench_gate.py:182-201 scores decode on a decode-only window, so prefill/TTFT/fairness ordering cannot move r_b1 or r_b8. gates/202905/lane_p1.json: the narrower delete-100% probe (schedule+postprocess) returned 1.0004. CLOSED_DOORS #11: measured b1 host-tail case ratio 1.008059 -> index 1.004306.",
+ "evidence": [
+  "mini_vllm/engine/llm_engine.py:157-180",
+  "benchmarks/bench_gate.py:182-201",
+  "scripts/run_gate.py:404-418",
+  "benchmarks/results/gates/202905/lane_p1.json",
+  "benchmarks/results/gates/133419 (b1_host_tail_case_ratio 1.008059)",
+  "docs/CLOSED_DOORS.md:11",
+  "docs/CLOSED_DOORS.md:16",
+  "benchmarks/results/gates/071007/b8_breakdown.json"
+ ],
+ "patch_sketch": "",
+ "red_first": "",
+ "transcribed": false
+}

@@ -1,0 +1,142 @@
+{
+ "cycle": "103629",
+ "base_sha": "a4f3c17e835df525eebde92f6dfb7d0ff56b2ec5",
+ "lanes": 8,
+ "proposals": [
+  {
+   "proposal_id": "103629-lane1-gather-hole-parity",
+   "lane": "attention / kv-cache",
+   "class": "correctness-latent",
+   "one_variable": "nothing timed: is `_gather_cached` allowed to compact across `-1` holes that `_cache_view` refuses, and can any shipped path reach that state?",
+   "evidence": [
+    "mini_vllm/engine/attention.py:188-192",
+    "mini_vllm/engine/attention.py:210-212",
+    "benchmarks/bench_gate.py:189-192",
+    "benchmarks/results/gates/103629/lane1_probe.json"
+   ],
+   "ceiling": "1.0000",
+   "needs_source_edit": false,
+   "viable": false,
+   "abstain_reason": "perf is impossible here: the whole b8 attention block is 6.63-6.68 ms and a full case needs 8.72 ms, and the zero-cost SDPA bound is index 1.04069, below the 1.0423 MDE",
+   "finding": "b8 whole-attention block measured 6.63-6.68 ms against the 8.72 ms the 1.0927 case bound needs, so no attention-side edit can clear the gate this round; the zero-cost prefill SDPA bound lands at index 1.04069, under the 1.0423 four-round MDE, i.e. inside the noise. Filed the zero-tok/s unit instead: `_gather_cached` (attention.py:188-192) left-shifts cached rows across `-1` holes while `_cache_view` (attention.py:210-212) refuses the same state, so the two readers disagree on a state that is currently unreachable, not a live bug."
+  },
+  {
+   "proposal_id": "103629-lane2-host-tail-ceiling-erratum",
+   "lane": "scheduling / batching",
+   "class": "docs-erratum",
+   "one_variable": "one published number: the host-tail ceil ceiling, written four different ways across CLOSED_DOORS.md and CYCLE_RUNBOOK.md, and the gate row that stores an index its own factors cannot produce",
+   "evidence": [
+    "docs/CLOSED_DOORS.md:20",
+    "docs/CYCLE_RUNBOOK.md:42114",
+    "docs/CYCLE_RUNBOOK.md:42201",
+    "docs/CYCLE_RUNBOOK.md:40771",
+    "benchmarks/results/gates/133419/no_gate.json:67-68"
+   ],
+   "ceiling": "1.0000",
+   "needs_source_edit": false,
+   "viable": false,
+   "abstain_reason": "no timed byte moves; the unit is a docs erratum whose arithmetic is already settled",
+   "finding": "The host-tail ceiling is published four inconsistent ways: CLOSED_DOORS.md:20 says 1.0081, CYCLE_RUNBOOK.md:42114 says 1.0020/1.0037, :42201 says 1.00366 and :40771 says 1.00435. The correct pair is 1.00454/1.00151 for the legal argmax-kept shape and 1.00801/1.00266 for the illegal all-delete shape. Separately, benchmarks/results/gates/133419/no_gate.json:67-68 stores perf_index 1.004306 while its own factors give 1.008059^(1/3) = 1.002662, a self-inconsistent row. This is the queue head 094245 named, and it is the next round's unit, not this one's."
+  },
+  {
+   "proposal_id": "103629-lane3-head-rows-pin",
+   "lane": "linear / layout",
+   "class": "test-only",
+   "one_variable": "lane mass: can any linear-layer schedule clear the gate once the panel bound is accounted for, and which head rows are worth pinning while proving it cannot?",
+   "evidence": [
+    "tests/test_linear_layout.py:48",
+    "tests/test_linear_layout.py:130-141",
+    "mini_vllm/engine/linear.py",
+    "benchmarks/results/gates/103629/lane3_probe.json"
+   ],
+   "ceiling": "1.0291",
+   "needs_source_edit": false,
+   "viable": false,
+   "abstain_reason": "lane mass bound is index <= 1.0291, below the 1.0927 single-case requirement and only inside the 1.0423 MDE band by accident of the cube root, not by measurement",
+   "finding": "Every linear-layer schedule is bounded by lane mass at index <= 1.0291, so no linear edit can reach the 1.0927 a single case needs and the bound sits under the four-round MDE. Filed a test-only unit: extend tests/test_linear_layout.py:48 `EXACT_ROWS=(1,8)` to `(1,2,3,4,8)` and apply the existing tolerance branch to the head test at :130-141; a probe shows rows 2/3/4 are bit-exact and 5/6/7 differ by <= 9.92e-05, so the tolerance branch already covers them."
+  },
+  {
+   "proposal_id": "103629-lane4-kv-pool-arithmetic-erratum",
+   "lane": "memory / kv-cache",
+   "class": "docs-erratum",
+   "one_variable": "which KV pool the shipped engine has: CYCLE_RUNBOOK.md:6192's 256-slot arithmetic versus the actual block_size=32 geometry",
+   "evidence": [
+    "docs/CYCLE_RUNBOOK.md:6192",
+    "mini_vllm/engine/model_runner.py:218-224",
+    "mini_vllm/config.py:46",
+    "benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl:1"
+   ],
+   "ceiling": "1.0000",
+   "needs_source_edit": false,
+   "viable": false,
+   "abstain_reason": "docs only; no timed byte moves and the archived raw line already fixes the arithmetic",
+   "finding": "docs/CYCLE_RUNBOOK.md:6192 claims 256-slot blocks, 58,720,256 B, 32,768 slots, 14 sequences and 43.8% occupancy, but the shipped block_size=32 gives 7,340,032 B, 4,096 slots, 1 sequence and 3.1%. The archived benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl:1 (kv_usage_peak=1.0, one preemption at B=8x512=4096) proves the small-pool arithmetic, and the same paragraph mislabels the 128-block bench_cpu pool as the gate pool when the gate uses 256."
+  },
+  {
+   "proposal_id": "103629-lane5-vocab-tail-clip",
+   "lane": "sampling",
+   "class": "measurement-integrity",
+   "one_variable": "the vocab tail: what the sampler writes to self.logits_upper_bound, and whether a clip at token_id_upper_bound=151669 can ever fire",
+   "evidence": [
+    "mini_vllm/engine/sampler.py",
+    "mini_vllm/config.py:163-189",
+    "benchmarks/results/gates/103629/lane5_probe.json"
+   ],
+   "ceiling": "1.000184",
+   "needs_source_edit": false,
+   "viable": false,
+   "abstain_reason": "index bound 1.000184, i.e. four orders of magnitude under the 1.0423 MDE; the unit is a latent correctness hole, not a speed lever",
+   "finding": "The sampler writes to self.logits_upper_bound, so its clip exits at token_id_upper_bound=151669 while the probe returned id 151900, whose decode is the empty string -- a tail id the clip cannot see. The speed bound is index 1.000184, so this is queued as a latent correctness unit (six earlier rounds queued it and none landed), not a perf candidate."
+  },
+  {
+   "proposal_id": "103629-lane6-readme-s8-stale-row",
+   "lane": "benchmark / method",
+   "class": "measurement-integrity",
+   "one_variable": "one published S8 latency bullet: README.md:374-375 quotes 37.6 s / 76 s for the S8 B=32 point, while the report it links publishes 32,893.01 ms / 56,920.36 ms from the same regeneration",
+   "evidence": [
+    "README.md:374-375",
+    "benchmarks/results/summary.csv:19",
+    "benchmarks/results/RESULTS.md:86-88",
+    "benchmarks/results/RESULTS.md:153",
+    "benchmarks/bench_cpu.py:486-492"
+   ],
+   "ceiling": "1.0000",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "README.md:374-375 quotes 37.6 s and e2e p99 76 s for the S8 B=32 point; those come from the superseded row 37630.01/76068.62 that 7b388d4d removed, and the current row publishes ttft_p50 32893.01, ttft_p99 53243.27, e2e_p99 56920.36. The bullet therefore overstates the report it links by 1.14x and 1.34x, and it calls capacity the engine ceiling when the pinned pool is 128 x 32 = 4096 tokens while mini_vllm/config.py:46 leaves num_kvcache_blocks=-1, so the 4096 is the harness pin and not an engine limit. The fix is a 4-line rewrite of that bullet: quote the percentiles, name the 128 x 32 = 4096 pool, and say -1 is the engine default. It deliberately does not touch the 7 stale rate rows at README.md:359-365, which belong to the core-tier regeneration round that owns the A183 decimals -- exactly the split 094245's decision recorded."
+  },
+  {
+   "proposal_id": "103629-lane7-unknown-kwarg",
+   "lane": "correctness",
+   "class": "test-only",
+   "one_variable": "unknown LLMEngine kwargs: LLMEngine.__init__ filters **kwargs against fields(Config) and drops the rest silently, so a typo'd engine option vanishes",
+   "evidence": [
+    "mini_vllm/engine/llm_engine.py:35-36",
+    "mini_vllm/config.py",
+    "tests/"
+   ],
+   "ceiling": "1.0000",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "LLMEngine.__init__ at mini_vllm/engine/llm_engine.py:36 filters **kwargs against fields(Config) before Config(...) and drops everything else, so a mistyped engine option is silently ignored. A299 cannot see it because it only resolves bare-ast.Name receivers while **kwargs receivers are exempt. Corrected census at this head: 12 literal + 12 spread constructor sites in product scope, 56 + 26 across tracked tests, and 0 offending keywords, so the guard is a forward-only TypeError with an allow-list of model and trace. Five tests would pin it, including an AST pin and an async __cause__ check."
+  },
+  {
+   "proposal_id": "103629-lane8-ledger-core-schema",
+   "lane": "release engineering",
+   "class": "test-only",
+   "one_variable": "the ledger's core schema: 11 identity keys on every row and 9 measurement keys on every non-rejected row, enforced read-only without a name allowlist",
+   "evidence": [
+    "benchmarks/ledger/",
+    "scripts/check_evidence.py",
+    "scripts/record_ledger.py"
+   ],
+   "ceiling": "1.0000",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "benchmarks/ledger holds 1244 rows: 1227 carry the core key set and 17 are exempt, all of them `rejected` rows, so a read-only A320 arm can require 11 identity keys on all rows and 9 measurement keys on non-rejected rows with 0 current errors and no name allowlist. That is the opposite of the frozen 17-name exception list 094245 had to reject; it is queued behind the two docs units because it adds an audit arm rather than fixing a shipped number."
+  }
+ ]
+}

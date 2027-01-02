@@ -1,0 +1,35 @@
+{
+ "passed": 5369,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "5369 passed, 1 xfailed, 1 warning in 1627.24s (0:27:07)",
+ "summary": "5369 passed, 1 xfailed, 1 warning in 1627.24s (0:27:07)",
+ "command": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider   (cwd = repo root, exit 0)",
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "green": true,
+ "baseline_run": {
+  "when": "gate 202905's whole-suite run, which is the last row that recorded one. Its 5370 passed / 5371 collected is a BRANCH tree (that round added 4 tests that never reached prerelease), so the comparable figure is the archive tree's 5366 passed / 5367 collected, quoted here",
+  "raw": "5366 passed, 1 xfailed, 1 warning in 1598.62s (0:26:38)",
+  "passed": 5366,
+  "failed": 0
+ },
+ "delta_vs_baseline": {
+  "passed": 3,
+  "failed": 0,
+  "explanation": "the 3 new tests in tests/test_record_ledger_comparison_guard.py (12 -> 15 in that module); no existing module added, removed, renamed or re-counted, so no existing assertion moved. Collected 5370 vs 5367 at the base, which is why this tree passes 5369 and gate 202905's branch passed 5370: 4 of that branch's tests are not in the archive tree. README's two counts (5370 cases, 525 test_*.py files) are unchanged by this round because the new tests went into an existing file."
+ },
+ "marker_note": "run with benchmarks/results/gates/224330/in_flight.json live (the repository's own A15 sentinel), which check_evidence.py honours exactly while no ledger row claims the cycle: the unfinished directory is skipped as WARN A15-inflight-skip rather than judged. The marker carries no pid on purpose -- a self-stamped pid reads stale as soon as the writer exits -- so only its created_at age against ttl_s=7200 governs. It is deleted in the commit that records the row.",
+ "published": {
+  "final_head": "4a9aa8e4520b7302ffc0cb9b9c8ec136efd7e911",
+  "final_tree": "4bdebd081561217e062bb083c8cfa49272704923",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-224330-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

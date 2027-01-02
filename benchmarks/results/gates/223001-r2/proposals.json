@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "构造期先改写再校验，两个字段被静默改写",
+  "id": "config-construction-rewrites",
+  "measured": "块长 256 把 max_num_batched_tokens 4 抬到 256；max_model_len 100000 被压到 256；默认 mnt 16384",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "14 类坏输入一律 ValueError 且带字段名",
+  "id": "config-construction-rewrites-w2",
+  "measured": "枚举 14 条，含 NaN 的 gpu_memory_utilization 与块长不足的 num_kvcache_blocks",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "num_kvcache_blocks 的 0 与 -1 不进 min_blocks 复查",
+  "id": "config-construction-rewrites-w3",
+  "measured": "块长 64 且 mml 256 时 0/-1/4/5 全部接受，只有 1 被拒",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "dtype 三条来源共用四项白名单，挡在不同层",
+  "id": "config-construction-rewrites-w4",
+  "measured": "字符串 int8 在拼写表被挡，torch.int8 走白名单消息；checkpoint int8 点名路径",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "float64 在白名单里，Config 放行 fp64 配置",
+  "id": "config-construction-rewrites-w5",
+  "measured": "torch.float64 直传构造成功，dtype 为 float64",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "token_id_upper_bound 取表与分词器长度的较小者",
+  "id": "config-construction-rewrites-w6",
+  "measured": "vocab 128 下 len 100 得 100，len 200 得 128，len 0 与抛 TypeError 都保留 128",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "收窄后引擎的报错阈值跟着变",
+  "id": "config-construction-rewrites-w7",
+  "measured": "真实分词器 128 时 127 合法 128 被拒；桩分词器 len 100 时 99 合法、127 报 [0, 100)",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "分词器不可丈量时退回表上界",
+  "id": "config-construction-rewrites-w8",
+  "measured": "桩分词器 len 抛 TypeError，prompt id 127 重新合法",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.164（只读盘点 Config 构造期改写与 token id 收窄）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

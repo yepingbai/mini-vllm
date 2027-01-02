@@ -1,0 +1,16 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1295 passed, 1 warning in 44.9s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_gate_judged_samples.py::test_dropped_decode_samples_are_named_and_refused",
+  "tests/test_gate_judged_samples.py::test_dropped_ttft_samples_are_named_and_refused",
+  "tests/test_gate_judged_samples.py::test_a_real_prefill_without_decode_throughput_still_passes",
+  "tests/test_gate_judged_samples.py::test_judged_field_map_matches_the_ratio_each_case_computes"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 4 tests above (tests/test_gate_judged_samples.py) and extends the expected reason lists in tests/test_gate_finite_guard.py and tests/test_gate_min_samples.py without changing their verdicts, so the total is 1295. On the base source the new file fails collection (scripts.run_gate has no JUDGED_FIELD) and the behavioural red is the probe in no_gate.json: both poisoned payloads passed."
+}

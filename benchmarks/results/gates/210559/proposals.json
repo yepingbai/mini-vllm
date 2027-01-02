@@ -1,0 +1,50 @@
+{
+  "run_id": "210559",
+  "round": "a version snapshot could publish a headline its own row does not support",
+  "proposals": [
+    {
+      "id": "version-manifest-metric",
+      "kind": "construction",
+      "title": "a version snapshot must publish its row's number",
+      "claim": "versions/vNNN/manifest.json is the release every later reader quotes, and the reader holds it to its slot name, to an accepted run and to the re-derived chain -- never to the row's own perf_index. Measured: 11 manifests, each stating exactly its row's index (equal to the last bit).",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_manifest_metric.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "manifest-run-accepted",
+      "kind": "construction",
+      "title": "require a snapshot's run_id to be an accepted cycle",
+      "claim": "A release may only snapshot a merged round.",
+      "status": "rejected",
+      "reason": "already judged: the bundle loop reports every versions/vNNN whose run_id is not a canonically accepted cycle, so a second arm would restate a check that has never been red."
+    },
+    {
+      "id": "run-id-clock",
+      "kind": "construction",
+      "title": "hold created_at to the HHMMSS in the run id",
+      "claim": "A row's run id is the clock time its lock was taken.",
+      "status": "rejected",
+      "reason": "measured 7 rows cross midnight (run id 235932, written 00:14 next day) and one takes 8712 s; the field records when the row was written, not when the lock was taken, so the difference is a duration, not a defect."
+    },
+    {
+      "id": "deferral-says-why",
+      "kind": "construction",
+      "title": "require every deferred finding to state a reason",
+      "claim": "A deferral without a why is a dropped finding.",
+      "status": "rejected",
+      "reason": "measured 2211 deferred-finding entries, of which 1937 are bare strings and only 274 are mappings carrying a finding; the field has two vocabularies and a reason rule would judge the older one for not being the newer one."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

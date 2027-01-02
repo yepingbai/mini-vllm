@@ -1,0 +1,128 @@
+{
+ "id": "151224-l7",
+ "lane": "per-step-fixed-cost",
+ "kind": "no_admissible",
+ "hypothesis": "At batch 1 the per-step fixed cost that is amortised over 8 tokens at b8 (0.77 ms/step) becomes a per-token cost ~8x larger, so if the true fixed cost (ring + bookkeeping + python dispatch + prep + sampler + harness) were several ms it could be the single 5.38 ms source b1 needs.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "fixed_total_ms_b1": 0.56,
+  "fixed_total_ms_b8": 0.64,
+  "required_ms_b1": 5.38,
+  "required_ms_b8": 8.99,
+  "short_by_b1": 9.6,
+  "short_by_b8": 14.0,
+  "delete_all_index": {
+   "r_b1": 1.00891,
+   "r_b8": 1.00608,
+   "index": 1.00499
+  },
+  "removable_part_ms": 0.2,
+  "removable_index": {
+   "b8": 1.0013,
+   "b1": 1.0026
+  },
+  "b1_per_step_ms": {
+   "schedule": 0.0149,
+   "postprocess": 0.0197,
+   "hash_blocks_inside_post": 0.0047,
+   "prepare_decode": 0.087,
+   "prepare_sample": 0.0448,
+   "prepare_seeds": 0.0023,
+   "prepare_bans": 0.0146,
+   "check_block_size_agrees": 0.0015,
+   "plan_kv_mirror": 0.0124,
+   "release_finished_mirror_rows_nested": 0.0082,
+   "sampler_plus_tolist_archived": 0.363
+  },
+  "b8_per_step_ms": {
+   "schedule": 0.026,
+   "postprocess": 0.043,
+   "hash_blocks_inside_post": 0.0079,
+   "prepare_decode": 0.113,
+   "prepare_sample": 0.0471,
+   "prepare_seeds": 0.0033,
+   "prepare_bans": 0.0173,
+   "check_block_size_agrees": 0.0015,
+   "plan_kv_mirror": 0.028,
+   "release_finished_mirror_rows_nested": 0.0095,
+   "sampler_plus_tolist_archived": 0.363
+  },
+  "mirror_disable_saving_ms": {
+   "b8": 0.028,
+   "b1": 0.012
+  },
+  "mirror_disable_bit_exact": true
+ },
+ "risk": "A null lane risks nothing functionally; the only risk is measurement error on a box whose loadavg moved 7.7-18.7 during the run, mitigated by min-of-2-interleaved-rounds in one process.",
+ "test_plan": "Re-run /tmp/r151224/l7/probe2.py and probe.py; the decisive control is the trace-hook phase split, which independently reproduces CLOSED_DOORS #11 at schedule 0.0137-0.0205 / postprocess 0.0189-0.0382 ms.",
+ "measurements": {
+  "loadavg": [
+   18.7,
+   13.4,
+   7.7,
+   7.8,
+   11.04,
+   8.25
+  ],
+  "threads": 8,
+  "step_ms_b1_min": 58.71,
+  "step_ms_b8_min": 99.05,
+  "forward_trace_ms_b1": 58.67,
+  "forward_trace_ms_b8": 98.99,
+  "fixed_total_ms_b1": 0.56,
+  "fixed_total_ms_b8": 0.64,
+  "trace_hook_phases_b1": {
+   "schedule_ms": 0.0137,
+   "postprocess_ms": 0.0189
+  },
+  "trace_hook_phases_b8": {
+   "schedule_ms": 0.0205,
+   "postprocess_ms": 0.0382
+  },
+  "alternative_measured": {
+   "name": "kv_mirror planner+path disabled (bit-exact)",
+   "equality": "8/8 greedy 16-token completions identical",
+   "saving_ms_b8": 0.028,
+   "saving_ms_b1": 0.012
+  },
+  "alternative_second": "no per-step torch.arange or redundant .to()/.contiguous()/.view() in the decode path; the only per-step allocations are the four torch.tensor(list) builds in prepare_decode plus four in prepare_sample, already the 0.087/0.045 ms above",
+  "delete_all": {
+   "r_b1": 1.00891,
+   "r_b8": 1.00608,
+   "index": 1.00499
+  }
+ },
+ "bound": "The per-step fixed cost is real but small and cannot carry either case. Measured top-down in one process at torch.set_num_threads(8): 0.56 ms/step at b1 and 0.64 ms/step at b8, of which the batch-amortised scheduler ring is only 0.0149-0.0260 ms and postprocess 0.0197-0.0430 ms; the largest single term is the archived in-situ sampler at 0.363 ms. Deleting 100% of it would give r_b1 = 63.4455/(63.4455-0.56) = 1.00891 and r_b8 = 105.95/(105.95-0.64) = 1.00608, index 1.00499 - short of the 5.38 ms (b1) and 8.99 ms (b8) the bar needs by 9.6x and 14x. The only bit-exact lever found in the lane is the kv_mirror planner (0.028 ms at b8, 0.012 at b1, 8/8 completions identical), and even removing it is not free because the mirror exists to save forward bandwidth.",
+ "verdict": "no_admissible",
+ "note": "Stated caveats: the sampler was not instrumented by this lane - the 0.363 ms is the archived in-situ value from CLOSED_DOORS #11 / gates/133419 and is the single largest term, so the top-down bound leans on it; plan_kv_mirror contains _release_finished_mirror_rows so those two rows overlap by ~0.010 ms and the b8 sum double-counts that much; the box was heavily shared (loadavg 7.7-18.7, 7 peers) so the in-run step times (58.71 b1 / 99.05 b8 ms) are load-phase numbers and every r/index figure above uses the gate denominators 63.4455 / 105.95, not them. Repo tree untouched.",
+ "evidence": [
+  "mini_vllm/engine/llm_engine.py:157",
+  "mini_vllm/engine/llm_engine.py:216",
+  "mini_vllm/engine/scheduler.py:102",
+  "mini_vllm/engine/scheduler.py:105",
+  "mini_vllm/engine/scheduler.py:176",
+  "mini_vllm/engine/scheduler.py:213",
+  "mini_vllm/engine/scheduler.py:276",
+  "mini_vllm/engine/block_manager.py:210",
+  "mini_vllm/engine/block_manager.py:213",
+  "mini_vllm/engine/block_manager.py:217",
+  "mini_vllm/engine/model_runner.py:463",
+  "mini_vllm/engine/model_runner.py:569",
+  "mini_vllm/engine/model_runner.py:577",
+  "mini_vllm/engine/model_runner.py:641",
+  "mini_vllm/engine/model_runner.py:684",
+  "mini_vllm/engine/model_runner.py:709",
+  "mini_vllm/engine/model_runner.py:727",
+  "mini_vllm/engine/model_runner.py:785",
+  "mini_vllm/engine/model_runner.py:834",
+  "mini_vllm/engine/model_runner.py:853",
+  "benchmarks/bench_cpu.py:365",
+  "docs/CLOSED_DOORS.md:20",
+  "docs/CYCLE_RUNBOOK.md:23999"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}

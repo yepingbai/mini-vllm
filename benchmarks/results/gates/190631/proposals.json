@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-190631-agent1",
+ "cycle": "190631",
+ "filed_at": "2027-01-02T19:11:12+08:00",
+ "proposals": [
+  {
+   "binds": 358,
+   "breaks": 0,
+   "detail": "探针：`benchmarks/results/gates/<run>/pytest.json` 的 `recorded_at` 与同轮 `benchmarks/ledger/<run>.json` 的 `created_at` 必须同一天（只比日历日）；358 行判、0 破。既有的日比对臂只把决定对立案、把行对立案。",
+   "filed_at": "2027-01-02T19:11:12+08:00",
+   "filed_clock": "19:11:12",
+   "id": "190631-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "the day a suite is recorded is the day its row is created",
+   "title": "score 记录的 recorded_at 必须落在它那一行 created_at 的日历日内",
+   "why": "几天后重写或抄改的行会把这一轮记到另一天，而所有排序臂只看较晚的文件、照样全绿。"
+  }
+ ],
+ "run_id": "190631"
+}

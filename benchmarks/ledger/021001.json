@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "021001",
+  "created_at": "2026-12-05T02:10:47+0800",
+  "branch": "bench-dev-improved-021001-agent1",
+  "proposal_id": "021001-construction-timeout",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:021001-construction-timeout",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "construction timeout: six candidate invariants measured, all owned, false or too thin (proposal_id encoding 386/541 breaks, not_filed prose vs lane list 96/110, version baseline_sha chain 0/10, manifest accuracy only 11 claims, accuracy git_commit owned by the digest arm, total/cases already A67), so no construction commit was made inside the T+6 window and the build stopped to honour the timebox.",
+  "notes": "Release-safety lane, no construction: construction timeout. Archive unchanged at 2328 tests, 542 rows, 355 warnings. Found that A67 already recounts first_mismatch, so A136's surface overlaps it.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/021001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,37 @@
+{
+ "run_id": "053833",
+ "branch": "bench-dev-improved-053833-agent1",
+ "proposals": [
+  {
+   "id": "053833-reader-retry-numbering",
+   "lane": "lane1-readonly-reader",
+   "title": "a run's retries are numbered from two without gaps",
+   "why": "A round abandoned and run again files its second attempt as gates/<run>-r2/, its third as -r3. The number is what tells a reader how many times the round was tried and whether a middle attempt is missing; nothing read the sequence, so a directory could be filed -r1 (a first attempt dressed as a rerun, counted twice) or a run could jump from -r2 to -r4 (an attempt nobody filed). Measured: 203 retry directories, none with attempt number one, and every run's attempts run 2, 3, ... with no gap.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_retries_are_numbered_from_two_without_gaps.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "053833-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "053833-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "baseline": {
+  "files": 741,
+  "passed": 11763
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope164518.txt)",
+ "cycle": "164518",
+ "failed": 0,
+ "files": 741,
+ "new_tests": 0,
+ "passed": 11763,
+ "recorded_at": "2027-01-01T16:50:30+08:00",
+ "scope": "the same 741 files round 161803 ran, including tests/test_check_release_state_arm_index_cells.py, the module that round added; this round landed no source, test or checker change, so the counts are the standing ones that round measured (741 files, 11763 cases) and no new case was added",
+ "suite_size": 11763,
+ "published": {
+  "final_head": "27526b32f472d217c2563c2a2464fc9daab6f92a",
+  "final_tree": "16a779823b5696b708f3ee3c1fc3d8f86f0a4c1a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-164518-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

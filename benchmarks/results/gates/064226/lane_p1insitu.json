@@ -1,0 +1,78 @@
+{
+  "lane": "p1insitu",
+  "run_id": "064226",
+  "admissible": true,
+  "question": "In-situ, single-process A/A2/B/C/D: does the rows-aware panel plan move the real batch-1 decode step?",
+  "arms": {
+    "A": {
+      "desc": "shipped (_BMM_PANELS=8 body, _BMM_PANELS_LARGE=4 head at every row count)",
+      "median_ms": 62.58
+    },
+    "A2": {
+      "desc": "A repeated (null arm)",
+      "median_ms": 62.37
+    },
+    "B": {
+      "desc": "head 8 panels at rows==1 only",
+      "median_ms": 59.78
+    },
+    "C": {
+      "desc": "body 16 panels",
+      "median_ms": 62.25
+    },
+    "D": {
+      "desc": "B + C",
+      "median_ms": 60.04
+    }
+  },
+  "paired_ratio_vs_A": {
+    "B": 0.9618,
+    "C": 1.0017,
+    "D": 0.9615
+  },
+  "aa_null_ratio": 0.9976,
+  "replication_40_cycles": {
+    "B": 0.98,
+    "C": 0.9977,
+    "D": 0.9728,
+    "A_A": 0.9961
+  },
+  "step_win_counts_of_60": {
+    "A2": 33,
+    "B": 53,
+    "C": 28,
+    "D": 52
+  },
+  "per_cycle_ratio_iqr": {
+    "A2": [
+      0.9861,
+      1.0255
+    ],
+    "B": [
+      0.9529,
+      0.9798
+    ],
+    "C": [
+      0.9877,
+      1.0131
+    ],
+    "D": [
+      0.9513,
+      0.9836
+    ]
+  },
+  "additive": true,
+  "implied_step_saving_ms": 2.25,
+  "implied_perf_index": 1.013,
+  "d_reaches_9pct": false,
+  "logits_bit_identical": {
+    "B": true,
+    "C": true,
+    "D": true,
+    "max_abs_diff": 0.0
+  },
+  "method": "real engine, 16-token prompt, 12 warmup decode steps, 60 interleaved cycles with per-cycle shuffled order, one process, monkeypatch of mini_vllm.layers.linear._panel_plan only, torch intra-op 8 threads, fp32 greedy, enforce_eager, prefix cache off, step_ms from the engine's own trace hook (decode steps only), repo at HEAD 4bb09e4a untouched",
+  "loadavg": "start 8.56 end 9.82 (another lane's pytest ran ~170% CPU throughout; loadavg climbed 4.4 -> 9.8 across the two runs)",
+  "confidence": "medium",
+  "notes": "B (head 8 panels at rows==1) is 2-4% faster; C (body 16 panels) is a true no-op (1.0017, 28/60 wins) and matches the independent cold-weight kernel sweep; D is therefore ~3.8% faster, nowhere near the 9.3% the filed ceiling would need (needs <=0.91, a ~5-point margin that survives both runs). Realized plan verified directly: on the real [151936,1024] 155.58M-element head, the 8-panel plan returns 8 and shipped returns 4; the head calls _linear with cache=None (embed_head.py:72) so it never appears in a module cache (the empty 'large_panels' list in the cache probe is expected, not a no-op). Caveat: measured under load 8.6-9.8, not an idle host, so absolute ms are inflated; the paired interleaved design plus a 0.24% A/A null still resolves the ~3.8% effect, and the 'not 9%' conclusion lies outside any plausible noise band."
+}

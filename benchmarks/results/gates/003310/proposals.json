@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-003310-agent1",
+ "cycle": "003310",
+ "filed_at": "2026-12-25T00:34:40+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T00:34:40+08:00",
+   "id": "003310-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 552,
+    "breaks": 0,
+    "detail": "552 份记录带非空清单，全部点名看板五件套；既有臂只解析清单里写出的路径，从不读清单漏掉了什么"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/{no_gate,gate}.json regenerated_artifacts_by_publish -> benchmarks/results/dashboard/{dashboard.json,index.html,ledger-index.json,live-cycles-data.js,live.html}",
+   "title": "说发布重生成过产物的记录必须点名看板那一页"
+  },
+  {
+   "filed_at": "2026-12-25T00:34:40+08:00",
+   "id": "003310-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 552,
+    "breaks": 0,
+    "detail": "实测有 58 种不同清单（5/7/8/9/10/11/15/16 项），是发布脚本随年代变化的历史差异，固定集合会误伤旧轮，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "regenerated_artifacts_by_publish -> prelease_publish.py 重写集合",
+   "title": "清单必须逐字节等于发布真正重写的那一组文件"
+  },
+  {
+   "filed_at": "2026-12-25T00:34:40+08:00",
+   "id": "003310-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 552,
+    "breaks": 0,
+    "detail": "发布并不重写门禁目录，清单里从不出现它，属同义反复，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "regenerated_artifacts_by_publish -> gates/<run>/*",
+   "title": "清单里必须出现本轮自己的门禁目录"
+  }
+ ]
+}

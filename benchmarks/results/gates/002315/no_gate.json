@@ -1,0 +1,115 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "002315",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-002315-agent1",
+ "base_sha": "e521decb20f7cb85b1c225cc07efb5b2f2ddb825",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是 RMSNorm 的加宽判据——float64 是 config.py 准入、test_config_dtype_validation.py 钉住、model_runner.py 会真的用来建模型的运行时 dtype，却因为 `orig_dtype is _f32` 被判成「需要加宽」而经 float32 往返（每层 ~3e-7 相对误差），残差流本身也被按 float32 重写。float32 分支文本未变、fp16/bf16 输出 torch.equal 恒等，所以计时的 float32 门禁路径逐位中性，没有构建任何可测吞吐变量。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:002315-lane3-rmsnorm-fp64-widening",
+ "tl_signoff": "SIGNED:002315",
+ "tl_approved": true,
+ "tl_proposal_id": "002315-lane3-rmsnorm-fp64-widening",
+ "approved_proposal": {
+  "id": "002315-lane3-rmsnorm-fp64-widening",
+  "lane": "lane3",
+  "title": "RMSNorm 把「非 float32」一律当 fp16 处理：config 准入且测试钉住的 float64 模型，残差流每层被静默降到 fp32",
+  "verdict": "PATCH_READY"
+ },
+ "one_variable": "RMSNorm 的加宽判据：`orig_dtype is _f32`（float64 因此走**降精度**分支，过一遍 float32 再算 norm，add_rms_forward 还把残差流按 float32 重写，28 层累积）→ `orig_dtype in (_f32, torch.float64)`。不改 dtype 准入（config.py）、不改模型构建（model_runner.py）、不改 eps/权重/kernel；float32/fp16/bf16 三条分支文本未变。",
+ "change_scope": [
+  "mini_vllm/layers/layernorm.py",
+  "tests/test_layernorm_fp64_precision.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/002315.json",
+  "benchmarks/results/gates/002315/no_gate.json",
+  "benchmarks/results/gates/002315/proposals.json",
+  "benchmarks/results/gates/002315/proposals_decision.json",
+  "benchmarks/results/gates/002315/pytest.json",
+  "benchmarks/results/gates/002315/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/layernorm.py",
+  "tests/test_layernorm_fp64_precision.py"
+ ],
+ "proposals": {
+  "filed": [
+   "002315-lane1-affinity-clamp-prefill-width",
+   "002315-lane2-attention-scale-ctor-validation",
+   "002315-lane3-rmsnorm-fp64-widening",
+   "002315-lane4-golden-config-snapshot",
+   "002315-lane5-sampler-gap-mask",
+   "002315-lane6-a314-unshaped-claim-warn",
+   "002315-lane7-check-evidence-baseline-unreadable",
+   "002315-lane8-signoff-form-guard"
+  ],
+  "lane_count": 8,
+  "approved": "002315-lane3-rmsnorm-fp64-widening",
+  "record": "benchmarks/results/gates/002315/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden。门禁与 golden 都跑 float32，而 float32 分支的代码一个字符都没变（`orig_dtype in _wide` 对 float32 恒真，与改前的 `orig_dtype is _f32` 同一结果）；唯一变化的 float64 路径不在 golden 里。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/002315/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/002315.json",
+  "benchmarks/results/gates/002315/no_gate.json",
+  "benchmarks/results/gates/002315/proposals.json",
+  "benchmarks/results/gates/002315/proposals_decision.json",
+  "benchmarks/results/gates/002315/pytest.json",
+  "benchmarks/results/gates/002315/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/layernorm.py",
+  "tests/test_layernorm_fp64_precision.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/002315/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "e8c167cddfa6eba76ea635f6cdb5a1321188da2e",
+  "passed": 4648,
+  "failed": 0,
+  "duration_s": 1116.87,
+  "artifact": "benchmarks/results/gates/002315/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.331",
+ "runbook_heading": "cycle 002315 — RMSNorm 把「非 float32」一律当成 fp16：config 准入的 float64 模型在 norm 里被静默降到 float32，残差流每层被重写一次（产品正确性轮）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/002315",
+ "notes": [
+  "8/8 车道提案落盘且全部 PATCH_READY，批准恰好 1 条（lane3）；其余 7 条 deferred，各有具体理由与实测（见 proposals_decision.json）。",
+  "裁决时钟 00:34:12；最后一份提案 mtime 00:33:56，8/8 全部早于裁决。",
+  "RED：`git checkout -- mini_vllm/layers/layernorm.py` 后在原树跑最终版测试 → 3 failed 2 passed（float64 rms 2.940364995929201e-07、残差流被 round、3 次 float64→float32 的 `.float()`）；GREEN 5 passed；家族 39 passed。",
+  "全量套件 4648 passed, 1 warning in 1116.87s (0:18:36)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "本轮**动过**计时路径上的文件（mini_vllm/layers/layernorm.py 在 timed_path_files 的 layers/ 下），所以 timed_path_untouched 写 False；不起门禁的许可来自「float32 分支文本未变 + fp16/bf16 torch.equal 恒等」这条位中性证明，而不是「没碰计时路径」。"
+ ],
+ "created_at": "2026-12-12T00:51:03+0800"
+}

@@ -1,0 +1,72 @@
+{
+  "cycle": "024003-r2",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-024003-r2-agent1",
+  "base_sha": "14db32c",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "024003-r2-gate-golden-pointer",
+  "proposals": {
+    "filed": [
+      "024003-r2-gate-golden-pointer"
+    ],
+    "approved": "024003-r2-gate-golden-pointer",
+    "record": "benchmarks/results/gates/024003-r2/proposals_decision.json"
+  },
+  "one_variable": "one variable: the golden pointer a gate records is now bound to the frozen file. A141 resolves config.golden the way the writer did (absolute stays, relative resolves against the repository root) and compares it with that root's benchmarks/golden/golden.json. No threshold, no golden byte and no measurement path changed; the arm is advisory.",
+  "reason": "one variable: the golden pointer a gate records is now bound to the frozen file. A141 resolves config.golden the way the writer did (absolute stays, relative resolves against the repository root) and compares it with that root's benchmarks/golden/golden.json. No threshold, no golden byte and no measurement path changed; the arm is advisory.",
+  "changed_files": [
+    "benchmarks/results/gates/024003-r2/proposals_decision.json",
+    "benchmarks/results/gates/024003-r2/pytest.json",
+    "benchmarks/results/gates/024003-r2/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_gate_golden_pointer.py",
+    "README.md",
+    ".orchestrator/proposals/024003-r2/",
+    "benchmarks/ledger/024003-r2.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/024003-r2/pytest.json",
+    "baseline": 2344,
+    "passed": 2352,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2352 passed, 1 warning",
+    "note": "8 new tests for A141; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_gate_golden_pointer.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "Release-safety lane, no perf variable: A141 adds a golden-pointer check to check_evidence.py, 8 tests and the README test count. Measured over the archive: 69 comparisons read, 60 recorded pointers compared (59 absolute, 1 relative), 9 absent and skipped, 0 drifted, so no existing verdict moves. The gap is real: A68 verifies the digest, so a pointer at a different file goes unread.",
+  "run_id": "024003-r2",
+  "lane_count": 1,
+  "filed": [
+    "024003-r2-gate-golden-pointer"
+  ],
+  "filed_note": "one lane filed: the golden-pointer arm.",
+  "not_filed": "the other seven lanes repeat surfaces already bound by A18/A66/A68/A82/A128/A129/A135/A139/A140 and were not filed as proposals this cycle.",
+  "rejected": [],
+  "carried": [],
+  "approved": {
+    "id": "024003-r2-gate-golden-pointer",
+    "kind": "release-safety",
+    "single_variable": true,
+    "why": "the pointer is the field a reader follows to re-run the certification, and nothing read it",
+    "tl_approval": "APPROVED:024003-r2-gate-golden-pointer",
+    "archive": "benchmarks/results/gates/024003-r2",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_gate_golden_pointer.py",
+        "README.md"
+      ],
+      "commit": "de8242d708e07ed992f238bcfc06d9a48ac28156",
+      "tests_added": 8,
+      "predicate": "resolve(config.golden) == <repo>/benchmarks/golden/golden.json"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+ "cycle": "193007",
+ "kind": "no_gate",
+ "reason": "single variable was the detokenizer's min_tokens floor scan: `_floor` recomputed the common prefix of `_floor_prefix` and the accumulated text from character 0 on every `update()`, which is O(min_tokens) per generated token. It now resumes from the previous agreement length and resets that memo wherever `_text` is rewritten instead of extended. Measured 244.3 -> 0.9 us per step at min_tokens=2048 (155.2 -> 0.8 at 512, 22.9 -> 0.7 at 64): a 266x reduction of a cost that grows with the requested window. It is gate-inert by construction, not merely sub-bar: the gate workload uses min_tokens=0 and no stop strings, so `_floor` returns at its first statement (`if self.min_tokens <= 0: return 0`) on every gate step, exactly as before, and the memo is never read or written. Gating a path the benchmark never enters would only sample the A/A null (2.6 pp pooled sd, 17.4% false-accept at 1.03), so no gate time was burned.",
+ "approved_proposal": "samp-193007",
+ "changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_floor_growth.py",
+  "tests/test_dashboard.py",
+  "benchmarks/results/gates/193007/"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": {
+  "landed_change": "mini_vllm/utils/detokenizer.py: memoised floor scan (3 sites: __init__ field, _floor resume, _commit fallback invalidation) plus two test files",
+  "gate_workload_reaches_it": false,
+  "proof": [
+   "the gate workload draws with SamplingParams defaults, i.e. min_tokens=0 and stop=None, so IncrementalDetokenizer.update() never enters the stop block and _floor's first statement `if self.min_tokens <= 0: return 0` is the whole call -- unchanged bytecode, before and after",
+   "the memo fields are only touched below that early return, so no gate step reads or writes them",
+   "measured: min_tokens=0 costs 0.233 us/step before vs 0.235 after (early return, within noise)",
+   "scripts/run_gate.py, benchmarks/bench_gate.py and benchmarks/check_accuracy.py are unmodified"
+  ]
+ },
+ "bite_proof": {
+  "landed_fix": "`_floor` restarted its common-prefix scan at character 0 every step. Resuming is only sound because `_text` is appended to on the normal path and replaced only by `_commit`'s full re-decode, which resets the memo. Both halves are load-bearing.",
+  "bite_a_missing_invalidation": "a copy with the `_commit` reset deleted suppresses a legal stop after the full re-decode: finished_by_stop False, emitted 'ac', versus the fixed version's 'a' / True",
+  "bite_b_unconditional_cache": "a copy that caches unconditionally fires the stop inside the protected window: floors 0,0,0 and emitted 'a' / stopped, versus the fixed version's floors 0,1,2 and emitted 'ab' / not stopped at min_tokens=3",
+  "test_discrimination_note": "the two implementation bites above are on MUTATED MODULE COPIES and both fire. A third variant (memoising the exhausted limit, not just the position) under-reports the floor in principle but survives all 7 public-API tests: with the landed `min(self._floor_len, limit)` clamp that state is not reachable through the public API, so no behavioural test discriminates it. Recorded as a known limit of the test rather than claimed as coverage; the differential below is the real guard."
+ },
+ "equivalence_proof": {
+  "method": "differential against the pre-memoisation implementation on the real Qwen3-0.6B tokenizer, comparing the floor value, the emitted text and finished_by_stop at EVERY step",
+  "independent_runs": [
+   {
+    "comparisons": 18000,
+    "divergences": 0,
+    "detail": "3000 steps x 6 min_tokens values (0,1,6,64,512,2048)"
+   },
+   {
+    "comparisons": 37104,
+    "divergences": 0,
+    "detail": "5 texts x 6 min_tokens x 4 stop sets, per-step floor and emitted text"
+   }
+  ],
+  "min_tokens_zero": "0 floor-attributable decode calls; total `_commit` decodes 5999, identical before and after, and `_floor_prefix` stays None"
+ },
+ "ceiling_measurements": {
+  "min_tokens_64": {
+   "before_us": 22.914,
+   "after_us": 0.733
+  },
+  "min_tokens_512": {
+   "before_us": 155.219,
+   "after_us": 0.782
+  },
+  "min_tokens_2048": {
+   "before_us": 244.294,
+   "after_us": 0.916
+  }
+ },
+ "gate_shape": "see gate_shape.md",
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "result": "475 passed, 1 warning in 14.60s",
+  "baseline": "468",
+  "new_tests": "tests/test_detokenizer_floor_growth.py: 7 tests -- 5 differential parametrisations plus min_tokens=0 no-prefix and the prefix-outlasts-text shape"
+ },
+ "perf_index": 1.0,
+ "decision": "rejected",
+ "accuracy": null,
+ "accuracy_note": "accuracy harness unaffected: no sampling, tokenizer or numerics change",
+ "passed": false,
+ "generated_at": "2026-11-30T19:36:05"
+}

@@ -1,0 +1,208 @@
+{
+ "id": "151224-l6",
+ "lane": "lm-head-consumer-restructure",
+ "kind": "no_admissible",
+ "hypothesis": "The greedy path materialises all 151,936 logits (embed_head.py:86) but its only consumer is torch.max(-1) (sampler.py:218), so a chunked-vocab head could compute the same token without ever holding the full vector.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "head_bytes": 622329856,
+  "head_share_b8": 0.1893,
+  "head_share_b1": 0.3152,
+  "control_b8_gemm_ms": [
+   30.591,
+   23.852
+  ],
+  "control_b8_gbs": [
+   20.34,
+   26.09
+  ],
+  "control_b1_gemm_ms": [
+   15.796,
+   12.917
+  ],
+  "control_b1_gbs": [
+   39.4,
+   48.18
+  ],
+  "max_only_b8_ms": [
+   0.328,
+   0.228
+  ],
+  "max_only_b1_ms": [
+   0.161,
+   0.163
+  ],
+  "nan_to_num_full_vector_b8_ms": 2.128,
+  "nan_to_num_full_vector_b1_ms": 0.201,
+  "consumer_share_b8": 0.0201,
+  "consumer_share_b1": 0.0032,
+  "chunked_b8_ms": {
+   "k2": 67.54,
+   "k4": 65.634,
+   "k8": 61.754,
+   "k16": 52.17,
+   "k32": 44.746
+  },
+  "chunked_b1_ms": {
+   "k2": 43.545,
+   "k4": 42.27,
+   "k8": 45.176,
+   "k16": 47.525,
+   "k32": 50.151
+  },
+  "chunked_delta_pct_b8": {
+   "k2": 162.98,
+   "k4": 155.56,
+   "k8": 140.46,
+   "k16": 103.14,
+   "k32": 74.23
+  },
+  "chunked_delta_pct_b1": {
+   "k2": 216.88,
+   "k4": 207.6,
+   "k8": 228.75,
+   "k16": 245.84,
+   "k32": 264.95
+  },
+  "token_mismatches": 0,
+  "tokens_compared": 900,
+  "max_abs_delta_logit": 0.0,
+  "random_upper_bound": {
+   "b8_remove_head_entirely": 1.2336,
+   "b1_remove_head_entirely": 1.4603,
+   "index_b8": 1.0725,
+   "index_b1": 1.1345
+  }
+ },
+ "risk": "If ever wired in despite this null result: chunk sizes not dividing 151,936 exactly, or a chunk-sized bmm that changes BLAS tiling, can perturb the max in near-tie rows; bit-identity at k=4 holds only because 37,984 rows is the existing _BMM_PANELS_LARGE panel width, so it reproduces the same K-ordered dot products - an arbitrary k is bit-exact here empirically but not by construction.",
+ "test_plan": "Single timed process, real shapes [8,1024]/[1,1024] and real tied head weights, torch.set_num_threads(8), OMP_NUM_THREADS=8, interleaved min-of-pairs (9-15 pairs) against a same-process control; token equality over 200 random activations (900 tokens) for k in {2,4,8,16,32}.",
+ "measurements": {
+  "box_load": "loadavg 20.1-22.4 (7 peers), 32 cores",
+  "head_bytes": 622329856,
+  "control_b8": {
+   "gemm_full_logits_ms": [
+    30.591,
+    23.852
+   ],
+   "gemm_gbs": [
+    20.34,
+    26.09
+   ],
+   "gemm_plus_max_ms": [
+    30.255,
+    25.682
+   ],
+   "max_reduction_alone_ms": [
+    0.328,
+    0.228
+   ],
+   "nan_to_num_over_full_vector_plus_max_ms": 2.128
+  },
+  "control_b1": {
+   "gemm_full_logits_ms": [
+    15.796,
+    12.917
+   ],
+   "gemm_gbs": [
+    39.4,
+    48.18
+   ],
+   "gemm_plus_max_ms": [
+    15.88,
+    13.742
+   ],
+   "max_reduction_alone_ms": [
+    0.161,
+    0.163
+   ],
+   "nan_to_num_over_full_vector_plus_max_ms": 0.201
+  },
+  "chunked_b8_ms": {
+   "k2": 67.54,
+   "k4": 65.634,
+   "k8": 61.754,
+   "k16": 52.17,
+   "k32": 44.746
+  },
+  "chunked_b8_delta_pct": {
+   "k2": 162.98,
+   "k4": 155.56,
+   "k8": 140.46,
+   "k16": 103.14,
+   "k32": 74.23
+  },
+  "chunked_b8_gbs": {
+   "k2": 9.21,
+   "k4": 9.48,
+   "k8": 10.08,
+   "k16": 11.93,
+   "k32": 13.91
+  },
+  "chunked_b1_ms": {
+   "k2": 43.545,
+   "k4": 42.27,
+   "k8": 45.176,
+   "k16": 47.525,
+   "k32": 50.151
+  },
+  "chunked_b1_delta_pct": {
+   "k2": 216.88,
+   "k4": 207.6,
+   "k8": 228.75,
+   "k16": 245.84,
+   "k32": 264.95
+  },
+  "token_equality": {
+   "trials": 200,
+   "tokens": 900,
+   "chunks": [
+    2,
+    4,
+    8,
+    16,
+    32
+   ],
+   "mismatches": 0,
+   "max_abs_delta_logit": 0.0
+  },
+  "consumer_cost": {
+   "b8_ms": 2.128,
+   "b1_ms": 0.201,
+   "share_b8": 0.0201,
+   "share_b1": 0.0032
+  },
+  "upper_bound_if_head_removed_outright": {
+   "r_b8": 1.2336,
+   "r_b1": 1.4603,
+   "index": 1.0725
+  }
+ },
+ "bound": "The head does contain the bar, but only if its work is deleted outright; its consumer is worth 2.01% at b8 and 0.32% at b1 and restructuring it recovers nothing. The full 151,936-wide vector IS materialised (embed_head.py:86) and the all-greedy path touches it with exactly one op, logits.max(dim=-1) at sampler.py:218, after a nan_to_num at sampler.py:204-206 - there is no softmax, no temperature, no top-k and no top-p on that path (sampler.py:227-228 returns before them). Chunked-vocab argmax with strict '>' combining is provably token-identical and measured bit-identical (0 mismatches over 900 tokens, max|dlogit| = 0.0 for k in {2,4,8,16,32}), but it is strictly SLOWER at every k and both shapes (+74% to +163% at b8, +208% to +265% at b1) while reading the same 622,329,856 B: the bytes are not reduced, only the peak allocation, which was never the bottleneck. No fused matmul+argmax exists in this torch build, and bf16 is refused by RELEASE_STANDARD.md:108 (per-token identity on the default fp32 greedy path) with the low-precision gate at :110 being a different, weaker standard.",
+ "verdict": "no_admissible",
+ "note": "Scratch only, /tmp/r151224/l6/. Load average was 20.1-22.4 for the whole window (7 peers on 32 cores) versus 1.31 at session start, so the control head GEMM reads 20.3-26.1 GB/s (b8) / 39.4-48.2 GB/s (b1) rather than the prior round's 33.07 GB/s and the b8 control itself drifted 23.85 -> 30.59 ms; only interleaved same-process deltas are reported. The direction is not explicable by contention: chunked lost by 74-265% in every configuration. Practical consequence for the search: the lm_head is a pure weight-stream object whose 622 MB must be read once per step and whose arithmetic consumer is 1-2% of the step, so nothing downstream of the GEMM can be worth more than ~2 ms at b8 - the weight-stream door stays closed, consistent with base 5067674c.",
+ "evidence": [
+  "mini_vllm/layers/embed_head.py:81-84",
+  "mini_vllm/layers/embed_head.py:86",
+  "mini_vllm/layers/embed_head.py:87-90",
+  "mini_vllm/layers/linear.py:38",
+  "mini_vllm/layers/linear.py:46-47",
+  "mini_vllm/layers/linear.py:59-65",
+  "mini_vllm/layers/linear.py:116",
+  "mini_vllm/layers/sampler.py:168",
+  "mini_vllm/layers/sampler.py:204-206",
+  "mini_vllm/layers/sampler.py:218",
+  "mini_vllm/layers/sampler.py:226",
+  "mini_vllm/layers/sampler.py:227-228",
+  "mini_vllm/layers/sampler.py:230",
+  "mini_vllm/layers/sampler.py:246-250",
+  "mini_vllm/layers/sampler.py:301",
+  "docs/RELEASE_STANDARD.md:108",
+  "docs/RELEASE_STANDARD.md:110",
+  "/data/home/lucasbai/models/Qwen3-0.6B/config.json"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}

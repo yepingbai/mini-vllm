@@ -1,0 +1,268 @@
+{
+ "schema_version": 1,
+ "cycle": "154705",
+ "filed": [
+  "154705-w1-greedy-nonfinite-argmax",
+  "154705-prelease-approved-block-shape",
+  "w3-154705-a17-a19",
+  "w4-154705-refs-snapshot-contract",
+  "w5-154705-greedy-nonfinite",
+  "154705-w6-chain-note-version-count",
+  "w7-154705-kv-pad-lane-sentinel",
+  "w8-154705-d1-write-side-text-fidelity"
+ ],
+ "lane_count": 8,
+ "approved": "154705-w6-chain-note-version-count",
+ "record": "benchmarks/results/gates/154705/proposals_decision.json",
+ "note": "8 条只读车道的提案逐条落盘在 /data/home/lucasbai/dsh_output/154705/<lane>/proposal.json；这里是 TL 视角的登记表。approved 恰好 1 条（w6，§7.318.K 队列第 5 项：链长从字面量改为派生）。3 条 PATCH_READY 顺延（w2/w3/w8-D1，队列第 1/2/3 位）；w1/w5 合并进 §7.319.K5 的单一设计；w4 需要先定读者语义；w7 的红测试会打挂绿基线，但它产出的「真模型 pad lane NaN」发现已升为 K0。本轮全部 proposal id 保留 worker 自报的写法（只做登记，不改名），approved 的那条恰好已是 154705- 前缀。worker 自报的数字在这里一律标注为「自报」，TL 亲验的结论写在 proposals_decision.json。",
+ "proposals": [
+  {
+   "id": "154705-w1-greedy-nonfinite-argmax",
+   "lane": "w1: w1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "sampler.py:144-146 的 greedy 短路在采样分支的有限性清理（:154-196）之前直接返回 logits.argmax，两者之间没有任何 isfinite/nan_to_num；greedy 根本不过 softmax，所以上游「mask + softmax」那条保证对它不成立。torch.argmax 把 NaN 当最大值、把 +inf 当最大，非有限 logits 于是静",
+   "one_variable": "唯一变量：greedy 的中选值必须是有限值。把 :146 的 logits.argmax 和 :207 的 torch.where(greedy, logits.argmax(...), samples) 统一改成 _greedy_ids(logits)：先算 argmax，再 gather 中选值，只有任一中选值非有限时才在该行的有限项上重算 argmax。为什么是单变量：只改 mini_vllm/layers/sampler.py 一个文件（+27/−2：新 helper 25 行 + 两个调用点），有限行的输出逐位不变（64×32 随机行与 torch.argmax 完全相同；健康 greedy 引擎输出 [5,93,100,96,5] 打补丁前后一致；同参数采样路径 [52,115,59,42,11] 也逐位不变），唯一改变的是「非有限项不再能赢」。为什么用 winner 检查而不是 O(B*V) 全扫：单测 0.264→0.292 ms vs 0.264→0.792 ms（B=8,V=151936），winner 检查几乎免费；为什么不在 SamplingParams 加下界：那只挡得住路径 (1)，挡不住 model/attention 侧进来的 NaN，而路径 (2) 已在真代码上证明 mask 不清理。",
+   "files": [
+    "mini_vllm/layers/sampler.py:107-131（新增 _greedy_ids；基线 144-146 是缺口，154 是采样分支的对照）",
+    "mini_vllm/layers/sampler.py:169-171（greedy 短路改用 _greedy_ids）",
+    "mini_vllm/layers/sampler.py:232（混合 batch 的 torch.where 也改用 _greedy_ids）",
+    "tests/test_sampler_greedy_nonfinite.py（新增，8 例）"
+   ],
+   "expected_effect": "性能 0（本轮不是性能轮，也不申请 perf_index）：sampler-only microbench（CPU，8 线程，B=8，V=151936，300 次取中位数）argmax 0.264 ms → winner 检查 0.292 ms，即 +0.028 ms/step；同一 bench 里 O(B*V) 全扫是 0.792 ms。相对一步 decode 属于不可测级别（本机 torch 2.15.0+cpu，未跑端到端步长测量，不引用文档数字）。数值上对有限 logits 零变化，所以既无收益也不应回退；真门禁没跑（无 perf lane）。",
+   "patch_chars": 0,
+   "tl_note": "正确的方向，但改的是 decode 计时路径（`sampler.py` +27/−2、每次 decode 多一次 O(B) gather）。w5 已证明同一区域的补丁形状互相证伪，本轮只落一个文档生成层变量；并入 §K5 的合并设计。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w1/proposal.json"
+  },
+  {
+   "id": "154705-prelease-approved-block-shape",
+   "lane": "w2: attn-kv lane, this round承接发布工程缺陷 (release engineering), per docs/CYCLE",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "起点假设被实测修正：崩溃**不是**缺 `approved` 键。93436c8f 上真实档案 763 个 proposals_decision.json 里 310 个没有 `approved` 键、3 个是 null，而 1148 行账本全量跑 proposal_approval_mismatch() 0 崩溃（只出既有的 1 条 151003），因为 `(x or {})` 已经吃掉了 No",
+   "one_variable": "唯一行为变量：proposal_approval_mismatch() 在 `approved` 存在但不是 JSON 对象时的返回（崩溃 -> 拒绝）。缺键 / null / 对象三种既有路径逐字节不变；不动 mini_vllm/、不动性能路径、不写任何归档、不动 record_ledger.py:302-303 与 check_evidence A17 的 skip 形守卫。",
+   "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_proposal_binding.py"
+   ],
+   "expected_effect": {
+    "performance": "0 / 不可测",
+    "perf_index": "未测量、不声明",
+    "why": "只改 scripts/ 的发布期检查与 tests/；mini_vllm/ 零改动，不进计时窗口。",
+    "publish_path": "带 --run-id 时，畸形 approved 从 AttributeError 崩溃变为 exit 1 并打印 gates/<id>/proposals_decision.json has an approved block that is not an object (<type>)；裸 --check 时，归档扫描不再中断，畸形行降级为该归档报告中的一行而不是整次 abort。",
+    "archive": "真实档案上零变化：1148 行前后同为 0 crash / 1 message（151003），因为 763 个决定文件里 0 个非对象 approved。"
+   },
+   "patch_chars": 7002,
+   "tl_note": "潜在缺陷：763 份 `proposals_decision.json` 里 0 份命中「approved 存在但非对象」的形状，全量扫描 0 崩溃。守卫本身（fail-closed）设计正确，队列第 1 位，下一轮优先。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w2/proposal.json"
+  },
+  {
+   "id": "w3-154705-a17-a19",
+   "lane": "w3: 证据扫描器正确性 / release-safety tooling：修 scripts/check_evidence.py 中 A17(ch",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "A17 与 A19 各自读取 gates/<cycle>/proposals_decision.json，并对 json.load 的顶层值直接调用 .get()。当该文件是合法 JSON 但不是对象（[] / \"x\" / 42 / null）时两臂各自抛 AttributeError，run() 在打印汇总前 abort。A17 现有的 `approved = (decision.get(\"ap",
+   "one_variable": "一个『证据臂对』变量：A17 与 A19 对同一份 proposals_decision.json 的顶层类型守卫，两处各 +2 行（合计 +4/−0，2 hunk）。不混入其它语义：不改成 ERROR、不改计数含义（两臂仍计 [1,0,0,0] 并跳过）、不动 A18/A10 或其它臂。",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_decision_shape.py"
+   ],
+   "expected_effect": {
+    "performance": "0（mini_vllm/ 零改动，无计时路径；不跑门禁，perf_index 固定 1.0）",
+    "perf_index": 1.0,
+    "check_evidence_on_base_93436c8f": "补丁前后 0 ERROR / 443 WARN / PASS；两次输出逐字节相同（diff 0 行）",
+    "observable": "非对象 decision 从 abort（无汇总）变为完整报告；A17/A19 由崩溃点变为一次静默跳过，warning 行零新增零消失"
+   },
+   "patch_chars": 910,
+   "tl_note": "潜在缺陷：真实树补丁前后 0 ERROR / 443 WARN 逐行相同，两臂一起落才有可观测差异。队列第 2 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w3/proposal.json"
+  },
+  {
+   "id": "w4-154705-refs-snapshot-contract",
+   "lane": "w4: memory-capacity lane, this round carrying the publisher invariant",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "`published.refs_containing` 被 0g 用 `git for-each-ref --contains HEAD` 写成，而发布顺序是 publish -> push -> `git branch -f <branch> HEAD`：写完的一瞬间它还是真的，之后必然漂移。`run-tree-sha/1` 这个字段名读起来像“所有含该 commit 的 ref 的完整集合”，",
+   "one_variable": "只改 `scripts/prelease_publish.py` 的常量 `RUN_TREE_CONTRACT`：`run-tree-sha/1` -> `run-tree-sha/2`，并把快照语义写进该常量的 docstring。字段形状、写点（仍在 commit 前）、校验器、历史记录一律不动。",
+   "files": [
+    {
+     "path": "scripts/prelease_publish.py",
+     "change": "`RUN_TREE_CONTRACT` 1->2；常量 docstring 增加 14 行，声明 `refs_containing` 是 stamp-time snapshot、append-only 的 v1 记录保持原样、禁止与后来的 `for-each-ref --contains` 做集合相等比较、durable 不变量是 `final_head` 仍可达。hunk +15/-1。"
+    },
+    {
+     "path": "tests/test_prelease_publish_run_tree.py",
+     "change": "新增 `test_the_stamp_declares_a_snapshot_contract`（+21/-0）：pin contract == `run-tree-sha/2`；把同一 stamp 改写成 v1 后重盖章，断言 `changed == ['contract']` 且 published 块其余字段逐字不变（迁移只动声明，不动证据）。"
+    }
+   ],
+   "expected_effect": "0 个历史记录、0 个门禁产物、0 条账本结论改变；未来 stamp 的 contract 字段变为 v2，并在代码内的 spec 里明确 `refs_containing` 只是照片。实测迁移语义：v1 块重盖章时 `changed == ['contract']`，`final_head`/`final_tree`/`refs_containing` 的当前值不动（若 refs 已变，重盖章会刷新名单，但那是重写照片，不是改写历史）。没有运行时校验器解析 contract，所以 A314 / check_release_state 的判定不变。",
+   "patch_chars": 2608,
+   "tl_note": "`contract` 升 `/2` 会改变历史记录的读者语义；快照漂移本身已由 A314 的 durable 不变量（`final_head` 可达）覆盖，需要先想清楚判决再落。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w4/proposal.json"
+  },
+  {
+   "id": "w5-154705-greedy-nonfinite",
+   "lane": "w5: Tokenizer/采样 lane，只读调查；本轮不改仓库",
+   "status": "needs_design",
+   "verdict": "NEEDS_DESIGN",
+   "title": "起点假设部分成立、结论不成立。93436c8f 上真实行号：greedy 快路径 `mini_vllm/layers/sampler.py:144-146`（`if bool(greedy.all()): return logits.argmax(dim=-1)`）确实没有任何有限性检查；采样分支的检查在 `:154`（`if not bool(torch.isfinite(probs).all(",
+   "one_variable": true,
+   "files": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "expected_effect": {
+    "correctness": "断言版：默认 fp32 greedy 的 12 条 golden prompt（temperature=0.0, dtype=float32, enforce_eager=True，见 benchmarks/check_accuracy.py:126）上 logits 全有限，断言不触发，token 逐位不变（RELEASE_STANDARD.md:108 的逐 token 相同成立）。所以它对精度门禁是 0 收益。",
+    "defect_actually_closed": "断言版只把『静默错误 token』换成『解码中途抛异常』；真正的静默错误（NaN 被 argmax 选中，实测 token 2）需要 nan_to_num 版才关闭。全 -inf 行（实测 token 0）即使加了 isfinite 断言也不会触发，仍静默返回 0。",
+    "perf": "断言版在计时路径上新增一次归约 + 一次 host 同步。CPU 实测（V=151936）：B=1 argmax 0.2340 ms vs isfinite-all 0.1695 ms；B=8 argmax 0.3029 ms vs isfinite-all 0.4568 ms（min-of-7×100）。GPU 上 bool() 是 D2H 同步，正是 sampler.py:129-131 注释已经拒绝的写法（『a data-dependent check here would sync and graph break on every decode step』）。nan_to_num 版：B=1 0.3640 ms、B=8 0.4806 ms，无同步、只多一遍 elementwise 拷贝。",
+    "accuracy_walltime": "12 条 prompt 共 192 个新 token（golden 每条 expected 16 个），断言版每个 token 多约 0.17-0.46 ms → 总计约 +33~88 ms，相对整轮 generate（含 prefill 与模型前向）<1%，不改变任何 token 值。"
+   },
+   "patch_chars": 1480,
+   "tl_note": "证伪了本轮下发的「采样分支有检查」前提，并给出合法输入反例（`penalty=1e-45` 溢出 +inf）。正解 `nan_to_num(nan=-inf)` 改计时路径 → 必须单独一轮配 sentinel 门禁。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w5/proposal.json"
+  },
+  {
+   "id": "154705-w6-chain-note-version-count",
+   "lane": "w6: 基准方法学（benchmarks/ scripts/ 文档一致性；只读调查 + 可验证提案）",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "「N 版」是待渲染数据的函数，不是作者写下时的历史快照。`benchmarks/make_dashboard.py:65` 的 `CHAIN_NOTE` 把版本数焊进常量，`make_trend.py:165` 与 `scripts/version_snapshot.py:414` 原样插值，于是 `PERF_TREND.md:9` 永远印 `8 版`，而同页 `:10` 是 `11 / 1148",
+   "one_variable": "唯一变量是链长的来源：从 `make_dashboard.py:65` 的冻结字面量 `8 版`，改为「渲染时由生成器已算出的 accepted 序列数派生」——`CHAIN_NOTE` 退化为不含数字的免责句，`make_trend.py:165` 渲染 `len(accepted)`，`scripts/version_snapshot.py` 在 `build_bundle` 里用 `_chain_versions(cycles, cycle)` 回算截至本轮的 accepted 数并传给 `_readme`。不改阈值/golden/账本/计时路径/`mini_vllm/`，不改写任何已冻结的 `versions/vNNN` 产物，不用 `versions/index.json` 作为计数来源（理由见 evidence.why_not_index_json）。",
+   "files": [
+    {
+     "path": "benchmarks/make_dashboard.py",
+     "lines": "65",
+     "status": "modified",
+     "note": "`CHAIN_NOTE` 去掉 `8 版`，保留 `逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）`；渲染方拼 `f\"{n} 版{CHAIN_NOTE}\"` 得到与旧文本逐字相同的句子。"
+    },
+    {
+     "path": "benchmarks/make_trend.py",
+     "lines": "165",
+     "status": "modified",
+     "note": "`——{CHAIN_NOTE}` → `——{len(accepted)} 版{CHAIN_NOTE}`；`accepted` 是同一函数里既算累计倍数用的那一个列表（:102），计数与乘积同源。"
+    },
+    {
+     "path": "scripts/version_snapshot.py",
+     "lines": "404-413 (_chain_versions), 415 (_readme 签名), 425 (渲染), 590-592 (调用)",
+     "status": "modified",
+     "note": "新增 `_chain_versions(cycles, cycle)` = `sum(1 for c in cycles if c.get(\"accepted\") and c.get(\"n\", 0) <= cycle[\"n\"])`，<1 时 `BundleError` fail-closed；`_readme(manifest, chain_versions)` 只多一个参数。"
+    },
+    {
+     "path": "tests/test_version_snapshot_bundle_atomic.py",
+     "lines": "67",
+     "status": "modified",
+     "note": "测试假 `boom(_manifest)` → `boom(_manifest, _chain_versions)`，与新签名一致；模拟的仍是同一位置的 OSError，没有放宽原子性断言。"
+    },
+    {
+     "path": "tests/test_chain_note_count.py",
+     "lines": "new, 71 行 / 4 例",
+     "status": "new",
+     "note": "钉住：CHAIN_NOTE 不含数字版数；趋势第 9 行的版数 == 第 10 行的 accepted 数；v011 README 按派生渲染出 `11 版`（且 `_readme(manifest, 12)` 出 `12 版`）；`_chain_versions` 只数截至该轮的 accepted，非 accepted 前缀为 0 时 `BundleError`。"
+    },
+    {
+     "path": "scripts/check_evidence.py",
+     "lines": "4063",
+     "status": "modified",
+     "note": "仅 docstring：`the 8-version chain product` → `the cumulative chain product`。零行为、零字符串计数变化。"
+    },
+    {
+     "path": "tests/test_check_evidence_endpoint_claim.py",
+     "lines": "3",
+     "status": "modified",
+     "note": "仅 docstring，同上；夹具 LINE 的 `8 版` 是合成样本，未改。"
+    },
+    {
+     "path": "benchmarks/results/PERF_TREND.md",
+     "lines": "9",
+     "status": "regenerated",
+     "note": "必须重生成：`8 版` → `11 版`，其余字节不变（见 expected_effect.byte_delta）。patch 里已带这一行 diff，重跑 `make_trend.py` 得到同一份。"
+    },
+    {
+     "path": "benchmarks/results/figs/perf_trend.svg, benchmarks/results/figs/perf_abs.svg",
+     "lines": "-",
+     "status": "regenerated-unchanged",
+     "note": "同一 `make_trend.py` 重渲染，与提交版 `cmp` 逐字节相同（CHAIN_NOTE 不进 SVG）。"
+    },
+    {
+     "path": "benchmarks/results/dashboard/index.html, benchmarks/results/dashboard/dashboard.json, dashboard/live.html, dashboard/live-cycles.html, dashboard/live-cycles-data.js",
+     "lines": "-",
+     "status": "regenerated-unchanged",
+     "note": "CHAIN_NOTE 在 `make_dashboard` 里已无消费者；KPI 早在 `:1006` 就用 `summary[\"accepted\"]` 渲染，已印 `11 版同轮比值连乘`。固定 meta 下用旧/新 `CHAIN_NOTE` 各渲染一次，HTML 逐字节相同。发布树上重生成只会差 git provenance/`generated_at`。"
+    },
+    {
+     "path": "benchmarks/results/GATE_REGISTRY.md, benchmarks/results/gate_registry.json, benchmarks/results/versions/index.json",
+     "lines": "-",
+     "status": "regenerated-unchanged",
+     "note": "`grep -c \"8 版\"` 均为 0；由 `prelease_publish.py` 重生成后字节不变。"
+    },
+    {
+     "path": "benchmarks/results/versions/v009|v010|v011/README.md",
+     "lines": "8",
+     "status": "frozen-untouched",
+     "note": "仍印 `8 版`，但按派生口径它们出生时就该是 9/10/11（`_chain_versions` 对三个 manifest 分别为 9/10/11），属不可回改的归档 errata；`build_bundle` 对已存在目录直接 `BundleError`，`_readme` 只在 `build_bundle` 里调用一次，补丁不会碰它们。"
+    }
+   ],
+   "expected_effect": {
+    "performance": "0。`mini_vllm/` 零改动，没有任何计时路径、阈值、golden、账本行被触碰；本轮不打开性能车道，`perf_index` 仍为 1.0（no_gate 口径），B8 不重测。",
+    "byte_delta": "重生成 `benchmarks/results/PERF_TREND.md`：558171 B（sha256 0c593eca…）→ 558172 B（sha256 b280250d…），公共前缀 391 + 公共后缀 557779 = 558170 = 原长−1；全文件唯一不同区间是偏移 391 的 `b'8'` → `b'11'`（即第 9 行的链长）。`2.01×`（1→1）、`1.90–2.11`（1→1）、`204001`（3→3）、`2.837×`（2→2）出现次数不变；`figs/perf_trend.svg`/`perf_abs.svg` 逐字节相同。",
+    "future_cycles": "下一次 accepted 落账后，`make_trend.py` 自动写 `12 版`，新 bundle 的 README 自动写 `12 版`，无需再改常量；同页 `:10` 的 `12 / N` 与它天然一致。",
+    "scope": "纯文档生成层：3 个生成器 + 1 条测试假签名 + 1 个新测试 + 2 条 docstring + 1 份重生成产物。"
+   },
+   "patch_chars": 8481,
+   "tl_note": "本轮唯一变量：把链长从 `CHAIN_NOTE` 字面量改为由生成器已算出的 accepted 序列数派生。TL 亲验趋势重生成逐字节等于补丁中的那一行。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w6/proposal.json"
+  },
+  {
+   "id": "w7-154705-kv-pad-lane-sentinel",
+   "lane": "w7: 正确性/测试 lane（w7）：只读复核 KV cache 的 masked pad lane 是否真的被读入，判断本轮能否只落一条测试",
+   "status": "rejected",
+   "verdict": "NOT_MERGEABLE_THIS_ROUND",
+   "title": "独立复核结论（全部亲验，不引用上一轮数字）：(1) ragged batch 的 batched decode 会把 [len_i, max_len) 的 pad lane 真的读进 SDPA —— 把这些 lane 填成 NaN/±Inf 后，该行的 logits 变成整行非有限、greedy 采样落到 token 0；填 1e30/0.0 则逐位不变，说明是 bool mask 转加性 -in",
+   "one_variable": "本轮不施工（mini_vllm/ 与 tests/ 均零改动）。候选切片若落地就是同一个新测试文件 tests/test_attention_pad_lane_sentinel.py 的显式断言：把 ragged decode 的 pad lane 填 NaN 后要求 logits 逐位不变。这一个变量没有数值路径改动。",
+   "files": [
+    "本轮：无（只读调查；git status 干净，HEAD=93436c8f）",
+    "下一轮（红→绿配对）：tests/test_attention_pad_lane_sentinel.py（新增，+/−0 到现有文件）",
+    "下一轮修复候选（二选一，单独变量）：mini_vllm/engine/model_runner.py:271 torch.empty→torch.zeros，或 mini_vllm/layers/sampler.py:144-146 greedy 前加非有限值 fail-closed 守卫"
+   ],
+   "expected_effect": {
+    "perf_index": "1.000（测试-only：0.0%）",
+    "decode_b1": "neutral",
+    "decode_b8": "neutral",
+    "prefill_512": "neutral",
+    "note": "不触碰任何计时路径；本轮不跑门禁（无性能车道）。下一轮正确性轮的性能判据只能用非回归 floor，不能用 >=1.03。"
+   },
+   "patch_chars": 2920,
+   "tl_note": "红测试会打挂 4593 绿基线（plain「pad 后不变」实测 1 failed/2 passed/1 xfail）；但它产出了本轮最重要的发现（真模型短 prompt 首步输出全 NaN），已升为 §7.319.K0 的独立正确性轮。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w7/proposal.json"
+  },
+  {
+   "id": "w8-154705-d1-write-side-text-fidelity",
+   "lane": "w8: 发布工程 lane：发布器写端保真（0g 的 indent=1 硬编码 + published 块 provenance 标记）",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "D1 成立且是本轮唯一可落变量：`scripts/prelease_publish.py:668`（93436c8f 实测行号）用 `json.dumps(record, indent=1, ...) + \"\\n\"` 重写整份 gate 记录，所以 publish 无法只加 `published` 块，而是把作者写下的排版整份重排。145004 实测：ab3b8ee7→93436c8f 的 gat",
+   "one_variable": "拆：D1 单独落，D2 另行设计。理由不是「文件不同」——它们在同一调用链上（D1 在 `stamp_run_tree` 的 write_text:668，D2 在 `run_tree_stamp` 的返回字典:553-580 + `stamp_run_tree` 的 merge:660-663），但它们是两个可证伪命题，而且证据方向相反：(1) D1 的判据是「一次 publish 的 diff 只含它想加的行」，可量化（42→12，已实测），且不改变任何消费者的判决：D1-only 下 check_evidence 告警行 502→502 逐行相同、`prelease_publish.py --check` exit 0 `changed: 无`、48 条 prelease 测试全绿——也就是说 D1 可以单独成立而不需要任何人同意一个语义。(2) D2 需要先回答一个语义问题（「没有 `written_by`」= 手写，还是 = 早于契约？），而现有档案逼出的是后者：134302、145004 两份机器块都没有这个字段，所以这个字段天然不可回溯，只能声明「本块由该程序写过」；这对 121851 那种「手写块 + 机器合并」的形状仍然是块级假话（合并后同一块里既有 status/how_verified 散文又有 git 派生的 SHA）。(3) D2 已有实测副作用：加上它 `tests/test_prelease_publish_run_tree.py::test_the_stamp_is_written_and_nothing_else_changes`（:207 钉住 changed 的精确列表）立刻 `1 failed, 15 passed`，即 D2 会改一处既有测试契约，D1 一处都不改。结论：不能作为「发布器写端文本保真」一个变量一起落——那句变量名只覆盖 D1；把 provenance 标记塞进去会让「M2 只改这 10 个文件」的自证里同时出现字节层与 schema 层两种原因。",
+   "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_publish_run_tree.py"
+   ],
+   "expected_effect": {
+    "publish_diff_for_145004_record_if_re_stamped": "42 changed lines (17-/25+) -> 0-/12+ (pure insertion)",
+    "archive_byte_identity_under_new_writer": "1079/1095 records round-trip byte-exactly; 0 regressions among the 829 one-space records (indent=1 is what they already are)",
+    "readers": "no verdict moves: check_evidence 0 ERROR / 443 WARN on the real tree (copy: 502/502 with identical warning lines), check_release_state exit 0 problems [], prelease_publish --check exit 0 'changed: 无'",
+    "D2": "not landed this round; measured to add 0 new WARN but to break 1 pinned test and to be non-retroactive"
+   },
+   "patch_chars": 6,
+   "tl_note": "只 D1（缩进保真）可用，且 D2 被它自己证明必须拆成 D2a/D2b。diff 噪声不是可达缺陷，队列第 3 位。",
+   "filed_at": "/data/home/lucasbai/dsh_output/154705/w8/proposal.json"
+  }
+ ],
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ]
+}

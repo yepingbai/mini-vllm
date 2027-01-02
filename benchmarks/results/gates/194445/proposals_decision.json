@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "194445-p1",
+  "title": "超时轮：候选关系已被 45122 的臂先占"
+ },
+ "approved_proposal": "194445-p1",
+ "base_sha": "5c5dc14e730a2b35f01e72814928b54a754d7d3d",
+ "branch": "bench-dev-improved-194445-agent1",
+ "cycle": "194445",
+ "decided_at": "2027-01-02T19:50:23+08:00",
+ "filed": [
+  "194445-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

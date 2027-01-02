@@ -1,0 +1,104 @@
+{
+ "cycle": "051007-r2",
+ "run_id": "051007-r2",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-051007-r2-agent1",
+ "base_sha": "9a9e136ef25dede2ed0942ae28829367904613be",
+ "approved_proposal": "p-051007-r2-lane-g",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+ "one_variable": "WHERE an unreadable A21 witness goes, not what counts as unreadable. `check_dashboard_kpi` declares two codes (`A21-kpi-unreadable` at check_evidence.py:2495 and `A21-kpi-drift`), but the only branch that can raise the first -- `if len(cells) != 6 or len(want) < 4:` at :2558 -- did `kpi_counts[3] += 1` and `continue`, so the counter moved and no finding was emitted. The one variable this round is that skip becoming a report: the same guard now calls `add(rep, name, \"ERROR\", \"A21-kpi-unreadable\", ...)` before the same `continue`, naming the page and both counts. No threshold, tolerance, denominator or population changes, and no number moves: on today's archive 11 boards x 66 cells are all readable, so the new arm emits nothing and `check_evidence.py` still exits PASS. The declaration at :2495, the counter at :2559 and the summary line at :31063 become one consistent statement. mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched, so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+ "reason": "No perf lane constructed a single variable above the 1.03 bar this round; all eight lanes returned (8/8). Five closed arithmetically and their numbers are recorded in proposals_decision.json: lane A's whole share is 0.12-0.43 ms/step (index <= 1.001402), lane B's remaining legal blocks cap at 1.0053 (1.0242 only by deleting correctness), lane C's b1 read-wall best case is 1.0289 -- the top of the A/A null band (0.9694-1.0290) -- and its b8 requirement is 1.019x the measured sgemm platform, lane D's non-panel allocation traffic caps at 1.0055, lane E's head/argmax work at 1.00561. Lanes F and G filed the same defect on check_evidence.py:2558 and their fix is estimated at +0 ns on any timed path, so one of them was approved as a correctness change; lane H's publisher write-ordering defect is real and red-first-proven but was deferred behind the narrower one. One variable per round, no timed path touched, so no gate was burned and perf_index stays the no_gate sentinel 1.0.",
+ "changed_files": [
+  "benchmarks/ledger/051007-r2.json",
+  "benchmarks/results/gates/051007-r2/no_gate.json",
+  "benchmarks/results/gates/051007-r2/proposals.json",
+  "benchmarks/results/gates/051007-r2/proposals_decision.json",
+  "benchmarks/results/gates/051007-r2/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dashboard_kpi.py",
+  "tests/test_check_evidence_ledger.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 9a9e136e -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+  "The authored change is scripts/check_evidence.py (the A21 unreadable branch now calls add(), plus one docstring sentence), tests/test_check_evidence_dashboard_kpi.py (one test flipped, one added), tests/test_check_evidence_ledger.py (one allow-list entry), docs/CYCLE_RUNBOOK.md §7.389 and this run's own artifacts -- all outside the TIMED set.",
+  "scripts/check_evidence.py is a post-gate auditor: scripts/run_gate.py does not import it and no benchmark process reads it, so its cost cannot appear in any case's step time.",
+  "No gate was run this round, so no microbenchmark or subagent overlapped a gate."
+ ],
+ "defect_provenance": [
+  "The A21 arm's own docstring declared `A21-kpi-unreadable` at scripts/check_evidence.py:2495 from the start; the only reachable branch for it (:2558) incremented kpi_counts[3] and continued without add(), so the slug never existed in any report.",
+  "The fail-open was codified: tests/test_check_evidence_dashboard_kpi.py:157 asserted `rep == []` and `counts[3] == 1` for a five-cell block, i.e. a test that passes precisely because the finding is not emitted.",
+  "The consequence is a monotonicity break: forging a KPI cell is an ERROR (A21-kpi-drift at :2582) while deleting one was a silent PASS, so a forger is strictly better off truncating the block than editing a number -- in an arm whose whole subject is the six numbers a reader quotes.",
+  "The counter's label was honest all along (the summary at :31063 prints `... unreadable`), which is why the defect was invisible: the number was printed as zero and always would be.",
+  "Lane F's companion claim that this counter is mislabelled at :31774 was checked and is wrong: that line belongs to A210 check_version_dashboard_kpis (vkpi_counts, :26698/:26815), so the reword it asked for would have edited a different arm and was not done.",
+  "Neighbouring halves already handled and therefore not re-proposed: A13-bundle-unreadable speaks for an unreadable bundle (:1562); the 16-arm -unreadable family is deferred one per cycle; A23's trend fail-open is a separate guard and stays deferred."
+ ],
+ "correctness_evidence": {
+  "bite": "A board whose headline block cannot be read against its own manifest now produces an ERROR row and moves the exit code, so deleting a KPI cell is no longer cheaper than forging one. On today's archive the arm is inert (11 boards, 66 cells, 0 unreadable), so this is a fail-open closure, not a behaviour change on healthy data.",
+  "before_after": "Before: `if len(cells) != 6 or len(want) < 4:` -> `kpi_counts[3] += 1` -> `continue`; `rep` unchanged, `RESULT` derives from `rep` alone (:31876-31883), so PASS. After: the same guard calls `add(rep, name, 'ERROR', 'A21-kpi-unreadable', <page, 5 cell(s) and 6 manifest value(s), need 6 and at least 4>, dpath, '')` before the same `continue`.",
+  "positive_control": "On the real archive check_dashboard_kpi returns findings=0 with counts [11, 66, 66, 0], and `python3 scripts/check_evidence.py` still reports ERRORS: 0 and RESULT: PASS -- the new arm is not always-on.",
+  "red_control": "Mutation on the shipped shape: `\"ERROR\"` -> `\"WARN\"` in the new add() gives `1 failed, 9 passed`, proving the flipped test pins the severity and not merely non-empty rep; deleting the add() (the base shape) gives `2 failed, 8 passed`.",
+  "red_first": "Measured, not assumed: with scripts/check_evidence.py restored to its base 9a9e136e content in a detached worktree at /tmp/base051007 and only tests/test_check_evidence_dashboard_kpi.py copied in, `python3 -m pytest -q tests/test_check_evidence_dashboard_kpi.py` gives `2 failed, 8 passed` in 0.55s. The 8 green ones are the pre-existing drift tests and the positive control, which by design do not depend on the fix.",
+  "third_witness": "The first full-suite run caught a third witness by itself: tests/test_check_evidence_ledger.py::test_an_emptied_bundle_witness_fails_closed went `1 failed, 4976 passed` because an emptied manifest used to be reported as A21-kpi-drift and is now reported as A21-kpi-unreadable. The allow-list at :1043 was widened to accept the more accurate code; its four other assertions (`expected in checks`, level ERROR, a13(report) != [], main(...) == 1) were not loosened.",
+  "scope_of_change": "scripts/check_evidence.py (+6 lines in the guard, 3 in the docstring), tests/test_check_evidence_dashboard_kpi.py (one test flipped and strengthened, one added), tests/test_check_evidence_ledger.py (one allow-list entry plus a comment), docs/CYCLE_RUNBOOK.md §7.389. mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py untouched; no proposal asked for a gate; main untouched.",
+  "why_unconditional": "The finding does not depend on load, host or the archive's health: it is emitted whenever the block cannot be bound, which is a property of the page and the manifest.",
+  "live_archive": "`python3 scripts/check_evidence.py` on the candidate tree: ERRORS: 0 (0 baselined, 0 new), WARNINGS: 511, `kpi: 11 board(s) considered, 66 headline value(s) compared, 66 matched, 0 unreadable`, RESULT: PASS. The new arm is inert on 11 healthy boards, which is the condition that makes this a no_gate cycle rather than a red archive."
+ },
+ "test_suite": {
+  "result": "4977 passed, 1 xfailed, 1 warning",
+  "failed": 0,
+  "errors": 0,
+  "command": "python3 -m pytest -q",
+  "duration_s": 1216.63,
+  "artifact": "benchmarks/results/gates/051007-r2/pytest.json",
+  "note": "Base 4976 passed (041952's count) + 1 net new test = 4977. The suite ran single-track; no gate and no microbenchmark was alive. The first pass found exactly one failure (tests/test_check_evidence_ledger.py::test_an_emptied_bundle_witness_fails_closed, the third witness described above), the allow-list was widened, and the whole suite was re-run on the final tree rather than assuming the one-file fix was enough.",
+  "doc_tests_rerun": "89 passed in 171.71s (0:02:51) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after prelease_publish.py regenerated the nine projections. No pre-publish attempt was needed: the projections were regenerated first (2.5 s), so the doc tests never saw a stale dashboard. check_evidence.py then reported ERRORS: 0 (0 baselined, 0 new) / WARNINGS: 511 with `kpi: 11 board(s) considered, 66 headline value(s) compared, 66 matched, 0 unreadable` and RESULT: PASS -- the new A21 arm emits nothing on the healthy archive."
+ },
+ "proposals": {
+  "approved": "p-051007-r2-lane-g",
+  "filed": [
+   "p-051007-r2-lane-a",
+   "p-051007-r2-lane-b",
+   "p-051007-r2-lane-c",
+   "p-051007-r2-lane-d",
+   "p-051007-r2-lane-e",
+   "p-051007-r2-lane-f",
+   "p-051007-r2-lane-g",
+   "p-051007-r2-lane-h"
+  ],
+  "record": "benchmarks/results/gates/051007-r2/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "H",
+   "finding": "`--commit` 的 commit-sweep 拒绝（prelease_publish.py:1826）发生在 0g 的 published 戳 (:1651)、vNNN 冻结 (:1676)、registry (:1709)、trend (:1721)、dashboard (:1736) 之后，与 §7.388 同形状。修法是纯搬移到 0h (:1643) 之后、0g 之前，保留 if args.commit: 与 exit 3；红先已实测（未打补丁的树 rc 仍 3，但 recorder 显示 STAMP_WRITE 与 version_snapshot --latest 都在拒绝之前），既有 tests/test_prelease_publish_commit_scope.py:118 仍绿。"
+  },
+  {
+   "lane": "F",
+   "finding": "同族 16 条臂（A21 A22 A24-A35 A38 A39）在 docstring 声明 -unreadable 却从不 emit；本轮只翻 A21 一条，其余一次一轮，不合并成批量修 bug。lane F 关于 :31774 汇总标签的附带要求经复核不成立（那行是 A210 的 vkpi_counts），不落。"
+  },
+  {
+   "lane": "A",
+   "finding": "mini_vllm/engine/scheduler.py:179 的 `scheduler has nothing to run` 可达但无测试；覆盖率缺口，非性能项。"
+  },
+  {
+   "lane": "G-carry",
+   "finding": "A23 check_trend_report 的静默 fail-open：check_evidence.py:29296-29298、:29309-29312 只涨计数器，slug A23-trend-report-unreadable 只在 docstring :29248，RESULT 由 rep 推；现场 echo `0 report(s) considered ... 1 unreadable` 而 RESULT: PASS。"
+  },
+  {
+   "lane": "F-carry",
+   "finding": "A84 check_post_freeze_append（check_evidence.py:8777，调用点 :30142）只读 block['draws']，aa_calibration/summary.json 写 n=4/mean 1.012612/bounds true，而树上 15 个同 sha post-freeze draw 重算 n=15/1.002031/1.4280%/bounds FALSE（111224=1.031644 > 1.029021）。"
+  },
+  {
+   "lane": "C-carry",
+   "finding": "panel-plan 缓存键不含 shape：linear.py:109-113 的键是 (data_ptr, bias is None)，wide(4096,8)→narrow(0,0,1024) 返回 (1,4096) 无异常；strict xfail 钉在 tests/test_linear_panel_plan_cache.py:152-176，修法 +2.35 us/步，属正确性。"
+  }
+ ],
+ "main_touched": false,
+ "failure_reasons": []
+}

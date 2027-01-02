@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "155001-r2",
+  "created_at": "2026-12-05T15:52:21+0800",
+  "branch": "bench-dev-improved-155001-r2-agent1",
+  "proposal_id": "155001-r2-dashboard-axis",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:155001-r2-dashboard-axis",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the cycle axis a snapshot board prints above its heat table must be the curve the board was cut from. Each versions/vNNN/dashboard.html heads every column with <th title=\"<run> · <MM-DD HH:MM>\">#<n></th> -- the ordinal the cells below are printed under, the run that ordinal belongs to, and the minute it was recorded. A212 resolves each cell's data-tip to its ledger row, but the header above the column only restates the axis and nothing re-reads it: a column headed #277 could carry the neighbouring run's id or minute, or an ordinal the curve never reached, and every number underneath would still resolve. A216 reads the bundle's own trend.json and requires each header's ordinal to name a point of that curve with the header's run id and that point's own minute, and the axis's ordinals to run consecutively in document order. Measured on 11 bundles / 237 headers / 711 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, trend-window-length and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/155001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

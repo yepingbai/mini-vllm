@@ -1,0 +1,78 @@
+{
+ "id": "151224-l4",
+ "lane": "b1-elementwise-glue",
+ "kind": "no_admissible",
+ "hypothesis": "The b1 step issues enough small ATen calls per layer that a fused epilogue (norm+RoPE, KV absorb, residual+norm) could recover several milliseconds.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "aten_calls_per_step": 3758,
+  "aten_calls_per_layer": 134.2,
+  "distinct_ops": 30,
+  "residue_ms": 8.0318,
+  "arithmetic_ms": 6.916,
+  "dispatch_glue_ms": 1.1157,
+  "per_class_ms": {
+   "qk_norm": 2.1909,
+   "rope": 2.1554,
+   "layernorm": 0.8691,
+   "silu": 0.4368,
+   "head_guards": 0.4332,
+   "kv": 0.2976,
+   "split": 0.2183
+  },
+  "best_admissible_fusion_ms": 0.1492,
+  "best_admissible_index": 1.00236,
+  "rejected_192001_merge_ms": 4.3463
+ },
+ "risk": "The 4.3463 ms item is the 192001 norm+RoPE merge, which was REFUSED (benchmarks/ledger/192001.json is decision=rejected); treating it as available would double-count a change the archive does not ship.",
+ "test_plan": "Re-run /tmp/r151224/l4/probe.py; the only bit-exact remnant is merging the two KV index_copy_ calls, worth 0.1492 ms.",
+ "measurements": {
+  "census": {
+   "aten_calls_per_step": 3758,
+   "per_layer": 134.2,
+   "distinct_ops": 30
+  },
+  "residue": {
+   "total_ms": 8.0318,
+   "arithmetic_ms": 6.916,
+   "dispatch_glue_ms": 1.1157
+  },
+  "per_class_ms": {
+   "qk_norm": 2.1909,
+   "rope": 2.1554,
+   "layernorm": 0.8691,
+   "silu": 0.4368,
+   "head_guards": 0.4332,
+   "kv": 0.2976,
+   "split": 0.2183
+  },
+  "fusions": {
+   "best_bit_exact_ms": 0.1492,
+   "index": 1.00236,
+   "construction": "merge the two KV index_copy_ into one",
+   "foreach_index_copy_available": false,
+   "rejected_192001_ms": 4.3463
+  },
+  "shape_correction": {
+   "b1_qkv_output": 4096,
+   "q": 2048,
+   "k": 1024,
+   "v": 1024,
+   "prior_claim": 2048
+  }
+ },
+ "bound": "The b1 elementwise residue is arithmetic, not glue. At real b1 shapes the residue is 8.0318 ms of which 6.9160 ms is the arithmetic itself (qk_norm 2.1909, rope 2.1554, layernorm 0.8691, silu 0.4368) and only 1.1157 ms is dispatch/glue across 3758 ATen calls (134.2 per layer, 30 distinct ops), so there is almost nothing for fusion to remove: the best bit-exact construction available - merging the two KV index_copy_ calls - is worth 0.1492 ms, index 1.00236. The 4.3463 ms norm+RoPE merge would be worth 1.026 if it were admissible, but it is not available: round 192001 was REJECTED and the change survives only as a patch artifact, so qwen3.py:80,82 still issue q_norm and rotary_emb separately.",
+ "verdict": "no_admissible",
+ "note": "Scratch only, /tmp/r151224/l4/. Two corrections recorded for the archive: the 192001 norm+RoPE merge was never landed (ledger decision=rejected; only benchmarks/results/gates/192001/candidate_dispatch_merge.patch exists), and the b1 qkv output width is 4096 (q 2048 + k 1024 + v 1024), not 2048. Neither correction creates a lever; the residue is arithmetic-bound at 6.9160 of 8.0318 ms.",
+ "evidence": [
+  "mini_vllm/models/qwen3.py:75-92",
+  "mini_vllm/layers/layernorm.py:46-58",
+  "mini_vllm/layers/linear.py:99-127",
+  "benchmarks/ledger/192001.json"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}

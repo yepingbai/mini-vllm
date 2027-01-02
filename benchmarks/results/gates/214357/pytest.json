@@ -1,0 +1,21 @@
+{
+ "passed": 5075,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5072,
+ "raw": "5075 passed, 1 xfailed, 1 warning in 1270.06s (0:21:10)",
+ "command": "python3 -m pytest -q",
+ "duration_s": 1270.06,
+ "new_tests": 3,
+ "note": "full suite on branch bench-dev-improved-214357-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5075 = 5072 passed last round + 3 net new tests, all in the new tests/test_kv_budget_charges_mirror.py (collection 5073 + 3); the 1 xfailed is pre-existing. This is the run whose bytes ship. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "ffa1c0b73adfc555b4ccafd7bdd56b55e142d83f",
+  "final_tree": "cf60c5d2a8561bedf86eecc417d940afc72772fa",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-214357-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

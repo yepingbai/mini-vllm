@@ -1,0 +1,38 @@
+{
+ "run_id": "010843",
+ "cycle": "010843",
+ "branch": "bench-dev-improved-010843-agent1",
+ "base_sha": "0ad136cf7ca886d511e487457a3a199211515118",
+ "filed": [
+  "010843-p1",
+  "010843-p2",
+  "010843-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "010843-p1",
+  "title": "页面把 cpu_util 的分母定为逻辑核数，那么 archive 里任何一个点都不能越过 1.0",
+  "landed": {
+   "commit": "e2210a8e",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_cpu_share.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "010843-p2",
+   "reason": "读法被自己的测量否掉：S9 行声明 `C ∈ {1,4,16,32}`，archive 里却有 `S9_C8`（页面 §8 自己也是按 C=1/C=8 讲 L2/L1 的），1 处不符。这条读法要么改成只查 S1/S2/S3 的轴（那三个场景全对上，但那只剩「挑选过的轴」），要么承认文档的枚举是**计划**而非运行记录——两种改法都不是一条能落地的校验，故不占名额"
+  },
+  {
+   "id": "010843-p3",
+   "reason": "读法被自己的测量否掉：`env.json.extra.scenarios` 含 `S0`，而 archive 没有 S0 的 trace——因为 S0 是硬件探针，它的产物按 BENCHMARK.md 第 181/184 行落进 `hw.json`（多次取最优），不是 `raw/`。所以「声明的场景集合 = archive 持有的场景集合」这个等式把两种不同产物的场景混成一个集合；要成立得把 S0 排除，那就是先按答案裁剪集合，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:010843-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T01:11:50+08:00"
+}

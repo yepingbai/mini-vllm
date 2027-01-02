@@ -1,0 +1,39 @@
+{
+ "run_id": "170002",
+ "cycle": "170002",
+ "branch": "bench-dev-improved-170002-agent1",
+ "base_sha": "f08024b",
+ "lane_count": 1,
+ "filed": [
+  "170002-registry-table"
+ ],
+ "filed_note": "One lane built, a documented deviation from the eight-lane brief: the cycle adopts the second of last cycle's carried clean candidates. Performance lanes: not filed -- closed against the corrected decode model in 152040.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "164218-versions-index-projection (versions/index.json vs the 11 vNNN manifests, 196 identities, 0 drift): still carried -- the last clean candidate of the 164218 batch."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "170002-registry-table",
+  "kind": "release-safety",
+  "single_variable": "whether benchmarks/results/GATE_REGISTRY.md is the published projection of its own gate_registry.json -- the six cells of every row (decision, recorded G4, structural G4, metrics state, status label, evidence name) string for string, that every JSON entry has a table row and every row an entry, and that the footer ledger digest equals the JSON's ledger_digest; 487 table rows read, 3411 comparisons, 0 drift; 10 tests covering a matching table, two rows, a wrong decision, structural, metrics, status and evidence cell, a missing row, a stale digest and a missing table; no measurement",
+  "why": "GATE_REGISTRY.md is the human-facing G4 page: it is where a reviewer reads 'only measured_clean counts' and 'G4-E1 voids these N rows'. gate_registry.py --check and tests/test_gate_registry.py compare the file with a freshly rendered string, which proves it is what the script would print but never that the print is what the JSON says; no evidence arm read the table at all. A hand-edited row, or a stale table shipped beside a fresh JSON, would leave the page telling a story the machine record does not support while every other arm kept reading the JSON.",
+  "tl_approval": "approved as the cycle's single construction; the page reviewers quote G4 from had no reader comparing it to the record it claims to project.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_registry_table.py"
+   ],
+   "commit": "0eb419e022dca03b7cc3b76b2ad4704bb0617928",
+   "tests_added": 10,
+   "predicate": "each GATE_REGISTRY.md row's six cells equal the gate_registry.json entry's decision, recorded_g4 (with the **true \u26a0** form for recorded_true_unmeasured), structural_g4, metrics state, status label and evidence name; row count equals entry count; the footer digest equals ledger_digest",
+   "archive": "487 table rows read, 3411 comparisons, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "opens the table and the JSON only; never re-renders, never writes.",
+  "one-direction": "it proves the page is the JSON's projection; it cannot prove the JSON's own structural re-judgement is right (that is record_ledger.reproducibility's rule, exercised by the registry tests).",
+  "immutable": "a disagreement is a WARN: the table is generated and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

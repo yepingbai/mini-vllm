@@ -1,0 +1,7 @@
+{
+ "note": "本轮只改 `README.md` 与 `docs/CLOSED_DOORS.md` 里的套件规模/耗时广告（5253 个测试、509 个 `test_*.py`、约 21 分钟），`mini_vllm/` 下一个文件都没动，计时路径的代码与张量一字未改，所以没有计时结论、也没有跑门禁；perf_index 恰为 1.0，B8 复用 v011 的冻结值 78.7643590802359 tok/s（源行 benchmarks/ledger/033005.json 的 candidate decode_b8）。",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": []
+}

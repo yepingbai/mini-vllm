@@ -1,0 +1,153 @@
+{
+ "cycle": "010934",
+ "lane_count": 8,
+ "lanes": [
+  {
+   "id": "010934-p1",
+   "role": "p1 scheduling/batching/queueing/step-assembly",
+   "hypothesis": "The decode step's scheduling-visible work is exhausted: the block-table row build inside prepare_decode is the only per-step host work not yet amortised, and it is a Python-level gather over 8 sequences x 28 layers.",
+   "single_variable": "Cache the per-layer block-table row built by prepare_decode for the (batch shape, block table) pair so a decode step with unchanged tables reuses the previous row instead of rebuilding it.",
+   "files": [
+    "mini_vllm/engine/model_runner.py (prepare_decode block-table row build)"
+   ],
+   "expected_effect": "Host-side only, inside the 0.504 ms host tail; the step is 101.3 ms and the removable content is a fraction of that tail.",
+   "ceiling": {
+    "perf_index_max": 1.0005,
+    "below_bar": true,
+    "basis": "Even deleting the whole row build leaves the decode step above 101.2 ms; cbrt of that ratio is 1.0005."
+   },
+   "risk": "Low correctness risk (values identical), but the win is inside noise: it cannot be distinguished from a re-measure.",
+   "test_plan": "In-process interleaved A/B, n>=16 pairs, min-of-9; retire the lane if the delta is under the A/A null band.",
+   "transcribed": true,
+   "transcription_note": "TL digest of the filed lane: id, variable, ceiling and disposition are as filed; prose is condensed by the TL because the lane's full JSON is not retained in this context."
+  },
+  {
+   "id": "010934-p2",
+   "role": "p2 attention/kv-cache",
+   "hypothesis": "The paged KV scatter is redundant whenever the head-major mirror already holds the rows for the whole batch, so one of the two writes can be elided for that step.",
+   "single_variable": "Elide the paged _store_kvcache_torch scatter when plan_kv_mirror has planned a live mirror row for every sequence in the batch, rebuilding the paged block lazily if the mirror row is evicted or published to the prefix cache.",
+   "files": [
+    "mini_vllm/layers/attention.py:61-149",
+    "mini_vllm/engine/model_runner.py:417-477"
+   ],
+   "expected_effect": "Absolute maximum 1.0182 index (deleting the whole 5.33 ms paged scatter); honest expectation 1.015-1.017, and it collapses if the deferred write has to be repaid at prefix-cache handoff.",
+   "ceiling": {
+    "perf_index_max": 1.0182,
+    "below_bar": true,
+    "basis": "5.33 ms of a 101.3 ms step removed entirely is b8 1.0556 -> index 1.0182; nothing left in the attention lane reaches the 8.619 ms the bar needs."
+   },
+   "risk": "Moves the source of truth for prefix-cache registration and preempt-resume; the mirror->paged rebuild does not exist today and must be written and pinned, or the change is a gate-configuration-only win.",
+   "test_plan": "Bit-exact k/v rows mirror-only vs paged-only over 8x128x16, token_agreement 1.0000, plus an in-engine interleaved A/B and a guard that the predicate is false for a 9th sequence or MINI_VLLM_KV_MIRROR_MB=0.",
+   "transcribed": true,
+   "transcription_note": "TL digest of the filed lane; the lane itself recommended retiring the lever on arithmetic."
+  },
+  {
+   "id": "010934-p3",
+   "role": "p3 linear/prefill/operator-fusion",
+   "hypothesis": "With rows==8 the linear panel plan can use 4 body panels instead of the current split, so the fused GEMM epilogue runs fewer, larger tiles.",
+   "single_variable": "In _panel_plan, when rows==8, emit 4 body panels instead of the current count.",
+   "files": [
+    "mini_vllm/layers/linear.py (_panel_plan)"
+   ],
+   "expected_effect": "Lane claims a b8 case ratio of 1.051 with a floor of 1.032.",
+   "ceiling": {
+    "perf_index_max": 1.0167,
+    "below_bar": true,
+    "basis": "The lane's 1.051 is a case ratio, not an index: cbrt(1.051) = 1.0167, and the claimed 1.032 floor is cbrt 1.0106. Also contradicts SCHEDULED_CYCLE_PROMPT.md:155-156, which records that changing the panel count moves b8 by about +-3%, i.e. inside the A/A noise band."
+   },
+   "risk": "A panel-count change is a tile-shape change: bit-exactness of the fused epilogue must be re-established, and the prompt's own note says the effect is within noise.",
+   "test_plan": "Bit-exact logits vs the current split, then the interleaved A/B; the claimed ratio has to be re-derived as an index before it can be a candidate.",
+   "transcribed": true,
+   "transcription_note": "TL digest of the filed lane; the index arithmetic above is the TL's correction, not the lane's claim."
+  },
+  {
+   "id": "010934-p4",
+   "role": "p4 memory-allocation/residency",
+   "hypothesis": "A remaining allocation/residency band exists in the decode step.",
+   "single_variable": "None: the lane declares its band empty after parameter accounting.",
+   "files": [],
+   "expected_effect": "Band empty; ceiling 1.004 from the residual copies it could still see.",
+   "ceiling": {
+    "perf_index_max": 1.004,
+    "below_bar": true,
+    "basis": "The 2.384 GB weight stream is a single read at 23.5 GB/s with no hidden double read; the copies the lane can still see total under 1 ms."
+   },
+   "risk": "None taken: no code change proposed.",
+   "test_plan": "None; the lane is a closure report.",
+   "transcribed": true,
+   "transcription_note": "TL digest of the filed lane."
+  },
+  {
+   "id": "010934-p5",
+   "role": "p5 tokenizer/sampling/detokenizer",
+   "hypothesis": "The sampling epilogue still carries removable glue on the greedy path.",
+   "single_variable": "None admissible: the lane measured the remaining glue and self-priced it below the floor.",
+   "files": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "expected_effect": "Band empty. Measured argmax 0.233 ms at b1 and 0.243 ms at b8; the removable glue around it is <=20 us, i.e. <=1.00013 index.",
+   "ceiling": {
+    "perf_index_max": 1.00071,
+    "below_bar": true,
+    "basis": "20 us of a 101.3 ms step is 1.00013; the lane's 1.00071 is already generous."
+   },
+   "risk": "None taken: no code change proposed; the measured argmax cost exceeds the 0.109 ms the carried notes quote, so the carried number is the thing that needs correcting.",
+   "test_plan": "None this round; the carried 0.109 ms figure should be corrected in whichever table quotes it.",
+   "transcribed": true,
+   "transcription_note": "TL digest of the filed lane."
+  },
+  {
+   "id": "010934-p6",
+   "role": "p6 benchmark-methodology/evidence",
+   "hypothesis": "G3_performance in record_ledger.py:577 is bound to the run-wide `passed` flag instead of to the performance reasons, so a row can carry G3=true while its perf reasons say the gate failed, and vice versa.",
+   "single_variable": "Bind G3_performance to the performance gate reasons rather than to the run-wide passed flag in record_ledger.py.",
+   "files": [
+    "scripts/record_ledger.py:577"
+   ],
+   "expected_effect": "No perf_index change (1.0 by construction): 17 archived rows are mis-charged today, e.g. 015313 records perf_index 1.0935 with G3 false because its CV lines, not its perf, failed the gate.",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "Bookkeeping arm: it cannot move a single millisecond of the inference path."
+   },
+   "risk": "Touches the ledger writer, i.e. the tool that produces the append-only history; a wrong binding would mis-charge future rows, so it needs a red-first test over the archived rows it claims to be wrong about.",
+   "test_plan": "Red-first on one archived row (015313): the new binding must report G3 true for a row whose perf reasons are clean, and must leave the 17 rows' count reproducible.",
+   "transcribed": true,
+   "transcription_note": "TL digest of the filed lane."
+  },
+  {
+   "id": "010934-p7",
+   "hypothesis": "FALSIFIED as stated on HEAD 04b45c17: A221's 0.3-cycle tolerance is NOT finer than the 0.1 px print grid on perf_trend.svg - it is 0.1270 px, i.e. 1.27x coarser, and the shipped figure passes with max perturbation 0.070 px (0.166 cycles). The unit mismatch is nevertheless a real latent defect in the opposite direction: priced in cycles, the tolerance scales with axis density, so it hides misplots on a sparse axis and collapses below the 0.05 px rounding of the printed coordinates once the ledger exceeds ~3250 rows (now 1281 rows, 2.5x headroom).",
+   "single_variable": "Replace the cycle-priced literal in scripts/check_evidence.py:26951 `abs(drawn - want) <= (0.002 if \"value\" in label else 0.3)` with a pixel-priced bound `abs(drawn - want) * (x_hi - x_lo) / (c_hi - c_lo) <= 0.1` (0.1 px, exported as a named constant); change nothing else - not the tick parser, the y-axis 0.002 value tolerance, counts, message text, or severity.",
+   "files": [
+    "scripts/check_evidence.py:26951 (A221 tolerance)",
+    "scripts/check_evidence.py:26884-26900 (tick calibration already yields cycles/px, no new parsing needed)",
+    "tests/test_check_evidence_trend_figure.py (add one assertion pinning px tolerance)"
+   ],
+   "expected_effect": "Behaviour-preserving today (shipped figure and all 16 existing tests stay green) while making the tolerance axis-independent: at current density 0.1 px = 0.2362 cycles, which still catches any >=1-cycle error (1 cycle = 0.4234 px) and still passes the worst real residual 0.166 cycles / 0.070 px; prevents the guaranteed false-WARN at >~3250 ledger rows. No inference/runtime path touched, so perf_index unchanged.",
+   "risk": "Low code risk, non-zero semantic risk: (a) raising the effective tolerance from 0.127 px to 0.1 px is actually a 21% tightening, which would false-fire on the shipped figure only if rounding grows (0.070 px now vs 0.1 px budget, 1.4x headroom); do NOT pick 0.05 px - the shipped figure's 0.070 px residual would then WARN. (b) The arm stays advisory WARN, so a regression can only add noise. (c) Separately confirmed still open and out of scope here: check_ledger_accuracy (:1958) emits `A17-accuracy-unadmitted`, colliding with check_ledger_approval's `A17-approval-unbound` (:2052) - one id, two defects; and the docs/CYCLE_RUNBOOK.md 7.400 seven-arm `-unreadable` family is STALE (AST sweep over add() literal codes finds 0 arms declaring an `A##-*-unreadable` they never add).",
+   "test_plan": "1) `python3 -m pytest -q tests/test_check_evidence_trend_figure.py` - verified now: 16 passed in 0.45 s; re-run after the edit expecting 16/16 green. 2) Analytical check I ran: feed the shipped SVG/ledger through the arm's mapping -> residuals in px {0.023,0.070,0.013,0.057,0.019,0.004,0.021,0.022,0.054,0.001,0.006}, all <= 0.1. 3) Add one test: same clean figure with a point shifted +0.12 px must stay clean, +0.3 px (a 1-cycle error is 0.42 px) must fire - this is the anti-regression for the unit change. 4) Assert the constant is documented as px, and grep that no other arm reuses the 0.3 literal.",
+   "perf_index_max": 1.0,
+   "axis_arithmetic": "perf_trend.svg tick labels: x=273.3 -> \"500\", x=485.0 -> \"1k\" (label x positions from `<text x=... y=\"334\">`); delta = 211.7 px per 500 cycles => 2.3618 cycles/px (rows/px = 1280/542 = 2.361). Therefore 0.1 px = 0.2362 cycles, and the hardcoded 0.3 cycles = 0.1270 px (NOT ~0.02 px). Print quantum 0.05 px = 0.1181 cycles; today's 11 accepted points span x=62.0..195.4 (cycles 1,3,8,11,12,13,29,76,216,218,316) with max |drawn-want| = 0.166 cycles = 0.0703 px. Quantisation false-positive onset needs 0.05 px * cycles/px > 0.3, i.e. >6.0 rows/px or >~3250 ledger rows at the 542 px plot width."
+  },
+  {
+   "id": "010934-p8",
+   "role": "p8 release-engineering/docs",
+   "hypothesis": "The runbook's section numbering has forked into two schemes and the tail is out of order, so a cross-reference like '7.400' can resolve to two different sections and A28-A35 line tables point 30-140 lines behind the byte.",
+   "single_variable": "Renumber docs/CYCLE_RUNBOOK.md to one scheme and repair the stale line tables.",
+   "files": [
+    "docs/CYCLE_RUNBOOK.md"
+   ],
+   "expected_effect": "No perf_index change: 449 sections today, two schemes (619 `### 7.NNN` vs 75 `## §7.NNN`), duplicate 7.399 (:41388, :44534) and 7.400 (:41457, :44561), and the tail is out of order after 7.450. Also reports that prelease_publish.py:89's RUN_DIR_RE now fullmatches `\\d{6}(?:-r\\d+)?|\\d{8}-\\d{6}` and that the committed registry digest already equals the recomputed sha256:edaa96f6... over the 1281 working-tree rows.",
+   "ceiling": {
+    "perf_index_max": 1.0,
+    "below_bar": true,
+    "basis": "Docs/engineering arm: it cannot move a millisecond."
+   },
+   "risk": "Renumbering breaks existing cross-references, and the runbook is the artefact every later round reads; it needs a link check plus the doc quartet, so it is a round of its own.",
+   "test_plan": "Renumber with a script, then run the doc quartet (tests/test_check_evidence.py, _doc_links, _document_references, _markdown_table) and a grep for every '7.NNN' reference that moved.",
+   "transcribed": true,
+   "transcription_note": "TL digest of the filed lane."
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+{
+ "base_sha": "96b67c27ba16faf79bdcfdcc9d420479d949648c",
+ "branch": "bench-dev-improved-164603-agent1",
+ "changed_files": [
+  "benchmarks/ledger/164603.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/164603/no_gate.json",
+  "benchmarks/results/gates/164603/proposals.json",
+  "benchmarks/results/gates/164603/proposals_decision.json",
+  "benchmarks/results/gates/164603/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_workers_fit_the_box.py"
+ ],
+ "cycle": "164603",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "工人数对核数的只读臂",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a gate asks for no more worker threads than the box it stamps has CPUs: comparison.config.threads must not exceed its provenance.cpu_count, so a gate cannot publish a tok/s for eight workers on a machine that reports four CPUs",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "164603-p5",
+  "filed": [
+   "164603-p1",
+   "164603-p2",
+   "164603-p3",
+   "164603-p4",
+   "164603-p5"
+  ],
+  "record": "benchmarks/results/gates/164603/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (a gate asks for no more worker threads than the box it stamps has CPUs -- 65 archived gates, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "要几个工人就得有几核：65 门 0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/164603/pytest.json",
+  "failed": 0,
+  "files": 495,
+  "passed": 7634
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

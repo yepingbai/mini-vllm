@@ -1,0 +1,36 @@
+{
+  "approved": null,
+  "approved_proposal": null,
+  "base_sha": "e0b5bb37a570fa94978b3d6f643d119e8c218f54",
+  "branch": "bench-dev-improved-133528-agent1",
+  "cycle": "133528",
+  "decided_at": "2026-12-25T13:38:30+08:00",
+  "filed": [
+    "133528-p1",
+    "133528-p2",
+    "133528-p3",
+    "133528-p4"
+  ],
+  "lane_count": 4,
+  "rejected": [
+    {
+      "id": "133528-p1",
+      "reason": "6 处决定早于提案 2 分钟，排序不成不变式"
+    },
+    {
+      "id": "133528-p2",
+      "reason": "已由 _gate_document_cycle_unbound（1384 行）读着"
+    },
+    {
+      "id": "133528-p3",
+      "reason": "1848 条早期提案没有这两个键，历史格式差异"
+    },
+    {
+      "id": "133528-p4",
+      "reason": "只有 11 轮写、形状不一致，独立文件已有臂读"
+    }
+  ],
+  "run_id": "133528",
+  "tl_approval": "NONE",
+  "tl_signoff": "NONE"
+}

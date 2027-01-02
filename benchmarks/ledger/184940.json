@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "184940",
+  "created_at": "2026-11-30T19:02:19+0800",
+  "branch": "bench-dev-improved-184940-agent1",
+  "proposal_id": "samp-184940",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:samp-184940",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "gate-inert sampling contract fix: min_tokens now also gates string stops, which previously aborted a request inside its min_tokens window (min_tokens=6 + stop=['w64 '] ended after 2 tokens)",
+  "notes": "Landed 6300046 on prerelease (single-parent file checkout from branch c04c185, no merge commit; same landing shape as 7b8a700/183001 and 3473910/182109). Diff: mini_vllm/utils/detokenizer.py (IncrementalDetokenizer gains a trailing min_tokens=0; new _floor(text, token_ids) returns 0 for min_tokens<=0 before any decode, len(text) while the window is unreached, else the cached length of decode(token_ids[:min_tokens]).rstrip(U+FFFD) clamped to len(text); _first_stop(text, floor=0) searches WITH the floor (text.find(s, floor)) instead of rejecting the earliest match, because filter-the-minimum lets one protected early match shadow every later legal one and the request never stops; update() and finalize() both gate, finalize only when len(token_ids) >= min_tokens so a length-limited request keeps the legacy truncation), mini_vllm/engine/llm_engine.py + mini_vllm/engine/async_engine.py (pass params.min_tokens at the two construction sites), tests/test_detokenizer_min_tokens_stop_string.py (+6 tests: window honoured, shadowing rejected, min_tokens=0 byte-identical via a counting tokenizer that also proves no extra decode, held-back U+FFFD stripped from the floor, legacy finalize below the window, and an end-to-end LLMEngine.generate case), README.md + docs/TEAM_PROTOCOL.md (459 -> 465). Bites: (a) revert only the floor call in update() -> 3 failed / 3 passed, the e2e failing with 'a stop string ended the request after 2 tokens despite min_tokens=6 (finish_reason=stop)'; (b) use filter-the-earliest-match -> 1 failed / 5 passed (test_skipped_early_match_does_not_shadow_a_later_match), i.e. the naive shape leaves the request unstopped forever. Restored: 465 passed / 14.21 s. Gate-inert by import graph, and also measured: the timed harness never constructs a detokenizer (bench_gate.py:143-168 times raw add_request/step; the only generate() calls are untimed warm() :325 and serve :273-296, both min_tokens=0 with no stop), so perf_index is 1.0000 by construction; because check_accuracy.py DOES construct detokenizers I re-ran it on this tree: 12/12 exact, token_agreement 1.0000, which is the strong evidence that the min_tokens=0 path is byte-identical. Eight lanes this round, TL approved exactly one: samp-184940 was approved and, importantly, corrected the TL's suggested shape (search-from-floor, not gate-after-min); docs-184940 verified 12 stale citations (four occurrences of the same run_gate.py:213-218 -> :243-248, plus a SCHEDULED_CYCLE_PROMPT 99-107 -> 109-119 the previous lane missed; every old_string asserted to occur exactly once) and is queued as its own text-only cycle; mem-184940 REFUTED its own brief -- the rows<=max_num_seqs clamp already exists at model_runner.py:273, unusable bytes are 0 in every config, the allocator runs once at startup and the decode loop only reads the mirror, so only a test-only pin of the unpinned clamp is queued; attn-184940 found the zero-copy mirror read is already shipped (attention.py:272-273 is a view, stride 160 >= 144), the hole branch is unreachable on the gate and zero-cost attention would still cap perf_index at 1.0267; lin-184940 re-measured the 67.3 GB/s wall and showed head panels >= 8 sit AT it (whole remaining slack 3.49 ms vs 5.38 ms needed, hard ceiling index 1.0191; the only >=1.03 lever is a bf16 head at 6.41 ms, barred by the golden token-exact rule and therefore a threshold proposal); perfb1-184940 profiled ~3000 top-level dispatches/step, identified the norm+rope prologue (6.86 ms) as the only >=1000-dispatch family and measured F.rms_norm as bit-exact (maxdiff 0.0) but worth only 1.45 ms = index 1.008, with further fusion the already-measured net-negative kernel; sched-184940 found no correctness bug (KV-content simulator over 275 configs/~40k steps: no double free, refcount leak, partial-block cache, queued abort or can_append overrun); mth-184940 is governance for its own cycle and corrected two standing numbers -- per-round-geomean sd is 1.8967pp, 9.38% is the optimistic counterfactual (the gate's own pooled-median estimator gives 18.1% at 1.03), and v007 at 1.03518 STILL CLEARS a 1.035 bar, so the 'retroactively disqualifies v007' queue note was wrong. Host load 1.7-3.0; no gate burned.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/184940/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "cycle": "073056",
+ "passed": 4854,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4854 passed, 1 xfailed, 1 warning in 1169.85s (0:19:29)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/073056/prod/suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "d9152bf3",
+ "run_head": "d9152bf3",
+ "note": "实测：`4854 passed, 1 xfailed, 1 warning in 1169.85s (0:19:29)`，`FULL_SUITE_EXIT=0`。这是本轮**唯一**一遍全套件，跑在干净的已提交树上（`HEAD=d9152bf3`，树 `3099eeb7f57d9f591391f7fabc56fbe156edff1e`，`git status --porcelain` 为空），且跑之前 `benchmarks/results/gates/073056/` 尚不存在（§7.364.H 的教训：先写 gates 目录再跑套件会让 real-archive 用例抓到「目录已存在、账本行还没有」）。`4854 = 4837（063438 的基线）+ 17`，正是本轮新增的 17 个 `test_version_snapshot_contract_threads_stated.py` 节点；`xfailed` 仍是那 1 条。日志：`/data/home/lucasbai/dsh_output/073056/prod/suite.log`。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one run, green; no test node failed and then passed with the tree unchanged. The suite ran on the final construction tree, so there was no need to re-run"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是 `scripts/version_snapshot.py` 与它自己的测试，没有改任何被文档读取测试钉住的契约。",
+ "created_at": "2026-12-13T08:08:08+0800",
+ "published": {
+  "final_head": "d9152bf3b99accb871c5c267fb5b05d88f537ed5",
+  "final_tree": "3099eeb7f57d9f591391f7fabc56fbe156edff1e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-073056-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

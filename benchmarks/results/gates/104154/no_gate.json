@@ -1,0 +1,126 @@
+{
+  "cycle": "104154",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-104154-agent1",
+  "base_sha": "b137fa3",
+  "approved_proposal": "none on the timed path - this was a single-target prefill round (the index bar needs r_prefill 1.0927) and all 8 lanes returned no_proposal with measured ceilings; the cycle's single approval slot went to the pure documentation supplement rel-104154 (docs/CLOSED_DOORS.md errata on rows 9 and 14 plus the pre-091641 anchor entry), per TEAM_PROTOCOL.md:139. corr-104154's A15-writer proposal was refused: it edits scripts/run_gate.py, which 103024's own timed_path_proof named as the boundary of its licence, and a second consecutive supplement-only cycle does not fit :139's '1 main + 1 supplement' grammar.",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_note": "1.0000 is a declaration, not a measurement. No gate was run: no timed-path byte changed, so the expected index is exactly 1.0 by construction. This field is the ledger's no_gate sentinel, not a reading.",
+  "gate_invoked": false,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "No timing was run this cycle. The only file changed is docs/CLOSED_DOORS.md: mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are byte-identical to prerelease HEAD b137fa3, so the honest expectation is exactly 1.0000 and the quoted B8 is the last measured value on this same runtime tree (095948), inherited verbatim - not this cycle's measurement and not the baseline.",
+  "one_variable": "none on the timed path - no performance variable was approved. The one approved change is a docs table whose diff contains no file the engine, the gate harness, or any test imports, so the one-variable rule is satisfied by there being no timed variable at all.",
+  "reason": "No approved performance variable; the round was built to test the last open structural hypothesis in this archive and it failed. The brief's premise was that prefill_512 has ~25% unspent compute, so a prefill-only lever could reach the index bar: with r_b1 = r_b8 = 1.0 the bar 1.03 needs r_prefill 1.0927, i.e. 8.5% of the 876 ms TTFT removed by ONE variable. Eight lanes measured that premise directly. sched ran a full op-level census of the real engine in gate geometry (5 plain + 1 census + 3 torch.profiler prefills) and produced the decomposition at the 876 ms anchor: GEMM 76.47% (mm 985.0 + bmm 19.6 = 669.9 ms), flash-cpu SDPA 11.29% (98.9 ms), non-GEMM elementwise 8.87% (77.7 ms), KV store + views/alloc 3.37% (29.6 ms), host path 0.85 ms = 0.07%. Its conclusions are all negative and all cross-check: chunking is exactly 0 (512-token prompt vs a 2048-token budget = 1 chunk, schedule() 0.020 ms); per-layer python is 2670.8 of 2694.4 ms = 99.12% and op self-CPU is 101.0% of the profiled step, so there is no unattributed dispatch hole (bounded <=1%); the largest single non-GEMM operator is aten::mul at 26.14 ms = 2.98% of TTFT, ceiling index 1.0101, and the next four are 1.0060/1.0058/1.0045/1.0040. Deleting all 107.2 ms of non-GEMM math is index 1.0445 by pure Amdahl but it is ~15 mandatory operators, not one variable, and CLOSED_DOORS #12 already holds that same deletion at the more conservative 1.0280*. attn measured the 12-19% attention block: the only legal layout-only arm removes 8.7% of the block = 13.2 ms = index 1.0051, the causal-half deletion is exactly #12's excluded kernel (1.020*), and even deleting the entire block - not one variable, not implementable - is index 1.0737. lin falsified the denominator behind the 25% figure: torch routes F.linear to MKL sgemm, and at the gate's 8 threads the body runs 444.8 GF/s = 93.7% of this machine's own 8-thread sgemm peak (882.9 GFLOPS is the 16-thread reference), so the addressable pool is ~6% of the body = 2.6% of TTFT = index 1.0085, with the one layout arm at +5.4% of the body = index 1.0119 and colliding with #3/#7. mem falsified the residency hypothesis in the right direction: a 512-token forward takes 137,100 minor faults and 0 major faults versus zero faults at T=1, so the 2.3839 GB of weights are already resident and the faults are activation-page churn worth at most 45.2 ms = 5.16% of TTFT; the weight-side floor (35.2 ms at the 67.7 GB/s one-directional wall) is index 1.0138 and the activation bound is index 1.0178 - the largest surviving number in the round, and it is a bound on a mechanism nobody can implement as one variable. samp bounded the prefill-adjacent tail at 6.13 ms = 0.70% of TTFT (the LM head is already sliced to one row, 5.22 ms), index 1.0023. meth's arithmetic table is void as recorded: it anchored on gate 132037's prefill baseline 1326.672 ms, which predates accepted 091641 (created_at 2026-12-01T13:39:07 vs 2026-12-02T09:58:30); 091641 shipped the prefill-only 16-thread bump and today's TTFT is 876.6 ms, so every absolute in that table is 8-thread/pre-091641 and overstates the same share by ~1.51x - this is now written into docs/CLOSED_DOORS.md so the next round cannot repeat it. The honest survivors are 1.0023-1.0178 (implementable arms 1.0051-1.0119) against a gate-worthiness threshold of mu ~ 1.039, and the smallest difference the instrument can resolve at 2 sigma is r_prefill 1.0540 even before that threshold. Nothing in this round is within reach of the bar, so no gate was run and no code was changed.",
+  "speed_pass_skipped": "deliberate: zero timed-path delta, and the best surviving single-variable ceiling is index 1.0178 (mem's activation-fault bound) against a gate-worthiness threshold of mu ~ 1.039, so a gate could only sample noise on a byte-identical runtime at ~224 s of box time",
+  "proposals": [
+    {
+      "id": "sched-104154-prefill-census",
+      "lane": "sched",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0101,
+      "why": "Op-level census of the 876 ms prefill: GEMM 76.47%, SDPA 11.29%, non-GEMM elementwise 8.87%, KV store/views 3.37%, host path 0.85 ms = 0.07%. Largest single non-GEMM op is aten::mul 26.14 ms = 2.98% of TTFT -> 1.0101. Chunking is exactly 0 ms. Op self-CPU is 101.0% of the profiled step, so no dispatch hole exists. Non-GEMM total 107.2 ms matches #12's 107.7 ms to 0.6%."
+    },
+    {
+      "id": "attn-104154-prefill-attention-legal-arm",
+      "lane": "attn",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0051,
+      "why": "In-engine SDPA is 168.5 ms (12-19% of TTFT depending on load point). The only legal layout-only arm removes 8.7% of the block = 13.2 ms = index 1.0051. Halving the block needs the handwritten causal kernel closed as #12 (1.020*, -6.2% TTFT); deleting the whole block is index 1.0737 but is neither one variable nor implementable."
+    },
+    {
+      "id": "lin-104154-sgemm-ceiling",
+      "lane": "lin",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0085,
+      "why": "F.linear routes to MKL sgemm (oneDNN off changes nothing, |delta| <= 2.5%). At 8 threads the body runs 444.8 GF/s = 50.4% of the 882.9 GFLOPS 16-thread peak but 93.7% of the machine's own 8-thread sgemm ceiling, so the '25% unspent compute' is a denominator artifact. Addressable pool ~6% of the body = 2.6% of TTFT = 1.0085; the mm-on-transposed arm is body 1.0487-1.0536 (~5%) = index 1.0119 and is the #3/#7 family."
+    },
+    {
+      "id": "mem-104154-residency-fault-census",
+      "lane": "mem",
+      "verdict": "partially_refuted",
+      "ceiling_index": 1.0178,
+      "why": "A 512-token forward takes 137,100 minor / 0 major faults versus zero at T=1, so weights are resident and the faults are activation-page churn: 137,100 x 0.33 us = 45.2 ms = 5.16% of TTFT -> r_prefill 1.0544 -> index 1.0178. Weight-side floor is 35.2 ms = index 1.0138. AnonHugePages = 0 kB. This closes the residency hypothesis rather than re-proposing row 9, which is a different (decode page-size) measurement."
+    },
+    {
+      "id": "samp-104154-prefill-tail",
+      "lane": "samp",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0023,
+      "why": "Prefill-adjacent tail (LM head + sampler + prepare + add_request + tokenizer) is 6.13 ms = 0.70% of the 876 ms TTFT; deleting all of it is r_prefill 1.00705 -> index 1.0023. The head is already sliced to M=1 (logits.shape (1, 151936), 5.22 ms ~ 60 GB/s), so the 159 GFLOP row waste does not exist."
+    },
+    {
+      "id": "meth-104154-amdahl-void-anchor",
+      "lane": "meth",
+      "verdict": "refuted",
+      "ceiling_index": null,
+      "why": "The Amdahl table is built on gate 132037's 1326.672 ms prefill baseline, which predates accepted 091641 (the prefill-only 16-thread bump that moved TTFT 1335.4 -> 876.6 ms). Every absolute in it is 8-thread/pre-091641 and overstates the same share ~1.51x, so its 1.0123/1.0310/1.0650 and its own 'non-GEMM all deleted 1.0280' are void (CLOSED_DOORS #12's 1.0280 is a separate record and stands). Its usable residue is a metrology result: the smallest 2-sigma-detectable r_prefill is 1.0540."
+    },
+    {
+      "id": "corr-104154-a15-writer-half",
+      "lane": "corr",
+      "verdict": "deferred",
+      "ceiling_index": null,
+      "why": "The staging window is real and ~360 s wide: scripts/run_gate.py:387 creates the gate dir, :588 writes comparison.json only at the end, and :599-607 finally removes only the worktree, so a scan inside the gap emits ERROR A0-no-evidence and the only way out is hand-editing the archive. Refused this cycle for two reasons, both recorded: the patch edits scripts/run_gate.py, which gates/103024/no_gate.json's timed_path_proof named verbatim as the boundary of the licence it inherited, and back-to-back supplement-only cycles do not fit TEAM_PROTOCOL.md:139. Spec kept at dsh_output/cycle-104154/corr/check_evidence_writer.diff."
+    },
+    {
+      "id": "rel-104154-docs-errata",
+      "lane": "rel",
+      "verdict": "confirmed",
+      "ceiling_index": null,
+      "why": "The docs errata is the cycle's approved item: CLOSED_DOORS row 9 still said 1.004 although 231304 measured that variable at 1.0177 raw / 1.0103 de-biased (b1 1.0329 / b8 1.0247 / prefill 0.9959, 12/12 exact, 989 green - all re-verified from the archived comparison.json this cycle), and row 14 still claimed the archived patch applies. Both restated, plus a new entry voiding the pre-091641 prefill anchor."
+    }
+  ],
+  "changed_files": [
+    "docs/CLOSED_DOORS.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "git diff --stat b137fa3: 1 file changed, docs/CLOSED_DOORS.md, 13 insertions(+), 2 deletions(-). No mini_vllm/*, no benchmarks/bench_gate.py, no scripts/run_gate.py, no tests/. Nothing in the diff is imported by the engine or the gate harness; the expected perf_index is exactly 1.0000 by construction and no measurement is claimed.",
+  "tooling_supplement": {
+    "id": "rel-104154-closed-doors-errata",
+    "licence": "docs/TEAM_PROTOCOL.md:139 - a cycle may approve 1 main proposal + 1 pure test/tooling supplement; there is no main proposal this cycle, so the TL spent the single slot on the supplement and says so explicitly rather than inheriting it silently. Precedent for landing non-timed-path files at perf_index 1.0: 160658, 154905, 153348, 150015, 142609, 140620, 164007; docs/ is weaker still - no import, no test, no timed path.",
+    "defect": "Two registry rows contradicted the archive. Row 9 recorded the THP weight arena at 1.004 (the 074008/115006 faithful-rerun value) while 231304 measured the same variable at 1.0177 raw, and the errata had been reported in three consecutive no_gate cycles (101136, 102416, 103024) without being fixed. Row 14 recorded its ceiling as '1.029-1.056 ... index 1.017-1.030' normalized by in-run denominators 61.95/112.3 ms, while the gate divides by 63.4455/99.69 ms, which makes the same pair 1.03066 raw (~1.025 de-biased) - and row 14 also still claimed the archived candidate patch passes git apply --check, which is now false (exit 1, layernorm.py:21 and qwen3.py:64 both fail).",
+    "fix": "Row 9 restated with the 231304 arena measurement as the variable's best reading and the 1.004 rerun demoted to a lower bound; row 14's denominator restated to the gate's own 63.4455/99.69 ms with 1.03066 raw / ~1.025 de-biased, and the stale patch claim replaced by the measured failure. A new entry in the 作废登记 section voids the pre-091641 prefill anchor (gates 132037 / 231304 at 1326.672 / 1325.240 ms), because 091641 moved TTFT to 876.6 ms and any Amdahl table built on 1326 ms overstates the same share ~1.51x.",
+    "verification": [
+      "python -m pytest tests/ -q -p no:cacheprovider -> 996 passed, 1 warning in 36.93s",
+      "python scripts/check_evidence.py (whole archive) -> RESULT: PASS",
+      "python scripts/check_evidence.py --since 104154 -> RESULT: PASS",
+      "every number in the diff re-derived from archived artifacts this cycle: gates/231304/comparison.json (perf_index 1.0176993577395392, b1 1.0328834210166924, b8 1.0246668906233003, prefill 0.9959200859259126, accuracy 12/12 exact, pytest 989 passed) and benchmarks/ledger/091641.json (prefill_512 ttft 1335.4 -> 876.6 ms)",
+      "git apply --check benchmarks/results/gates/192001/candidate_dispatch_merge.patch -> exit 1, error: patch failed: mini_vllm/layers/layernorm.py:21 / patch does not apply / error: patch failed: mini_vllm/models/qwen3.py:64"
+    ],
+    "patch_size": "1 file, +13/-2 (docs/CLOSED_DOORS.md)"
+  },
+  "ceiling_measurements": {
+    "perf_index_range": [
+      1.0023,
+      1.0178
+    ],
+    "note": "Range of this round's measured single-variable ceilings (samp 1.0023 lowest, mem 1.0178 highest). Every value is an archived or lane-measured index derived from a share of the 876 ms prefill TTFT; none is a gate reading, and all sit below the gate-worthiness threshold mu ~ 1.039.",
+    "prefill_bar": "1.03 ^ 3 = 1.0927 r_prefill required with r_b1 = r_b8 = 1.0, i.e. 8.5% of TTFT removed by one variable"
+  },
+  "correctness_evidence": {
+    "full_suite": "996 passed, 1 warning in 36.93s",
+    "validator_self_check": "python scripts/check_evidence.py -> RESULT: PASS (whole archive, 222 rows + 24 gate dirs); after recording, --since 104154 -> RESULT: PASS",
+    "no_test_weakened": "no test file touched this cycle; no skip, no xfail, no assertion relaxed. The docs diff is not read by any test."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "996 passed, 1 warning in 36.93s",
+    "baseline": 996,
+    "new_tests": [],
+    "subsets": []
+  },
+  "deferred_findings": [
+    "corr-104154: the A15 writer half is still unshipped and the hole is real - scripts/run_gate.py:387 creates benchmarks/results/gates/<id>/ and :588 writes comparison.json only ~360 s later, while :599-607's finally removes only the worktree, so any scan inside that window emits a permanent ERROR A0-no-evidence. The validator half shipped in 103024 understands in_flight.json; nothing writes it. The patch spec is preserved at dsh_output/cycle-104154/corr/check_evidence_writer.diff (write the marker after :389, delete it as the first statement of the finally) with 2 pin names. It needs its own cycle: it edits scripts/run_gate.py, which 103024's timed_path_proof named as the boundary of that cycle's licence, and TEAM_PROTOCOL.md:139's grammar does not comfortably cover two consecutive supplement-only cycles.",
+    "meth-104154 (now fixed in docs): the round's Amdahl table anchored on gate 132037's prefill baseline 1326.672 ms, which predates accepted 091641 (132037 created_at 2026-12-01T13:39:07, 091641 created_at 2026-12-02T09:58:30, and 091641's own reason records prefill_512 ttft 1335.4 -> 876.6 ms). CLOSED_DOORS' 作废登记 now voids that anchor so the next round cannot rebuild a table on it; the lanes that did normalize onto 876 ms (sched, attn, mem, samp) are unaffected.",
+    "The 25% 'unspent prefill compute' premise in this cycle's brief was a 16-thread denominator artifact. Prefill already uses the prefill-only 16-thread bump shipped by 091641, so the gate's own 8-thread sgemm ceiling (444.8 GF/s = 93.7% of what 8 threads can do) is not slack. Any future cycle that treats 882.9 GFLOPS as the prefill denominator will re-derive this same dead round.",
+    "Structural: this is the 5th consecutive no-gate cycle. Every measured lever now sits in 1.0003-1.0307 against a bar that needs 1.03, the largest single implementable variable in the round is 1.0119, and the contract offers no way to land a sub-threshold measurement as progress. That is a contract question for a human, not a construction target for a cycle - and this round closed the last open structural hypothesis (prefill) rather than adding another entry to a list.",
+    "Standing errata unchanged this cycle: accuracy.json's git_dirty false positive, the 073351 batched accuracy arm, the stale linear.py:52-61 docstring, and A11's advisory status (a PASS is a NON-FINDING, not a certificate)."
+  ],
+  "main_touched": false,
+  "loadavg": {
+    "at_start": "12.45 / 4.51 / 3.93 during sched's census (the reason its raw prefill median was 1361 ms, 1.554x anchor - shares normalized to 876)",
+    "at_close": "1.01 / 2.50 / 3.27 (10:49 local) - no gate was run, so no contention window was consumed"
+  }
+}

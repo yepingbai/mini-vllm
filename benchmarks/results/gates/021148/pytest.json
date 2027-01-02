@@ -1,0 +1,11 @@
+{
+ "baseline": 3901,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 14,
+ "note": "14 new tests for A272",
+ "passed": 3915,
+ "raw": "3915 passed, 1 warning",
+ "skipped": 0
+}

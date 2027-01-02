@@ -1,0 +1,119 @@
+{
+  "cycle": "124747",
+  "run_id": "124747",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-124747-agent1",
+  "base_sha": "8204d8a2712b9bcff00c42f4764824c5ba9a1a6f",
+  "approved_proposal": "p-124747-w5",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+  "one_variable": "WHETHER A39's DECLARED unreadable code is reachable. scripts/check_evidence.py's check_version_trend now calls add(..., 'A39-version-trend-unreadable') on the five surfaces whose subject is this arm's own: the ledger directory cannot be listed, the versions directory cannot be listed, trend.json is not parseable as JSON, trend.json is not an object, and trend.json carries no 'points' list. Before this repair the last three were reported under the DRIFT code instead (accusing a curve of disagreeing with an archive it had never been compared with) and the two listings emitted nothing at all. The drift predicate, the 1.03 bar, the vtrend_counts shape [bundles, points compared, matched, unreadable], every manifest-side surface (A13's and check_release_state's), every other arm and every threshold are untouched; the only other edited file is the test that used to pin the fail-open.",
+  "reason": "No perf lane produced a single variable above the 1.03 bar -- all five closed by arithmetic with ceilings 1.0116 to 1.0258, most of them already at a measured hardware roof -- and the methodology lane found no harness defect but did find the host disqualified (two same-sha runs apart by up to 15.70x under loadavg 30.9-46.8), so the round landed the next member of the fail-open family: A39 declared A39-version-trend-unreadable and never emitted it, which meant the only arm that reads a frozen trend curve either said PASS while comparing nothing or accused the curve of drift without a comparison. Rejected as a matter of kind (no_gate: nothing measured, perf_index 1.0 means NOT MEASURED), not as a failed experiment.",
+  "changed_files": [
+    "benchmarks/ledger/124747.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/124747/no_gate.json",
+    "benchmarks/results/gates/124747/proposals.json",
+    "benchmarks/results/gates/124747/proposals_decision.json",
+    "benchmarks/results/gates/124747/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_trend.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat 8204d8a2 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The authored change is scripts/check_evidence.py (one local closure, five add() calls, a try/except around the versions listing that did not exist before, four drift mislabels removed, and the docstring rule they now obey) and tests/test_check_evidence_version_trend.py (one fail-open pin replaced by five per-surface cases and six boundary cases that pin the silence of the surfaces other arms own, plus a corrected fixture); the rest of the diff is this run's ledger row, artifacts, the nine projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md.",
+    "scripts/check_evidence.py is a read-only auditor run by hand and by the publish checklist; no benchmark process imports it and no case's step time can observe it.",
+    "No gate was run and no microbenchmark or subagent overlapped the full test suite."
+  ],
+  "defect_provenance": [
+    "The declaration was in the docstring from the start: scripts/check_evidence.py:4555-4556 at base lists 'Codes: A39-version-trend-drift and A39-version-trend-unreadable'.",
+    "The emission was absent on every read-failure surface at base 8204d8a2: the ledger listing (:4570), the versions listing (:4586, not inside any try), a missing manifest (:4593), a trend.json that will not parse (:4600), a manifest.json that will not parse (:4609), a trend.json that is not an object (:4612), a manifest.json that is not an object (:4616), no 'points' list (:4620), a manifest with no readable cycle (:4629), a manifest naming an absent run (:4646) and unbound points (:4669) -- each only bumped vtrend_counts[3], and four of them (a missing manifest :4594, a trend.json that will not parse :4601, a trend.json that is not an object :4613 and no 'points' list :4621) additionally appended to out[] under the DRIFT code, which is a mislabel rather than an emission; the one legitimate DRIFT emission is the real comparison at :4712.",
+    "The consequence is structural, not speculative: the arm's report is its findings, so the three trend-side surfaces printed a finding that says the curve disagrees with the archive when in fact nothing was compared, and the two listings printed nothing while the run line still showed 0 unreadable only because the counter is not the headline.",
+    "The existing test pinned the fail-open: tests/test_check_evidence_version_trend.py asserted rep == [] and counts[3] == 1 for an unreadable trend.",
+    "The bundle has no other witness for trend.json's readability: A13_UNOWNED_FILES (:149) says outright that no arm opens trend.json, and :1489 only reports one that is MISSING (want - on_disk).",
+    "Precedent for the fix shape: A22, A26 (round 082950) and A38 (round 114733) were repaired the same way -- the declared code becomes reachable, the message names the failing layer, and the surfaces another arm already owns stay silent.",
+    "The family is real and smaller: an AST re-scan at base 8204d8a2 finds 10 arms still declaring a *-unreadable code they never emit (A24, A25, A27, A28, A29, A30, A31, A32, A34, A35), the same number the runbook's 7.394.G counted before this round removed A39."
+  ],
+  "correctness_evidence": {
+    "bite": "The arm's own line can no longer claim a comparison it did not make. Red-first on base 8204d8a2 (scripts/check_evidence.py checked out to base, new tests in place): tests/test_check_evidence_version_trend.py reads '6 failed, 10 passed in 1.40s' -- the five per-surface cases red with the assert '[] == ['A39-version-trend-unreadable']', plus the boundary case manifest_missing, which the base also failed because it printed a drift finding for a bundle whose manifest.json is absent (so it is a witness against the old behaviour, not just a guard). The other five boundary cases are green on both trees. On the patched tree the same file reads '16 passed in 0.48s'.",
+    "before_after": "Before: a trend.json that is truncated, a trend.json that is an array and a trend.json with no 'points' list each produced a finding under A39-version-trend-drift -- the arm accused the curve of disagreeing with the archive when it had compared nothing -- and a ledger or versions directory that cannot be listed produced no finding at all, the versions case raising PermissionError and aborting the entire 30-arm script. After: those five emit A39-version-trend-unreadable at ERROR with the finding's path naming the file or directory that actually failed, and the docstring states the rule ('unreadable is an ERROR, not a skip') plus the boundary ('the line is whose file it is').",
+    "positive_control": "The real tree proves the change is silent where it should be: `python3 scripts/check_evidence.py` prints 'version-trend: 11 bundle(s), 4559 value(s) compared with the frozen prefix, 4559 matched, 0 unreadable' with 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521' / 'RESULT: PASS'. The same function on a 9.2 MB out-of-repo copy of the real ledger and versions returns counts [11, 4559, 4559, 0] on BOTH the base and the patched module, and identical unreadable counts in all twelve mutated states.",
+    "red_first": "Measured, not assumed: with the base scripts/check_evidence.py swapped in, the file reads '6 failed, 10 passed in 1.40s' and the patched file gives '16 passed in 0.48s'; the swap was restored byte-identically (sha256 checked inside a trap). The five drift witnesses pass on both trees, so the rewrite neither weakened nor duplicated an existing witness.",
+    "red_control": "A five-site mutation matrix proves one-to-one attribution: replacing each site's whole _unreadable(...) call with 'pass' in turn reddens exactly one distinct case per site at lines 4612, 4632, 4651, 4664 and 4672 -- ledger_unlistable, versions_unlistable, trend_not_json, trend_is_array, trend_has_no_points -- so 5 sites, 5 cases, no case passing on a neighbour's emission and no dead site; the file was restored byte-identically after every run and at exit.",
+    "first_version_was_wrong": "RECORDED, NOT HIDDEN: the first version of this fix emitted on all eleven surfaces. The full suite caught it -- '7 failed, 4994 passed, 1 xfailed in 1230.44s', all seven in tests/test_check_evidence_ledger.py (T1 test_a_bundle_that_still_matches_its_row_is_a_pass, T6 test_disjoint_from_the_checks_that_own_missing_and_orphan_slots, T7 test_an_emptied_bundle_witness_fails_closed, plus three sha/metrics binding cases). The fixtures showed why: T1 copies ONE ledger row beside a real 76-point bundle (a partial archive, the writer's own shape), T6 builds an orphan bundle, T7 empties the manifest -- all of which belong to check_release_state.py or A13, not to A39. Emitting there reported one defect under two ids and condemned a legitimate mini archive. The boundary was corrected to 'whose file is it' and the same seven tests read '7 passed in 2.50s'. The frozen red reading is kept at dsh_output/cycle-124747/pytest_full_first_run_FROZEN_READING.log.",
+    "fail_loud_on_the_real_bundle": "Twelve states on a 9.2 MB out-of-repo copy of the real ledger and versions (the real check_version_trend loaded from both modules, counts = [bundles, values compared, matched, unreadable]): healthy [11, 4559, 4559, 0] on both sides; a truncated trend.json, a trend.json that is an array and a trend.json with no points list change from a DRIFT finding to an unreadable ERROR, counts unchanged at [10, 2975, 2975, 1]; an unlistable ledger directory and an unlistable versions directory change from silence ([0,0,0,0]) and a PermissionError that killed the whole script to one ERROR each at [0,0,0,1]; a missing manifest changes from a DRIFT finding to silence (A13's), a half-written manifest, an array manifest and a manifest with no cycle stay silent at [10, 2975, 2975, 1] / [10, 2975, 2975, 1] / [11, 2975, 2975, 1], a manifest naming an absent run stays silent at [11, 2977, 2977, 1] and an unbound point stays silent at [11, 2978, 2978, 1]. The unreadable counter is identical cell for cell on both modules in all twelve states: what changed is who is accused, never whether the archive read."
+  },
+  "test_suite": {
+    "result": "5001 passed, 1 xfailed in 1255.05s (0:20:55)",
+    "failed": 0,
+    "errors": 0,
+    "command": "python3 -m pytest -q",
+    "duration_s": 1255.05,
+    "artifact": "benchmarks/results/gates/124747/pytest.json",
+    "note": "full suite on branch bench-dev-improved-124747-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the nine regenerated projections, then the doc/artifact test group). This is the THIRD run and the only one taken on the final bytes. The first ('7 failed, 4994 passed, 1 xfailed in 1230.44s') caught the over-broad first version of the fix; the second was killed 3.6 minutes in because the docstring sentence this round had written into scripts/check_evidence.py was garbled, and shipped bytes have to be the bytes the suite ran. Both readings are kept (pytest_full_first_run_FROZEN_READING.log, pytest_full_second_attempt_ABANDONED.log). tests/test_check_evidence_version_trend.py went 6 -> 16 tests (the fail-open pin replaced by five per-surface cases plus six boundary cases, the five drift witnesses kept, one fixture corrected); the 1 xfailed is pre-existing. No lane, microbenchmark or gate process was alive during the run.",
+    "doc_tests_rerun": "re-run after the ledger row, the artifacts and the six regenerated projections were in the tree; the reading is recorded in docs/CYCLE_RUNBOOK.md 7.396.G"
+  },
+  "proposals": {
+    "approved": "p-124747-w5",
+    "filed": [
+      "p-124747-w1",
+      "p-124747-w2",
+      "p-124747-w3",
+      "p-124747-w4",
+      "p-124747-w5",
+      "p-124747-w6",
+      "p-124747-w7",
+      "p-124747-w8"
+    ],
+    "record": "benchmarks/results/gates/124747/proposals_decision.json"
+  },
+  "deferred_findings": [
+    {
+      "lane": "G",
+      "finding": "NEXT ROUND'S FIRST ENTRY: A27 (scripts/check_evidence.py:3158 at base 8204d8a2) is the remaining member with the strongest claim, then A34 (:3990), A29, A28, A30, A31, A32, A24, A25 and A35. The ranking is unchanged by this round except that A39 is gone; A34 is largely redundant with A22/A33's report of the same board, which is why it stays behind A27."
+    },
+    {
+      "lane": "G",
+      "finding": "The family is now 10 arms by AST at base (A24, A25, A27, A28, A29, A30, A31, A32, A34, A35), down from 11 after this round's A39 fix (A38 was repaired on the unmerged branch bench-dev-improved-114733-agent1). The meta-audit blind spot is unchanged and is the reason this family kept growing: check_arm_docstring_id (:21397 at base) and check_arm_id_emission (:22188) / _a273_tags (:18211) compare only the arm prefix ('A39'), so a docstring promising an additional '-unreadable' companion code is invisible to them. A one-line extension that compares EVERY A-code in the docstring would have caught all 12 of the arms found so far. This round adds the other half of the lesson: 'declared but never emitted' is only half the family -- 'emitted but accusing the wrong subject' is the other half, and the full suite, not the new tests, is what caught it."
+    },
+    {
+      "lane": "W7",
+      "finding": "The four docs/data contradictions are a dedicated docs round, not a piggyback: aa_calibration/summary.json:4, scripts/check_evidence.py:745's A11 warning, docs/RELEASE_STANDARD.md:184-186, and RELEASE_STANDARD.md:260 against scripts/run_gate.py:446. Each changes a stated acceptance rule or a calibration claim, so each needs its own variable and its own review."
+    },
+    {
+      "lane": "W4",
+      "finding": "The KV-slab first touch is worth 1.0014 as a throughput variable but is a real memory-hygiene item for a long-lived serving process (112 MiB of fresh pages on a cold prefill): it belongs in a memory ticket with an assertion, not in a gate proposal."
+    },
+    {
+      "lane": "W3",
+      "finding": "is_causal=True at decode q_len=1 is not a candidate to re-propose: it is wrong on this path (max|diff| 4.045, attends key 0), not merely flat. Any future attempt at that call site must first prove the mask it substitutes is the identity the shipped code builds."
+    },
+    {
+      "lane": "W2",
+      "finding": "The prefill GEMM lanes are done by arithmetic: 90.4-96.9% of the fp32 roof with the whole stage deleted clamped at 1.0304. Any further prefill work has to reduce bytes or change precision, and precision is closed."
+    },
+    {
+      "lane": "W1",
+      "finding": "The b1 GEMV lane is done by measurement: 0.997x of a measured 55.08 GB/s stream roof on the exact bytes. The only remaining way to win here is to read fewer bytes, which is quantization/bf16 and therefore closed."
+    },
+    {
+      "lane": "W6",
+      "finding": "The host is the binding constraint, not the code: 15 same-sha A/A draws with sd 0.015711 and two same-sha runs apart by up to 15.70x under loadavg 30.9-46.8. Any future gate must be taken when the box is quiet, and a reading taken under foreign load must not be used as a denominator."
+    }
+  ],
+  "main_touched": false,
+  "failure_reasons": []
+}

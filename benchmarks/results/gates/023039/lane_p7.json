@@ -1,0 +1,34 @@
+{
+ "id": "023039-r7",
+ "agent": "lane-r7",
+ "role": "correctness",
+ "proposal": null,
+ "measured_ceiling": {
+  "perf_index": null,
+  "derivation": "Correctness lane only; no live defect found and therefore no candidate perf lever to size. For reference, the gate bar remains perf_index = cbrt(r_b1*r_b8*r_pre) >= 1.03 with frozen b8 = 101.57 ms/step, b1 = 63.4455 ms, prefill = 876.6 ms and 4-round MDE 1.0423; a single-case change must remove ~8.5% from that case. Nothing found in this round touches _schedule/_schedule_decode hot loops, prepare_decode mirror planning, or _store_kvcache_* so no plausible >=1.03 path was identified.",
+  "confidence": "derived"
+ },
+ "reason_if_null": "No live correctness defect could be confirmed. I re-derived the block-manager free/release and prefix-hash invariants statically (hash_blocks chains from the block at start-1 only when start>0; entries are written only for blocks fully covered by num_cached_tokens+num_scheduled_tokens, so a partially filled tail block is never published; can_allocate discounts a stale hash entry unless its owner is in used_block_ids and always re-checks token_ids; _handoff_hash only transfers an entry to a live twin and never deletes, so a recycled block id cannot resurrect foreign token_ids), the mirror filled == len(seq)-1 invariant under preemption/re-prefill (re-prefill overwrites [start, filled) rows, ragged lengths bail to the naive path, rows are released/evicted in lockstep with _mirror_row_of), and the abort path (Scheduler.abort detaches from waiting+running, deallocates whenever block_table is non-empty, sets FINISHED, and is idempotent), then tried to falsify each with targeted differential runs on the tiny Qwen3 checkpoint. Every in-limit continuation was token-identical to HF greedy with no block leak, so there is no red-first test that would fail on HEAD 052bd580. Emitting null rather than dressing an observation up as a defect.",
+ "new_findings": [
+  "Differential sweep I ran (read-only, seconds-scale, tiny Qwen3, enforce_eager, 6-7 mixed prompts with shared prefixes/duplicates, 6-12 tokens, max_tokens 6-12): prefix cache on/off x num_kvcache_blocks 10/14/16/18/20/24/32/48 x max_num_seqs 2/3/4 x kvcache_block_size 2/3/4 x max_num_batched_tokens 3/5/6/7/9/64/128, forcing 2-7 real preemptions. All continuations that fit within max_model_len were token-identical to HF greedy, and every run ended with num_free_kvcache_blocks == num_kvcache_blocks. This covers the exact gap the brief named (gate 8-deep vs accuracy certificate batch 1) for the block/mirror-free paths and found nothing.",
+  "Abort during chunked prefill (40-token prompt, max_num_batched_tokens=6, aborted after 3 chunk steps): stats go from 22/32 free to 32/32 free immediately, waiting/running both 0, kv_cache_usage 0.0, and a following 8-token request is token-identical to HF greedy; repeating with a second long prompt aborted mid-prefill also returns to 32/32. No partial-chunk KV charge or hash-entry leak observed, with prefix cache both on and off.",
+  "Out-of-scope-but-noted: a prompt whose length + max_tokens exceeds max_model_len is silently truncated and correctly reported as finish_reason 'length' (e.g. 20+12 against max_model_len=24 yields 4 tokens, reason 'length'). This is the only source of the apparent 'mismatch' in my first sweep and is intended vLLM-like behaviour, not a defect.",
+  "Cancellation semantics observation (not a defect, no test warranted): when a client merely `break`s out of an `async for` over AsyncLLMEngine.generate, the async generator's `finally` (which sets state.cancelled and queues a ('abort', id) control message) does not run until the generator is finalized, so the request keeps decoding until then; a snapshot taken at that instant can show running: 1 with active_requests: 0. `AsyncLLMEngine.abort()` and explicit `aclose()` both close the request promptly, and _submit/_process each have a state.cancelled re-check, so there is no KV or bookkeeping leak once the generator is closed. Standard asyncio semantics, not something to change.",
+  "Scheduling divergence reinforced: at identical pool size and chunk budget, enabling prefix caching dropped preemptions from 2 to 0 (e.g. num_kvcache_blocks=20, max_num_seqs=3, max_num_batched_tokens=7). The gate runs with --no-prefix-cache, so this is another way the gate's schedule differs from the product's, consistent with docs/FINDING_THREAD_REACHABILITY.md; correctness is unaffected."
+ ],
+ "closed_doors_rechecked": [
+  "M=2 pad branch of the panel GEMM unreachable for 0.6B (confirmed still excluded; no new call path reaches it).",
+  "b8 mirror read reserve-then-commit atomicity: filled == end is written only after every block of the step is accepted, ragged lengths and mirror_rows size mismatch bail to the naive path, holes/mid-release are walked via mirror_rows; re-inspected and re-exercised under real preemption, still self-consistent.",
+  "-1 block-table padding cannot alias block 0 because prepare_block_tables emits int32 and the decode clamp_ mutates a copy, not the stored table.",
+  "Sampler ban -> scrub -> argmax identity already pinned by tests (untouched).",
+  "Prefix hash chain/alignment: hash_blocks start>0 chaining, end computed from cached+scheduled, no publication of a partially filled tail block, stale-entry non-retraction in _allocate_block, can_allocate token_ids re-check and used_block_ids discount.",
+  "Abort/deallocate accounting: Scheduler.abort removes from both queues, deallocates when block_table is non-empty, marks FINISHED; async _abort_request/_finish/_release_seq ordering (release before emitting 'finished') holds, including cancellation before admission.",
+  "Gate-vs-certificate coverage gap for the mirror decode path at batch 1 vs 8-deep: probed via tiny-engine differential at varying batch widths and pool pressures; no batch-size-dependent divergence."
+ ],
+ "lane": "correctness/tests",
+ "verdict": "NO-PROPOSAL",
+ "transcribed": false,
+ "raw_text": "lanes/lane_r7_raw.txt",
+ "cycle": "023039",
+ "record": "benchmarks/results/gates/023039/lane_p7.json"
+}

@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-003916-agent1",
+ "cycle": "003916",
+ "filed_at": "2027-01-03T00:40:24+08:00",
+ "proposals": [
+  {
+   "binds": 747,
+   "breaks": 0,
+   "detail": "探针：`scripts/check_release_state.py` 的每个顶层 `_..._unbound` 臂取 docstring 首行作为「它读什么」的一句注；臂索引把这句印进 note 列，相邻那条臂只要求每条臂给出这样一句，却不比较这些句子彼此。两条臂用同一句话时，索引上这一行读起来像在说一条臂，实际同时盖住好几条。747 条臂：744 条首行非空且互不相同，3 条无 docstring（空注，已被上一条臂的祖父集放过）不计入，未祖父 0 破。",
+   "filed_at": "2027-01-03T00:40:24+08:00",
+   "filed_clock": "00:40:24",
+   "id": "003916-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "no two checker arms state the same one-line reading",
+   "title": "两条检查臂不得用同一句话回答「它读什么」，否则索引的注分不清指的是哪一条",
+   "why": "索引是这张表的唯一阅读面；同一句注落在两条臂上，读者无法判断某行某条规则究竟出自哪一条臂，而相邻那条臂只问「有没有这一句」，从不比较两句。"
+  }
+ ],
+ "run_id": "003916"
+}

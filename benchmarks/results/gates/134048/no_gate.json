@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "134048-trace-tail-percentile",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "e133b645",
+ "branch": "bench-dev-improved-134048-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trace_tail_percentile.py",
+  "README.md",
+  "benchmarks/results/gates/134048/no_gate.json",
+  "benchmarks/results/gates/134048/proposals_decision.json",
+  "benchmarks/results/gates/134048/pytest.json",
+  ".orchestrator/proposals/134048/",
+  "benchmarks/ledger/134048.json"
+ ],
+ "cycle": "134048",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a summary prints ttft_p99_ms, e2e_p99_ms and itl_p99_ms, but A185 only bounds the p50 and A202 recomputes only the p50, so a tail outside its sample or below its own p50 passes both and every report quotes it as the tail. 34 traces read, 98 tails bounded, 98 orderings checked, 0 impossible.",
+ "one_variable": "one variable: a p99 a trace summary prints must sit inside the sample beneath it and must not fall below the p50 of the same record. A203 recomputes each tail's sample -- the requests' ttft_ms and e2e_ms, and the union of every request's itl_ms -- and checks the printed tail against that sample's smallest and largest value and against the p50 printed beside it, to within half of one printed unit plus a relative millionth. A185 bounds only the p50 and A202 recomputes only the p50, so a swapped, mis-scaled or transplanted tail passes both. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "134048-trace-tail-percentile",
+  "filed": [
+   "134048-trace-tail-percentile"
+  ],
+  "record": "benchmarks/results/gates/134048/proposals_decision.json"
+ },
+ "reason": "one variable: a p99 a trace summary prints must sit inside the sample beneath it and must not fall below the p50 of the same record. A203 recomputes each tail's sample -- the requests' ttft_ms and e2e_ms, and the union of every request's itl_ms -- and checks the printed tail against that sample's smallest and largest value and against the p50 printed beside it, to within half of one printed unit plus a relative millionth. A185 bounds only the p50 and A202 recomputes only the p50, so a swapped, mis-scaled or transplanted tail passes both. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/134048/pytest.json",
+  "baseline": 2985,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A203 (a summary's p99 must sit inside its own sample and above its p50); the rest of the archive is unchanged.",
+  "passed": 2997,
+  "raw": "2997 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trace_tail_percentile.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

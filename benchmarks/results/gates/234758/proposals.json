@@ -1,0 +1,28 @@
+{
+ "run_id": "234758",
+ "agent": "agent1",
+ "base_sha": "5f274515cc8d87aac2e0b6268e6595be4ed1ebb6",
+ "proposals": [
+  {
+   "id": "234758-reader-version-cumulative-product",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the version index's cumulative factor is the product of its factors",
+   "why": "every release note prints the cumulative multiple; nothing multiplied the rows to check it",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_cumulative_is_the_product.py"
+   ]
+  },
+  {
+   "id": "234758-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention kv re-read narrowing",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

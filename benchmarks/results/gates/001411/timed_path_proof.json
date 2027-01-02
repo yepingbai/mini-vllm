@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "cycle": "001411",
+  "timed_path_untouched": true,
+  "timed_tuple": [
+    "benchmarks/bench_gate.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/layers/",
+    "mini_vllm/models/"
+  ],
+  "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+  "changed_paths": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_provenance_marker.py"
+  ],
+  "changed_paths_vs_timed_tuple": [],
+  "authored_plus_regenerated": [
+    "benchmarks/ledger/001411.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/001411/no_gate.json",
+    "benchmarks/results/gates/001411/proposals.json",
+    "benchmarks/results/gates/001411/proposals_decision.json",
+    "benchmarks/results/gates/001411/pytest.json",
+    "benchmarks/results/gates/001411/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_provenance_marker.py"
+  ],
+  "authored_plus_regenerated_vs_timed_tuple": [],
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_sha_frozen": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "guard_check": "sha256 与冻结值逐字节相同，`benchmarks/bench_gate.py` 没有被本轮碰过",
+  "numstat": {
+    "scripts/record_ledger.py": {
+      "added": 38,
+      "deleted": 1
+    },
+    "tests/test_record_ledger_provenance_marker.py": {
+      "added": 179,
+      "deleted": 0
+    }
+  },
+  "files_changed": 2,
+  "insertions": 217,
+  "deletions": 1,
+  "b1": "b0243c8268143f5664ff842762f09999589054dc",
+  "b1_clock": "00:36:31",
+  "gate_would_be_blind": "本轮的改动全在 `scripts/` 与 `tests/` 下，与 timed tuple 的交集为空（两个列表都是空数组），所以就算起门禁也测不到本轮的任何一行：没有构建性能变量，`perf_index` 只能写占位的 1.0。"
+}

@@ -1,0 +1,240 @@
+{
+ "schema": "rounds-vs-repeats/1",
+ "note": "Same-code A/A round vectors only; true effect is exactly zero. Two-level nonparametric resampling of archived rounds estimates how the gate's median estimator behaves for different (independent draws m, rounds per draw k). The absolute level is empirical; extrapolation beyond the archived k=4 is model-based.",
+ "draws": [
+  {
+   "label": "aa_calibration/gate_aa105009",
+   "perf_index": 1.0290213670611388,
+   "rounds": [
+    1.0294093549981977,
+    1.0006349717248848,
+    1.0096570160513219,
+    1.0236478363304566
+   ]
+  },
+  {
+   "label": "aa_calibration/gate_aa4",
+   "perf_index": 1.0074437353449233,
+   "rounds": [
+    1.0041514354499037,
+    1.0343596722428312,
+    0.9873002442508354,
+    0.997256338289837
+   ]
+  },
+  {
+   "label": "110003",
+   "perf_index": 0.990223875984318,
+   "rounds": [
+    0.9990456703033753,
+    1.0232274495793552,
+    0.9830051520138198,
+    0.9994645905953881
+   ]
+  },
+  {
+   "label": "111224",
+   "perf_index": 1.0316442212805603,
+   "rounds": [
+    1.0452249141699546,
+    1.028049526360916,
+    1.0128601224674183,
+    1.0123317729228682
+   ]
+  },
+  {
+   "label": "113627",
+   "perf_index": 1.0016785379884938,
+   "rounds": [
+    0.9989236843928743,
+    1.009188143289199,
+    0.9632749415057195,
+    0.9671814436910188
+   ]
+  },
+  {
+   "label": "122003",
+   "perf_index": 1.0037112836897006,
+   "rounds": [
+    1.0394223633258002,
+    1.0004585144522995,
+    0.9746658934012541,
+    1.0111510602189275
+   ]
+  },
+  {
+   "label": "200739",
+   "perf_index": 1.027357705087405,
+   "rounds": [
+    1.017661835733415,
+    1.0284576535318106,
+    1.0250365090630764,
+    1.0222061028327238
+   ]
+  },
+  {
+   "label": "231304",
+   "perf_index": 1.0176993577395392,
+   "rounds": [
+    1.0221681166911145,
+    1.026033684145364,
+    1.0110032398821094,
+    1.0051038337034692
+   ]
+  },
+  {
+   "label": "114004",
+   "perf_index": 0.9920686714359063,
+   "rounds": [
+    1.0111086284972373,
+    0.9906720447874827,
+    0.9705379426692413,
+    0.994110675558483
+   ]
+  }
+ ],
+ "variance_components": {
+  "k": 4,
+  "sigma_w": 0.01742422597168248,
+  "sigma_b": 0.010597295674787727,
+  "sd_draw_means": 0.013718731293269733
+ },
+ "cells": [
+  {
+   "m_draws": 1,
+   "k_rounds": 4,
+   "n_samples_equiv": 4,
+   "mean": 1.0073068437937382,
+   "sd": 0.016455271705751652,
+   "p_at_or_above_bar_at_zero_effect": 0.02995,
+   "p_consistency_at_zero_effect": 0.672075,
+   "p_accept_at_zero_effect": 0.02995,
+   "mde_90": 0.051088279192857314,
+   "sd_vs_shipped": 1.0
+  },
+  {
+   "m_draws": 1,
+   "k_rounds": 8,
+   "n_samples_equiv": 8,
+   "mean": 1.0068775985156733,
+   "sd": 0.015569716991223542,
+   "p_at_or_above_bar_at_zero_effect": 0.01695,
+   "p_consistency_at_zero_effect": 0.648875,
+   "p_accept_at_zero_effect": 0.01695,
+   "mde_90": 0.049953395163322124,
+   "sd_vs_shipped": 0.9461841329415072
+  },
+  {
+   "m_draws": 1,
+   "k_rounds": 16,
+   "n_samples_equiv": 16,
+   "mean": 1.0066093471166713,
+   "sd": 0.01477649737206338,
+   "p_at_or_above_bar_at_zero_effect": 0.0047,
+   "p_consistency_at_zero_effect": 0.629925,
+   "p_accept_at_zero_effect": 0.0047,
+   "mde_90": 0.04893684331968076,
+   "sd_vs_shipped": 0.8979795433519651
+  },
+  {
+   "m_draws": 2,
+   "k_rounds": 4,
+   "n_samples_equiv": 8,
+   "mean": 1.0072011810143173,
+   "sd": 0.01166911063565559,
+   "p_at_or_above_bar_at_zero_effect": 0.01285,
+   "p_consistency_at_zero_effect": 0.73655,
+   "p_accept_at_zero_effect": 0.01285,
+   "mde_90": 0.04495456698724898,
+   "sd_vs_shipped": 0.7091411703385522
+  },
+  {
+   "m_draws": 3,
+   "k_rounds": 4,
+   "n_samples_equiv": 12,
+   "mean": 1.0073048330923404,
+   "sd": 0.009481094533103128,
+   "p_at_or_above_bar_at_zero_effect": 0.002475,
+   "p_consistency_at_zero_effect": 0.782275,
+   "p_accept_at_zero_effect": 0.002475,
+   "mde_90": 0.04215051152865902,
+   "sd_vs_shipped": 0.5761736848009126
+  }
+ ],
+ "shipped": {
+  "m_draws": 1,
+  "k_rounds": 4
+ },
+ "analytic_envelope": [
+  {
+   "m_draws": 1,
+   "k_rounds": 4,
+   "model_sd": 0.013718731293269733
+  },
+  {
+   "m_draws": 1,
+   "k_rounds": 8,
+   "model_sd": 0.01225777842669325
+  },
+  {
+   "m_draws": 1,
+   "k_rounds": 16,
+   "model_sd": 0.01145765699383563
+  },
+  {
+   "m_draws": 1,
+   "k_rounds": 64,
+   "model_sd": 0.010818802274801663
+  },
+  {
+   "m_draws": 2,
+   "k_rounds": 4,
+   "model_sd": 0.009700607926747123
+  },
+  {
+   "m_draws": 2,
+   "k_rounds": 8,
+   "model_sd": 0.008667558247796968
+  },
+  {
+   "m_draws": 2,
+   "k_rounds": 16,
+   "model_sd": 0.008101786956850647
+  },
+  {
+   "m_draws": 2,
+   "k_rounds": 64,
+   "model_sd": 0.007650048452828702
+  },
+  {
+   "m_draws": 3,
+   "k_rounds": 4,
+   "model_sd": 0.007920513205109423
+  },
+  {
+   "m_draws": 3,
+   "k_rounds": 8,
+   "model_sd": 0.007077031674318135
+  },
+  {
+   "m_draws": 3,
+   "k_rounds": 16,
+   "model_sd": 0.0066150813496734006
+  },
+  {
+   "m_draws": 3,
+   "k_rounds": 64,
+   "model_sd": 0.006246238405666076
+  }
+ ],
+ "headline": {
+  "sd_k4": 0.016455271705751652,
+  "sd_k8": 0.015569716991223542,
+  "sd_m2k4": 0.01166911063565559,
+  "sd_m3k4": 0.009481094533103128,
+  "rounds_gain_k4_to_k8": 0.05381586705849284,
+  "repeats_gain_m1_to_m2": 0.2908588296614478,
+  "repeats_gain_m1_to_m3": 0.4238263151990874,
+  "irreducible_sd_as_k_grows": 0.010597295674787727
+ }
+}

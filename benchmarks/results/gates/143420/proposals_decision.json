@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "143420-p1",
+  "landed": {
+   "commit": "2f4fafecdaf7fd245e888c0210d133bb2e0909e7",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_files_filed_proposals.py"
+   ]
+  },
+  "title": "决定列出了这一轮交上来的每一条提案"
+ },
+ "approved_proposal": "143420-p1",
+ "base_sha": "21d6d14bcf7b147dd09a2be69ed8f21047f74259",
+ "branch": "bench-dev-improved-143420-agent1",
+ "cycle": "143420",
+ "decided_at": "2026-12-29T14:48:50+08:00",
+ "filed": [
+  "143420-p1",
+  "143420-p2",
+  "143420-p3",
+  "143420-p4",
+  "143420-p5"
+ ],
+ "lane_count": 5,
+ "rejected": [
+  {
+   "id": "143420-p2",
+   "reason": "153 份里 131 份不同，要一张 131 行的在案表，且标题对读已有新的一条臂读着"
+  },
+  {
+   "id": "143420-p3",
+   "reason": "1848 份里 1376 份不同，要一张 1376 行的在案表，而“账本行点名的是哪条提案”已有臂读着"
+  },
+  {
+   "id": "143420-p4",
+   "reason": "2519 条里 566 条不以 run id 开头，要一张 566 行的在案表，且 id 唯一性已有臂读着"
+  },
+  {
+   "id": "143420-p5",
+   "reason": "443 份里 16 份不同，且这一对已有 `_filing_branch_is_the_receipt_beside_it` 读着，重复"
+  }
+ ],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

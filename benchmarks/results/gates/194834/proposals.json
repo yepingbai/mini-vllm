@@ -1,0 +1,68 @@
+{
+ "branch": "bench-dev-improved-194834-agent1",
+ "cycle": "194834",
+ "filed_at": "2026-12-28T20:10:59+08:00",
+ "proposals": [
+  {
+   "binds": 322,
+   "breaks": 10,
+   "detail": "本轮实测 322 份 pytest.json 同时写了整数 baseline.files 与 files，其中 10 份两个数相等（447/447、385/385、448/448 这类）——那几轮一个文件都没往切片里加，套件是在同一批文件上重跑的",
+   "filed_at": "2026-12-28T20:10:59+08:00",
+   "filed_clock": "20:10:59",
+   "id": "194834-p1",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "322 份里 10 份的 baseline.files 等于 files，按“每一轮都得比基线多跑一个文件”判会判破 10 份",
+   "rel": "pytest.json baseline.files -> 小于 files",
+   "title": "每一轮都得比基线多跑一个文件",
+   "why": "那几轮只重跑既有切片、没加新文件，baseline 就是把同一批文件又数了一遍。"
+  },
+  {
+   "binds": 501,
+   "breaks": 59,
+   "detail": "本轮实测 501 份 pytest.json 写了整数 new_tests，其中 59 份是 0——那几轮一条新用例都没加；其余在 6 到 20 之间",
+   "filed_at": "2026-12-28T20:10:59+08:00",
+   "filed_clock": "20:10:59",
+   "id": "194834-p2",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "501 份里 59 份 new_tests 是 0，按“每一轮都得带新用例”判会判破 59 份",
+   "rel": "pytest.json new_tests -> 大于 0",
+   "title": "每一轮都得带新用例",
+   "why": "有几轮只补产物、没加用例，new_tests 记 0 说的就是没有新用例。"
+  },
+  {
+   "binds": 182,
+   "breaks": 1,
+   "detail": "本轮实测 182 份 proposals_decision 同时有 approved 与 approved_proposal，其中 1 份（050019）的 approved_proposal 写的是整块 approved 字典；其余 181 份写的是同一个 id",
+   "filed_at": "2026-12-28T20:10:59+08:00",
+   "filed_clock": "20:10:59",
+   "id": "194834-p3",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "182 份里 1 份的 approved_proposal 是一整块字典而不是 id，按“approved_proposal 就是 approved.id”判会判破 1 份",
+   "rel": "proposals_decision.json approved_proposal -> approved.id",
+   "title": "approved_proposal 就是 approved.id",
+   "why": "那一轮把整块 approved 抄进了这个槽，之后的行都改成了只写 id。"
+  },
+  {
+   "binds": 120,
+   "breaks": 0,
+   "detail": "本轮实测 122 份 proposals_decision 写了 filed_note，其中 120 份以 lane 人数开头（108 份 One lane、7 份 8 份提案/8 个只读 worker、2 份 Eight read-only lanes、其余 2 份 three/Four），每一份开头的人数都等于它自己记的 lane_count，0 破；另 2 份 lane_count 是 0（No lane filed…/Four candidate lanes measured, none survived），说的是没交提案，不判",
+   "filed_at": "2026-12-28T20:10:59+08:00",
+   "filed_clock": "20:10:59",
+   "id": "194834-p4",
+   "lane": "probe",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "120 份以人数开头的 filed_note 每一份都等于 lane_count，0 破：判这个键的臂一条也没有——lane_count 与 decided_at、filed_clocks、rejected 都读过，那句“几条 lane 交的”从没人读，于是 note 可以写 Eight 而记录 1，两者照样被当成自洽",
+   "rel": "proposals_decision.json filed_note 开头人数 -> lane_count",
+   "title": "120 份 proposals_decision 的 filed_note 开头人数得等于 lane_count（194834，只读）",
+   "why": "`filed_note` 在本文件里只被当成自由散文：同一份记录里 `lane_count` 被单独读过，但没人把开头那句人数与它比；于是 note 可以说“Eight lanes”而 `lane_count` 记 1，记录里“几条 lane 交的”自相矛盾却没人管。"
+  }
+ ],
+ "run_id": "194834"
+}

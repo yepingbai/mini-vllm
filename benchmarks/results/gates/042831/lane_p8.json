@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "id": "042831-l8",
+ "lane": "archive-audit-parity",
+ "agent": "specialist-l8",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "parity holds, the archive is consistent, and the closed-door list is now complete enough to reject any future proposal framed as 'change a call or a layout'",
+ "hypothesis": "The box still reproduces the frozen anchors and the archive's closed-door list covers every cheap explanation, so a single-variable round cannot be admitted.",
+ "measurements": {
+  "anchors_confirmed": {
+   "decode_b8_tok_s": 83.03764963858879,
+   "decode_b8_step_ms": 96.341841,
+   "decode_b1_tok_s": 17.118578673800883,
+   "prefill_512_ttft_p50_ms": 881.8586096167564
+  },
+  "denominators": "index divides by the frozen v011 values 101.568782 / 63.4455 / 876.6541769728065, which is 5.2 ms slower than today's live 96.342 ms step - the stale denominator is conservative",
+  "conservatism_check": "8.618958 ms deleted from today's 96.342 ms gives r_b8 1.0983 > 1.0927",
+  "check_evidence": "PASS, exit 0, ERRORS 0 (0 baselined, 0 new), WARNINGS 616",
+  "registry_rows": 1348,
+  "derived_values_matched": 4045,
+  "version_values_matched": 9969,
+  "loadavg": {
+   "session_start": [
+    0.72,
+    2.54,
+    4.27
+   ],
+   "during_probe": [
+    3.6,
+    4.56,
+    4.76
+   ],
+   "final": [
+    2.68,
+    4.2,
+    4.63
+   ]
+  },
+  "stray_processes": "two documented-preserved mini_vllm serve on 127.0.0.1:8311/8312 (17 days, 0.3-0.4% cpu, 6.7 GB RSS); no bench_gate/run_gate/pytest running; three sibling `find /` sweeps were the load",
+  "tree": "clean at 5045f564, no edits, no git writes, no gate"
+ },
+ "why": "Parity holds: the archived comparison still reproduces 83.0376 tok/s (96.3418 ms), 17.1186 tok/s and 881.86 ms to the digit, and the index's frozen denominators are conservative against today's faster step. The archive is consistent (check_evidence PASS, 0 errors, 1348 rows, 0 unreadable), and the two 17-day-old `mini_vllm serve` processes are the documented-preserved pair, not crash residue; they cannot collide with a gate because bench_gate drives LLMEngine in-process and binds no port. The load in this window came from three unbounded `find /` sweeps launched by sibling lanes - a reminder that any future gate must be started on a quiesced box. The audit's product is the closed-door list: placement, block size, shape rearrangement, allocator hoisting, the rows=8 head, attention in three forms, the page tax, the 41-commit drift theory, the guard surface, the norm family, the b1-only panel lever, the M=1 prefill head plan, the sampler tail, host hoists, panel/stream layout, duplicate KV traffic, the pure-b1 direction and isolated-microbench prediction are all closed with numbers; the only openings are the two-case combination (protocol-reserved) and a new kernel behind a bit-exact 62.4 GB/s argument.",
+ "files": [],
+ "expected_effect": "none: no admissible change",
+ "risk": "none (read-only lane)",
+ "test_plan": "none",
+ "edits": 0
+}

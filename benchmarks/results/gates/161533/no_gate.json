@@ -1,0 +1,120 @@
+{
+ "run_id": "161533",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-161533-agent1",
+ "base_sha": "505a3d2e4df8a9b5b7ae1cc725d5672bbc89c02e",
+ "generated_at": "2026-11-30T16:36:20+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-inert correctness landing, no gate burned)",
+ "reason": "This cycle lands the last deferred correctness fix from the queue: ModelRunner.__init__ now publishes config.kvcache_block_size to the process-global Sequence class state before warmup builds any Sequence. No gate: the call republishes exactly the value LLMEngine already set (llm_engine.py:38) in the only configuration this box can run. tensor_parallel_size > 1 raises NotImplementedError on a non-CUDA device (model_runner.py:32-33), so the spawned-worker path the fix protects is unreachable here and the assignment is an idempotent no-op for the gate's workload. Host loadavg was 47.6 at cycle start and 63.0 by the end with up to 8 concurrent lanes, so no timing claim is made and none would be measurable.",
+ "approved": "mem-161533-block-size-audit",
+ "supplement": "corr-161533 e2e real-preemption pin (pure-test supplement, TEAM_PROTOCOL:139)",
+ "gate_inert_proof": {
+  "claim": "The one-line placement fix cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "Both defaults are 256: mini_vllm/config.py:39 (kvcache_block_size default) and mini_vllm/engine/sequence.py:28 (Sequence.block_size). The gate runs block_size 32, tensor_parallel_size 1, enforce_eager on CPU, and llm_engine.py:38 already called Sequence.set_block_size(config.kvcache_block_size) before constructing the runner.",
+   "For a single engine the new call assigns the value the class attribute already holds -- the fourth new test asserts exactly this (test_default_block_size_behavior_is_unchanged), and the in-process test asserts the preset case is idempotent.",
+   "mini_vllm/server/, AsyncLLMEngine, the scheduler, the KV allocator, the sampler and every layer module are untouched: the diff is one assignment plus its comment, two test files and four doc count strings.",
+   "A fresh-interpreter probe confirms the defect is spawn-only: a child process that imported mini_vllm cold reported Sequence.block_size 256 while the parent had set 4."
+  ],
+  "measured_cost": "Zero in-gate: the only new statement is one attribute assignment executed once per ModelRunner construction."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/model_runner.py:24-30 (ModelRunner.__init__, `self.block_size = config.kvcache_block_size`)",
+  "what": "Sequence.block_size is mutable process-global class state: Sequence.geometry (num_blocks, last_block_num_tokens, token slicing) reads it, and prepare_decode's slot arithmetic reads the runner's self.block_size. In-process, LLMEngine.__init__ (llm_engine.py:38) sets the class attribute before any runner exists, so the two agree. A tensor_parallel_size > 1 worker is started with the `spawn` start method -- a fresh interpreter that inherits no class state -- so the class attribute is still the module default 256 while the worker is configured for, say, 4. warmup_model() is the first place a Sequence is constructed, and it runs before anything re-publishes the value.",
+  "impact": "Sequence.num_blocks and last_block_num_tokens then disagree with the KV pool geometry, and prepare_decode computes slot_mapping from the stale block size. The decode token is written into another block's slots -- silent KV corruption, not a crash. Legal whenever the pool happens to have room, so it is a wrong-answer bug, not a bounds error.",
+  "repro": "Model-free, 0.09 s: monkeypatch get_model_class/load_model/allocate_kv_cache, set Sequence.block_size to the module default, build ModelRunner with kvcache_block_size=4. A 9-token sequence with block_table [0,1,2] must decode into slot 8 (block 2, token 9); without the fix prepare_decode returns 16 because Sequence still believes a block holds 256 tokens. The pre-fix assertion message is 'assert 256 == 4'.",
+  "fix": "Call Sequence.set_block_size(self.block_size) in ModelRunner.__init__ immediately after self.block_size is set and before the model is built, so it precedes warmup_model(). Placement is the whole review risk: mem-161533 flagged that after the model-construction block the warmup Sequences would still see 256. That would be harmless today only because a warmup Sequence has an empty block_table, which makes it a latent trap rather than a live bug, so the guard is honoured and the call sits at line 30.",
+  "residual_not_fixed": "Two live engines with different kvcache_block_size values in one process remain last-writer-win through the same process-global attribute (llm_engine.py:38). Making that safe needs per-engine geometry plumbing through Sequence, which is a refactor rather than a one-line fix; no consumer in this repo creates two engines."
+ },
+ "second_change": {
+  "why": "TEAM_PROTOCOL:139 allows one main proposal plus one pure-test supplement per round, and corr-161533 verified the pinned e2e case unchanged at 505a3d2.",
+  "what": "tests/test_engine_e2e.py::test_real_preemption_matches_greedy -- 3 prompts x 8 tokens, kvcache_block_size 4, num_kvcache_blocks 8, max_model_len 16, max_num_seqs 3, greedy with ignore_eos.",
+  "coverage_argument": "preemption-then-recompute is the only path where prepare_prefill()'s window (num_cached_tokens + num_scheduled_tokens) reaches past num_prompt_tokens, and it was covered only by tests that never run a forward pass (tests/test_benchmarks.py:448-455 calls Scheduler.preempt() directly; the other preempt tests use fake ids or no model).",
+  "bite": "The model_runner.py:244 slot-math mutant survives the 417-test suite and is caught only by this case; a num_kvcache_blocks=64 control produces preemptions=0 with HF still matching, so the `preemptions >= 1` assertion is what keeps the test from going vacuous. Cost 0.2 s.",
+  "note": "attn-161533 measured that corrupting layer0/block0/off0 K by +0.1 leaves greedy tokens identical, so this test pins the recompute control flow and token equality, NOT KV byte content. A KV-content oracle was proposed by attn-160003/attn-161533 and remains deferred."
+ },
+ "bite": {
+  "method": "Revert only the added Sequence.set_block_size line, keeping the new test file.",
+  "result": "2 failed / 2 passed in 0.09 s pre-fix (assert 256 == 4; slot 16 instead of 8); 4 passed post-fix. Full suite 422 passed, 0 failed, 86.36 s."
+ },
+ "proposal_lanes": {
+  "mem-161533": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "Sequence.set_block_size(config.kvcache_block_size) in ModelRunner.__init__, before warmup_model()",
+   "effort": "1 line",
+   "gate_inert": true,
+   "note": "Lane audited the placement itself and returned approve_with_placement_guard, independently deriving the same 'before line 58' constraint the predecessor patch satisfied. Also established that Sequence.block_size is the ONLY config-tracking process global (BlockManager has no mutable class attributes, block_manager.py:53/61) and that Sequence.counter resets on spawn too but workers never build request Sequences. Fresh-interpreter probe reproduced 256 in the child. The TL reproduced the slot arithmetic and the bite before landing."
+  },
+  "corr-161533": {
+   "verdict": "approve (supplement)",
+   "one_variable": "one e2e preemption test appended to tests/test_engine_e2e.py",
+   "effort": "~0.2 s",
+   "gate_inert": true,
+   "note": "Lane re-verified the predecessor patch against 505a3d2 (git apply --check clean; the engine dir did not move between 886d6e1 and 505a3d2), measured preemptions == 1 in 4/4 runs with identical token ids, confirmed the trace really re-prefills 9 tokens against num_prompt_tokens 8, and produced the mutant bite check plus the blocks=64 vacuity control."
+  },
+  "samp-161533": {
+   "verdict": "reject (no defect)",
+   "one_variable": "whether logprobs/seed must 400",
+   "effort": "0",
+   "note": "Established that logprobs/seed are not silently swallowed defects: they are undeclared extras dropped by the deliberate _LENIENT schema (protocol.py:7-9) and README:382 already lists logprobs as unsupported. A 400 would be the first field-level rejection of an unadvertised parameter and would break OpenAI clients that always send the key. Seed is process-global config via seed_everything, not a SamplingParams slot."
+  },
+  "meth-161533": {
+   "verdict": "approve (deferred; P1 tooling)",
+   "one_variable": "scripts/prelease_publish.py --check must be verify-only: render to a temp dir, mask generated_at/sha/subject, exit 1 listing 'stale:' paths",
+   "effort": "S",
+   "note": "Confirmed at 505a3d2 on a pristine archive copy that --check exits 0 while leaving dashboard.json + index.html modified, so a verification flag repaints the staleness it reports and never fails. Zero repo callers, so the exit-code change is unobserved. Post-fix replay: fresh exit 0/clean tree, stale exit 1 with two stale paths and dashboard untouched, publish path unchanged."
+  },
+  "doc-161533": {
+   "verdict": "approve (deferred; doc-only)",
+   "one_variable": "docs/CYCLE_RUNBOOK.md section 7 rewrite (doc-160003 patch)",
+   "effort": "S",
+   "note": "Replayed the replacement publish procedure literally in a /tmp clone: 7 evidence paths committed, gate_registry --check 0, release-state check 1 before push / 0 after, 29 tests passed. Confirmed the section still applies at 505a3d2 and corrected two more stale references in the carried table (CLOSED_DOORS:84 -> model_runner.py:315 not 309; linear.py:42-43 -> 41-42). Also caught the trap that section 7 assumes HEAD is prerelease while cycle_guard leaves the worker branch checked out."
+  },
+  "lin-161533": {
+   "verdict": "reject for this cycle (comment-only errata; queued)",
+   "one_variable": "mini_vllm/layers/linear.py:41-42 head-figure comment",
+   "effort": "15 min",
+   "note": "mini_vllm/layers/linear.py:40-42 quotes the LM head as 34.8 -> 18.9 ms (M=1) / 40.4 -> 29.0 ms (M=8), which is the 8-panel configuration the _LARGE_WEIGHT_ELEMS paragraph above it explicitly rejects; shipped is 4 panels at 11.63-11.93 ms. Actively misleading rather than merely stale (34.8/18.9 equals 080007's 4-panel rows=8 numbers). Separately cleared the correctness question: 6160 shape cases, dtype/contiguity/1-row/3-D weights and TP shard arithmetic all exact to 7.3e-07. Deferred only because a comment edit is not the round's variable."
+  },
+  "attn-161533": {
+   "verdict": "reject (no defect; comment-only)",
+   "one_variable": "comment on the `!= -1` masked branch of _store_kvcache_torch",
+   "effort": "XS",
+   "note": "Proved the -1 skip can only skip, never mis-write: every -1 comes from the CUDA-graph padded tail where capture fixes len(key) == len(slot_mapping) == graph_bs so the masked rows align, and index_copy_ raises IndexError for any other negative (-2 -> 'index -2 is out of bounds') or a length mismatch. Engine slot_mapping is always non-negative because prepare_prefill/prepare_decode derive slots from allocator block ids. Softening the mask to >= 0 would convert a loud failure into a silent skip, so the code is left exactly as is."
+  },
+  "sched-161533": "not returned before the landing deadline; no proposal from this lane was used.",
+  "sched-155137 (late)": "Offered a 2-test model-level preempt/recompute file at +19.19 s of suite time with no isolated mutant; rejected in favour of corr-161533's 0.2 s case that does catch a mutant the suite misses."
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs).",
+  "composition": "Best-end composition of the two surviving bit-exact levers is perf_index 1.0295; single-variable maximum anywhere is 1.0141-1.0145.",
+  "conclusion": "No admissible bit-exact single variable clears 1.03. 36th consecutive rejected cycle since v007; this one spent its slot on correctness and makes no timing claim."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 417 -> 422.",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 422 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 160003 时点整套 417 条 -> 161533 时点整套 422 条."
+  ]
+ },
+ "deferred_candidates": {
+  "meth-161533 prelease_publish --check": "verify-only flag writes and never reports staleness; P1, small and bite-checked.",
+  "doc-161533 runbook P7": "doc-only replay-proven rewrite plus the corrected stale-reference table.",
+  "lin-161533 linear.py head figures": "comment-only; quotes the abandoned 8-panel config as shipped.",
+  "attn-160003 KV-content oracle": "model-free, 0.08 s, pins gathered KV bytes across block boundaries, chunked prefill, recompute and prefix sharing; no surviving natural mutant proves it closes a silent gap, so it is a pin rather than a defect catcher.",
+  "G4-FLOOR-1": "cv() is None below 2 samples (run_gate.py:113-118) yet the single-sample median enters perf_index (:143) and a None CV is never checked (:205-207); reproduced acceptance at perf_index 1.042 with failure_reasons []. Needs its own bar proposal (TL-protected).",
+  "tri-state G2/G3 for kind=no_gate": "cosmetic; no reader.",
+  "gate-inert landing path": "still defined nowhere; record_ledger.py:100,109 enforces it and RELEASE_STANDARD.md:344-364 contradicts it (TL-protected).",
+  "two live engines with different block sizes": "last-writer-win through Sequence.block_size persists; needs per-engine geometry plumbing.",
+  "sched-155137 preempt_recompute_e2e": "rejected on cost (+19.19 s) and marginal coverage; superseded by the corr pin."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/161533/pytest.json (422 passed, 5 new tests, bite 2 of 4 red on reverted source)",
+  "benchmarks/results/gates/161533/no_gate.json (this file)",
+  "benchmarks/ledger/161533.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

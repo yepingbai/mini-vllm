@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-123256-agent1",
+ "cycle": "123256",
+ "filed_at": "2026-12-24T12:33:50+08:00",
+ "proposals": [
+  {
+   "id": "123256-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "车道提案文件的 id 必须指它所在的那条车道",
+   "relation": "benchmarks/results/gates/*/lane_p*.json id -> 目录名轮次 + 文件名车道号",
+   "measured": {
+    "binds": 504,
+    "breaks": 0,
+    "detail": "71 个门禁目录共 568 份 lane 文件，504 份写了 id，全部指向自轮次与文件名里的车道号（标记字母 p/r/l/x/y/c/g）"
+   },
+   "filed_at": "2026-12-24T12:33:50+08:00"
+  },
+  {
+   "id": "123256-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "台账行的 gate_artifact 必须落在该轮自己的门禁目录里",
+   "relation": "benchmarks/ledger/*.json gate_artifact -> 目录名里的轮次",
+   "measured": {
+    "binds": 1716,
+    "breaks": 0,
+    "detail": "1716 条带 gate_artifact 的行全部落在同名轮次目录，已由既有路径臂读到同一关系"
+   },
+   "filed_at": "2026-12-24T12:33:50+08:00"
+  },
+  {
+   "id": "123256-p3",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "title": "门禁目录的 proposals_decision 批准数不得超过 filed 数",
+   "relation": "proposals_decision.json approved/landed -> filed 列表",
+   "measured": {
+    "binds": 1716,
+    "breaks": 0,
+    "detail": "全部一致，但已由 `_approved_proposal_is_one_it_filed_unbound` 读同一关系，重复"
+   },
+   "filed_at": "2026-12-24T12:33:50+08:00"
+  }
+ ]
+}

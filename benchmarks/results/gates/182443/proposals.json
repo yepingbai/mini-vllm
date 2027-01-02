@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-182443-agent1",
+ "cycle": "182443",
+ "filed_at": "2027-01-02T18:37:06+08:00",
+ "proposals": [
+  {
+   "binds": 552,
+   "breaks": 0,
+   "detail": "探针：`benchmarks/ledger/<run>.json` 的 `created_at` 与同轮 `proposals.json` 的 `filed_at` 必须同一天（只比日历日）；552 行判、0 破。既有的日比对臂只把决定对立案、把行对裁定。",
+   "filed_at": "2027-01-02T18:37:06+08:00",
+   "filed_clock": "18:37:06",
+   "id": "182443-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "the day a row is created is the day its filing was written",
+   "title": "ledger 行的 created_at 必须落在它立案那一天的日历日内",
+   "why": "几天后重写或抄改的行会把这一轮记到另一天，而所有排序臂只看较晚的文件、照样全绿。"
+  }
+ ],
+ "run_id": "182443"
+}

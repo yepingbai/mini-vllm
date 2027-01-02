@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "053001-r2",
+  "id": "failure-reasons-recount",
+  "note": "re-audit of the failure_reasons field: 135 non-empty rows hold 266 entries / 186 literals / 50 templates, thresholds are all 1.03 and 0.08, and 60/60 embedded perf_index literals are 3-decimal prints of the stored value"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "81ca17ce",
+ "branch": "bench-dev-improved-053001-r2-agent1",
+ "cycle": "053001-r2",
+ "decision": "rejected",
+ "filed": [
+  "failure-reasons-recount",
+  "failure-reasons-recount-w2",
+  "failure-reasons-recount-w3",
+  "failure-reasons-recount-w4",
+  "failure-reasons-recount-w5",
+  "failure-reasons-recount-w6",
+  "failure-reasons-recount-w7",
+  "failure-reasons-recount-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/053001-r2/proposals.json",
+ "run_id": "053001-r2"
+}

@@ -1,0 +1,35 @@
+{
+ "id": "224330-c6",
+ "lane": "Measurement / instrument",
+ "verdict": "no_lever",
+ "hypothesis": "The gate's own estimator is the cheapest thing to improve: run_gate.py's verdict recomputes its index from pooled per-case medians (:725-727) and discards the paired per-round index it already computed at :719, and its round-consistency test uses median(...) > 1.0 where docs/RELEASE_STANDARD.md:260 requires every round > 1.0. The lane asked whether adopting the paired estimator would make the instrument both more correct and more permissive enough to matter tonight.",
+ "single_variable": "Whether the gate's verdict estimator changes from pooled medians to the paired per-round geometric mean -- one variable in one instrument.",
+ "files": [],
+ "expected_effect": "It would narrow the noise floor (4-round MDE 1.0423 -> 1.0310 on the archived A/A envelope) but it moves no real speed: the best archived lever is 1.028, still under even the improved MDE, so no cycle that failed the old instrument would pass the new one on merit. The change is adjudication policy, not optimization.",
+ "risk": "High for the wrong reason: it changes what the bar means for every future cycle -- a change to the instrument that makes the gate easier to pass is indistinguishable, in the archive, from gaming it. It also contradicts a TL-reserve sentence in docs/RELEASE_STANDARD.md:260, which is not an agent-editable file.",
+ "test_plan": "Re-derive both estimators offline from the archived A/A draws (8 same-sha draws, no gate burned): pooled-median sd 2.59pp vs paired per-round geomean sd 1.90pp, and the resulting 4-round MDE for each. Then check whether any archived lever sits between the two MDEs -- if none does, the change buys no cycle tonight.",
+ "ceiling_estimate": "MDE 1.0423 -> 1.0310 (4 rounds); no archived lever (best 1.028) crosses either bound, so the expected index of the change tonight is 1.0000 and its effect is on future adjudication only.",
+ "measurements": {
+  "aa_draws": [0.9695, 1.0037, 1.0074, 1.0076, 1.0129, 1.0146, 1.0189, 1.0290],
+  "aa_mean": 1.008,
+  "aa_sd_pp": 1.75,
+  "aa_draws_ge_bar": "0 of 8",
+  "pooled_median_sd_pp": 2.59,
+  "paired_per_round_geomean_sd_pp": 1.9,
+  "mde_4_round_pooled": 1.0423,
+  "mde_4_round_paired": 1.031,
+  "best_archived_lever": 1.028,
+  "two_estimator_arms": "run_gate.py:719 (paired, computed) vs run_gate.py:725-727 (pooled, used)",
+  "standard_site": "docs/RELEASE_STANDARD.md:260 requires every round > 1.0; run_gate.py:446 tests median(...) > 1.0"
+ },
+ "evidence": [
+  "scripts/run_gate.py:719 - the paired per-round index is computed and then discarded",
+  "scripts/run_gate.py:725-727 - the verdict recomputes from pooled medians",
+  "scripts/run_gate.py:446 - round consistency uses median(...) > 1.0",
+  "docs/RELEASE_STANDARD.md:260 - the standard requires all rounds > 1.0 (TL-reserve file)",
+  "benchmarks/results/gates/224330/proposals_decision.json - rejection records the change as forbidden as a route to passing, and as TL/standard-reserve"
+ ],
+ "patch_sketch": "none -- the class of change is a TL/standard-reserve decision, not an agent proposal; adopting the paired estimator would have to come with a re-measured A/A envelope under the new estimator before it could be used to judge anything",
+ "red_first": "n/a: no code change proposed. The estimator comparison is offline arithmetic over archived draws; burning a gate to prove red would be exactly the waste this lane exists to prevent.",
+ "transcribed": false
+}

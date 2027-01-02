@@ -1,0 +1,60 @@
+{
+ "base_sha": "97d7e9c62cfc8eb586c34a1d208acc082359c512",
+ "branch": "bench-dev-improved-152756-agent1",
+ "changed_files": [
+  "benchmarks/ledger/152756.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/152756/no_gate.json",
+  "benchmarks/results/gates/152756/proposals.json",
+  "benchmarks/results/gates/152756/proposals_decision.json",
+  "benchmarks/results/gates/152756/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_lane_single_variable.py"
+ ],
+ "cycle": "152756",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gist": "每条只读线都写着自己想动的那一个变量",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "every lane file that states its single variable states it in words: single_variable, when stated, is non-empty text, so the one variable a lane would move can be read before it is measured",
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": "152756-p4",
+  "filed": [
+   "152756-p1",
+   "152756-p2",
+   "152756-p3",
+   "152756-p4"
+  ],
+  "record": "benchmarks/results/gates/152756/proposals_decision.json"
+ },
+ "reason": "no perf claim: this cycle armed one read-only relation (every lane file that states its single variable states it in words -- 436 lane files, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "436 份 lane 文件都写着自己想动的那一个变量：0 破",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/152756/pytest.json",
+  "failed": 0,
+  "files": 532,
+  "passed": 8189
+ },
+ "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring.",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

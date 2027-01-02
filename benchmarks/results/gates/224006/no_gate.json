@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the live bundle's per-cycle chain, decision flags and stamps are bound to the board",
+ "b8_basis": "not re-measured. 82.38 is the decode_b8 candidate primary_tok_s of row 130001, the newest row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.38,
+ "base_sha": "1636c4c",
+ "branch": "bench-dev-improved-224006-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_live_chain.py",
+  "benchmarks/results/gates/224006/proposals_decision.json",
+  "benchmarks/results/gates/224006/pytest.json",
+  "benchmarks/results/gates/224006/no_gate.json",
+  ".orchestrator/proposals/224006/",
+  "benchmarks/ledger/224006.json"
+ ],
+ "cycle": "224006",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the interactive board's data bundle agrees with the static board. A25 already compares live-cycles-data.js with the ledger field by field, but only for the numbers a row carries -- perf_index, the three case values, accuracy, the identifiers. Three fields it never read are the ones the page navigates by: cumulative, a second independent computation of the release chain (build_model computes it for dashboard.json and A33 re-derives it there); accepted, a boolean that restates decision; and stamp, the MM-DD HH:MM label formatted from created_at. A38 binds all three -- cumulative to the board's figure for the same run_id, accepted to decision == 'accepted', stamp to created_at[5:16] -- and treats a cycle the bundle inlines with no board row as a finding. That is the difference between A25's row-versus-ledger check and a cross-artifact one: two writers deriving the same chain can disagree while each stays internally coherent. Honest boundary: because cumulative is bound to the board's figure, an error made identically in both writers still passes; what makes this a check rather than a copy is A33, which re-derives the board's chain from the rows that build it. Measured after publish, on 431 rows: 1 bundle, 1293 values compared with the board, 1293 matched, 0 findings, 0 unreadable. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the live bundle's chain, decision flags and stamps are re-derived against the board on every publish, or trusted because A25 already checked the numbers each row carries -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "224006-live-chain",
+  "approved_round": "release-safety",
+  "filed": [
+   "224006-live-chain"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/224006/proposals_decision.json"
+ },
+ "reason": "the live page prints a cumulative multiplier, a decision chip and a timestamp per cycle; if either writer drifts, the two boards disagree about the same archive and nothing compared them. A38 compares them. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/224006/pytest.json",
+  "baseline": 1589,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-224006-agent1 with the live-chain arm in place (1595 = 1589 baseline + 6 new tests).",
+  "passed": 1595,
+  "raw": "1595 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/224006/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

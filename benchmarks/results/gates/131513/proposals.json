@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-131513-agent1",
+ "cycle": "131513",
+ "filed_at": "2026-12-24T13:17:20+08:00",
+ "proposals": [
+  {
+   "id": "131513-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "台账行必须点名本轮批准的提案",
+   "relation": "benchmarks/ledger/*.json proposal_id -> gates/<run>/proposals_decision.json approved.id",
+   "measured": {
+    "binds": 985,
+    "breaks": 0,
+    "detail": "985 行有裁决且写了 proposal_id，984 行同名绑定，1 条旧轮次短名按后缀规则绑定（151003 行 profile-attribution 对 151003-profile-attribution）"
+   },
+   "filed_at": "2026-12-24T13:17:20+08:00"
+  },
+  {
+   "id": "131513-p2",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "title": "提案 id 在整个归档里唯一",
+   "relation": "gates/*/proposals.json proposals[].id 全局唯一",
+   "measured": {
+    "binds": 1474,
+    "breaks": 28,
+    "detail": "1474 个提案 id 里有 28 个在多轮复用（perf-gate 出现 72 次、artifact-branch-vs-run-name 2 次），早期轮次用短名当 id，唯一性立不住"
+   },
+   "filed_at": "2026-12-24T13:17:20+08:00"
+  },
+  {
+   "id": "131513-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "无门禁轮必须记下是谁批的",
+   "relation": "gates/*/no_gate.json approval.approved_by",
+   "measured": {
+    "binds": 84,
+    "breaks": 0,
+    "detail": "1677 份 no_gate.json 里只有 84 份写了 approved_by（全为 tl），其余无该字段，覆盖面太小"
+   },
+   "filed_at": "2026-12-24T13:17:20+08:00"
+  }
+ ]
+}

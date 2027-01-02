@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "dashboard-kpi-row-sources",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "1190b98a",
+ "baseline": null,
+ "branch": "bench-dev-improved-210007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/210007.json",
+  "benchmarks/results/gates/210007/no_gate.json",
+  "benchmarks/results/gates/210007/pytest.json",
+  "benchmarks/results/gates/210007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "210007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "The dashboard's B1/B8/prefill KPI cards do not read the last accepted row: summary b1/b8 come from latest_measured (:314-318), the last row with any candidate value, so this cycle they show 130001 (row 373, rejected, perf_index 0.9888) with 16.44/82.38 tok/s while PERF_TREND.md shows 15.94/78.76 from accepted[-1]=033005 -- 3%/5% apart on the same data. The '+198.9% vs #1' deltas come from delta_pct (:848-856) against first = cycles[0] (:841), i.e. 20261130-004831's candidate 5.50/38.21, not a same-cycle baseline or main. cumulative still reads cycles[-1]['cumulative'] (:858), the same chain as §7.4, and 合入/总轮次 counts ledger rows. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.10",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "dashboard-kpi-row-sources",
+  "filed": [
+   "dashboard-kpi-row-sources",
+   "dashboard-kpi-row-sources-w2",
+   "dashboard-kpi-row-sources-w3",
+   "dashboard-kpi-row-sources-w4",
+   "dashboard-kpi-row-sources-w5",
+   "dashboard-kpi-row-sources-w6",
+   "dashboard-kpi-row-sources-w7",
+   "dashboard-kpi-row-sources-w8"
+  ],
+  "record": "benchmarks/results/gates/210007/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The dashboard's B1/B8/prefill KPI cards do not read the last accepted row: summary b1/b8 come from latest_measured (:314-318), the last row with any candidate value, so this cycle they show 130001 (row 373, rejected, perf_index 0.9888) with 16.44/82.38 tok/s while PERF_TREND.md shows 15.94/78.76 from accepted[-1]=033005 -- 3%/5% apart on the same data. The '+198.9% vs #1' deltas come from delta_pct (:848-856) against first = cycles[0] (:841), i.e. 20261130-004831's candidate 5.50/38.21, not a same-cycle baseline or main. cumulative still reads cycles[-1]['cumulative'] (:858), the same chain as §7.4, and 合入/总轮次 counts ledger rows. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/210007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 1190b98a..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:dashboard-kpi-row-sources",
+ "tl_approved": true,
+ "tl_proposal_id": "dashboard-kpi-row-sources",
+ "tl_signoff": "SIGNED:dashboard-kpi-row-sources"
+}

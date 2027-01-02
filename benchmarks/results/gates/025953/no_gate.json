@@ -1,0 +1,58 @@
+{
+  "base_sha": "eb1cfd9c60337792529e90374df50badf64b191e",
+  "branch": "bench-dev-improved-025953-agent1",
+  "changed_files": [
+    "benchmarks/ledger/025953.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/025953/no_gate.json",
+    "benchmarks/results/gates/025953/proposals.json",
+    "benchmarks/results/gates/025953/proposals_decision.json",
+    "benchmarks/results/gates/025953/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_late_filing_declared.py"
+  ],
+  "cycle": "025953",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 588 条臂：在 TL 决定之后才交提案的 lane，记录必须自己声明（025953，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that reads a lane's filing clock against the decision clock -- a lane filing after the TL decided must be named in the record's late_filed -- so a round can no longer show proposals arriving after the decision they were meant to inform",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "025953-p1",
+    "filed": [
+      "025953-p1"
+    ],
+    "record": "benchmarks/results/gates/025953/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: the round mined further families with probe_relation.py --mine --unread (comparison.json 160 leaf columns with none unread above 20 records, accuracy.json 38 with none, no provenance.json corpus) and proposals_decision.json still held filed_clocks.lane1..7 at 38 records each, nothing reading them. filed_clocks stamps the moment each lane handed in its proposal and decided_at the moment the TL decided; the arms that read this file bind the approved proposal to the receipts, the rejected list to the filed one and the clocks to their shape, never a lane clock to the decision clock, so a record can show a worker filing minutes after the decision it was meant to inform while every reader stays green -- the ordering the whole lane protocol rests on is the one pair nothing reads. The round lands arm 588, _a_lane_filing_after_the_decision_is_declared_unbound, which requires a lane clock later than the decision clock to be named in the record's late_filed (filing late is not the defect, silence is); measured on the archive, 304 lane clocks compare with a decision clock, 1 lane filed after its decision (023757 lane4), the record names it in late_filed, 0 undeclared. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 588 条臂：在 TL 决定之后才交提案的 lane，记录必须自己声明（025953，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/025953/pytest.json",
+    "failed": 0,
+    "files": 623,
+    "passed": 9689
+  },
+  "timed_path_proof": "`git diff --stat` against base eb1cfd9c6 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

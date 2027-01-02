@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-134241-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T13:42:41+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/134241/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The budget section of CYCLE_RUNBOOK gave a reader three things the tooling does not confirm. (1) §10 told the PM to \"在 ledger 标记 `partial=true`\", but no ledger row has a `partial` key -- the union of keys over ~808 rows contains none, REQUIRED (scripts/check_evidence.py:74-75) does not list it and neither record_ledger.py nor any checker reads it, so the marker would be invisible. (2) The P4 row recorded the timeout outcome as `inconclusive`/`timeout`, and `inconclusive` in a row leaves a permanent A52-ledger-artifact-decision (B1-verdict ERROR in an artifact, check_evidence.py:279) -- the row word is `rejected`. (3) §9 step 1 sent the reader to \"§2 的 reason 表\", but §2 is 八路提案; the acquired=false branch table is §1. All three fixed: `reason` now carries the partial marker and the skipped cases, the P4 row names rejected/timeout, and the pointer says §1. Doc-only; perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "runbook-budget-vocab",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: The budget section of CYCLE_RUNBOOK gave a reader three things the tooling does not confirm. (1) §10 told the PM to \"在 ledger 标记 `partial=true`\", but no ledger row has a `partial` key -- the union of keys over ~808 rows contains none, REQUIRED (scripts/check_evidence.py:74-75) does not list it and neither record_ledger.py nor any checker reads it, so the marker would be invisible. (2) The P4 row recorded the timeout outcome as `inconclusive`/`timeout`, and `inconclusive` in a row leaves a permanent A52-ledger-artifact-decision (B1-verdict ERROR in an artifact, check_evidence.py:279) -- the row word is `rejected`. (3) §9 step 1 sent the reader to \"§2 的 reason 表\", but §2 is 八路提案; the acquired=false branch table is §1. All three fixed: `reason` now carries the partial marker and the skipped cases, the P4 row names rejected/timeout, and the pointer says §1. Doc-only; perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "134241",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:runbook-budget-vocab",
+ "tl_signoff": "SIGNED:runbook-budget-vocab"
+}

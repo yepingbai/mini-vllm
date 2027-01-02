@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "run_id": "220338",
+  "created_at": "2026-12-19T22:07:16+0800",
+  "branch": "bench-dev-improved-220338-agent1",
+  "proposal_id": "approval-agreement",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:approval-agreement",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "tooling, zero tok/s. Both files stamp tl_approval and each reads fine alone, so a verdict naming a different approval than the decision beside it is the only place that disagreement shows.",
+  "notes": "no gate: no perf claim. Suite 909 = 894 + 15 new cases; timed roots untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/220338/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "cycle": "220338",
+  "base_sha": "0f611e20",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_agreement.py",
+    "benchmarks/ledger/220338.json",
+    "benchmarks/results/gates/220338/proposals.json",
+    "benchmarks/results/gates/220338/proposals_decision.json",
+    "benchmarks/results/gates/220338/no_gate.json",
+    "benchmarks/results/gates/220338/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/220338/pytest.json",
+    "command": "python -m pytest -q <67 files>",
+    "passed": 909,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 894
+  },
+  "one_variable": "a verdict's tl_approval must equal its own decision's: 63 directories state both, all agree"
+}

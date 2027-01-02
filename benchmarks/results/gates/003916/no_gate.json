@@ -1,0 +1,58 @@
+{
+  "agent": "agent1",
+  "base_sha": "77b992d7acdbd874264275e0cfaa0ba85a580a6f",
+  "branch": "bench-dev-improved-003916-agent1",
+  "changed_files": [
+    "benchmarks/ledger/003916.json",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gates/003916/no_gate.json",
+    "benchmarks/results/gates/003916/proposals.json",
+    "benchmarks/results/gates/003916/proposals_decision.json",
+    "benchmarks/results/gates/003916/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_arm_notes_distinct.py"
+  ],
+  "cycle": "003916",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：两条臂不得用同一句话回答它读什么，索引的注才分得清（747）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "003916-p1",
+    "filed": [
+      "003916-p1"
+    ],
+    "record": "benchmarks/results/gates/003916/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- no two top-level `_unbound` arms may open their docstrings with one same line: 747 arms judged, 744 with a non-empty line and all distinct, the 3 that state nothing already grandfathered by the line rule, 0 breaks -- because the arm beside this one asks each arm for such a line but never compares the lines with each other, so a shared line made the index note stand over several arms",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "runbook_heading": "只读检查臂：两条臂不得用同一句话回答它读什么，索引的注才分得清（747）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/003916/pytest.json",
+    "failed": 0,
+    "files": 782,
+    "passed": 12542
+  },
+  "timed_path_proof": "`git diff --stat` against base 77b992d7acdbd874264275e0cfaa0ba85a580a6f lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

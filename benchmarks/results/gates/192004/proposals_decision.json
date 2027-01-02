@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "192004-gate-approval",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "26 decision dirs considered, 25 bindable to an artifact, 25 matched, 1 legacy schema skipped (150001); check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_gate_approval.py"
+   ],
+   "predicate": "a gate's proposals_decision.json must agree with the artifact beside it on run_id (and the dir name and the artifact's cycle), base_sha, branch, approved id, filed lanes as a set, lane_count against its own list, and the artifact's proposals.record pointer",
+   "tests_added": 13
+  },
+  "single_variable": "whether the TL's decision record is re-read against the gate artifact it approved, or only the ledger row is bound to it",
+  "tl_approval": "approved as the cycle's single construction; the lane showed that the decision file and the artifact are written by different code paths and never compared, that all 25 schema-era pairs agree so the arm is additive, and that legacy 150001 must be counted rather than accused.",
+  "why": "The gate directory is the only place that records what was approved and what was built, and the two documents there can disagree without any arm speaking -- a decision record that names lanes the artifact never filed is exactly the 'one variable per round' claim going unchecked."
+ },
+ "base_sha": "9613368",
+ "branch": "bench-dev-improved-192004-agent1",
+ "carried": {
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-halves": "manifest.contract dtype/device remain writer constants, recorded nowhere in the archive.",
+  "unread-board-body": "dashboard.html's own tables and charts -- the per-case panels and the cycles table -- are still not parsed; A13 binds only the badge and the version card.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit."
+ },
+ "cycle": "192004",
+ "filed": [
+  "192004-gate-approval"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "192004",
+ "tl_signoff": "agent1 (TL)"
+}

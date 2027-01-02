@@ -1,0 +1,49 @@
+{
+ "cycle": "163002-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-163002-r2-agent1",
+ "base_sha": "2a806c6",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the A/A calibration must be the measurement its own numbers describe",
+ "one_variable": "whether benchmarks/results/gates/aa_calibration/summary.json is the calibration its own numbers describe -- envelope.n/min/max against the perf_index of the four runs it lists, each run's perf_index against its own runs_detail pooled_perf_index, each pooled index against the cube root of its three pooled_case_ratio values, each case's rho against the geometric mean of its per_round_ratio list, and the 4dp case value displayed in runs against the pooled ratio it summarises; 1 calibration read, 35 identities replayed, 0 drift; 10 tests covering a matching calibration, a two-draw envelope, a wrong envelope max, a wrong envelope count, a run index that disagrees with its detail, a pooled index that does not follow from its cases, a rho that is not the mean of its rounds, a displayed case rounded away from its pool, a near miss inside the rounding window, and a missing or blockless file; no measurement",
+ "reason": "whether benchmarks/results/gates/aa_calibration/summary.json is the calibration its own numbers describe -- envelope.n/min/max against the perf_index of the four runs it lists, each run's perf_index against its own runs_detail pooled_perf_index, each pooled index against the cube root of its three pooled_case_ratio values, each case's rho against the geometric mean of its per_round_ratio list, and the 4dp case value displayed in runs against the pooled ratio it summarises; 1 calibration read, 35 identities replayed, 0 drift; 10 tests covering a matching calibration, a two-draw envelope, a wrong envelope max, a wrong envelope count, a run index that disagrees with its detail, a pooled index that does not follow from its cases, a rho that is not the mean of its rounds, a displayed case rounded away from its pool, a near miss inside the rounding window, and a missing or blockless file; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "163002-r2-aa-calibration"
+  ],
+  "approved": "163002-r2-aa-calibration",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "B8 headline claim against the latest accepted bundle at the row's own created_at: refused in 160002 -- 212 of 330 artifacts disagree and an arm would flood advisors."
+  ],
+  "record": "benchmarks/results/gates/163002-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_aa_calibration.py",
+  "benchmarks/results/gates/163002-r2/proposals_decision.json",
+  "benchmarks/results/gates/163002-r2/pytest.json",
+  "benchmarks/results/gates/163002-r2/no_gate.json",
+  ".orchestrator/proposals/163002-r2/",
+  "benchmarks/ledger/163002-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/163002-r2/pytest.json",
+  "baseline": 1887,
+  "passed": 1897,
+  "failed": 0,
+  "delta": 10,
+  "raw": "1897 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-163002-r2-agent1 with the A/A-calibration arm in place (1897 = 1887 baseline, which already carries A77-A82, + 10 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The calibration summary was read, never written.",
+ "note": "release-safety lane: the A/A calibration's arithmetic holds -- envelope is its own max (1.0290213670611388 over 4 draws), every pooled index is the cube root of its cases, every rho is the geomean of its rounds; 35 identities, 0 drift."
+}

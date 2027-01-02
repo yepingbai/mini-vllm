@@ -1,14 +1,15 @@
 name: CI
 
-# 触发时机（对应"提 MR 时跑一次，真正合并进 main 时再跑一次"）：
-#   pull_request -> 开 PR / 往 PR 推新 commit / 重新打开，各触发一次
-#   push         -> PR 被合并（merge commit 或 squash）后落到 main，触发一次
+# 触发时机：
+#   main       作为稳定线，只在合并/推送后跑（发版门禁）。
+#   prerelease 作为集成分支，每个优化分支合入即跑一次（G1/G2 基本门禁）。
+#   bench-dev-* 每个 Agent 的工作分支，推送即跑单测 + harness，避免坏代码进集成线。
 # 刻意不监听 pull_request: closed —— 合并只会由 push 触发，一条变更不会跑两遍。
 on:
   push:
-    branches: [main]
+    branches: [main, prerelease, "bench-dev-*"]
   pull_request:
-    branches: [main]
+    branches: [main, prerelease]
   workflow_dispatch:
 
 permissions:

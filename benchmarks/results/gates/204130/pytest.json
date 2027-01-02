@@ -1,0 +1,22 @@
+{
+  "run_id": "204130",
+  "cycle": "204130",
+  "passed": 1284,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1278,
+  "summary": "1284 passed, 1 warning in 45.70s",
+  "tree": "2cbbea5",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_detokenizer_safe_prefix_holdback.py::test_the_incomplete_character_does_not_release_the_holdback[.\\u6c49]",
+    "tests/test_detokenizer_safe_prefix_holdback.py::test_the_incomplete_character_does_not_release_the_holdback[.\\u6c49\\u5b57]",
+    "tests/test_detokenizer_safe_prefix_holdback.py::test_the_completed_character_never_reaches_the_client",
+    "tests/test_detokenizer_safe_prefix_holdback.py::test_no_delta_carries_a_prefix_of_the_stop_string",
+    "tests/test_detokenizer_safe_prefix_holdback.py::test_the_stripped_end_is_the_baseline_for_the_holdback",
+    "tests/test_detokenizer_safe_prefix_holdback.py::test_a_partial_character_is_still_withheld_without_a_stop_string"
+  ],
+  "red_first": "6 cases collected, 5 failed / 1 passed against the cycle base (cd2630d). The failures are the bug: `_safe_prefix('.\\ufffd')` returned '.' where the holdback should have withheld it, and the streaming cases showed `.` in the deltas for a completion whose final text never contains it. A first draft of the test file drove the *stable* incremental path, where `_commit` already refuses to commit a text ending in U+FFFD, so the stub tokenizer was rewritten to force `_commit`'s non-prefix-stable fallback (a `clean_up_tokenization_spaces`-style rewrite of an earlier character) -- the only path that can leave `_text` ending in U+FFFD at `update` time, which is the lane's diagnosis.",
+  "green_after": "patch: 6 passed; the whole detokenizer set (`safe_prefix_holdback test_detokenizer test_detokenizer_min_tokens_stop_string test_detokenizer_finalize_resync test_detokenizer_floor_growth test_detokenizer_rewrite_resync test_detokenizer_stop_token_ids`) 52 passed in 0.84s; engine/API cluster (`test_engine_e2e test_api_server test_async_engine`) 77 passed in 4.53s. Full suite on the prerelease tree after the cherry-pick (2cbbea5): 1284 passed, 0 failed.",
+  "note": "full suite 1284 = the base 1278 plus the 6 holdback cases. The first suite run this cycle was red with the known empty-`benchmarks/results/gates/204130/` A0 trap (9 check_evidence failures), not the patch; the directory was removed and the artifacts written before the confirming run. Streaming behaviour for text without a trailing U+FFFD is unchanged by construction -- the fix is `end - holdback` instead of `min(end, len(text) - holdback)`, identical when `end == len(text)`."
+}

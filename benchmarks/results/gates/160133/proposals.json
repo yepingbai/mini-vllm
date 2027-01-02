@@ -1,0 +1,32 @@
+{
+ "run_id": "160133",
+ "agent": "agent1",
+ "base_sha": "22cee832b31a0265fde7426cb8be12d88853553c",
+ "proposals": [
+  {
+   "id": "160133-reader-ttft-middle",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's published ttft must be the middle of the samples it archived",
+   "why": "comparison.json publishes ttft_p50_ms and ttft_cv per case and side, and raw.json archives one object per repetition carrying its own ttft_p50_ms; no arm puts the published pair against the samples the gate filed",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ttft_is_the_middle_of_the_archived_samples.py"
+   ]
+  },
+  {
+   "id": "160133-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "160133-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

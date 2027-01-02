@@ -1,0 +1,91 @@
+{
+ "schema_version": 1,
+ "cycle": "023039",
+ "run_id": "023039",
+ "agent": "agent1",
+ "base_sha": "052bd580b8a40a31f998b500c35f9f5cf9f5cea7",
+ "branch": "bench-dev-improved-023039-agent1",
+ "filed": [
+  "023039-r1",
+  "023039-r2",
+  "023039-r3",
+  "023039-r4",
+  "023039-r5",
+  "023039-r6",
+  "023039-r7",
+  "023039-r8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:023039-r6",
+ "one_variable": "The batch shape of the accuracy certificate and nothing else: 12 sequential batch-1 generate() calls become a shape matrix (one batch-12 call over the same 12 frozen prompts, three batch-1 anchors, eight batch-1 references and one batch-8 call over the timed decode_b8 prompts), with engine config, goldens, threads, sampling parameters, dtype and every timed code path held fixed. The b8 limb is the only shape in which decode is mirror-live, so it is the only shape in which a wrong askey/mirror index or a row roll is observable at all.",
+ "approved": {
+  "id": "023039-r6",
+  "approval": "APPROVED:023039-r6",
+  "landed": {
+   "files": [
+    "benchmarks/accuracy_lanes.py",
+    "benchmarks/check_accuracy.py",
+    "tests/test_accuracy_certificate_batch_shape.py",
+    "docs/RELEASE_STANDARD.md"
+   ],
+   "commit": "cc990639b6da0bff8954d5de6653d7cff481268c"
+  },
+  "why": "Six of the seven other lanes closed on arithmetic they measured rather than on stories (r1 1.0033, r2 1.0030, r3 1.0063, r4 1.018072, r5 1.00245, and r7 found no live defect at all), the ceilings sit 1.7x-13x under the 4-round MDE 1.0423, and r8 filed a real defect that cannot move perf_index and would have spent the round's one variable on publish tooling. r6 is the only lane whose finding is both new and free: the 12/12 token-identity certificate is issued entirely at batch 1 while the b8 limb is timed on an 8-deep uniform decode whose per-lane identity IS the dense mirror's slice read, so a lane-local fault in that 8-way decode is invisible to the certificate -- and it pays, because with r_b1 = r_pre = 1.0 and r_b8 = 1.03^3 = 1.092727 the index lands on 1.0300 and the gate's `perf_index < 1.03` rule does not fire. The archived remedy (all 12 golden prompts in one generate()) is not sufficient: 12 > mirror_seqs = 8 and the 12 prompts are ragged, so a batch-12 certificate takes the paged gather and a wrong mirror stays inert -- measured, not argued: the OLD certificate is green under both injected faults. The certificate instead certifies the shapes the gate actually times."
+ },
+ "rejected": [
+  {
+   "id": "023039-r1",
+   "why": "Measured ceiling, not a hypothesis: everything scheduling still controls in a b8 step is 0.94 ms of redundant paged KV scatter (store_kvcache 0.96 ms paged-only vs 1.90 ms with mirror, 28 layers) plus <=0.05 ms of uncovered host glue, so deleting 100% of it is r_b8 1.0099 and perf_index 1.0033 against the 1.092727 product the bar needs. The two decode read paths are already optimal and were verified in situ: replaying the gate's block sequence gives b1 tables [62..66]/[123..127], both contiguous ascending, so the 2.80 ms/step _gather_cached fallback never fires; b8 already takes the dense mirror slice at 0.17 ms/28 layers instead of a 43.98 ms gather."
+  },
+  {
+   "id": "023039-r2",
+   "why": "No legal single variable reaches 1.03. b8 needs 8.62 ms, which is 66% of the entire remaining 13.08 ms attention+KV mass, of which 5.11 ms is unavoidable SDPA compute and 5.33 ms the mandatory paged scatter; even the illegal delete-everything arm is 1.0276. The one measured legal win left is a head-major mirror ([rows,Hkv,stride,D]) that removes SDPA's internal contiguous(): 0.0320 ms/layer x 28 = 0.896 ms/step -> index 1.0030, inside the +/-2.6% per-round noise."
+  },
+  {
+   "id": "023039-r3",
+   "why": "The b8 gap is inside MKL's M=8 sgemm kernel, not the call shape: cold same-bytes body 33.41 ms/52.7 GB/s at rows=1 vs 55.75 ms/31.6 GB/s at rows=8, so M itself costs 22.3 ms/step while the only removable linear overhead (the panel reorder copy) is 0.48 ms at b1 and 1.13 ms at b8 -> index 1.0063. Every larger candidate measured inside the host's own run-to-run noise; all three legal knobs (panel count, operand layout, call granularity) are noise or decisively negative."
+  },
+  {
+   "id": "023039-r4",
+   "why": "Mass census: the whole deletable memory surface is 0.55 ms allocations + ~0.50 ms panel permute + 2.643 ms b8 mirror append = 3.69 ms -> 1.018072, and 2.64 ms of that is already closed. The one new site (the per-layer int32->int64 cast of the decode mirror_index at attention.py:98, 0.067-0.140 ms/step on b8 only) is 1.00023-1.00046, ~90x below the MDE, and the one unexplored axis (mirror memory layout feeding SDPA) measured 0.3 ms/step WORSE than today's token-major layout, so its ceiling is <= 1.0. Even the closed-door envelope 'delete ALL non-GEMM memory access' is 1.0257 < 1.03."
+  },
+  {
+   "id": "023039-r5",
+   "why": "The gate path's per-step sampling+staging work is 0.271/0.283 ms against 63.45/101.57 ms steps and ~78% of it is the mandatory full-vocabulary argmax; deleting 100% of the lane is 1.00245 and the constructible part is 1.00061. logit_bias/response_format are refused at the HTTP layer, min_tokens=0 makes prepare_bans return (None,None), repetition_penalty=1.0 never flattens history, seed=None allocates nothing, and detokenizer/stop-string matching run only inside generate()/async_engine, which bench_gate.py calls solely in warm()."
+  },
+  {
+   "id": "023039-r6",
+   "why": "approved -- see approved.why"
+  },
+  {
+   "id": "023039-r7",
+   "why": "No live correctness defect could be confirmed: the block-manager free/release and prefix-hash invariants were re-derived statically (a partially filled tail block is never published, can_allocate re-checks token_ids, _handoff_hash never deletes), the mirror filled == len(seq)-1 invariant holds under preemption/re-prefill (ragged lengths bail to the naive path, rows are released in lockstep with _mirror_row_of), the abort path deallocates whenever block_table exists, and the preemption/abort/prefix-cache differentials are token-identical with no block leak. Nothing found touches the hot loops, so no plausible >= 1.03 path exists in this lane."
+  },
+  {
+   "id": "023039-r8",
+   "why": "Real but inadmissible as the round's one variable. prelease_publish.py:1501-1506 is_derived_artifact owns all of benchmarks/results/, so `git add -A benchmarks` (:1959) would adopt another cycle's gates/<run_id>/ evidence into this cycle's publish commit; publication_owned (:720-722) feeds source_drift_problem, so a gate-record edit between test and publish does not refuse; and no auditor arm reads a commit's file set (A317 anchors on base_sha..ledger-touching commit). It is publish tooling: it cannot move perf_index (the changed modules are never imported by the timed region), and the round's one variable was spent on the certificate. Carried as debt with a concrete first step."
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "023039-r8",
+    "priority": 1,
+    "blocker": "publish-tooling; cannot move perf_index and was not this round's variable. The defect: prelease_publish adopts another cycle's gate evidence because is_derived_artifact owns benchmarks/results/, and a gate-record edit between the test phase and the publish write is not refused because publication_owned feeds source_drift_problem.",
+    "next_round_first_step": "Reproduce in a scratch clone: plant a synthetic gates/<other-run_id>/no_gate.json, run prelease_publish --run-id <this run>, and show git show --stat of the publish commit lists the foreign file; then pin the published set to the run's own gate directory plus projection files and require source_drift_problem to hash gate records as inputs, not as owned outputs."
+   },
+   {
+    "id": "023039-r2",
+    "priority": 2,
+    "blocker": "0.896 ms/step (index 1.0030), inside the +/-2.6% per-round noise and below the 4-round MDE 1.0423.",
+    "next_round_first_step": "Only take it as a by-product of a round that already rewrites the decode mirror layout, never as its own gate."
+   },
+   {
+    "id": "023039-r4",
+    "priority": 3,
+    "blocker": "0.067-0.140 ms/step on b8 only (1.00023-1.00046), ~90x below the MDE.",
+    "next_round_first_step": "Land with a round that already touches prepare_decode; do not burn a gate on it."
+   }
+  ]
+ }
+}

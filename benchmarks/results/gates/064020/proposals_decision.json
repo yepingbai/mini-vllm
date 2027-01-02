@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "064020-p1",
+  "title": "第 607 条臂：交回提案的 lane 数加缺席的 lane 数就是名单（064020，只读）"
+ },
+ "approved_proposal": "064020-p1",
+ "base_sha": "2b1feeb82a3a5464a59d7a6afd8fb2133c250c62",
+ "branch": "bench-dev-improved-064020-agent1",
+ "cycle": "064020",
+ "decided_at": "2026-12-30T06:42:51+08:00",
+ "filed": [
+  "064020-p1"
+ ],
+ "landed": {
+  "commit": "5f07b5062",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_proposal_ledger.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

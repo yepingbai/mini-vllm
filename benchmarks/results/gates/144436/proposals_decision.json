@@ -1,0 +1,135 @@
+{
+  "cycle": "144436",
+  "run_id": "144436",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-144436-agent1",
+  "base_sha": "bf8d8f5cbedccfde2a8669bbb76acefcfa0367a2",
+  "approved_proposal": "p-144436-w7",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+  "one_variable": "WHETHER A27's DECLARED unreadable code is reachable. scripts/check_evidence.py's check_index_board now calls add(..., 'A27-index-board-unreadable') on the three surfaces whose subject is this arm's own board -- benchmarks/results/dashboard/index.html cannot be opened, it carries no <section class=\"kpis\"> strip, or that strip prints fewer than five kpi-value cells -- and treats the six surfaces another arm owns (ledger directory unlistable is A39's, a single unparsable or non-object ledger row is the ledger reader's, the versions root unlistable is A13-unscanned's and A39's, the newest manifest unreadable or non-object is A13-bundle-unreadable's, a manifest with no numeric cumulative is A13's) as counted in board_counts[3] with the comparisons that needed them skipped. The drift predicate, the 1.03 bar, the board_counts shape [boards, values compared, matched, unreadable], every A21/A22/A24/A34 surface, every other arm and every threshold are untouched; the only other edited file is the test that used to pin the fail-open.",
+  "reason": "No perf lane produced a single variable above the 1.03 bar -- all five closed by arithmetic with ceilings 1.00044 to 1.02582, four of them at a measured hardware roof -- and the two correctness lanes that are viable either edit the gate's own decision expression or ask for a new arm, both different variables, so the round landed the last-but-one member of the fail-open family at the current base: A27 declared A27-index-board-unreadable and emitted it nowhere, which meant the page a reader opens first read as a correct board whether or not it could be read at all -- and a strip with the wrong number of cells was worse than silent, it bound the publish-commit cell as the accepted/total pair and reported a drift the board never had. Rejected as a matter of kind (no_gate: nothing measured, perf_index 1.0 means NOT MEASURED), not as a failed experiment.",
+  "changed_files": [
+    "benchmarks/ledger/144436.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/144436/no_gate.json",
+    "benchmarks/results/gates/144436/proposals.json",
+    "benchmarks/results/gates/144436/proposals_decision.json",
+    "benchmarks/results/gates/144436/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_index_kpis.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat bf8d8f5c -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The authored change is scripts/check_evidence.py (one emitting closure, one count-only closure, three silent returns replaced by findings, six read-failure surfaces routed through the counter with the comparisons they feed gated, and the docstring rule they now obey) and tests/test_check_evidence_index_kpis.py (one fail-open pin replaced by its witness, ten cases added); the rest of the diff is this run's ledger row, artifacts, the nine projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md.",
+    "scripts/check_evidence.py is a read-only auditor run by hand and by the publish checklist; no benchmark process imports it and no case's step time can observe it.",
+    "No gate was run and no microbenchmark or subagent overlapped the full test suite."
+  ],
+  "defect_provenance": [
+    "The declaration was in the docstring from the start: scripts/check_evidence.py:3177 at base lists \"Codes: ``A27-index-board-drift`` and ``A27-index-board-unreadable``\".",
+    "The emission was absent on every read-failure surface at base: the open OSError (:3194) and a page with no <section class=\"kpis\"> strip (:3198) each executed a bare `return`, and fewer than five kpi-value cells (:3203) also returned -- after which the surviving cells were bound positionally, so a five-cell page put the publish-commit cell in the accepted/total slot.",
+    "Six further surfaces were silent in a way that manufactured findings instead: the ledger listing (:3213) returned, one unparsable row (:3221) and one non-object row were skipped so the row count shrank, the versions listing (:3232) collapsed bundles to [] so the board's real 2.837x was compared against the em dash and its '1 / 1' against '0 / 1', the newest manifest (:3247) collapsed to {} producing the same cumulative drift, and a manifest with no numeric cumulative produced it a third way.",
+    "The consequence is structural, not speculative: the arm's report is its findings, so a board whose cells are right could be accused of drift by an input it does not own, and a board that cannot be read at all produced no finding -- exactly the certification-without-a-comparison the arm exists to prevent."
+  ],
+  "correctness_evidence": {
+    "bite": "Red-first on base bf8d8f5c (scripts/check_evidence.py swapped to the base bytes, new tests in place, sha256 of the swap recorded): tests/test_check_evidence_index_kpis.py reads '10 failed, 8 passed in 0.56s' -- the three emitting cases and the seven count-only cases red, the five drift witnesses and the three absent-input cases green on both trees. On the patched tree the same file reads '18 passed in 0.45s', and the module's sha256 is restored after every mutation.",
+    "mutation_matrix": [
+      "emit-open: removing the emitting return at the open failure reddens exactly test_a_page_that_cannot_be_opened_is_a_finding (1 failed, 17 passed).",
+      "emit-strip: removing it at the missing strip reddens exactly test_a_page_without_the_strip_is_unreadable_not_a_drift (1 failed, 17 passed).",
+      "emit-cells: removing it at the short strip reddens exactly test_a_strip_with_too_few_cells_is_a_finding_not_a_binding, which then fails with IndexError inside the positional binding -- the five-cell page silently binding the commit cell (1 failed, 17 passed).",
+      "count-ledger: dropping the counter bump on the unlistable ledger directory reddens exactly test_an_unlistable_ledger_dir_is_counted_not_accused (1 failed, 17 passed).",
+      "count-row-parse: dropping it on an unparsable row reddens exactly test_one_unparsable_row_is_counted_and_skips_the_dependent_cells (1 failed, 17 passed).",
+      "count-row-type: dropping it on a non-object row reddens exactly test_a_non_object_row_is_counted_and_skips_the_dependent_cells (1 failed, 17 passed).",
+      "count-versions: dropping it on the unlistable versions root reddens exactly test_an_unlistable_versions_root_is_counted_not_accused (1 failed, 17 passed).",
+      "count-manifest: dropping it where the newest manifest cannot be read reddens the two manifest cases and nothing else (2 failed, 16 passed) -- one site, two input classes.",
+      "count-cum-num: dropping it where the manifest carries no numeric cumulative reddens exactly test_a_manifest_without_a_numeric_cumulative_is_counted_not_accused (1 failed, 17 passed)."
+    ],
+    "before_after": [
+      "Before: an unopenable index.html, a page without the headline strip and a strip with four cells each produced no finding at all; the four-cell page produced a false A27-index-board-drift (IndexError on the pair compare once the fifth cell is missing). An unlistable versions root produced 'cumulative: board prints 2.837x, the archive implies the em dash' and 'accepted / total: board prints 1 / 1, the archive implies 0 / 1' on a board that was correct.",
+      "After: the three board-side surfaces emit A27-index-board-unreadable at ERROR naming benchmarks/results/dashboard/index.html (A274), and the six borrowed surfaces only increment board_counts[3] with the dependent cells skipped -- no finding, no second billing of another arm's defect."
+    ],
+    "healthy_tree": "The real archive still reads 'index-board: 1 board(s) considered, 5 headline value(s) re-derived (the publish-commit cell is not bound), 5 matched, 0 unreadable' and the committed index.html's six cells (2.837x, 15.9 tok/s, 78.8 tok/s, 902 ms, 11 / 1225, 8204d8a2) are re-derived from the archive after the projections are rebuilt for this row."
+  },
+  "test_suite": {
+    "result": "5012 passed, 1 xfailed, 1 warning in 1279.05s (0:21:19)",
+    "failed": 0,
+    "errors": 0,
+    "command": "python3 -m pytest -q",
+    "duration_s": 1279.05,
+    "artifact": "benchmarks/results/gates/144436/pytest.json",
+    "note": "full suite on branch bench-dev-improved-144436-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the nine regenerated projections, then the doc/artifact test group). tests/test_check_evidence_index_kpis.py went 7 -> 18 tests; the 1 xfailed is pre-existing. No lane, microbenchmark or gate process was alive during the run."
+  },
+  "proposals": {
+    "approved": "p-144436-w7",
+    "filed": [
+      "p-144436-w1",
+      "p-144436-w2",
+      "p-144436-w3",
+      "p-144436-w4",
+      "p-144436-w5",
+      "p-144436-w6",
+      "p-144436-w7",
+      "p-144436-w8"
+    ],
+    "record": "benchmarks/results/gates/144436/proposals_decision.json"
+  },
+  "deferred_findings": [
+    {
+      "lane": "G",
+      "finding": "NEXT ROUND'S FIRST ENTRY: A34 (scripts/check_evidence.py:3990 at base bf8d8f5c) is the remaining member with the strongest claim, then A29, A28, A30, A31, A32, A24, A25 and A35. The family is now 9 arms by AST, down from 10 after this round's A27 fix; A27 was ranked first and is gone."
+    },
+    {
+      "lane": "G",
+      "finding": "p-144436-w6 is deferrable but real: scripts/run_gate.py:446 spells the four-round pooled-median bar as the literal `median(values) <= 1.0` while the sibling bar one line up reads CONSISTENCY_THRESHOLD. It must be its own round with the 67-gate archive replay, because that line is the gate's own decision expression and scripts/run_gate.py is a TIMED file."
+    },
+    {
+      "lane": "G",
+      "finding": "The meta-audit blind spot is unchanged and is why this family kept growing: check_arm_docstring_id (:21397 at base) and check_arm_id_emission (:22188) compare only the arm prefix ('A27'), so a docstring promising an additional '-unreadable' companion code is invisible to them. A one-line extension comparing EVERY A-code in the docstring would have caught all 12 arms found so far."
+    },
+    {
+      "lane": "G",
+      "finding": "Lane arithmetic that closes the perf search this round: host tail 0.14 ms/step of 102.70 (index 1.00123, whole tail 1.00442); decode attention+KV 7.56 ms of the step (1.02582, deletable metadata hoist 1.00205); prefill panel epilogue 9.49% of a stage worth 27.1% of the case (roof 1.0250); b8 paged KV scatter 1.070 ms (1.0036, structural ceiling 1.01146); detokenizer 1.3e-4 of the step (1.00044, whole output path 1.00503). None reaches 1.03, let alone the 1.0423 four-round MDE."
+    }
+  ],
+  "main_touched": false,
+  "failure_reasons": [],
+  "filed": [
+    "p-144436-w1",
+    "p-144436-w2",
+    "p-144436-w3",
+    "p-144436-w4",
+    "p-144436-w5",
+    "p-144436-w6",
+    "p-144436-w7",
+    "p-144436-w8"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/144436/no_gate.json",
+  "not_approved": [
+    "p-144436-w1",
+    "p-144436-w2",
+    "p-144436-w3",
+    "p-144436-w4",
+    "p-144436-w5",
+    "p-144436-w6",
+    "p-144436-w8"
+  ],
+  "approved": {
+    "id": "p-144436-w7",
+    "note": "只批 G：A27 声明了 A27-index-board-unreadable 却从不发出。它的读失败面分成两族，主人不是同一个。自己的盘板有三个面：index.html 打不开（:3194 裸 return）、页面没有 <section class=\"kpis\"> 头条条带（:3198 裸 return）、条带里 kpi-value 单元格不足五个（:3203 也裸 return，而且接下来的按位绑定会把发布提交那一格当成 accepted/total，在五格页面上造出一条假 drift）。另外六个面是别人的文件：账本目录列不出来（A39）、单行解析失败或不是对象（账本读取者）、versions 根列不出来（A13-unscanned / A39）、最新 manifest 读不出或不是对象（A13-bundle-unreadable）、manifest 没有数字 cumulative（A13）。收口规则是一句话：两个 arm 的分界是文件归谁，不是它坏得多难看——因此前三个面发 A27-index-board-unreadable（ERROR，消息里点名 index.html），后六个面只把 board_counts[3] 加一、跳过依赖它们的比对，绝不二次记账。修前这六个面不是沉默而是制造指控：versions 根读不出会让 bundles 塌成 []，把一块正确的看板的 2.837x 拿去和「—」比、把 1 / 1 拿 去和 0 / N 比；一行坏账本会缩短 pair 的分母。漂移判据、1.03 门槛、board_counts 形状、A21/A22/A24/A34 的每个面、其他 arm 与所有阈值都没动；唯一另一个改动文件是把旧行为钉死的测试。"
+  },
+  "record_only_note": "no_gate round: no variable was measured. perf_index 1.0 means NOT MEASURED and b8_tok_s is the frozen v011 level, not a reading. The round landed one evidence-integrity repair (A27's declared unreadable code is now reachable on the three surfaces whose subject is the front board, with the six borrowed surfaces counted and their dependent comparisons skipped) with red-first, a nine-site mutation matrix and byte-identical counts on the real tree; no TIMED file was touched."
+}

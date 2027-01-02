@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "180923-p1",
+  "landed": {
+   "commit": "8fc207de2",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_unmerged_merge_clause.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "未合的轮次不许声明自己合了"
+ },
+ "base_sha": "70253494e61fee84b4047962b46b8d4546e39330",
+ "branch": "bench-dev-improved-180923-agent1",
+ "cycle": "180923",
+ "decided_at": "2026-12-24T18:11:44+08:00",
+ "filed": [
+  "180923-p1",
+  "180923-p2",
+  "180923-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "180923-p2",
+   "reason": "12 处历史无 note 的未测量证明，需另立 grandfather 集合"
+  },
+  {
+   "id": "180923-p3",
+   "reason": "0 破但字段从不被读，主张只有词汇判别力，不足以立臂"
+  }
+ ],
+ "run_id": "180923",
+ "tl_approval": "APPROVED:180923-p1",
+ "tl_signoff": "APPROVED"
+}

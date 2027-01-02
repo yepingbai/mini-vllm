@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "run_id": "181715",
+ "created_at": "2026-12-13T19:08:10+08:00",
+ "branch": "bench-dev-improved-181715-agent1",
+ "proposal_id": "evidence-181715-changed-files-diff-coverage",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:evidence-181715-changed-files-diff-coverage",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no_gate: the round's only variable is an evidence coverage audit -- an artifact's `changed_files` must be a superset of the diff of the cycle it describes, measured against the commit that last touched its ledger row and minus the paths publish regenerates, one direction only and WARN only. `scripts/` as a directory is NOT in the TIMED tuple (only `scripts/run_gate.py` is, and it carries zero `timed` occurrences), so the timed intersection is empty and nothing here can move a tok/s; the six timed-adjacent lanes were measured read-only and report no gate-visible lever (ceilings 1.002185 / 1.0129 / 1.0172 / 1.0202 / 1.00738 / 1.0014 / 1.000015).",
+ "notes": "no_gate release-engineering round; the full narrative is in `benchmarks/results/gates/181715/no_gate.json` and §7.379 of docs/CYCLE_RUNBOOK.md. Overrun, recorded rather than rounded off: the cycle opened 2026-12-13T18:17:15+08:00 and M1 did not land inside the T+6min box -- the eight read-only proposals ran until 18:37:11 and the TL decision is stamped 18:52:00, then the red-first run (14 failed on the unpatched code), the 15-node green pass and the full suite all had to finish, in that order, before a single byte was committed; no step was skipped. The approved variable is an evidence coverage audit, not a kernel: an artifact's `changed_files` must be a superset of the diff of the cycle it describes (minus the paths publish regenerates), one direction only, WARN only. `scripts/` as a directory is NOT in TIMED -- only `scripts/run_gate.py` is, and that file has zero `timed` occurrences -- so the timed intersection is empty and perf_index is the identity 1.0 by construction. Full suite on the clean M1 tree (`git status --porcelain -uall` empty), command `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider`: 4924 passed, 1 xfailed, 1 warning in 1248.71s. That command must not pin OMP_NUM_THREADS -- an earlier pass with OMP_NUM_THREADS=8 turned tests/test_prefill_threads.py red because narrow prefill takes the physical-core count (16), not torch.get_num_threads() (§7.377.E). Accuracy 12/12 exact with token_agreement 1.0000 on M1 (git_dirty false, git_commit = run_head). Preventive radius, measured: 63 records under the contract, 62 covered by the diff they shipped, 1 under-declared (211602, a pre-contract row with five paths missing), 0 not classifiable, and 13 rows that declare a path their anchor's diff does not carry -- the reason the check is a superset and not an equality.",
+ "kind": "no_gate",
+ "config": {
+  "device": "cpu",
+  "dtype": "float32",
+  "threads": 8,
+  "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+  "note": "本轮没有跑任何计时用例；这四格是门禁契约的机器口径，不是本轮的实测条件。"
+ },
+ "provenance": {
+  "kind": "unavailable",
+  "why": "no gate invocation was recorded: perf_index is the identity 1.0, not a reading, so there is no argv or script digest to copy. The measurements this row does carry are the accuracy payload (whose own git_commit/git_dirty fields name M1 exactly) and the full-suite tally."
+ },
+ "rounds": 0,
+ "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+ "gate_artifact": "benchmarks/results/gates/181715/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": "exact",
+  "git_commit": "31dfc7e8031add6d3d43b886d0f9dc176a2c3640",
+  "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "invalid_token_ids": []
+ },
+ "failure_reasons": [
+  "no_measurable_timed_variable: `git diff --numstat 7c6b176e 31dfc7e8` = 2 files (`scripts/check_evidence.py` +204, `tests/test_check_evidence_changed_files_coverage.py` +219), and neither is `mini_vllm/`, `benchmarks/bench_gate.py` or `scripts/run_gate.py` -- `scripts/` as a directory is NOT in the TIMED tuple, so the intersection is empty (timed_path_proof records `[]` and `timed_path_untouched: true`)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction; rounds=0 and metrics/baseline/candidate are null because no timing case was run, and quoting CV noise as the cost of a release-evidence audit would be worse than measuring nothing",
+  "every lane that sat on or beside the timed path measured a ceiling far below the bar: A 1.002185 (widest archived numerator 1.003324; forcing can_append to bind costs only 0.192-0.389 ms per preemption event), B 1.0129 (strided KV store 79.1->26.0 us/layer in vitro, but the same shape in situ was measured at 0 by ledger/094009), C 1.0172 for b1 (body already saturates 8 panels: 28.93/28.90/29.23 ms at P8/P16/P32) and 1.0202 for b8 (98.5% of the 139.2 GFLOP/s M=8 platform), D <=1.00738 (the head reshape's hidden copy is b8 2.11 ms/step, b1 0.08 ms, and deleting all of it is worth 1.00738 at most), E 1.0014 (whole lane 0.14-0.24%, the timed window runs no tokenizer at all), F 1.000015 (65.2 us/case of harness-owned overhead) -- nothing reaches the 1.0927 one case would need",
+  "the approved change is an evidence audit, not a kernel: it compares a record's `changed_files` with the diff of the cycle it describes, reports one WARN, and moves exactly zero tok/s",
+  "preventive rather than a live fire: the census found 63 records under the contract, 62 covered by the diff they shipped, 1 under-declared (run 211602, anchor aedee70d, five paths missing) and 0 not classifiable -- so the new arm's archived hit is a 5-year-old row that cannot be repaired, and the red had to be manufactured on a scratch tree first"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": true,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

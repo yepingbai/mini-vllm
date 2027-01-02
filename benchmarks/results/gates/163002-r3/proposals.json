@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "每轮 8 条提案、只批 1 条，但被裁决的提案文本本身有没有进版本库从没查过。",
+  "id": "proposal-text-survival",
+  "measured": "572 份 proposals_decision.json 里只有 33 份旁边有 proposals.json（33/572），539 份的提案正文不在库里；这 33 份形态完全一致：每份 8 条、每条 6 键、-w2..-w8 各 33 次、verdict 只有 2 种字符串（approved 33 + refuted 231=33×7）、每份恰好 1 条 approved；264 条提案 264 个不同 id，跨 cycle 零重复、零含 cycle 号；claim 中位 33 字符、measured 中位 90；57 条直接写 §7.x。裁决书侧：313 份 approved 为 null（v1 schema）、259 份为对象、其中 9 份 approved.id 不在 filed 里。",
+  "variable": "文档：§7.128 提案文本存活率普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "8 条一组、只批 1 条的规则有没有被绕过。",
+  "id": "proposal-text-survival-w2",
+  "measured": "33 份样本里 0 例外：每份 8 条、恰好 1 条 approved，其余 231 条一律写 refuted: folded into the approved w1 lane。",
+  "variable": "文档：§7.128（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "被否的 7 条有没有逐条理由。",
+  "id": "proposal-text-survival-w3",
+  "measured": "没有：231 条被否提案共用同一句字符串，无法从文本区分真比较后否掉与顺手一句。",
+  "variable": "文档：§7.128（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "slug 会不会跨轮复用，导致同一个名字指两件事。",
+  "id": "proposal-text-survival-w4",
+  "measured": "不会：264 条提案 264 个不同 id，跨 cycle 零重复，且没有一个 id 含 cycle 号。",
+  "variable": "文档：§7.128（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "提案与 runbook 落点有没有提前绑定。",
+  "id": "proposal-text-survival-w5",
+  "measured": "有：264 条里 57 条在 variable 或 measured 里直接写 §7.x，落点在施工前就写死了。",
+  "variable": "文档：§7.128（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "提案数据的结构有没有漂移。",
+  "id": "proposal-text-survival-w6",
+  "measured": "没有：264 条全部 6 键（agent/claim/measured/variable/verdict/id），一条不多一条不少。",
+  "variable": "文档：§7.128（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "裁决书侧的 approved 字段形态一致吗。",
+  "id": "proposal-text-survival-w7",
+  "measured": "不一致：313 份是 null（v1 schema 不写）、259 份是对象；9 份对象的 approved.id 不在同文件 filed 里（如 095002）。",
+  "variable": "文档：§7.128（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "539 份缺提案清单是不是被删了。",
+  "id": "proposal-text-survival-w8",
+  "measured": "不是删是没归档：.orchestrator/proposals/ 下另有同名副本但被 gitignore，不可引用；早期 cycle 是否用同样格式无样本。",
+  "variable": "文档：§7.128（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

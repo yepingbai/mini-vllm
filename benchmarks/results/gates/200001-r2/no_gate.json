@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "200001-r2-pytest-raw-copy",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d78072e1",
+ "branch": "bench-dev-improved-200001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_pytest_raw_copy.py",
+  "README.md",
+  ".orchestrator/proposals/200001-r2/",
+  "benchmarks/results/gates/200001-r2/no_gate.json",
+  "benchmarks/results/gates/200001-r2/proposals_decision.json",
+  "benchmarks/results/gates/200001-r2/pytest.json",
+  "benchmarks/ledger/200001-r2.json"
+ ],
+ "cycle": "200001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "no arm read the pass count a shipped pytest.json quotes in its own raw line. 597 artifacts read, 354 name a count, 354 agree, 0 disagree, 243 too thin.",
+ "one_variable": "one variable: a shipped pytest.json's raw summary line must end on the pass count it records. Third and last artifact in the same gate directory family -- A236 closed the console log, A237 the quoted line inside the no-gate record, this closes the line inside pytest.json, the file the release standard points a reader at. The arm takes the last 'N passed' in raw and requires it to equal the numeric passed; an artifact with no raw, no numeric passed, or a raw naming no count makes no claim and is counted apart. Chosen over the PERF_TREND table cells (A208 owns), the version trend points (A206), certificate totals vs cases (A178), the accuracy per-case verdict (A238), the trace throughput closure (owned, two summaries legitimately outside the band), dashboard head resolution (needs a git checkout) and manifest snapshot order (A235).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "200001-r2-pytest-raw-copy",
+  "filed": [
+   "200001-r2-pytest-raw-copy"
+  ],
+  "record": "benchmarks/results/gates/200001-r2/proposals_decision.json"
+ },
+ "reason": "a shipped pytest artifact may not keep a summary line its own passed field contradicts. Each pytest.json states the run twice -- as the numeric passed field and as the console raw line; A48 compares that number with the ledger row, A236 the console log file beside the artifact and A237 the quoted line inside a no-gate record, so the summary line inside the artifact itself was re-read by no arm and a directory could keep passed=447 over a transcript ending on 1190 passed. A239 reads 597 shipped pytest artifacts: 354 name a pass count, 354 agree with their own passed, 0 disagree, 243 are too thin to close. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/200001-r2/pytest.json",
+  "baseline": 3436,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A239 (a shipped pytest.json must end on the pass count it records); the rest of the archive is unchanged.",
+  "passed": 3450,
+  "raw": "3450 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "HTTP/OpenAI 兼容层的九条翻译记录（桩引擎抓 generate 入参 + 真 tiny 引擎 TestClient，max_model_len=32、block 4）：（1）n 是扇出成 n 条独立序列：n=2 → 2 次 generate、request_id 带 -<prompt>-<candidate> 后缀，batch 2 prompt × n=2 → 4 次；引擎侧 prompt token 是 n 倍，响应 usage.prompt_tokens 只记一次（实测 5 请求/8 序列：/metrics 32 vs 响应合计 20）；（2）候选靠 seed+j 拆开（seed=7 → 7/8/9），重放可复现；seed=None 共用进程 RNG；greedy 下 n 份文本逐字节相同；（3）max_tokens 缺省为 256，超上下文被静默夹紧：请求 100（或缺省 256）在只剩 28 时返回 200 + 28 + length；（4）stop 5 条 → 400 'at most 4 sequences, got 5'，stop_token_ids 130 → 400；空串在计数前被丢掉（['','a','','b','c'] 合法为 3 条）；（5）未知字段静默接受（logprobs=5/best_of/suffix/echo → 200），choices[0].logprobs 恒为 null；（6）流式默认无 usage，include_usage 才多一个 choices:[] 的 usage 块；（7）greedy + n>1 无去重、无校验；（8）request_id 编码 prompt/candidate 索引，但客户端只看得到外层 id；（9）4xx 统一 OpenAI 形状 “error” 对象，schema 与引擎参数校验同形。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "HTTP 层把一次请求翻译成序列/采样参数的规则，以及响应 usage 与引擎计数的口径差（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "http-n-fanout-and-usage-accounting"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

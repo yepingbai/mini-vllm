@@ -1,0 +1,60 @@
+{
+  "id": "044216-p2",
+  "lane": "p2",
+  "agent": "q2-attn",
+  "branch": "bench-dev-improved-044216-agent1",
+  "read_only": true,
+  "hypothesis": "The only still-unpriced Attention/KV item is the prefill SDPA operand layout: _naive_prefill (mini_vllm/layers/attention.py:247-250) hands SDPA a transposed, non-contiguous [1,H,L,D] view of q_i/k_i/v_i on every layer (and _gather_cached likewise returns [L,H,D] before the transpose), so the CPU SDPA kernel must repack each operand; feeding contiguous [1,H,L,D] tensors was measured last cycle at 7.05 -> 5.11 ms/layer on prefill_512 even though the code at 247-250 is still unchanged in this checkout, i.e. the win is real but not yet applied/merged. It is prefill-only, so it cannot clear the gate alone.",
+  "single_variable": "Contiguity of the q/k/v operands passed to _sdpa in _naive_prefill only (materialize .contiguous() [1,H,L,D] once per layer); no decode path, mask policy, cache layout or store code changes.",
+  "files": [
+    "mini_vllm/layers/attention.py:247-250 (prefill SDPA operand construction, unmodified; the change point)",
+    "mini_vllm/layers/attention.py:184-193 (_gather_cached returns [L,H,D] copies, source of the transpose)",
+    "mini_vllm/layers/attention.py:151-180 (_sdpa wrapper, enable_gqa path)",
+    "mini_vllm/layers/attention.py:331-344 (decode mirror read; 343-344 is the index_select branch)",
+    "mini_vllm/engine/model_runner.py:602-611 (_mirror_rows_arg returns None for identity)"
+  ],
+  "expected_effect": {
+    "case": "prefill_512 only",
+    "per_layer_ms": "7.05 -> 5.11 (-1.94 ms/layer)",
+    "gross_ms": 54.3,
+    "net_ms_after_alloc_overhead": 44.5,
+    "prefill_ratio": 1.0534,
+    "decode_b1_ratio": 1.0,
+    "decode_b8_ratio": 1.0
+  },
+  "perf_index_max": 1.0175,
+  "below_bar": true,
+  "ceiling_basis": "perf_index = cbrt(r_b1 * r_b8 * r_pre) = cbrt(1.0 * 1.0 * (877 / (877 - 44.5))) = cbrt(1.0 * 1.0 * 1.0534) = 1.0175, below the 1.03^3 = 1.092727 single-case bar. Even taking the gross 54.3 ms (r_pre = 1.066) the ceiling is 1.0216. Clearing the bar with this candidate alone is arithmetically impossible: with r_pre = 1.0534 the gate needs r_b8 >= 1.2383, i.e. 101.57 -> <= 82.0 ms/step (-19.5 ms), which is a decode change, not this one.",
+  "measurements": [
+    {
+      "source": "prior cycle (044216 brief), prefill_512 per-layer SDPA A/B",
+      "value": "7.05 -> 5.11 ms/layer, 28 layers => 54.3 ms gross, ~44.5 ms net prefill_512"
+    },
+    {
+      "source": "static check of this checkout",
+      "value": "attention.py:247-250 still passes q_i.transpose(0,1).unsqueeze(0) etc.; no .contiguous() on the prefill SDPA operands => the candidate is unapplied, not stale"
+    },
+    {
+      "source": "decode b8 shape model",
+      "value": "b8 gate = 8 seqs x 128 prompt tokens, 15 measured decode steps, uniform lengths; v011 b8 = 78.76 tok/s => 8/78.76 = 101.57 ms/step; fp32 Qwen3-0.6B is ~2.4 GB of weights read per step => ~20-24 GB/s sustained, i.e. b8 decode is weight-GEMM bound, not attention bound"
+    },
+    {
+      "source": "attention.py:331-344 + model_runner.py:602-611",
+      "value": "mirror is live (rows >= 2), identity rows => context.mirror_rows is None, so decode takes the zero-copy slice at 339-341 and the index_select branch at 343-344 cannot execute on this gate (all 8 sequences are admitted together, no mid-batch row release). Confirms the brief's '343-344 unreachable on frozen b8'."
+    },
+    {
+      "source": "benchmarks/results/PERF_TREND.md row 21 (063006)",
+      "value": "fused K/V store halves store calls (112.9 -> 42.5 us/layer) but is only ~2 ms of a ~101 ms b8 step => measured null (perf_index 0.997); the whole KV write path is ~2% of b8"
+    },
+    {
+      "source": "benchmarks/results/PERF_TREND.md rows 14 (045003) and 18 (054005)",
+      "value": "b8 gather allocation/index_select(out=) => 0.919 (b8 0.777) and attention A-operand panel orientation => 0.900 (b8 0.723, 4/4 rounds): both b8-decode attention-shape edits were real regressions, so this lane is already priced"
+    },
+    {
+      "source": "golden perf_cases",
+      "value": "decode_b8 prompt lengths = [128]*8, so lengths are uniform => memo['uniform'] is True and the explicit [B,L] key_mask path is dead on the gate; no mask-removal headroom to price"
+    }
+  ],
+  "risk": "Low correctness risk: .contiguous() changes no arithmetic, only strides, so outputs stay bit-exact (SDPA is deterministic on CPU). Cost risk: the copy itself is 2*L*H_kv*D per layer (512*8*128*4 B = 2 MB per tensor) and could eat part of the win if the kernel was already repacking efficiently; also the gain is invisible to b1/b8, so a gate run would only move prefill and would look like the 051009 precedent (real but sub-threshold). Reverse risk: if the 7.05->5.11 measurement was taken on a different SDPA kernel/thread count (before the 091641 16-thread prefill change), part of the 1.94 ms/layer could already be captured by the current build and not reproducible.",
+  "test_plan": "1) No-op A/A on the current build for prefill_512 to confirm CV < 5% and reproduce the current ~877 ms. 2) Single edit: in _naive_prefill materialize contiguous operands (q_c = q_i.transpose(0,1).unsqueeze(0).contiguous(), likewise k/v) before _sdpa, nothing else. 3) pytest (expect the 994-passed suite) + accuracy 12/12 exact, since only strides changed. 4) ABBA gate, 4 rounds: pass if every round r_pre >= 1.03 and r_b1/r_b8 within 0.99-1.01 (paths untouched) and every round perf_index >= 1.0; do NOT spend a gate slot unless a b8-decode change is stacked with it, because the standalone index tops out at 1.0175. 5) Confirm the win scales as 28 * 1.94 ms = 54 ms gross before accepting the 44.5 ms net figure. 6) If any gate slot is available, the only b8-decode item worth a follow-up is whether the b8 mirror slice at 339-341 (a padded, non-contiguous [8,L,H,D] view) forces an internal SDPA repack per layer; that is already inside the closed 'mirror read path' door, so it is documented here and not proposed."
+}

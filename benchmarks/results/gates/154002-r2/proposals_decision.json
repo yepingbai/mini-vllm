@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "154002-r2",
+  "id": "exception-surface-census",
+  "note": "release-safety 文件记录，无性能变量，decision=rejected / kind=no_gate"
+ },
+ "filed": [
+  "exception-surface-census",
+  "exception-surface-census-w2",
+  "exception-surface-census-w3",
+  "exception-surface-census-w4",
+  "exception-surface-census-w5",
+  "exception-surface-census-w6",
+  "exception-surface-census-w7",
+  "exception-surface-census-w8"
+ ],
+ "record": "benchmarks/results/gates/154002-r2/no_gate.json",
+ "refuted": [
+  "exception-surface-census-w2",
+  "exception-surface-census-w3",
+  "exception-surface-census-w4",
+  "exception-surface-census-w5",
+  "exception-surface-census-w6",
+  "exception-surface-census-w7",
+  "exception-surface-census-w8"
+ ]
+}

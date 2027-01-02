@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-020623-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T02:06:55+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gate_artifact": "benchmarks/results/gates/020623/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮为只读臂轮：02:06:23 取锁（T+6 盒 02:12:23），施工提交 `000e8f61f` 落在 02:07:13，在盒内；无门禁、无性能主张。runbook 讲一轮的方式是点名它落的臂，序号是读者把散文翻成臂索引一行的钥匙；读 runbook 的臂判标题、时钟、套件计数与点名的轮次，没有一条把这个序号和索引给的行使对上，于是「第 719 条」可以对着索引的 718 行，其余全绿。这是第 720 条臂 `_the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound`：引用里的 N 就是索引给该臂的行号。实测 84 处引用、83 处指向索引仍列着的臂、0 条破（1 处指向已退役的臂，按口径不判）。按 AST 重生成 docs/CHECKER_ARM_INDEX.md（720 行，头部点本轮）。新增 tests/test_check_release_state_runbook_arm_number.py（19 passed）。mini_vllm/ 与计时路径一行没动，未跑门禁，perf_index 记 null，failure_reasons 为 no_perf_claim。套件 755 文件 12029 用例（上一轮 754/12010 加本轮 19）",
+ "perf_index": null,
+ "proposal_id": "020623-p1",
+ "proposals_record": "benchmarks/results/gates/020623/proposals.json",
+ "provenance": null,
+ "reason": "a read-only checker round that reads the runbook's arm numbers against the page that enumerates the arms: a section tells a round's story by naming the arm it landed -- 第 N 条只读臂 ``name`` -- and that ordinal is how a reader turns the prose into a row of docs/CHECKER_ARM_INDEX.md. The arms that read the runbook judge its headings, its clocks, its suite counts and the cycles its sections name; none compares the ordinal a section prints with the row the index actually gives that arm, so a section can say the 719th arm while the index files it 718th and every heading, clock and count stays green. The round lands _the_runbook_numbers_each_arm_at_the_row_the_index_gives_it_unbound: for each citation whose arm the index still lists, the index's row number for that arm is the number the section printed -- 84 citations, 83 over arms the page lists, 0 breaks (one names an arm the page no longer carries and is left out). Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "020623",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 82bbe441c1b7f92cd49a07ded5461b739ff79013 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:020623-p1",
+ "tl_signoff": "REJECTED"
+}

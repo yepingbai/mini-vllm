@@ -1,0 +1,37 @@
+{
+  "run_id": "054713",
+  "cycle": "054713",
+  "branch": "bench-dev-improved-054713-agent1",
+  "base_sha": "1a575fc212ee9c0b0d8a0084ba15225ea4997886",
+  "filed": [
+    "054713-p1",
+    "054713-p2",
+    "054713-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "054713-p1",
+    "title": "决策的 branch 必须与同目录回执的 branch 一致",
+    "landed": {
+      "commit": "8e4641e5",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_baseline_files.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "054713-p2",
+      "reason": "7 处是中间插了几轮、上一行 clock 那轮并非真正基线（065835/071611/073234 等都停在 1404），关系方向对但取数口径不对"
+    },
+    {
+      "id": "054713-p3",
+      "reason": "48 处早期轮次把回执写在别的批次里、changed_files 里不列自己那份回执，历史形状缺口太大"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:054713-p1",
+  "decided_at": "2026-12-23T05:48:45+08:00"
+}

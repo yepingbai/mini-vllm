@@ -1,0 +1,54 @@
+{
+  "base_sha": "7150f29f6306950b95ada96605852ce03250a925",
+  "branch": "bench-dev-improved-005823-agent1",
+  "changed_files": [
+    "benchmarks/ledger/005823.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/005823/no_gate.json",
+    "benchmarks/results/gates/005823/proposals.json",
+    "benchmarks/results/gates/005823/proposals_decision.json",
+    "benchmarks/results/gates/005823/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "005823",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: the lock was taken at 00:58:23 and construction was stopped at 00:59:22 = T+0:59, inside the T+6 box (01:04:23), with nothing committed -- the box went on re-reading what is left of the comparison family and every candidate fell through: an arm on a case's ``first_mismatch`` index would bind nothing, because the archive's 72 accuracy blocks file 864 case entries and every one of them is exact, so ``first_mismatch`` is null in all 864; the relation a round's own per-case values carry is already read by the arm on the value each round files per case; and the sweep and totals the block files are already covered by the duration pair and this round's predecessor. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts"
+  ],
+  "gist": "一轮读完比较产物剩下的落点、一个都不可落：按 timeout 记（只读，005823）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "no variable: the round held the lock through its box and landed nothing -- its one filed candidate would have bound 0 records, because every one of the archive's 864 accuracy case entries is exact",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "005823-p1",
+    "filed": [
+      "005823-p1",
+      "005823-p2"
+    ],
+    "record": "benchmarks/results/gates/005823/proposals_decision.json"
+  },
+  "reason": "construction_timeout: the lock was taken at 00:58:23 and construction was stopped at 00:59:22 = T+0:59, inside the T+6 box (01:04:23), with nothing committed -- the box went on re-reading what is left of the comparison family and every candidate fell through: an arm on a case's ``first_mismatch`` index would bind nothing, because the archive's 72 accuracy blocks file 864 case entries and every one of them is exact, so ``first_mismatch`` is null in all 864; the relation a round's own per-case values carry is already read by the arm on the value each round files per case; and the sweep and totals the block files are already covered by the duration pair and this round's predecessor. No gate was burned and no perf claim is made: the branch keeps the empty construction and the suite records the standing counts",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 00:58:23. construction stopped at 00:59:22 = T+0:59, inside the T+6 box, with nothing landed -- the remaining candidates were re-read and none could bind, and no perf claim was made or burned.",
+  "runbook_heading": "一轮读完比较产物剩下的落点、一个都不可落：按 timeout 记（只读，005823）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/005823/pytest.json",
+    "failed": 0,
+    "files": 718,
+    "passed": 11341
+  },
+  "timed_path_proof": "`git diff --stat` against base 7150f29f6 lists only the round's own artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed, no test or checker file changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

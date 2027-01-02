@@ -1,0 +1,65 @@
+{
+ "run_id": "064125",
+ "agent": "agent1",
+ "base_sha": "7ee93473e1ab10432eb827a550b75126456b1c18",
+ "proposals": [
+  {
+   "id": "gate-registry-tally-064125",
+   "lane": "read-only-checker",
+   "claim": "the gate registry must list exactly the ledger's rows, carry each row's decision and created_at, and its by_status / by_decision crosses plus its summary block must count its own entries; the exempt set must be the entries flagged exempt",
+   "measured": {
+    "entries": 1447,
+    "ledger_rows": 1447,
+    "missing_rows": 0,
+    "unknown_runs": 0,
+    "decision_mismatches": 0,
+    "created_at_mismatches": 0,
+    "cross_cells_bad": 0,
+    "summary_counts_bad": 0,
+    "exempt_set_equal": true,
+    "exempt_entries": 23
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_registry.py"
+   ],
+   "note": "no timed file is read or written; the arm only reads benchmarks/ledger/*.json and benchmarks/results/gate_registry.json"
+  },
+  {
+   "id": "registry-ledger-digest",
+   "lane": "read-only-checker",
+   "claim": "ledger_digest is the sha256 of the sorted ledger bytes",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the registry stores one digest string and records neither the join order, the file list nor the newline convention it hashed, so re-deriving it would judge a convention the artifact never states"
+   }
+  },
+  {
+   "id": "registry-invariant-recompute",
+   "lane": "read-only-checker",
+   "claim": "recompute the G4 invariant from the entries and compare violations",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the invariant's rule is prose about metrics emptiness and a boundary run id, and its violations list is empty by construction: a recomputation would restate the rule rather than test it"
+   }
+  },
+  {
+   "id": "registry-status-vs-metrics",
+   "lane": "read-only-checker",
+   "claim": "entry status measured_clean means the ledger row carries a perf_index",
+   "outcome": "rejected",
+   "measured": {
+    "note": "23 entries are status not_assessed with recorded_true_unmeasured true, so status measures the G4 tick and not the presence of a perf_index; the candidate would red every one of them"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}

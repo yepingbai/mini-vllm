@@ -1,0 +1,58 @@
+{
+  "base_sha": "9c3f894cc6e2535b6012891203c9948a02a3bd1e",
+  "branch": "bench-dev-improved-102404-agent1",
+  "changed_files": [
+    "benchmarks/ledger/102404.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/102404/no_gate.json",
+    "benchmarks/results/gates/102404/proposals.json",
+    "benchmarks/results/gates/102404/proposals_decision.json",
+    "benchmarks/results/gates/102404/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_comparison_case_ratio.py"
+  ],
+  "cycle": "102404",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "第 657 条臂：门禁比较产物每个 case 的比值必须等于它自己报的两侧速率之比（102404，只读）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm that holds a comparison's numeric case ratio to candidate.primary_tok_s over baseline.primary_tok_s within a relative 1e-9 -- a case whose ratio does not follow from the rates it files is a break -- so no case's decision rides on a ratio the comparison never took",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "102404-p1",
+    "filed": [
+      "102404-p1"
+    ],
+    "record": "benchmarks/results/gates/102404/proposals_decision.json"
+  },
+  "reason": "construction landed a read-only checker arm with no performance claim: a comparison files, per case, the measured rate of both sides and the ratio it read between them. The ratio is what a reviewer decides on -- it is compared with min_perf_index and with the per-case floors -- so a ratio that does not follow from the two rates the same case reports decides on a number the comparison never took, while both rates read fine alone. The round lands arm 657, _a_comparison_ratios_follow_the_rates_it_files_unbound, measured on the archive: 74 comparisons file 222 cases, 148 of them (decode_b8 and decode_b1) file a numeric ratio with numeric rates on both sides and all 148 follow candidate over baseline within a relative 1e-9, 0 breaks, no grandfather set, while the other 74 (prefill_512) file a null ratio and are skipped. It stays in the comparison family arm 652 opened and moves inside one case where 652-656 read the file's frame: 652 holds the declared round count, 653 the round labels, 654 each round's case coverage, 655 the metrics' case keys, 656 the two blocks' measure names, and this one the ratio against the two rates it was read from. Arms 610-656 read the placement runs' cpus against the placement, thread counts and thread sets, the change list's members, count and order against the movement it records, pin state against the file name and the run's own flag, t_s order, numbering, the cpu list's shape, the cpu-vs-thread bound, decode rates' sign, the values series, the summary's members, coverage, order and self-dedup, the affinity's self-dedup, size, continuity and cross-run agreement, the placement's values against the declared set, the window count, the step's index, slip, start, clock and side means and the two means' order, the summary's buckets against its own series, its bucket keys against the move numbers, its windows against the two lists, its moves, set count, rate series and window count against its run, the comparison's declared round count, its round labels, its rounds' case coverage, its metrics' case keys and its cases' two measure lists; this one reads one case's ratio against that same case's two rates, a different statement. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "第 657 条臂：门禁比较产物每个 case 的比值必须等于它自己报的两侧速率之比（102404，只读）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/102404/pytest.json",
+    "failed": 0,
+    "files": 692,
+    "passed": 10899
+  },
+  "timed_path_proof": "`git diff --stat` against base 9c3f894cc lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's one new test module and its own artifacts and boards: no file under mini_vllm/ changed, so the timed path is untouched",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

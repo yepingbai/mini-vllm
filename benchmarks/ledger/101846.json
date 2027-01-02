@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-101846-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T10:18:46+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/101846/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "release-safety repair (one variable: the decision value §6 tells the TL to file a noisy round under). TEAM_PROTOCOL §6 said gate noise is the human decision `inconclusive`; artifacts are parsed only for `passed|rejected` (`check_evidence.py:269-270`, `B1-verdict` at `:279`), so the word is an ERROR in an artifact and a permanent A52 advisory in a ledger row (the three rows RELEASE_STANDARD §6.1 documents). The cell now keeps `decision: rejected` and puts the noise in `reason`/`failure_reasons`, says what each misplacement costs, and notes that `record_ledger.py:326` only accepts the word so history can be restated. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "perf_index": 1.0,
+ "proposal_id": "101846-inconclusive-verb",
+ "provenance": null,
+ "reason": "release-safety repair: doc-only. TEAM_PROTOCOL §6's failure table is what the TL reads when a round dies of noise, and its row said the round is filed as the human decision `inconclusive`. Both validators disagree with that: the artifact side parses only `passed|rejected` (`scripts/check_evidence.py:269-270`) and raises `B1-verdict` at `:279` for anything else, and the ledger side is compared verbatim against that artifact by `A52-ledger-artifact-decision`, whose three historical `inconclusive` rows RELEASE_STANDARD §6.1 documents as a permanent advisory. The advice is only plausible because `scripts/record_ledger.py:326` still lists `inconclusive` among its choices, which exists so old rows can be restated, not so new ones can be filed under it. The cell now says the round's decision stays `rejected`, with the noise written into `reason`/`failure_reasons`; it names what writing `inconclusive` into the artifact costs (an ERROR) versus into the row (a permanent advisory), cites the parse and the error, points at §6.1's three rows as the precedent, and explains why the CLI still accepts the word. Doc-only, no inference path touched, perf_index 1.0",
+ "rounds": null,
+ "run_id": "101846",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:101846-inconclusive-verb",
+ "tl_signoff": "agent1 (TL)"
+}

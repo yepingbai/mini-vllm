@@ -1,0 +1,137 @@
+{
+ "id": "102835-y5",
+ "lane": "tokenizer/sampling",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "REFUTED as a fileable defect, though the unit-level red is real. Config.eos holds one int and both readers use equality, so the checkpoint's own declared second eos id (151643 = <|endoftext|>) is not an eos: _finish_reason(seq, 151643) is None and prepare_bans(min_tokens=5) returns only [151645]. But the defect has no reachable token stream on this checkpoint: across 3648 generated tokens (576 greedy + 3072 sampled at T=1.0/top_k=20/top_p=0.95, 3 seeds, 16 prompts) NEITHER declared eos id was ever drawn -- 0/60 runs finished by 'stop' -- and over 200 measured next-token positions the best rank of 151643 was 42 of 151936, i.e. outside the 20-candidate default sampling support. The declared id that IS competitive (151645, best rank 4) is already the one HEAD honours. The patch would therefore change zero token streams on this checkpoint, so there is nothing to measure and nothing to land.",
+ "single_variable": "Represent the checkpoint-declared eos id set on Config (frozenset instead of one int) and read it by membership in Scheduler._finish_reason and ModelRunner.prepare_bans.",
+ "files": [
+  "mini_vllm/config.py:44",
+  "mini_vllm/engine/llm_engine.py:47",
+  "mini_vllm/engine/scheduler.py:30",
+  "mini_vllm/engine/scheduler.py:243",
+  "mini_vllm/engine/model_runner.py:723",
+  "mini_vllm/engine/model_runner.py:732",
+  "/data/home/lucasbai/models/Qwen3-0.6B/generation_config.json",
+  "/data/home/lucasbai/models/Qwen3-0.6B/tokenizer_config.json"
+ ],
+ "expected_effect": {
+  "case": "any request whose stream draws 151643",
+  "ratio": 1.0,
+  "perf_index": 1.0,
+  "basis": "Measured occurrence count of 151643 in the engine's own output: 0 of 576 greedy tokens and 0 of 3072 sampled tokens. The applied patch sketch produced byte-identical token streams on all 12 greedy prompts (patched_prefix_of_head=true, head_tokens_total=576 = patched_tokens_total=576, e2e.json). Tokens at stake per affected request would be max_tokens - k, but no such request was observed. Cost side is one int hash per token in _finish_reason, far under the 0.041% host tail already measured (docs/CLOSED_DOORS.md:20)."
+ },
+ "risk": "Low but not zero, and the zero benefit does not buy it. (a) Hot path: scheduler.py:243 runs once per generated token, so 'token_id in frozenset' replaces '==' with a hash; immeasurable at 16 tok/s but it is a change made for no measured gain. (b) Semantics: 151643 IS the checkpoint's pad_token_id and bos_token_id (generation_config.json, read this session), so making it an eos changes what a request that legitimately continues after a pad/bos token is allowed to emit -- a behaviour change with no failing case behind it. (c) Config.eos is overwritten unconditionally by llm_engine.py:47, so no user-supplied eos value reaches either reader today: the field's only possible source is tokenizer.eos_token_id.",
+ "test_plan": "Red-first, unit only (this is all that can be shown): assert Scheduler._finish_reason(seq, 151643) == 'stop' and 151643 in ModelRunner.prepare_bans(...) with min_tokens>n, both of which fail on HEAD today (measured: None and [151645]). An end-to-end test cannot be written that fails on HEAD, because no prompt was found that makes the model draw 151643: 60 runs / 3648 tokens produced zero occurrences and 151643 never entered the top-20 at any of 200 measured positions. Do not file without such a prompt.",
+ "ceiling_estimate": {
+  "case_ratio": 1.0,
+  "perf_index": 1.0,
+  "verdict": "zero: measured 0/3648 generated tokens affected; below the bar by the entire bar"
+ },
+ "measurements": [
+  {
+   "name": "declared eos ids in the checkpoint",
+   "value": [
+    151645,
+    151643
+   ],
+   "anchor": "/data/home/lucasbai/models/Qwen3-0.6B/generation_config.json (\"eos_token_id\": [151645, 151643])"
+  },
+  {
+   "name": "what the engine actually holds",
+   "value": {
+    "config.eos": 151645,
+    "scheduler.eos": 151645
+   },
+   "anchor": "mini_vllm/engine/llm_engine.py:47 assigns tokenizer.eos_token_id; probe_e2e.py printed '# config.eos=151645 scheduler.eos=151645' at startup"
+  },
+  {
+   "name": "HEAD _finish_reason on the second declared id",
+   "value": {
+    "token 151645": "stop",
+    "token 151643": null
+   },
+   "anchor": "mini_vllm/engine/scheduler.py:243; probe_stub.py output head.finish_reason(151643)=null"
+  },
+  {
+   "name": "HEAD prepare_bans on the declared set (min_tokens=5)",
+   "value": [
+    151645
+   ],
+   "anchor": "mini_vllm/engine/model_runner.py:732 banned.add(eos); probe_stub.py head.bans(min_tokens=5)=[151645]"
+  },
+  {
+   "name": "HEAD cannot even store the declaration",
+   "value": "TypeError: unhashable type: 'list'",
+   "anchor": "probe_stub.py head_prepare_bans_with_declared_list, from model_runner.py:732"
+  },
+  {
+   "name": "greedy generation, 12 prompts x 48 tokens",
+   "value": {
+    "tokens": 576,
+    "hits_151645": 0,
+    "hits_151643": 0,
+    "finish_stop": 0,
+    "finish_length": 12
+   },
+   "anchor": "probe_e2e.py / e2e.json summary (CPU, fp32, 8 threads, temperature=0)"
+  },
+  {
+   "name": "sampled generation, 3 seeds x 16 prompts x 64 tokens",
+   "value": {
+    "tokens": 3072,
+    "runs": 48,
+    "hits_151645": 0,
+    "hits_151643": 0,
+    "runs_finish_stop": 0
+   },
+   "anchor": "probe_reach.py / reach.json summary (temperature=1.0, top_k=20, top_p=0.95, seed in {0,1,2})"
+  },
+  {
+   "name": "rank of each declared eos id in the next-token distribution",
+   "value": {
+    "positions": 200,
+    "best_rank_151645": 4,
+    "best_rank_151643": 42,
+    "argmax_was_eos": false,
+    "top5_at_best_position": [
+     151644,
+     151667,
+     151668,
+     151645,
+     151665
+    ]
+   },
+   "anchor": "probe_rank.py / rank.json, 8 documents x (final position + 24 greedy steps), transformers fp32 CPU on the same checkpoint"
+  },
+  {
+   "name": "patch sketch applied in-process to the same engine",
+   "value": {
+    "head_tokens_total": 576,
+    "patched_tokens_total": 576,
+    "patched_runs_finish_stop": 0,
+    "all_12_prefix_of_head": true
+   },
+   "anchor": "probe_e2e.py PATCHED pass (config.eos=frozenset({151645,151643}), membership in both readers)"
+  },
+  {
+   "name": "the only other sampling-contract hole examined, and it is already closed",
+   "value": "ValueError: min_tokens must be in [0, max_tokens]",
+   "anchor": "mini_vllm/sampling_params.py:146 (probe_alt.py raised before any Sequence existed)"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/config.py:44 -- eos: int = -1 (single int, no set)",
+  "mini_vllm/engine/llm_engine.py:47 -- config.eos = self.tokenizer.eos_token_id (one id; overwrites any caller value)",
+  "mini_vllm/engine/scheduler.py:30 -- self.eos = config.eos (copied once, so a later config edit does not reach the reader)",
+  "mini_vllm/engine/scheduler.py:243 -- if not params.ignore_eos and token_id == self.eos (equality, not membership)",
+  "mini_vllm/engine/model_runner.py:723,732 -- eos = self.config.eos; banned.add(eos) (one id, and it must be hashable)",
+  "mini_vllm/sampling_params.py:146 -- min_tokens > max_tokens is already refused, so that alternative is not open",
+  "mini_vllm/sampling_params.py:27-45 -- the stop/stop_token_ids cost bounds already landed; the stop-string and min_tokens doors are closed",
+  "docs/CLOSED_DOORS.md:20 -- the whole host-side tail is 0.041% of a b1 step, so any change here is correctness-only by construction",
+  "docs/CYCLE_RUNBOOK.md:43089 -- the same tree already carries a recorded 'reachable inconsistency with no observed emission' (vocab tail) that was correctly left unfiled",
+  "probe artifacts (scratch, read-only on the repo): /data/home/lucasbai/dsh_output/l5-102835/{probe_stub.py,probe_e2e.py,probe_reach.py,probe_rank.py,probe_posctrl.py,e2e.json,reach.json,rank.json,posctrl.json}"
+ ],
+ "patch_sketch": "mini_vllm/config.py:44   eos: int | frozenset[int] = -1   (or eos_ids: frozenset[int] = frozenset())\nmini_vllm/engine/llm_engine.py:47  ids = {tokenizer.eos_token_id} | _declared_eos(config.model); config.eos = frozenset(i for i in ids if i is not None and i >= 0)\nmini_vllm/engine/scheduler.py:243   if not params.ignore_eos and token_id in self.eos:\nmini_vllm/engine/model_runner.py:732  banned |= set(eos)   # then the existing 0 <= id < vocab_size filter\n# exactly this shape was applied in-process in probe_e2e.py's PATCHED pass, and it changed no token stream",
+ "red_first": "On HEAD (833919d1), through the real readers: (1) Scheduler._finish_reason(seq, 151643) is None while the checkpoint's generation_config.json declares 151643 an eos -- FAILS (measured null); (2) ModelRunner.prepare_bans with min_tokens=5 returns [151645] only, so 151643 is drawable inside the protected window -- FAILS (measured [151645]); (3) handing Config.eos the declared list raises TypeError: unhashable type: 'list' at model_runner.py:732 -- FAILS (measured). There is no end-to-end red: 0 of 3648 generated tokens hit either id and 0 of 60 runs finished by 'stop'.",
+ "transcribed": false
+}

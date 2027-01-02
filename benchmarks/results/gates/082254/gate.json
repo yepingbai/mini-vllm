@@ -1,0 +1,139 @@
+{
+ "kind": "gate",
+ "schema_version": 2,
+ "cycle": "082254",
+ "run_id": "082254",
+ "base_sha": "62e1387c9580ceb69efbca8ef980e16b2d4dc4f2",
+ "branch": "bench-dev-improved-082254-agent1",
+ "commit": "710c06d",
+ "approved_proposal": "sched-082254-callsite-rewrite",
+ "decision": "passed",
+ "perf_index": 1.047965204985951,
+ "min_perf_index": 1.03,
+ "passed": true,
+ "failure_reasons": [],
+ "reason": "First bar break in 12 cycles: perf_index 1.0480 with all three cases above their floors and all four rounds above 1.0 (1.0517/1.0510/1.0336/1.0341, median 1.0339). The win is where the lane predicted it: b1 gains most (+9.76%, 15.64->17.17 tok/s) because the per-step Python work it removes is a fixed ~6 ms that b1's 58 ms step cannot amortise, b8 gains +4.00% (79.23->82.40), and prefill is untouched in substance (1.0082, inside its own 2.0-2.4% CV) as expected for a decode-path-only rewrite. Accuracy is exact 12/12 on the release golden and the full suite is green, so this is a real, mergeable win rather than bar-shopping.",
+ "one_variable": "The form of the decoder-layer call sites, not the ops: aten callables and submodule .forward are bound once, per-step decode metadata (block ids, lengths, max_len, uniform predicate, slot non-negativity) is computed once per step instead of once per layer, the decode panel decision and its [C, out/C, in] weight view are planned once per module instead of once per call, and dtype casts that are no-ops in fp32 are skipped. Weights, op multiset, numerics and the KV mirror are untouched.",
+ "timed_path_untouched": false,
+ "timed_path_evidence": "This cycle deliberately edits the timed path. What protects the result is that the edit is value-preserving, not inert: greedy tokens are bit-identical to the baseline on b1 and b8 (independent 8-token b1/b8 generation check, identical ids), the lane's own harness compared 672 per-layer checksums and logits on both cases with max_abs_diff 0.0, and the gate's own accuracy arm is exact 12/12 against the release golden (sha 654aaf2a...). The 989-test suite is green, including the dispatch-pinning spy tests and the duck-typed attention-context tests that caught the first two drafts.",
+ "perf": {
+  "perf_index": 1.047965204985951,
+  "decode_b8": {
+   "baseline_tok_s": 79.22990184297608,
+   "candidate_tok_s": 82.4001935632188,
+   "ratio": 1.0400138286997485,
+   "cv_baseline": 0.01570149650000548,
+   "cv_candidate": 0.014522741747961644,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 15.644208778580209,
+   "candidate_tok_s": 17.17142932899277,
+   "ratio": 1.0976221023401072,
+   "cv_baseline": 0.04427953137473722,
+   "cv_candidate": 0.03977664126056852,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1341.458972543478,
+   "candidate_ttft_p50_ms": 1330.5425345897675,
+   "ratio_base_over_candidate": 1.008204501299221,
+   "cv_baseline": 0.02014532115577893,
+   "cv_candidate": 0.023654763509731374,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   1.0516843614622078,
+   1.0509525545390905,
+   1.033624852246081,
+   1.0340821459873695
+  ],
+  "rounds_median": 1.0338534991167252,
+  "rounds_median_rule": "median(per-round perf_index) > 1.0",
+  "loadavg_at_gate_end": [
+   6.99072265625,
+   12.86669921875,
+   18.47216796875
+  ],
+  "duration_s": 232.0755876749754,
+  "accuracy": {
+   "mode": "exact",
+   "exact": 12,
+   "total": 12,
+   "token_agreement": 1.0,
+   "invalid_token_ids": [],
+   "passed": true,
+   "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+   "arms": [
+    "sequential"
+   ],
+   "note": "Single sequential arm: 073351's batched arm was never merged (that cycle was rejected), so 12/12 here is not the both-arms verdict the runbook describes from 073351 on."
+  }
+ },
+ "accuracy": {
+  "mode": "exact",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": [],
+  "passed": true,
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "arms": [
+   "sequential"
+  ],
+  "note": "Single sequential arm: 073351's batched arm was never merged (that cycle was rejected), so 12/12 here is not the both-arms verdict the runbook describes from 073351 on."
+ },
+ "pytest": {
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "passed": 989,
+  "delta": 0,
+  "result": "green",
+  "summary": "989 passed, 1 warning in 34.76s",
+  "green_after": "989 passed, 1 warning in 34.76s",
+  "new_tests": [],
+  "red_first": null,
+  "red_first_detail": "No new test file this cycle (pure-perf round, no behaviour changed). The existing suite found two real defects in the first draft of the lane's patch, both fixed before the gate: (a) module-level aliases of torch.bmm / F.linear broke the 26 monkeypatch-spy tests that pin the panel/GEMV dispatch, so the aliases were dropped and the call sites keep the attribute lookups; (b) memoising decode metadata as new Context dataclass fields broke the duck-typed stand-in contexts in tests/test_attention_{kv,ragged_decode}.py, so the memo became one lazily created `decode_memo` dict with a getattr/setattr fallback. Red evidence: 26 failed / 963 passed, then 4 failed / 985 passed, then 989 passed.",
+  "note": "989 -> 989 (no test added, none touched). All 989 green on commit 710c06d before the gate and again after it."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "989 passed, 1 warning in 34.76s",
+  "passed": 989,
+  "baseline_passed": 989,
+  "new_tests": 0,
+  "note": "No test added or modified; the change is bit-identical by construction and verified as such."
+ },
+ "changed_files": [
+  "mini_vllm/utils/context.py",
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/layernorm.py",
+  "mini_vllm/layers/rotary_embedding.py",
+  "mini_vllm/layers/activation.py",
+  "mini_vllm/models/qwen3.py"
+ ],
+ "cycle_notes": [
+  "Eight lanes, eight proposals: attn no_lever (the KV mirror row stride is already cache-line aligned at every admissible stride and padding silently disables the mirror via the 300 MB budget, so there is no alignment lever), lin no_lever (8 threads is the optimum panel shape; 16 threads is -3.7% cold / -9.5% warm and the 43%-of-peak is the machine's AI 4.0 FLOP/B balance, not a thread artifact), meth no_lever (the 1.03 bar is 2.37 SE from the null at this design's SE=1.245 pp: P(pass) is 0.8% at delta=0 and only 52.4% at +3 pp, so a soft 1.00-1.02 band is unreachable at any affordable cost), mem proposal (b8 prefill takes 657k-742k minor faults per rep vs 57.4k with a pre-faulted replica; wall 4.27 s -> 3.79 s), corr proposal (072201 reissue race, fix.patch 17+/7-, red 3/3 -> green 3/3), rel proposal (G2 accuracy certification can be satisfied by a 3/3 gate on a truncated golden), samp proposal (POST /v1/completions accepts and echoes any model string), sched ACCEPTED (call-site rewrite, the only lever with a measured path above 1.03).",
+  "The lane's own timing harness was unusable for the accept decision (its base_vs_patched arm printed identical sample vectors for both trees, i.e. it timed the same tree twice, and its 'control' arm showed the patched tree 3.5-10% slower under loadavg 19-29). The gate was run on a quiet box (loadavg 6.99/12.87/18.47 at end, all lanes stopped) and is the arbitration.",
+  "Two defects in the lane's patch were found by the existing suite and fixed by the integrator before the gate: the module-level torch.bmm / F.linear aliases bypassed the 26 monkeypatch-spy dispatch pins, and the memo-as-Context-fields broke the duck-typed test contexts. Both fixes are behaviour-preserving; the final diff is the lane's mechanism minus the aliasing."
+ ],
+ "errata": [
+  "accuracy.json's git_dirty flag remains a false positive: it counts untracked files, the working census is 45/81 dirty and 16/35 gate dirs self-contradicting, and it has 0 readers. This cycle's accuracy.json says git_dirty=false only because the gate ran on a clean tree.",
+  "073351's batched accuracy arm never merged, so 12/12 here is the sequential arm only.",
+  "The b8 KV mirror is a banked win and must not be deleted: mirror-off regresses b8 100.22 -> 112.60 ms (measured in cycle 082254's attn lane).",
+  "torch.compile is unavailable in this environment (inductor fails with `fatal error: Python.h: No such file or directory`), so the call-site rewrite is the only route to this class of win.",
+  "linear.py:52-61 still carries a stale docstring claiming the panel path saves '~10.5 ms of a 94.3 ms batch-1 step'; the measured figure is the 6.1 ms epilogue handoff. Not touched this cycle (one variable)."
+ ],
+ "deferred_next": [
+  "rel-083422 is ready and is the next correctness candidate: G2 accuracy certification accepts a truncated-golden gate (g2_golden_bind.patch + 13 tests, full suite 1002 green on that branch).",
+  "corr-822 (072201 reissue race, red 3/3 -> green 3/3) is the queued correctness fix behind it.",
+  "samp-082254 (model-name echo/unbound) is a deterministic API-contract defect with a frozen one-file scope.",
+  "mem-822 (pre-faulted KV replica: b8 prefill 657k faults -> 57k, wall 4.27 s -> 3.79 s) is a real lever that needs an allocator change and its own round."
+ ],
+ "harness_finding": "The gate's per-round spread is now the only remaining methodological risk: this accept has rounds 3 and 4 (1.0336/1.0341) only 0.4 pp above the bar while rounds 1-2 were 1.05, i.e. an accept this size still depends on the box being quiet. Nothing in the protocol is wrong here (the design is what it is at n=8/side), but the margin above 1.03 is smaller than the pass/fail impression suggests; a future cycle that lands another ~1.5% should not assume the same headroom.",
+ "ledger_decision": "accepted"
+}

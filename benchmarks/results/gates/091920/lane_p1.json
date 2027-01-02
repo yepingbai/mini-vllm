@@ -1,0 +1,31 @@
+{
+  "id": "091920-y1",
+  "lane": "y1-recorder-refuses-incomplete-changed-files",
+  "verdict": "PROPOSABLE",
+  "hypothesis": "Last round wrote the rule (RELEASE_STANDARD 10.1) but nothing enforces it: the list is composed by hand before the artifacts commit exists, and A317 only reports the omission after the row is immutable. The writer is the last moment the omission is fixable.",
+  "single_variable": "What `record_ledger.py` refuses: a comparison whose `changed_files` names only code, leaving out its own gate artifacts, its own ledger row or the runbook section.",
+  "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_changed_files.py",
+    "README.md"
+  ],
+  "expected_effect": "An under-declared row cannot be recorded, so A317's next-cycle report becomes a bug report about a writer that no longer exists instead of a warning every round mints.",
+  "risk": "Low: only three names are required, all guaranteed by the accounting order, and a comparison that states no list at all is not judged (a gated round passes `comparison.json`, whose `changed_files` is A3's business). All 71 existing recorder / gate-registry cases still pass beside the 4 new ones.",
+  "test_plan": "Four cases: a complete declaration is clean; a code-only one names all three omissions; a gate path without the ledger row names only the row; a comparison with no list is not judged. All four fail against the pre-change writer.",
+  "ceiling_estimate": "perf_index_max 1.000 (writer only).",
+  "measurements": {
+    "new_cases": 4,
+    "related_cases": 85,
+    "readme_count_before": 5277,
+    "readme_count_after": 5281,
+    "declared_paths": 28
+  },
+  "evidence": [
+    "scripts/record_ledger.py (changed_files_gaps, wired after branch_identity_mismatch)",
+    "docs/RELEASE_STANDARD.md 10.1 (the rule this enforces)",
+    "benchmarks/results/gates/083433/no_gate.json (4 declared, 27 shipped, 23 reported by A317)"
+  ],
+  "patch_sketch": "Add `changed_files_gaps(comparison, run_id)` and refuse in `main` before the row is written; require `benchmarks/ledger/<run_id>.json`, one `gates/<run_id>/` path and `docs/CYCLE_RUNBOOK.md`.",
+  "red_first": "Against the pre-change writer (a `git worktree` at HEAD with the new test file copied in): `4 failed in 0.44s`, all AttributeError because `changed_files_gaps` did not exist. The behaviour it prevents is in the archive: 083433 declared 4 of 27 and A317 named 23.",
+  "transcribed": false
+}

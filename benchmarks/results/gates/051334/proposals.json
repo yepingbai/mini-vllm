@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-051334-agent1",
+ "cycle": "051334",
+ "filed_at": "2026-12-25T05:17:40+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T05:17:40+08:00",
+   "id": "051334-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "summary.csv 的 total_tok_s 在 check_release_state.py 里从未被读取；20 行全部等于 n_requests*(prompt_len+output_len)/wall_s"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv total_tok_s -> n_requests*(prompt_len+output_len)/wall_s",
+   "title": "summary 每行的 total_tok_s 同时计入了 prompt 与 output 两段"
+  },
+  {
+   "filed_at": "2026-12-25T05:17:40+08:00",
+   "id": "051334-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "out_tok_s == n_requests*output_len/wall_s 同样 20 行全符，但与批准关系同族（速率由自己那几个计数算出），故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv out_tok_s -> n_requests*output_len/wall_s",
+   "title": "summary 每行的 out_tok_s 由自己那几个计数算出"
+  },
+  {
+   "filed_at": "2026-12-25T05:17:40+08:00",
+   "id": "051334-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 16,
+    "breaks": 0,
+    "detail": "RESULTS.md 的 S8 小节文字与表格（含 抢占/状态 两列）已被现有图形臂 point(S8, 16, 8, 512, kv_usage_peak) 覆盖读取，不是无主产物，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "RESULTS.md S8 小节 -> 图上已有臂",
+   "title": "RESULTS.md 的 S8 小节在那里被读"
+  }
+ ],
+ "run_id": "051334"
+}

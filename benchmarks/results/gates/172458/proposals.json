@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-172458-agent1",
+  "cycle": "172458",
+  "filed_at": "2026-12-24T17:25:25+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-24T17:25:25+08:00",
+      "id": "172458-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 1621,
+        "breaks": 0,
+        "detail": "1621 行 kind 为 no_gate，0 行携带非空 metrics 块"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "ledger/*.json kind=no_gate -> metrics",
+      "title": "no_gate 台账行不许带测量块"
+    },
+    {
+      "filed_at": "2026-12-24T17:25:25+08:00",
+      "id": "172458-p2",
+      "lane": "evidence",
+      "measured": {
+        "binds": 301,
+        "breaks": 0,
+        "detail": "既有臂 _landed_files_are_declared_by_the_round_unbound 已在读 landed 与收据 changed_files，同一变量的另一侧，不重提"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/proposals_decision.json approved.landed.files -> ledger/<run>.json changed_files",
+      "title": "裁决的 landed.files 必须是台账行声明改动过的文件"
+    },
+    {
+      "filed_at": "2026-12-24T17:25:25+08:00",
+      "id": "172458-p3",
+      "lane": "release",
+      "measured": {
+        "binds": 11,
+        "breaks": 0,
+        "detail": "accepted 仅 11 行、全部带 decode_b8，样本太少，不足以立臂"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "ledger/*.json decision=accepted -> metrics.decode_b8",
+      "title": "accepted 行必须带 decode_b8 测量"
+    }
+  ]
+}

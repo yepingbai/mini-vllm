@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "run_id": "042831",
+ "branch": "bench-dev-improved-042831-agent1",
+ "base_sha": "5045f564040aed26af4af39d8b2d7e18b96bd060",
+ "code_commit": "5045f564040aed26af4af39d8b2d7e18b96bd060",
+ "claim": "No timed-path file differs from the base commit: all eight lanes were read-only and each returned no_admissible with single_variable null, so nothing was constructed, no source file was edited and no gate was run",
+ "changed_files": [],
+ "diffstat": {},
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": [],
+ "runtime_imports_scanner": false,
+ "bench_gate_imports_scanner": false,
+ "run_gate_imports_scanner": false,
+ "measured": false,
+ "b8_tok_s": 83.0376,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "benchmarks/results/gates/042831"
+ ],
+ "admission_cost_us": 0,
+ "note": "git diff --stat 5045f564..HEAD over the timed roots is empty. The eight lanes measured the box, the installed stacks and the archive, not the tree: l1 poked THP/madvise on anonymous copies, l2 read sysfs topology, l3 ran interleaved A/B of torch.bmm against oneDNN and MKL variants on the real panels, l4/l5/l6/l7 timed standalone kernels and in-situ sweeps over the real weights, l8 re-derived the anchors and audited the archive. Nothing wrote to mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/, so there was no candidate and no gate. The only new bytes in this round are the twelve artifacts of this directory, the ledger row and the runbook section."
+}

@@ -1,0 +1,17 @@
+{
+ "schema_version": 2,
+ "kind": "no_gate",
+ "run_id": "113036",
+ "created_at": "2026-11-30T11:41:00+0800",
+ "note": "No gate run: no approved proposal. The one candidate with a measured win (packed bmm operand for prefill) has an index ceiling of 1.015-1.017 because perf_index is a cube root, and its on-demand variant is net negative (the pack is a transposing copy at 4.1 GB/s of output, 427 ms over 1.76 GB, against a 52-59 ms TTFT saving).",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "passed": false,
+ "accuracy": {},
+ "failure_reasons": [
+  "no approved proposal: 8/8 abstain; best measured single-case ceiling 1.017 < 1.03"
+ ],
+ "aa_calibration_reference": "benchmarks/results/gates/aa_calibration/summary.json (null envelope 0.9695-1.0290 from 4 identical-code runs)"
+}

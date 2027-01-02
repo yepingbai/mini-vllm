@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "131513-p1",
+  "title": "台账行必须点名本轮批准的提案",
+  "landed": {
+   "commit": "caed44738",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_proposal_approval.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "b3f806da7d3a4ff34d2f222eaf691437a9810609",
+ "branch": "bench-dev-improved-131513-agent1",
+ "cycle": "131513",
+ "decided_at": "2026-12-24T13:17:20+08:00",
+ "filed": [
+  "131513-p1",
+  "131513-p2",
+  "131513-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "131513-p2",
+   "reason": "28/1474 个提案 id 跨轮复用，唯一性立不住"
+  },
+  {
+   "id": "131513-p3",
+   "reason": "1677 份里只有 84 份写了该字段，覆盖面太小"
+  }
+ ],
+ "run_id": "131513",
+ "tl_approval": "APPROVED:131513-p1",
+ "tl_signoff": "APPROVED"
+}

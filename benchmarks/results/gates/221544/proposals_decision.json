@@ -1,0 +1,24 @@
+{
+ "run_id": "221544",
+ "tl": "agent1",
+ "approved": null,
+ "rejected": [
+  {
+   "id": "221544-reader-unread-variable-census",
+   "why": "no unread variable: the gate artifact's test_suite counts are already read by _artifact_suite_counts_unbound (1067 pairs, only the three grandfathered rows differ) and the ledger row's branch by _branch_names_own_run, so there is nothing left for this round to arm"
+  },
+  {
+   "id": "221544-lane2-perf",
+   "why": "one variable per round: no read-only round can carry a perf change"
+  },
+  {
+   "id": "221544-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ],
+ "landed": {
+  "commit": null,
+  "files": [],
+  "note": "nothing landed: the lane found no unread variable to arm"
+ }
+}

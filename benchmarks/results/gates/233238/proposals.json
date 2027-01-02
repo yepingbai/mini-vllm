@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-233238-agent1",
+ "cycle": "233238",
+ "filed_at": "2027-01-01T23:33:20+08:00",
+ "proposals": [
+  {
+   "binds": 2145,
+   "breaks": 0,
+   "detail": "趋势页每行第三格印的时间戳必须是该轮 `benchmarks/ledger/<run>.json` 的 `created_at` 前缀（页面切掉时区偏移）。逐行绑定这张表的臂只读轮次/决策/perf_index/两个解码格，时间列没被读过。实测 2145 行（台账 2145 行）全部一致，0 条破。",
+   "filed_at": "2027-01-01T23:33:20+08:00",
+   "filed_clock": "23:33:20",
+   "id": "233238-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选（趋势页时间列 vs 台账 created_at）",
+   "rel": "`PERF_TREND.md` 行第三格 == `ledger/<run>.json.created_at` 的前缀",
+   "title": "趋势页的时间格就是它点的那轮台账行的时刻",
+   "why": "页面可以给某一轮印另一天/邻居的戳，而决策、指数与读数仍属于第一格的轮次：排序依据那一列没有读者。"
+  }
+ ],
+ "run_id": "233238"
+}

@@ -1,0 +1,58 @@
+{
+ "base_sha": "94ff8794572c1f302c38d67fb2fa6700133cdace",
+ "branch": "bench-dev-improved-001234-agent1",
+ "changed_files": [
+  "benchmarks/ledger/001234.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/001234/no_gate.json",
+  "benchmarks/results/gates/001234/proposals.json",
+  "benchmarks/results/gates/001234/proposals_decision.json",
+  "benchmarks/results/gates/001234/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "001234",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout: the lock was taken at 00:12:34 and construction was stopped at 00:13:03, inside the T+6 box (00:18:34), with nothing landed -- this round re-measured the one relation the archive turned on last round and found it holds everywhere: 172 of the 1911 suite records state a scope at all, and all 172 cite a test module the tree holds (0 cite none), so _artifact_suite_citation_scope already reads it and the single break the checker found was last round's own artifact, which the repair commit landed; the neighbourhood of that arm is otherwise mined out -- companion gate/no_gate presence, changed_files uniqueness, suite citation, counts beside the record -- with no second relation left to arm in the box"
+ ],
+ "gist": "一轮复核上一轮被点出的 scope 引用、1911 份里 172 份写了 scope 且全都点名了树里的测试模块，按 timeout 记（只读）",
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a round can re-measure the scope citation the checker now demands and find it holds in every record that states one (172 of 172, across 1911 records) -- the one break was its own last artifact, repaired in the commit this round starts from, so there is no second variable to land and the arm that reads it already sits in the checker",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "001234-p1",
+  "filed": [
+   "001234-p1",
+   "001234-p2",
+   "001234-p3"
+  ],
+  "record": "benchmarks/results/gates/001234/proposals_decision.json"
+ },
+ "reason": "construction_timeout: the lock was taken at 00:12:34 and construction was stopped at 00:13:03, inside the T+6 box (00:18:34), with nothing landed -- this round re-measured the one relation the archive turned on last round and found it holds everywhere: 172 of the 1911 suite records state a scope at all, and all 172 cite a test module the tree holds (0 cite none), so _artifact_suite_citation_scope already reads it and the single break the checker found was last round's own artifact, which the repair commit landed; the neighbourhood of that arm is otherwise mined out -- companion gate/no_gate presence, changed_files uniqueness, suite citation, counts beside the record -- with no second relation left to arm in the box",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "runbook_heading": "一轮复核上一轮被点出的 scope 引用、1911 份里 172 份写了 scope 且全都点名了树里的测试模块（001234，只读）",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/001234/pytest.json",
+  "failed": 0,
+  "files": 618,
+  "passed": 9599
+ },
+ "timed_path_proof": "`git diff --stat` against base 94ff87945 lists only docs/CYCLE_RUNBOOK.md and this round's own artifacts and boards: no file under mini_vllm/, scripts/ or tests/ changed, so the timed path is untouched",
+ "timed_path_untouched": true,
+ "verdict": "rejected"
+}

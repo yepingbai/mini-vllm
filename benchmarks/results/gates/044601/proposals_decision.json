@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "044601-p1",
+  "title": "第 687 条臂：门禁比较记下的命令必须启动门禁脚本本身（044601，只读）"
+ },
+ "approved_proposal": "044601-p1",
+ "base_sha": "2a6f50144810837e44a9386ed6f853fb0ab1569d",
+ "branch": "bench-dev-improved-044601-agent1",
+ "cycle": "044601",
+ "decided_at": "2027-01-01T05:02:16+08:00",
+ "filed": [
+  "044601-p1"
+ ],
+ "landed": {
+  "commit": "867aee074",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_comparison_gate_script.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

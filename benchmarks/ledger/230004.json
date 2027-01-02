@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "230004",
+ "cycle": "230004",
+ "created_at": "2026-12-23T23:02:32+08:00",
+ "branch": "bench-dev-improved-230004-agent1",
+ "proposal_id": "230004-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:230004-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm comparing the KV cache share across traces of one scenario+prompt+output shape (peak divided by request count must be one number); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_cache_occupancy_is_per_request_under_one_shape_unbound`: the first cross-trace reading of a raw column -- for every trace of one (scenario, prompt_len, output_len) shape, kv_usage_peak/n_requests must equal the group's first trace within 2%: 7 groups, 30 traces compared, 0 breaks (S1 0.039 at B1 and B8; S2 0.039-0.03906 over 10 traces; S3 0.039/0.133/0.508 at 128/512/2048); a saturated peak (S8, 2 traces) is a ceiling and a 0.0 peak (S9, 2 traces) means no cache, so both are skipped; side finding recorded in the runbook: the capacity implied by the share is 4090-4103 tokens (4096) for the 29 cache-off traces and 12089 for S6on (prefix cache shares pages), and S3_B1_L2048 implies 2080 tokens per request (2048+32), contradicting BENCHMARK.md:152-157's 1536 -- a claim previously treated as uncheckable now has a machine-checkable cross-check; scope 366 -> 367 files; 5839 + 20 = 5859; runbook sections 8.148 (arm) and 8.149 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/230004/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "958b4da53911ca5b38330de29b86eb4851662f26",
+ "changed_files": [
+  "benchmarks/ledger/230004.json",
+  "benchmarks/results/gates/230004/no_gate.json",
+  "benchmarks/results/gates/230004/proposals.json",
+  "benchmarks/results/gates/230004/proposals_decision.json",
+  "benchmarks/results/gates/230004/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_cache_share.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "230004-p1",
+  "filed": [
+   "230004-p1",
+   "230004-p2",
+   "230004-p3"
+  ],
+  "record": "benchmarks/results/gates/230004/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 367,
+  "passed": 5859,
+  "failed": 0
+ }
+}

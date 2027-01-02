@@ -1,0 +1,50 @@
+{
+  "run_id": "184001",
+  "round": "an artifact and its ledger row could publish two headline metrics",
+  "proposals": [
+    {
+      "id": "artifact-metric-binding",
+      "kind": "construction",
+      "title": "hold the artifact's headline metric to its ledger row",
+      "claim": "Both the gate artifact and the ledger row state perf_index for the same run, and every reader took the number from one of them. No arm compared them, so a row and its artifact could publish two different headline metrics under one name. Measured: 1239 gate artifacts state perf_index beside a ledger row that states one, every pair agrees and exactly one spells the same measurement shorter (045005 rounds 0.9947289307 to six places); 82 rows state one alone and stay unjudged.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_artifact_metric.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "string-metric-rejected",
+      "kind": "construction",
+      "title": "reject an artifact that spells the number as text",
+      "claim": "A quoted number is not the measurement.",
+      "status": "rejected",
+      "reason": "measured: a numeric string parses to the same value and the archive stores it that way in older runs; reding it is a spelling rule, not a contradiction. Only a value float() cannot read is reported."
+    },
+    {
+      "id": "exact-equality",
+      "kind": "construction",
+      "title": "require exact float equality between artifact and row",
+      "claim": "The same measurement should serialize identically.",
+      "status": "rejected",
+      "reason": "measured 1 pair differs in the last digits (045005: 0.994729 vs 0.9947289307976362, 7e-8) because the artifact rounds to six places; exact equality reds a well-formed archive row."
+    },
+    {
+      "id": "row-side-missing-metric",
+      "kind": "construction",
+      "title": "require every judged row to state perf_index",
+      "claim": "A row without the number cannot be held to its artifact.",
+      "status": "rejected",
+      "reason": "measured 82 rows state the number only in the artifact (older rows predate the field); demanding it reds published closed rounds for a shape their writer never used."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

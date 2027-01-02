@@ -1,0 +1,15 @@
+{
+ "command": "python -m pytest -q",
+ "passed": 991,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "991 passed, 1 warning in 38.24s",
+ "base_passed": 989,
+ "new_tests": 2,
+ "new_test_file": "tests/test_block_manager_double_alloc_guard.py (2 collected)",
+ "red_before": "tests/test_block_manager_double_alloc_guard.py against the base block_manager.py (git show 8e9643b:mini_vllm/engine/block_manager.py): 1 failed, 1 passed in 4.58 s -- the python -O subprocess test fails with exit 0 and stdout 'BEFORE [0, 1] 254 / ACCEPTED [0, 1, 2, 3] 252'. On the patched tree: 2 passed in 4.67 s.",
+ "mutants": "M1 runtime guard removed -> -O test red (1 failed, 1 passed). M2 guard moved after the mutation -> 2 failed. M3 assert removed, runtime guard kept -> in-process test red (1 failed, 1 passed).",
+ "flake_note": "Green twice on the patched tree (new file 2 passed 4.67 s; full suite 991 passed 38.14 s and 38.24 s, exit 0 both times). One pre-existing StarletteDeprecationWarning only.",
+ "note": "No gate was run (kind=no_gate) and no accuracy sweep was needed for the patch itself, but the golden sweep was run anyway as the arithmetic-neutrality check: 12/12 exact, token_agreement 1.0000 (benchmarks/results/gates/175339/accuracy.json)."
+}

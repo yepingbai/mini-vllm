@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "抢占循环两支（scheduler.py:109-121）：running 里还有别人→preempt(running.pop()) 抢队尾，running 空→preempt(seq) 抢自己；bs=1/池 33/ml=32/2 条 12 token prompt 下空闲 9→1 按 2/步，第 5 步 r1 拿到最后一块后 r2 弹出时 running 已空→抢自己（此前从未触发的分支）；被抢者回 waiting 队首、块表清空，需要 16 块而空闲因赢家又拿一块只剩 15→停住，等赢家收尾才重预填 17 token；35 步 vs 无压力 20 步、preemptions=1；3 请求形状先抢自己（第 18 步）再抢队尾（第 23 步，r6 刚跑 3 步被抢、重预填），52 步、preemptions=2；preemptions 数事件不数重算代价",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "approved",
+  "id": "preempt-self-vs-tail"
+ },
+ {
+  "agent": "w2",
+  "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+  "measured": false,
+  "variable": "调度顺序",
+  "verdict": "refuted",
+  "id": "prefill-insertion-itl-b1"
+ },
+ {
+  "agent": "w3",
+  "claim": "改 memcpy 路径可让 prefill 每 token 从 2.3 ms 降到 1.8 ms",
+  "measured": false,
+  "variable": "内存拷贝",
+  "verdict": "refuted",
+  "id": "linear-bandwidth-ceiling-b3"
+ },
+ {
+  "agent": "w4",
+  "claim": "allocator trim 能把跨引擎 RSS 增量 2383.9 MB 压到 1000 MB 以内",
+  "measured": false,
+  "variable": "内存分配器",
+  "verdict": "refuted",
+  "id": "allocator-trim-rss-channel-b4"
+ },
+ {
+  "agent": "w5",
+  "claim": "把 top_k/top_p 合并进同一次 softmax 前筛选，temp=1 核采样吞吐提升 3%",
+  "measured": false,
+  "variable": "采样路径",
+  "verdict": "refuted",
+  "id": "sampler-topktopp-temb1-nucleus-b5"
+ },
+ {
+  "agent": "w6",
+  "claim": "perf_index 三例比值在 1.03 附近会翻转，改 pooling 方式能稳定判据",
+  "measured": false,
+  "variable": "估计器",
+  "verdict": "refuted",
+  "id": "estimator-flip-census-b6"
+ },
+ {
+  "agent": "w7",
+  "claim": "k7 _CONTEXT 单例跨引擎泄漏可用析构重置修掉且不改调度行为",
+  "measured": false,
+  "variable": "全局上下文",
+  "verdict": "refuted",
+  "id": "context-singleton-cross-engine-k7"
+ },
+ {
+  "agent": "w8",
+  "claim": "发布版本快照可从 v011 升到 v012 而无需新门禁数据",
+  "measured": false,
+  "variable": "发布元数据",
+  "verdict": "refuted",
+  "id": "release-version-snapshot-k8"
+ }
+]

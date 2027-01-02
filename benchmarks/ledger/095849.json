@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-095849-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T09:59:57+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/095849/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "两份探针表（hw.json / env.json）互相对账的只读臂：logical_cpus 与 torch_threads 必须一致，线程数不得超过录到的核数；只读工具轮，无 perf 主张；新增 12 用例",
+  "perf_index": null,
+  "proposal_id": "095849-p1",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "095849",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:095849-p1",
+  "tl_signoff": "REJECTED"
+}

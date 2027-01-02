@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "id": "054237-p1",
+  "title": "第 647 条臂：线程放置摘要为每个移动数都留一个桶（054237，只读）"
+ },
+ "approved_proposal": "054237-p1",
+ "base_sha": "a4303b68d9ffebcb7e49855ca55c952ee890e7c1",
+ "branch": "bench-dev-improved-054237-agent1",
+ "cycle": "054237",
+ "decided_at": "2026-12-31T05:59:23+08:00",
+ "filed": [
+  "054237-p1"
+ ],
+ "landed": {
+  "commit": "396895b06",
+  "files": [
+   "docs/CHECKER_ARM_INDEX.md",
+   "docs/CYCLE_RUNBOOK.md",
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_placement_summary_bucket_keys.py"
+  ]
+ },
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

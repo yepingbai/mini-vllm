@@ -1,0 +1,81 @@
+{
+ "id": "053123-y2",
+ "lane": "y2-attention",
+ "verdict": "closed",
+ "hypothesis": "The decode_b8 attention path has no remaining variable worth >= the single-case bar. It is already reduced to three things: (a) a mirror append of the 8 new rows (2 index_copy_), (b) a zero-copy [8, 143] slice of the dense mirror, and (c) 28 SDPA calls on the transposed strided view. All mask construction, paged gather, dtype promotion and GQA head repetition are already off the hot path in code, and the one remaining SDPA call is bandwidth-bound on the mandatory 262.4 MB/step of fp32 KV bytes. The only shape knob left (contiguous SDPA operands) is measured net-negative, so attention is fully bounded and cannot supply 9.19 ms/step.",
+ "single_variable": "None proposable. The only candidate the code still exposes is making the SDPA k/v operands contiguous (attention.py:353-354 -> .contiguous() before _sdpa), and that is measured net +1.0 ms/step slower, so there is no variable to build.",
+ "files": [
+  "mini_vllm/layers/attention.py"
+ ],
+ "expected_effect": "0 ms (nothing buildable). Arithmetic on the brief's own denominators: b8 wall 1625.1 ms over 15 decode steps = 108.34 ms/step, so 9.2727% = 137.9 ms = 9.19 ms/step (8.46 ms/step at the quiet 99.69 ms anchor, clock ratio 1.0868). Attention's entire SDPA cost measured at the exact gate shape (L=143, 8x16 q heads, 8 kv heads, D=128, 28 layers, 8 threads) is 160.8 us/layer = 4.50 ms/step = 73.4 ms of the case = index 1.0155 even if SDPA were free. Adding the already-filed mirror-append residual (2.643 ms/step, 045851) gives 7.14 ms/step = 116.4 ms = r_b8 1.0772 = index 1.0251, i.e. even deleting 100% of the whole live attention+KV path (illegal: attention must run) lands below 1.03. Achievable sub-variables are 100x smaller: perfect-bandwidth SDPA (67.7 GB/s instead of the measured 58.3 GB/s) saves 0.62 ms/step = 10.1 ms = index 1.0021; key_mask deletion 0.0 ms (uniform path already skips it); contiguity is negative (+1.0 ms/step).",
+ "risk": "LOW",
+ "test_plan": "No gate warranted (a gate could only sample a <=1.5% effect inside the 1.0423 MDE). If a future cycle insists on re-opening the lane, the only admissible pre-measurement is an in-engine interleaved ABBA A/B at the gate's own shape (8 seq x 128 prompt, 16 tokens) with three arms - shipped / SDPA operands contiguous / SDPA stubbed - reporting per-pair medians n>=16, a bias control that must read 1.000, and torch.equal against the stubbed arm's reference for the legal arm. Decision rule: the contiguity arm must show delta_b8 <= -8.46 ms (a win) to be admissible; my isolated measurement predicts +1.0 ms (a loss), so the test is designed to kill.",
+ "ceiling_estimate": "index <= 1.0251 for deleting 100% of the live attention+KV block (SDPA 4.50 + mirror append 2.643 ms/step), which is not implementable; <= 1.0155 for a free SDPA (the brief's accepted 1.0137 is the same measurement, reproduced here to within 0.0018); <= 1.0021 for the best physically attainable SDPA (bandwidth-perfect); negative for the only remaining shape knob. Bar needs 1.0927 on b8 = 137.9 ms = 9.19 ms/step, so attention is 2.06x short of the bar at zero cost and 4.6x short at any legal cost.",
+ "measurements": [
+  {
+   "what": "SDPA per layer at the exact decode_b8 gate shape, shipped call form (mirror slice [8,143] -> transpose(1,2) -> enable_gqa=True, scale=D**-0.5)",
+   "value": "160.8 us/layer; 4.50 ms/step for 28 layers",
+   "how": "isolated torch bench, torch.set_num_threads(8), fp32, B=8 HQ=16 HK=8 D=128 L=143, k_mirror/v_mirror [8,160,8,128], median of lower half over 40 reps after 8 warmups"
+  },
+  {
+   "what": "SDPA with contiguous k/v operands (the contiguity arm's read side)",
+   "value": "122.6 us/layer = 3.43 ms/step (-38 us/layer vs shipped)",
+   "how": "same bench, k/v pre-transposed with .contiguous() once, enable_gqa=True identical otherwise"
+  },
+  {
+   "what": "Cost of producing those contiguous operands with preallocated out= buffers",
+   "value": "74.0 us/layer = 2.07 ms/step (262 MB moved at 126.6 GB/s)",
+   "how": "28x out.copy_(mirror[:, :L].transpose(1,2)) into reused [8,8,143,128] buffers, same thread count"
+  },
+  {
+   "what": "Net effect of the contiguity arm (read side minus copy)",
+   "value": "-38 + 74 = +36 us/layer = +1.0 ms/step SLOWER (reproduces 144001 laneB's +0.82 ms/step)",
+   "how": "difference of the two measurements above"
+  },
+  {
+   "what": "Mandatory KV bytes read per decode step and the machine's read wall on the same volume",
+   "value": "262.4 MB/step; 262.4 MB read in 3.88 ms = 67.7 GB/s; shipped SDPA runs at 58.3 GB/s = 86% of the wall",
+   "how": "buf = randn(28*2*8*143*8*128) fp32 and buf.sum() timed in the same process/threads; SDPA GB/s = 262.4 MB / 4.50 ms"
+  },
+  {
+   "what": "Mirror append cost in isolation at b8 (2 index_copy_ of 8 rows per layer into [1280,8,128])",
+   "value": "536 us/step isolated (in-situ residual is 2.643 ms/step, 045851)",
+   "how": "28-layer loop of flat_k.index_copy_(0, slots, key) with slots = row*160+143; the gap to the in-situ number is the per-dispatch environment tax, already filed"
+  },
+  {
+   "what": "Paged store cost in isolation at b8 (the path that runs when no mirror is live)",
+   "value": "492 us/step isolated (in-situ 5.33 ms/step, 133419)",
+   "how": "28-layer loop of index_copy_ on a [256,32,8,128] fp32 paged cache, 8 random slots"
+  },
+  {
+   "what": "GQA head-repeat fallback (repeat_interleave, the torch<2.5 path at attention.py:176-178)",
+   "value": "4507 us/layer = 126 ms/step, 28x worse than enable_gqa",
+   "how": "same bench with k/v repeat_interleave(2, dim=1) before SDPA; confirms the shipped enable_gqa branch must not be touched"
+  },
+  {
+   "what": "Closing arithmetic",
+   "value": "bar 137.9 ms = 9.19 ms/step (wall) = 8.46 ms/step (99.69 anchor, ratio 1.0868); SDPA-free saves 73.4 ms -> r_b8 1.0473 -> index 1.0155; SDPA+mirror-free saves 116.4 ms -> r_b8 1.0772 -> index 1.0251; bandwidth-perfect SDPA saves 10.1 ms -> index 1.0021",
+   "how": "r_b8 = 1625.1/(1625.1 - saved); perf_index = r_b8**(1/3) with r_b1 = r_prefill = 1.0 for a decode-only change"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/attention.py:277",
+  "mini_vllm/layers/attention.py:323-344",
+  "mini_vllm/layers/attention.py:352-354",
+  "mini_vllm/layers/attention.py:355-361",
+  "mini_vllm/layers/attention.py:151-181",
+  "mini_vllm/layers/attention.py:165-173",
+  "mini_vllm/layers/attention.py:174-181",
+  "mini_vllm/layers/attention.py:61-84",
+  "mini_vllm/layers/attention.py:87-104",
+  "mini_vllm/layers/attention.py:184-193",
+  "mini_vllm/layers/attention.py:196-221",
+  "mini_vllm/layers/attention.py:409-443",
+  "mini_vllm/layers/attention.py:415-422",
+  "docs/CLOSED_DOORS.md:10",
+  "docs/CLOSED_DOORS.md:22",
+  ".orchestrator/tl/105040.json:28",
+  "benchmarks/ledger/144001.json:12"
+ ],
+ "transcribed": false
+}

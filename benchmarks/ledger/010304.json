@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "run_id": "010304",
+  "created_at": "2026-12-13T01:53:00+0800",
+  "branch": "bench-dev-improved-010304-agent1",
+  "proposal_id": "lane1-010304-contract-usability",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:lane1-010304-contract-usability",
+  "tl_signoff": "APPROVED:lane1-010304-contract-usability",
+  "decision": "rejected",
+  "reason": "证据记录：`benchmarks/results/versions/` 是不可回改的，所以一个写坏的契约会永远坏着。§7.359（232842）给 `scripts/version_snapshot.py` 的 `_freeze_preconditions` 补的是**存在性**：`contract` 必须写出 model/dtype/device/threads（HEAD `:603-610`，`absent = [k for k in CONTRACT_KEYS if contract.get(k) is None]`），并且它把边界写进了注释——presence only, because the archive records what `dtype` *is* nowhere。问题就在这句话里：`\"\"` 是一个**写出来的键**，不是缺席的键，所以它过审；而 `_contract()`（`:336-361`）里 `dtype`/`device` 是写者自己的字面量（`:351`），没有任何一行记录过它们，写坏了只有写者可能知道。\n这是实测的，不是推理：在 HEAD 整棵树上（`/tmp/lane1_010304/head`，`scripts/version_snapshot.py` 与 `105e60f1` 的 HEAD 版逐字节相同）把 `_contract` 注入成 `{\"dtype\": \"\", \"device\": \"cpu\", …}` 再跑真实 CLI（`--backfill`，同一条 `sys.exit(main())`），结果是 **exit 0、没有一句抱怨**，`v001/manifest.json` 的 `contract` 已经是 `{\"model\": \"Qwen3-0.6B\", \"dtype\": \"\", \"device\": \"cpu\", \"threads\": 8}`（`probe/red_freeze.log`）。读者端同样安静：把那个包和它的账本行交给 `check_evidence.py`（checker 拷到 fixture 旁、`ROOT` 指向 fixture），摘要行是 `contract: 1 bundle(s) considered, 1 bindable to their row, 1 matched, 0 legacy skipped, 0 not stating all four keys (dtype is not recorded, so its value is not bound)`——五格 `[1,1,1,0,0]`（`probe/a20_accepts_empty_dtype.log`）。机制在 A20 自己的代码里（`check_evidence.py:2386`：`contract.get(k) is None`），而且它的 docstring 与结尾注释都明说 dtype 的值按设计不绑。所以两个读者都放行一个没有任何测量能在其下跑过的包，**写侧是唯一还来得及说话的地方**——这和 §7.359 的方向正好相反：那一轮是写者哑了、读者能看见；这一轮是读者按设计不看。\n改法是**一条判据、两个调用者共用**：在存在性条款之后（`scripts/version_snapshot.py:609-640`）新增 `unusable = [key for key in CONTRACT_LITERAL_KEYS if not isinstance(contract.get(key), str) or not contract.get(key).strip()]`，命中就抛 `BundleError`、把每个键的 repr 一次列出来，常量 `CONTRACT_LITERAL_KEYS = (\"dtype\", \"device\")` 挨着 `CONTRACT_KEYS`（`:647`）。`_freeze_preconditions` 的两个调用者——`build_bundle()`（`:664`，写包前）与 `snapshot()` 里的无写入预检（`:831`，在重刷看板之前）——共用这一处，所以拒绝是**无写入**的：实测打补丁后同一注入 **exit 1**，stderr 指名 `dtype=''`，`versions_dir` 根本没被创建（一个 `vNNN`、一个 `.tmp-*` 都没有，`probe/green_refusal.log`）。\n为什么只判这两个键，逐条有理由：`model` 来自 `provenance.argv` 的 `--model`（取 basename，`if name:` 才写入，空串进不来）、`threads` 来自 `config.threads`，两者缺席时回落到写者字面量（七个 legacy 包 v001-v007 正是如此），所以判它们等于把回落当成行的陈述；`threads` 还是 int，文本型判据会把 11 个真实包全拒掉。`dtype`/`device` 没有任何一行记录，只能来自写者，空白或非文本就是写者缺陷。`None` 与缺键仍由**存在性条款**先说（措辞 `does not state …`），本轮没有改动 §7.359 已发布的语义与文案。\nRED 是实测的（HEAD 整棵树，未打补丁）：新增 `tests/test_version_snapshot_contract_usability.py`（+190 行，7 个用例）**5 failed / 2 passed**（`probe/red_baseline.log`，`RED_EXIT=1`）。红的五条钉的是新行为（空 `dtype` 被拒且一个目录都不建、非字符串 `dtype`、只含空白的 `device`、拒绝时早先的看板不被重刷、以及「真实档案每个包都满足这条判据」——最后一条在 HEAD 上红是 `AttributeError: no attribute 'CONTRACT_LITERAL_KEYS'`，本身就是「这条判据在 HEAD 上不存在」的证据）；**在 HEAD 上照样通过的 2 条是 pass-to-pass 守卫**（`None` 仍由存在性条款先说、无 `config`/`provenance` 的 legacy 行仍能冻结），它们从设计上就不该红——把 7 条全说成 RED 的证据是不诚实的，真反例是 5 条。GREEN 也是实测的：打补丁后同一文件 **7 passed**，存在性兄弟文件 `tests/test_version_snapshot_contract_presence.py` 仍 **8 passed**；`scripts/version_snapshot.py` 的改动是 `+39/-3`。打补丁的树就是提交的树（`diff -q` 为空），不是「另一份代码恰好过」。\n不能拒的东西也逐个量过，因为它们红了才说明改错了方向：仓库里 11 个真实 `manifest.json` 套上这条判据是 **11 个包 / 0 次拒绝 / `contract` 只有 1 种取值**（四个键逐字相同），legacy 形态另有用例钉住（仍冻结出 `{\"model\": \"Qwen3-0.6B\", \"dtype\": \"float32\", \"device\": \"cpu\", \"threads\": 8}` 并正常落盘）。\n读者端一行都不用改：A20 只判存在性 + `model`/`threads`/`device` 与行的一致性，`dtype` 的值按设计不绑；A13 比的是行字段与包里的 `ledger.jsonl`；`prelease_publish.py` 只 stamp `published` 块。所以这是纯写侧、单变量的改动，没有新 arm、没有新 WARN、没有新 ERROR 面。\n四处债要如实记：(a) `model`/`threads` 仍只判存在性，`config.threads = 0` 会真的冻结 `threads: 0`——实测（提交后的树，行里 `config.threads = 0`）`created v001 contract {…, \"threads\": 0}`（`probe/threads_zero_still_freezes.log`），和 `dtype: \"\"` 是同一类缺陷，只是它在行的另一侧；不修的理由是单变量，判它得先决定「`threads: 0` 是写者缺陷还是行的事实」。(b) A20 仍不绑 `dtype` 的值：今天档案里没有坏包（0 个），但假如有（本轮之前冻结的、或有人手改的），读侧依然沉默，要补得加一条值判据或铸一个新 arm，是独立一轮的变量。(c) 裁决书列了 7 条用例名，落地文件是另外 7 个名字，数量与分工对得上（5 红 + 2 守卫）、**名字一条都没对上**；其中「一次点名两个不可用键」**没有**专门用例，`detail` 的 `join` 只有单键用例覆盖到，双键同时不可用时的输出没被测试钉住，进下一轮队列。(d) 拒绝只在 `_freeze_preconditions` 里，两个现有入口都走它；将来若新增第三条写版本的路径而不经过助手，这条判据会被绕过——本轮没有加钩子去钉它（那会变成第二个变量）。\n过程披露：裁决书 `assertion_sites_expected_to_flip` 写的是**预期**的用例名，落地的是另一套；裁决文件全程只写一次、没有回改，漂移记在这里、`proposals_decision.json` 和 runbook §7.361.H 里。RED 与 A20 的 `matched` 都由本轮 TL 独立重跑（不是转述 worker 的日志），worker 的 patched 树与提交代码逐字节相同。\n本轮**没有构建性能变量**，所以不起门禁：`timed_path_files` 是 `benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`，本轮 authored 2 个路径与它的交集为空、authored ∪ regenerated 共 18 个路径的交集也为空；`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`（`timed_path_proof.json`）。因此 `perf_index` 写占位的 1.0、`b8_tok_s` 复述上一轮发布版本的 78.76、`accuracy.passed` 为 null（`acc -/12` 是如实写法：没有性能变量，也没有跑 12 条 golden）。\n操作面须知：本轮改的是**发布链自己会调用的脚本**（`prelease_publish.py` 在发布时会 import 它），所以 B1 提交后立刻在真实树上跑了一次 `check_evidence.py`：`RESULT: PASS`、`ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 504`、摘要行 `1190 row(s) read, 65 stating config, 61 stating provenance, 61 stating both, 4 config without provenance`（`post_b1_check.log`）。504 = 上一轮发布后的 503 + 本轮**新增的一条瞬态** `A312-commit-cycle-citation`：B1 的主题点名 `cycle 010304`，而 `benchmarks/ledger/010304.json` 还没写，逐臂直方图与 001411 的发布后日志只差这一条；账本行落盘后它自动消失（发布后再测为 503）。。档案本身没有任何变化，这也是写侧改动的必然结果。",
+  "notes": "8 份提案全部在裁决前落盘（最晚 01:29:02 << 裁决 01:30:09），裁决只写一次、之后没有再改；本轮只有 1 个变量（lane1 的契约可用性判据：`_freeze_preconditions` 对 `dtype`/`device` 从「存在」推到「可用」），7 份 deferred 并进入 /data/home/lucasbai/dsh_output/010304/tl/decision.json 的 next_round_queue。RED 证据在 /data/home/lucasbai/dsh_output/010304/probe/red_baseline.log（HEAD 整棵树 5 failed / 2 passed，RED_EXIT=1），GREEN 是打补丁后同一文件 7 passed；HEAD 上「空 dtype 被冻结（exit 0）且 A20 判 matched」的两次实测在 probe/red_freeze.log 与 probe/a20_accepts_empty_dtype.log（五格 [1,1,1,0,0]）。裁决书列了 7 个预期翻转的断言点（5 红 + 2 pass-to-pass 守卫），数量与分工对得上、用例名一条都没对上，且「一次点名两个不可用键」没有落地用例，漂移已记在 reason 与 proposals_decision.json 里，裁决文件没有回改。本行自己的 provenance 也是那条 marker（no_gate 比较带 config、不带 provenance），A315 不会指控它；`config.threads = 0` 仍会冻结 `threads: 0`，这是本轮故意不修的同类缺陷。",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例，这里只记仓库与 runbook 一贯的口径。"
+  },
+  "provenance": {
+    "kind": "unavailable",
+    "why": "comparison carries config but no provenance object; no gate invocation was recorded to copy argv/script digest from"
+  },
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/010304/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

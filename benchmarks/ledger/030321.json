@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "run_id": "030321",
+  "created_at": "2026-12-13T03:54:10+0800",
+  "branch": "bench-dev-improved-030321-agent1",
+  "proposal_id": "lane7-030321-row-dependent-decode-panel-count",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:lane7-030321-row-dependent-decode-panel-count",
+  "tl_signoff": "APPROVED:lane7-030321-row-dependent-decode-panel-count",
+  "decision": "rejected",
+  "reason": "证据记录：本轮唯一的变量在**提交前**被它自己的验收步骤证伪，所以零代码变更、没起门禁。\n\nTL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/layers/linear.py` 的 decode 面板数 `_BMM_PANELS = 8`（:42，`_panel_plan` :56，`torch.bmm` :116）改成随行数走——rows<=2 保持 8，4<=rows<=8 用 4，头（622 MB，`_BMM_PANELS_LARGE=4`）本来就走 4、prefill（rows>8）本来就绕开面板路径。提案自带实测：真实 Qwen3-0.6B fp32 权重、8 线程、2.149 GB/forward 的代理聚合上，M=8 用 C=8 是 79.43 ms（27.1 GB/s）、C=4 是 65.58 ms（32.8 GB/s），同一批字节差 13.85 ms（17.4%）；按 `perf_index=(r_b1·r_b8·r_pre)^(1/3)` 外推 b8 的 `aten::bmm` 69.63 ms 省 12.15 ms → 上限 1.044，破 1.03 只要 70% 传导。它自己写 `gate_required=false`，TL 判定相反（改的是被计时器测的 decode 路径）并要求过门禁。\n\n但在花门禁之前先执行了提案 `test_plan` 第 3 步（\"在候选 checkout 里重跑 M=1/M=8 聚合扫描，要求 ratio ≥ 0.87 再花门禁\"）。三次测量都说不传导：\n1) 逐层热缓存 A/B（rows=8，真实宽度 `[4096,1024]`/`[6144,1024]`/`[1024,3072]`，每形状 15 次取最小）：C8/C4 = **0.991 / 0.907 / 0.928**，4 面板并不更快；\n2) 冷流 A/B（28 层×4 投影 = **1.76 GB** 工作集，跨 pass 交替 C8/C4，三个 pass）：ratio **1.038 / 0.963 / 0.996**，落在噪声里；C8 的 1.76 GB 用 56.5–61.8 ms = **28–31 GB/s**，与门禁档案里 b8 bmm 69.63 ms / ~2.4 GB ≈ 34 GB/s 同量级，说明冷流条件确实复现了，但两个面板数的差别没复现；\n3) 端到端 `_linear` 聚合（五个真实宽度含 622 MB 头）：rows=8 是 new **21.34 ms** vs const8 **21.25 ms**，rows=1 是 12.32 vs 11.95 ms（rows=1 按设计两臂相同，那 3% 就是噪声底）。\n\n解释：79.43/65.58 是在\"同一组 5 个张量重复 28 次\"的代理里量的。代理在两处偏离真实模型——头在两个 arm 里本来就都是 4 面板，所以 17.4% 只可能来自普通权重；而普通权重单层只有 8–25 MB，28 层重复扫描时在 256 MB L3 里反复命中，真实 b8 一步搬的 2.4 GB 是**每层不同的**张量。面板数是\"小 M 的并行度\"技巧而不是\"字节\"技巧：它在 b1 有效（那里已是最优，C∈{2,4,8,16} 实测 77.04/44.76/29.56/29.43 ms），在 b8 的真实逐层形状上不成立。提案 `risk` #2 自己写了\"代理而非引擎里的 fused qkv\"，这次是那行风险兑现了。\n\n因此源码一个字节没改：`linear.py` 与两个测试引脚（`tests/test_linear_layout.py`、`tests/test_linear_panel_dispatch_pin.py`）在提交前全部 `git checkout --` 还原，cycle 分支相对 base `9f55ccc7` 的代码 diff 为空；`benchmarks/bench_gate.py` sha256 仍是 `662ccd3e…6523`。没有起 `run_gate.py`（rounds=0）、没有跑 12 条 golden（`acc -/12`），`perf_index` 用 1.0 占位、`b8_tok_s` 沿用 015712 发布行的 78.76（carried，本轮无计时）。\n\n过程披露（两条，都不修饰）：\n1) **裁决文件写过两次**。第一版（mtime 03:17:20）把本轮预登记为 `decision=\"accepted\"/kind=\"gate\"`（\"已批准 lane7，通过与否待门禁\"），原样冻结在 `dsh_output/030321/tl/decision_preregistered.json`；测量后执行路径改为 no_gate，裁决文件在测量之后被改写成 `rejected/no_gate`，两份都可查。改的是\"这轮是否提交门禁\"这个由测量决定的分支，\"批准哪个变量\"在第一版里已经冻结。\n2) **全量套件跑了两遍**，第一遍红。03:20 起的第一遍是 `8 failed, 4806 passed, 1 xfailed`（`FULL_SUITE_EXIT=1`），8 条失败全部因为我把 `benchmarks/results/gates/030321/` 写在了跑套件之前，断言里明写 `'cycle': '030321', 'check': 'A6-changed-file-missing'`——正是「gates 目录已存在、账本行还没有」的 3 条 ERROR 被 `test_check_evidence*` 的 real-archive 用例抓到（`tests/conftest.py` 的 autouse fixture 只把 `prelease_publish.GATES` 指走，没覆盖 `check_evidence` 的默认发现路径）。把 gates 目录整体移出树、确认 `git status --porcelain` 为空后重跑，第二遍绿。两遍跑的都是同一个提交 `9f55ccc7`，变的只是档案状态；两份日志都在（`dsh_output/030321/full_suite.log` / `full_suite_clean.log`）。\n\n代价与下一轮：本轮没落地任何变量，而被挤掉的 7 份里有 §7.362 队列的前两顺位——lane3 的 A20 数值比较（改后 checker 日志逐字节相同，`ERRORS: 0 / WARNINGS: 503`，合成行 `[1,1,0,0,0]`→`[1,1,1,0,0]`，25 分钟）与 lane1 的不可用 `threads` 拒收（拒收面 0/1192 行、0/11 bundle，40 分钟）。下一轮第一顺位是它们，不是重开面板数；面板数这条线可以从候选池里划掉（写入 §7.363.C）。",
+  "notes": "8 份提案全部早于裁决（最晚 mtime 03:16:24，裁决 03:17:20，施工在其后），TL 只批 1 个（lane7 面板数），其余 7 份被拒并写明理由（`tl/decision.json` 的 `not_approved_ids`，证据要点写入 §7.363.G）。**裁决文件写过两次**：预登记版（`accepted`/`gate`，03:17:20）原样冻结在 `dsh_output/030321/tl/decision_preregistered.json`，测量后改写成 `rejected`/`no_gate`，字段 `decision_rewritten_after_measurement=true` 与 `decision_rewritten_note` 都在文件里；`gates/030321/proposals_decision.json` 与 `no_gate.json` 的 14 个重复字段逐一相同（A169 实测 0 告警）。\n\n施工与被否决的细节：`linear.py` 改为随行数选面板、`_panel_plan` 缓存键折进 row bucket（避免把 rows=8 的 plan 留给 rows=1），两个测试引脚同步改成 `_expected_panels(rows)`（`PANELS_SMALL_BATCH=4`，rows=1→8、rows=8→4）；3 个面板测试文件 19 passed。随后三组 A/B（逐层 0.907–0.991、冷流 1.038/0.963/0.996、端到端 21.34 vs 21.25 ms）否决了它，全部还原。\n\n复测脚本：`dsh_output/030321/probe/panel_ab.py`（在候选 checkout 里对 `_linear` 跑 rows=1/rows=8 双 arm）；逐层与冷流两份在 `/tmp/panel_layer.py`、`/tmp/panel_cold.py`（会话级临时脚本，未纳入产物；数字已抄进本节与 §7.363）。三组都是 8 线程，与门禁口径一致。\n\n全量套件两遍：第一遍 `8 failed, 4806 passed, 1 xfailed`（920.39 s，档案状态污染：gates/030321 已写、账本行未写），第二遍在把 gates 目录移出树后 `4814 passed, 1 xfailed, 1 warning in 1157.20s (0:19:17)`。两遍同一个 `9f55ccc7`。第一遍的 8 条失败是这套档案一致性测试**正常工作**的证明，不是偶发：`test_repo_gate_dirs_exit_zero`、`test_check_evidence_ledger.py` 的 6 条 real-archive 用例、`test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery`。\n\n`check_evidence.py` 实测三次：写 gates 目录后、账本行前 `ERRORS: 3`（A6 ×2 + A7 ×1，正是上面那 8 条 pytest 失败看到的同一件事）；其余两次（B1 树上发布前、发布后）写在下面。`docs/CYCLE_RUNBOOK.md` 只追加 §7.363（append-only），没有改写任何既有段落；`main` 未触碰。",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例；面板 A/B 的临时脚本用 8 线程，与门禁口径一致。"
+  },
+  "provenance": {
+    "kind": "unavailable",
+    "why": "comparison carries config but no provenance object; no gate invocation was recorded to copy argv/script digest from"
+  },
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/030321/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "面板数 b8 变量未通过提交前预筛：真实逐层形状上 C4 不快于 C8（逐层 0.907–0.991，冷流 0.963–1.038，端到端 21.34 vs 21.25 ms）"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

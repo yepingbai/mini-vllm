@@ -1,0 +1,72 @@
+{
+ "cycle": "080017",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-080017-agent1",
+ "base_sha": "a5f50de",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、未启动 run_gate。",
+ "one_variable": "none built。本轮是仪器轮：把 074047 定位到的「cell 级漂移」再拆一层，问它是两臂才有的还是单进程自己就会走。",
+ "window_drift": {
+  "path": "benchmarks/results/gates/080017/b1_window_drift.json",
+  "method": "一个 engine 进程、无两臂，b1->b8->prefill 轮转 10 圈共 54.6 s（一圈 5.5 s ≈ 一次门禁 4 轮），每样本记时间戳/loadavg/cpu MHz",
+  "decode_b1": {
+   "sample_sd_pct": 6.04,
+   "pair_sd_pct": 5.8,
+   "range_pct": 16.21,
+   "lag1": 0.669,
+   "lag2": 0.348,
+   "lag3": 0.052
+  },
+  "decode_b8": {
+   "sample_sd_pct": 2.25,
+   "pair_sd_pct": 0.59,
+   "lag1": -0.397
+  },
+  "prefill_512": {
+   "sample_sd_pct": 0.97,
+   "pair_sd_pct": 0.39,
+   "lag1": -0.259
+  },
+  "cross_case_corr": {
+   "b1~b8": -0.052,
+   "b1~prefill": 0.296,
+   "b8~prefill": 0.312
+  },
+  "host": {
+   "loadavg1_min": 2.11,
+   "loadavg1_max": 9.03,
+   "cpu_mhz": 2595.1
+  }
+ },
+ "changed_files": [
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/080017/b1_window_drift.json",
+  "benchmarks/results/gates/080017/b1_window_drift.py",
+  "benchmarks/results/gates/080017/no_gate.json",
+  "benchmarks/results/gates/080017/pytest.json",
+  "benchmarks/ledger/080017.json",
+  ".orchestrator/proposals/080017/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/080017/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat a5f50de -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/080017/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值、脚本默认值、ledger schema 一字未改（docs 两处新增均为叙述与作废登记）"
+ ],
+ "reason": "074047 把方差定位到 cell 级（82–90%），但没回答那个 cell 是两臂造成的还是单进程自己会走。本轮去掉两臂直接测：b1 单样本 sd 6.04%、两个一组 5.80%、极差 16.2%，lag-1/2/3 = 0.669/0.348/0.052 ⇒ 相关时间约 11 s，比一个 b1 样本（1 s）和一次 round（5.6 s）都长。这解释了两件事：一是 074047 里 b1 两臂 ρ=-0.14（不是两臂不同，而是一个 round 短于相关时间，每臂 2 个样本落在同一相位）；二是 --reps 2 只买到 2–12%（轮内加样本仍在同一相位）。对照组 b8/prefill 恰好相反：单样本 2.25%/0.97% 但两个一组降到 0.59%/0.39%、lag-1 为负，属快噪声，这也解释了它们 ρ=0.82/0.68 的共模抵消。宿主 loadavg 在 54.6 s 内从 2.11 走到 9.03、cpu MHz 恒 2595.1，b1 与 b8 同期相关 -0.05，故游走不是宿主共模而是 b1 路径自身。结论：b1 的轮级漂移只能跨相位平均（轮数）压，即 E/H 正在买的维度；『加长 b1 窗口/轮内加采样』作为降噪路线作废（BC1-E3）。顺带修掉提案里重复的『## 3. 建议』标题。未改任何阈值/脚本/schema，不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我连着两轮把 b1 的噪声写成『轮内采样太少』和『cell 级』，但从没测过那个 cell 里到底发生了什么——去掉两臂只需要 55 秒就能看出来，而我一直默认必须先有门禁才能谈噪声。",
+  "before_after": "before: 'b1 的 4.59% 轮级漂移是两臂/结构的产物，轮内多采样或在轮内配对能压。' after: 'b1 在单进程里自己就以 6% 量级慢游走（相关时间 11 s），一个 round 只有 5.6 s，所以每臂每轮只采到一个相位；只有跨相位平均（轮数）有效，轮内手段全部无效。'"
+ },
+ "next_variable": "无代码变量可派；两份 DRAFT 提案（docs/PROPOSAL_GATE_CALIBRATION.md 的 E/H、docs/PROPOSAL_NON_PERF_LANDING.md 的 kind=fix）都在等人类裁决。下一轮若仍无裁决：把 ~172 个未合并分支做成可清理清单（只读盘点，不删），或对 161533 那类『每次门禁都执行』的历史改动补一次 A/A 复核。另：若 E 被批准，第一轮 8 轮门禁顺手验一下 b1 逐轮比值的 lag-1 是否落在 0.3–0.5（§2.7 的可证伪预测）。",
+ "extra": "仪器轮；无 --no-ff 合并；无新版本；探针可复跑（python benchmarks/results/gates/080017/b1_window_drift.py，约 60 s）。"
+}

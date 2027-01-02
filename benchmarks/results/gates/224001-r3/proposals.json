@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "cycle": "224001-r3",
+  "filed_lanes": [
+    {
+      "lane": "lane1",
+      "id": "lane1-224001-r3-busy-lease-payload",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane1/proposal.json",
+      "filed_clock": "22:47:27",
+      "single_variable": "The lock_busy refusal payload only: it gains lock_ttl_min (the effective lease used for this decision), lease_source (\"holder\" | \"caller\"), and lease_remaining_s (seconds left under that lease on the same mtime clock). No change to the staleness comparison (:208), lock_age_s (:64-68), the rename-first protocol (:211-219), any exit code, the owner record, the success receipt, heartbeat, or status.",
+      "effort_minutes": 30,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Queue #2 and the cheapest round in the batch (3 payload keys, 1 helper, 1 test file, no archive), with a pre-registered RED already measured (4 failed / 1 passed) and the crispest counterexample of the batch: two callers with --ttl-min 30 and 90 receive byte-identical lock_busy payloads for the same 1500 s-old lock while acquire() decided with 300 s vs 3900 s left. Deferred solely by the one-variable rule -- it is the next round's first choice if the queue is unchanged."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-224001-r3-kv-store-deletion-below-bar",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane2/proposal.json",
+      "filed_clock": "22:46:19",
+      "single_variable": "Whether the paged KV scatter (the durable slot_mapping write in store_kvcache, attention.py:126-141) may be skipped on decode steps whose KV the dense mirror already covers, i.e. drop that one write when context.mirror_index is set. Nothing else changes: the mirror allocation stays seq-major (model_runner.py:319-329), the batch-1 zero-copy _cache_view read stays (attention.py:290-303), the ragged/mixed-length and row-eviction fallbacks stay (model_runner.py:412-427). The rebound fallback cost (a row rebuilt from the paged cache, model_runner.py:377-394) is exactly what makes the deletion not actually safe as one variable, see risk.",
+      "effort_minutes": 0,
+      "gate_required": true,
+      "verdict": "defer",
+      "verdict_reason": "Honest self-DEFER backed by arithmetic rather than aspiration, and the most valuable negative measurement of the batch: the remaining single variable (paged-store deletion at 5.33 ms/step) yields r_b8 = 1.0581 -> perf_index 1.0190 against a 1.0927 need, and even a free store ceilings at 1.0297 < 1.03. The carried ~1.0372 was deletion stacked on the mirror allocation, i.e. two variables, and the read half already shipped in 28873c66. It also restates that all 12 golden cases are batch-1, so accuracy is structurally blind to the mirror read."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-224001-r3-linear-anchor-content-pin",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane3/proposal.json",
+      "filed_clock": "22:45:24",
+      "single_variable": "The anchor FORM used by the linear.py citation sites and its one enforcement test: each enforceable site is rewritten from numeric-only to 'number + the backticked code text it names' (e.g. `linear.py:99` + `if x.dim() == 2 and 0 < x.size(0) <= _BMM_PANELS:`), and one new test file derives, for each site, the current line of that quoted text in mini_vllm/layers/linear.py and asserts the written number equals it (and that the quoted text still exists). Repointing the stale numbers to 99 / 126-127 / 109 / 111 / 112 / 113 is the mechanical half of the same variable, not a second one: the test's whole fixture IS that map. No runtime path, numerics, constant, threshold, config, dispatch decision, check_evidence arm, or arm census is touched (adding A316 would break the documented 301-arm/A314 census that the lane6 A315 item already owns).",
+      "effort_minutes": 50,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Correct diagnosis with the honest split the batch needs (9 sites / 6 files, 8 enforceable, the 9th sealed by sha256 78a2bf8c inside ARTIFACT_ROOTS and therefore left unenforced rather than faked). Deferred on breadth: 6 file rewrites across docs/ and tests/ plus a new table-driven test is too wide for a slot already carrying a new arm."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-224001-r3-kvblocks-zero-sentinel-erratum",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane4/proposal.json",
+      "filed_clock": "22:44:40",
+      "single_variable": "the documented semantics of the num_kvcache_blocks 0 sentinel (documentation/assertion surface only: one append-only runbook erratum + one in-place comment sentence in config.py + one new test). No behaviour change, no new Config field, no renaming, no second sentinel introduced.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Real contradiction (6 runbook loci assert an exact-L reading; model_runner.py:233 tests <= 0 so 0 == -1) and the right shape (append-only supersedes registry, zero edits). Also the honest correction of the batch: the carried '724 citations' is not reproducible under any count tried (173 occurrences / 161 lines / 191 across docs). Deferred because it needs an append-only erratum plus an enforcer test against the memory budget."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-224001-r3-topk-per-row-column-wiring",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane5/proposal.json",
+      "filed_clock": "22:47:04",
+      "single_variable": "CHOSEN DIMENSION: per-row k identity, driven end-to-end through the production column builder rather than the helper. The two rows differ in exactly ONE field, `top_k` (row0=2, row1=3). Everything else is held identical: same 3-token prompt [1,2,3], same fixed 5-wide logits row [1.0,0.9,0.8,0.7,0.6] duplicated, both temperature=1.0 (so `p.greedy` is False at sampling_params.py:214-215 and prepare_sample does NOT force -1), both top_p=1.0 (so `_apply_top_p` early-returns at sampler.py:69), both repetition_penalty=1.0 (so `_apply_repetition_penalty` early-returns at sampler.py:51 and prepare_sample leaves history/cu_seqlens None -- measured), no min_tokens/ignore_eos (so prepare_bans returns (None,None)), same vocabulary. `seed` is per row (11 / 22) only to make the draws reproducible and batch-order-independent (sampler.py:82-104), not to vary behaviour; it is NOT a second variable because the assertion is about support membership, not about which token a given seed yields. A second parametrisation (k0=1, k1=4) re-runs the SAME single variable at a different pair of k values as anti-overfit insurance. Deliberately NOT widened to: per-row top_p on the same call (a second filter stage), ties straddling the cut (the tie-fill rule at sampler.py:22-32), top_k > vocab on a mixed row (the clamp at sampler.py:17), or a temperature exactly at the 1e-5 greedy boundary -- each would add a second independent variable and let a failure be explained by something other than the per-row k column. In particular the previous lane's honest refusal to fake the 1e-5 boundary as green is PRESERVED: there is no parametrisation at temperature in (0, 1e-5].",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Well-built coverage test (6 mutants emulated red, real per-row wiring path from sampling_params:97 to sampler.py:150) and it corrects the batch's arithmetic -- P(miss) at N=64 is 1.2e-10, not 1e-33, hence N=256. Coverage-only: there is no bug at HEAD, so it cannot move a release decision this round."
+    },
+    {
+      "lane": "lane6",
+      "id": "A315-config-without-provenance",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane6/proposal.json",
+      "filed_clock": "22:46:02",
+      "single_variable": "One new checker arm (A315) in scripts/check_evidence.py that reads every ledger row and WARNs when `config` is an object while `provenance` is not; nothing else in the checker changes semantics. A20 (check_bundle_contract) keeps its 4+1=5 cells and its bundle loop byte-identical, and the summary `contract:` line is not touched.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "approved",
+      "verdict_reason": "Queue #1, and the deferral condition the previous round attached is now satisfied. Only proposal in the batch whose finding is live on data written after the last cycle: the census was re-derived this session at 0fd781f2 (1187/62/60/60/2, hits 205219 and 213706) and the writer hole at record_ledger.py:500-502 explains it. Its census is also the only one that self-corrects the previous round's number instead of repeating it ('1186/61/60/1' was HEAD minus the row 213706 appended, and that row is the second hit). Counter-arity is isolated: 5 fresh cells, A20 untouched. Bounded surface: one function, one signature param, one reset, one call, one main() declaration, one kwarg, one printer line, one new test file."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-224001-r3-ttl-bullet-appended-correct",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane7/proposal.json",
+      "filed_clock": "22:46:19",
+      "single_variable": "One appended correction section at the end of docs/CYCLE_RUNBOOK.md. No code, no test change, no in-place edit of :59-65.",
+      "effort_minutes": 10,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Best-evidenced doc finding of the batch: 4 of 5 anchors in the runbook's own §7.356.F.4 mapping are already wrong at HEAD, which is direct evidence that numeric anchors rot within a round. Deferred on ordering, not on merit -- the TTL bullet should be re-appended on top of lane1's new payload, otherwise it documents a payload that does not exist yet."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-224001-r3-writer-refuses-keyless-contract",
+      "filed_at": "/data/home/lucasbai/dsh_output/224001-r3/lane8/proposal.json",
+      "filed_clock": "22:46:47",
+      "single_variable": "The freeze refuses (BundleError, before any write) when _contract(cycle) does not state all four contract keys non-null; CONTRACT_KEYS is defined once in the writer and pinned equal to check_evidence.A20_CONTRACT_KEYS by a test.",
+      "effort_minutes": 25,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "The write-side counterpart of last round's A20 presence check and a genuine hole: a partial contract is written silently today and the read side only accuses it after the bundle is immutable. Deferred because it edits the publish path itself (version_snapshot.py _freeze_preconditions, BundleError) and lands best on top of a cycle whose checker already states the contract rule, i.e. right after A315 rather than beside it."
+    }
+  ],
+  "filed": 8,
+  "lane_count": 8,
+  "not_filed": [],
+  "late_filed": [],
+  "filed_after_decision": [],
+  "approved": "A315-config-without-provenance",
+  "approved_lane": "lane6",
+  "record": "8 个只读 worker 各写 1 份 proposal.json 到 `/data/home/lucasbai/dsh_output/224001-r3/laneN/proposal.json`，全部在裁决之前落盘（最晚 22:47:27，裁决 22:52:23），裁决之后没有再写、也没有补写。本文件只转录 id / 单变量 / 工时 / 门禁需求 / 裁决，不改写提案正文。",
+  "note": "本轮最值钱的两份证据都在**否定自己**这一侧：lane2 自己算出剩余的 paged-store 删除只有 5.33 ms/step（b8 ratio 1.0581 ⇒ perf_index 1.0190，而且即使 store 全免费上限也只有 1.0297 < 1.03）并据此主动 DEFER——这是本轮没有性能变量的原因，而不是没找性能变量；lane6 纠正了上一轮自己的普查（1186/61/60/1 是「HEAD 减去上一轮自己追加的那一行」，而那一行本身就是第 2 个命中），并指出 `provenance` 是「存在且为 null」而不是缺键。lane1 则给出了本轮最干净的反例：同一个 1500 秒的锁，`--ttl-min 30` 与 `--ttl-min 90` 两个调用者拿到的 lock_busy 负载**逐字节相同**，而 `acquire()` 分别按 300 秒与 3900 秒做了判断。",
+  "proposals": [
+    {
+      "lane": "lane1",
+      "id": "lane1-224001-r3-busy-lease-payload",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane1/proposal.json"
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-224001-r3-kv-store-deletion-below-bar",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane2/proposal.json"
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-224001-r3-linear-anchor-content-pin",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane3/proposal.json"
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-224001-r3-kvblocks-zero-sentinel-erratum",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane4/proposal.json"
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-224001-r3-topk-per-row-column-wiring",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane5/proposal.json"
+    },
+    {
+      "lane": "lane6",
+      "id": "A315-config-without-provenance",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane6/proposal.json"
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-224001-r3-ttl-bullet-appended-correct",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane7/proposal.json"
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-224001-r3-writer-refuses-keyless-contract",
+      "path": "/data/home/lucasbai/dsh_output/224001-r3/lane8/proposal.json"
+    }
+  ],
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "lane1-224001-r3-busy-lease-payload",
+      "verdict": "defer",
+      "reason": "Queue #2 and the cheapest round in the batch (3 payload keys, 1 helper, 1 test file, no archive), with a pre-registered RED already measured (4 failed / 1 passed) and the crispest counterexample of the batch: two callers with --ttl-min 30 and 90 receive byte-identical lock_busy payloads for the same 1500 s-old lock while acquire() decided with 300 s vs 3900 s left. Deferred solely by the one-variable rule -- it is the next round's first choice if the queue is unchanged."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-224001-r3-kv-store-deletion-below-bar",
+      "verdict": "defer",
+      "reason": "Honest self-DEFER backed by arithmetic rather than aspiration, and the most valuable negative measurement of the batch: the remaining single variable (paged-store deletion at 5.33 ms/step) yields r_b8 = 1.0581 -> perf_index 1.0190 against a 1.0927 need, and even a free store ceilings at 1.0297 < 1.03. The carried ~1.0372 was deletion stacked on the mirror allocation, i.e. two variables, and the read half already shipped in 28873c66. It also restates that all 12 golden cases are batch-1, so accuracy is structurally blind to the mirror read."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-224001-r3-linear-anchor-content-pin",
+      "verdict": "defer",
+      "reason": "Correct diagnosis with the honest split the batch needs (9 sites / 6 files, 8 enforceable, the 9th sealed by sha256 78a2bf8c inside ARTIFACT_ROOTS and therefore left unenforced rather than faked). Deferred on breadth: 6 file rewrites across docs/ and tests/ plus a new table-driven test is too wide for a slot already carrying a new arm."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-224001-r3-kvblocks-zero-sentinel-erratum",
+      "verdict": "defer",
+      "reason": "Real contradiction (6 runbook loci assert an exact-L reading; model_runner.py:233 tests <= 0 so 0 == -1) and the right shape (append-only supersedes registry, zero edits). Also the honest correction of the batch: the carried '724 citations' is not reproducible under any count tried (173 occurrences / 161 lines / 191 across docs). Deferred because it needs an append-only erratum plus an enforcer test against the memory budget."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-224001-r3-topk-per-row-column-wiring",
+      "verdict": "defer",
+      "reason": "Well-built coverage test (6 mutants emulated red, real per-row wiring path from sampling_params:97 to sampler.py:150) and it corrects the batch's arithmetic -- P(miss) at N=64 is 1.2e-10, not 1e-33, hence N=256. Coverage-only: there is no bug at HEAD, so it cannot move a release decision this round."
+    },
+    {
+      "lane": "lane6",
+      "id": "A315-config-without-provenance",
+      "verdict": "approved",
+      "reason": "Queue #1, and the deferral condition the previous round attached is now satisfied. Only proposal in the batch whose finding is live on data written after the last cycle: the census was re-derived this session at 0fd781f2 (1187/62/60/60/2, hits 205219 and 213706) and the writer hole at record_ledger.py:500-502 explains it. Its census is also the only one that self-corrects the previous round's number instead of repeating it ('1186/61/60/1' was HEAD minus the row 213706 appended, and that row is the second hit). Counter-arity is isolated: 5 fresh cells, A20 untouched. Bounded surface: one function, one signature param, one reset, one call, one main() declaration, one kwarg, one printer line, one new test file."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-224001-r3-ttl-bullet-appended-correct",
+      "verdict": "defer",
+      "reason": "Best-evidenced doc finding of the batch: 4 of 5 anchors in the runbook's own §7.356.F.4 mapping are already wrong at HEAD, which is direct evidence that numeric anchors rot within a round. Deferred on ordering, not on merit -- the TTL bullet should be re-appended on top of lane1's new payload, otherwise it documents a payload that does not exist yet."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-224001-r3-writer-refuses-keyless-contract",
+      "verdict": "defer",
+      "reason": "The write-side counterpart of last round's A20 presence check and a genuine hole: a partial contract is written silently today and the read side only accuses it after the bundle is immutable. Deferred because it edits the publish path itself (version_snapshot.py _freeze_preconditions, BundleError) and lands best on top of a cycle whose checker already states the contract rule, i.e. right after A315 rather than beside it."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+ "run_id": "202024",
+ "cycle": "202024",
+ "branch": "bench-dev-improved-202024-agent1",
+ "base_sha": "9289f0f5f9a2833815c81da0ece7852857d7e499",
+ "filed": [
+  "202024-p1",
+  "202024-p2",
+  "202024-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "202024-p1",
+  "title": "页面第 2 节复述的机器与栈，必须是这次跑记录下的那台",
+  "landed": {
+   "commit": "21d57883",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_environment_claims.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "202024-p2",
+   "reason": "3 个上界确实能重算，但与既有「一个数必须能从它概括的输入重算」同一读法（MFU 列、利用率百分比各有臂）；一轮只做一个变量，留作后续候选"
+  },
+  {
+   "id": "202024-p3",
+   "reason": "6 个点都能重算，但与 §12.2 E_T 列那条候选是同一读法（同表两列互为倒数关系），而它本轮也因同类被拒；同类第二种画法不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:202024-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T20:21:40+08:00"
+}

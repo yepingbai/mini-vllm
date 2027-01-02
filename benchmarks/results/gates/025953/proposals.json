@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-025953-agent1",
+ "cycle": "025953",
+ "filed_at": "2026-12-30T03:01:04+08:00",
+ "proposals": [
+  {
+   "binds": 304,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 指出的 proposals_decision.json 的 filed_clocks.laneN 加第 588 条臂 `_a_lane_filing_after_the_decision_is_declared_unbound`：某路钟点晚于 decided_at 钟点时，late_filed 必须点名这一路；实测 304 个可比的 lane 钟点、1 路晚于决定（023757 lane4）且已声明、未声明 0 条；同时按 AST 重生成臂索引 587→588 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T03:01:04+08:00",
+   "filed_clock": "03:01:04",
+   "id": "025953-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "proposals_decision.json 的 filed_clocks.laneN -> decided_at 的钟点与 late_filed 里点名的 lane",
+   "title": "第 588 条臂：在 TL 决定之后才交提案的 lane，记录必须自己声明（025953，只读）",
+   "why": "晚于决定的提案没人对过，lane 协议的先后顺序就没文件撑腰。"
+  }
+ ],
+ "run_id": "025953"
+}

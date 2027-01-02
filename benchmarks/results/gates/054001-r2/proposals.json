@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-054001-r2-agent1",
+ "cycle": "054001-r2",
+ "filed_at": "2026-12-30T05:42:09+08:00",
+ "proposals": [
+  {
+   "binds": 30,
+   "breaks": 0,
+   "detail": "本轮按 --mine --unread 挖 lane_p<N>.json 的 accuracy_risk（30 份写了它，检查器全文 0 处读它；同族的 tl_decision 上一轮已加臂），加第 601 条臂 `_a_lane_the_tl_approved_declares_no_accuracy_risk_unbound`：lane 的 tl_decision 以 approved/accepted 开头、accuracy_risk 是字符串时，后者必须以 none/low/no accuracy risk/zero 开头（档案里带 `none; no engine, kernel, sampler or golden byte moves.` 这类注解，按开头词归并）；实测 30 条 lane 两侧俱全，其中 5 条被批的全部声明无害风险，破 0 条，无需 grandfather 集；同时按 AST 重生成臂索引 600→601 行并加 18 个用例的测试模块",
+   "filed_at": "2026-12-30T05:42:09+08:00",
+   "filed_clock": "05:42:09",
+   "id": "054001-r2-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只加一个只读量法工具",
+   "rel": "lane_p<N>.json 的 accuracy_risk -> 同一份 lane 的 tl_decision 是否 approved/accepted",
+   "title": "第 601 条臂：TL 批了的 lane，自己写的精度风险得是「没有」（054001-r2，只读）",
+   "why": "批了一条自己写着「high：这个改动会挪 greedy token」的 lane，等于裁决自己反对自己，而两个字段在检查器里从不相遇。"
+  }
+ ],
+ "run_id": "054001-r2"
+}

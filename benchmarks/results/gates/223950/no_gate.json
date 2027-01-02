@@ -1,0 +1,59 @@
+{
+  "base_sha": "bccb1443aad630a49fdaf393896ef8ee76696696",
+  "branch": "bench-dev-improved-223950-agent1",
+  "changed_files": [
+    "benchmarks/ledger/223950.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/223950/no_gate.json",
+    "benchmarks/results/gates/223950/proposals.json",
+    "benchmarks/results/gates/223950/proposals_decision.json",
+    "benchmarks/results/gates/223950/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_trend_prefill_cell.py"
+  ],
+  "cycle": "223950",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂把趋势页每行的 prefill 列对着该轮对照件的 p50 读：74 行 0 破（只读，223950）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm binding each trend row's prefill cell to the ttft_p50_ms its comparison recorded; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "223950-p1",
+    "filed": [
+      "223950-p1"
+    ],
+    "record": "benchmarks/results/gates/223950/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that reads a relation its own table left unread: benchmarks/results/PERF_TREND.md prints a prefill column beside the decode cells -- the 512-token time-to-first-token of the baseline and of the candidate, in milliseconds -- and the arm that binds this table row by row explicitly leaves that cell unjudged, naming it in its own docstring. So a row can print any milliseconds it likes for a round that measured something else, and the one column a reader uses to judge whether a change cost prompt processing still says what its author typed. The round lands _the_trend_row_s_prefill_cell_is_the_ttft_it_names_unbound: the two milliseconds a row prints, rounded the way the page prints them, are the ttft_p50_ms its comparison.json recorded for the baseline and for the candidate -- 74 rows print a prefill arrow over a comparison holding both readings, every one agreeing, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 22:39:50. construction committed at 22:45:06, inside the T+6 box (22:45:50): no perf claim and no gate burned.",
+  "runbook_heading": "趋势页的 prefill 格就是它点的那次 p50（714）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/223950/pytest.json",
+    "failed": 0,
+    "files": 749,
+    "passed": 11915
+  },
+  "timed_path_proof": "`git diff --stat` against base bccb1443aad630a49fdaf393896ef8ee76696696 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

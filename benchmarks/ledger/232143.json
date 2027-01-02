@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "232143",
+ "cycle": "232143",
+ "created_at": "2026-12-23T23:24:32+08:00",
+ "branch": "bench-dev-improved-232143-agent1",
+ "proposal_id": "232143-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:232143-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm joining the published thread-scan row to the archived traces it averages (per-column mean, throughput as tokens over seconds); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_scan_rows_average_the_traces_they_stand_for_unbound`: first arm to read a page row as an aggregate of the archive behind it -- each RESULTS.md §4 row (threads,batch) must be the mean of that cell's raw summaries for ttft_p50_ms/itl_p50_ms/cpu_util, and its tok/s must be Σ(n_requests*output_len)/Σ(wall_s); all 6 rows over 12 traces agree (max deviation 0.008 at 51.85 tok/s, inside display rounding). Discriminating case: (32,1) has reps at 1.17 and 13.43 tok/s, so the mean of rates is 7.30 while the page's 2.15 is 64 tokens over 29.697 s -- the page reports throughput from totals, not an average of rates; a strict single-rep reading breaks 6/6 rows, and cpu_util=threads/logical-cores breaks 4/6 (0.290/0.343 at 8 threads). Both alternatives were filed and rejected this round. scope 367 -> 368 files; 5859 + 22 = 5881; runbook sections 8.150 (arm) and 8.151 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/232143/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "36e916477c9af4beffcf939916b13da67050f606",
+ "changed_files": [
+  "benchmarks/ledger/232143.json",
+  "benchmarks/results/gates/232143/no_gate.json",
+  "benchmarks/results/gates/232143/proposals.json",
+  "benchmarks/results/gates/232143/proposals_decision.json",
+  "benchmarks/results/gates/232143/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_scan_rows.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "232143-p1",
+  "filed": [
+   "232143-p1",
+   "232143-p2",
+   "232143-p3"
+  ],
+  "record": "benchmarks/results/gates/232143/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 368,
+  "passed": 5881,
+  "failed": 0
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-091341-agent1",
+ "cycle": "091341",
+ "filed_at": "2026-12-24T09:15:52+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T09:15:52+08:00",
+   "id": "091341-p1",
+   "lane": "release",
+   "measured": {
+    "binds": 64,
+    "breaks": 0,
+    "detail": "64 个包配对立项与裁决、75 个包配对裁决与批准戳，0 处倒挂；`decided_at` 此前在脚本里 0 命中，完全未绑"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gate 包的 filed_at -> decided_at -> approval.at 方向",
+   "title": "裁决的时间戳不能早于它裁决的东西"
+  },
+  {
+   "filed_at": "2026-12-24T09:15:52+08:00",
+   "id": "091341-p2",
+   "lane": "methodology",
+   "measured": {
+    "binds": 1655,
+    "breaks": 15,
+    "detail": "1655 个产物里 15 个写成长句 `rejected (...)`，历史产物不可改，立臂即背 15 个祖父项"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gate 产物 decision -> `passed`/`rejected`",
+   "title": "产物 decision 必须是 §6.1 动词表里的裸动词"
+  },
+  {
+   "filed_at": "2026-12-24T09:15:52+08:00",
+   "id": "091341-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1578,
+    "breaks": 11,
+    "detail": "1578 行里 11 行 accepted 但 gate_artifact 为 null（无门禁落地的合入），与发布标准的合入定义冲突，立臂即背 11 个祖父项"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger decision=accepted -> gate_artifact 非 null",
+   "title": "accepted 行必须有 gate 产物"
+  }
+ ],
+ "run_id": "091341"
+}

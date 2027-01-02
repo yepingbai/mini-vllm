@@ -1,0 +1,20 @@
+{
+ "run_id": "234758",
+ "tl": "agent1",
+ "approved": {
+  "id": "234758-reader-version-cumulative-product",
+  "landed": {
+   "commit": "01e69b32de2544c7d7609a8693e7ac699be8ddfc",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_index_cumulative_is_the_product.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "234758-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; an unmeasured decode change cannot share the cycle"
+  }
+ ]
+}

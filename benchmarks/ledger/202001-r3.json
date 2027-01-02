@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "202001-r3",
+  "created_at": "2026-12-05T20:25:31+0800",
+  "branch": "bench-dev-improved-202001-r3-agent1",
+  "proposal_id": "202001-r3-gate-verdict-pair",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:202001-r3-gate-verdict-pair",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "a gate directory may not publish two verdicts for one run. Each directory that ran the timed gate keeps gate.json and comparison.json, and both restate perf_index, passed and failure_reasons; A138 binds only the accuracy block the comparison embeds, A230 its round ratios and A77 its medians, so the verdict written twice was read once. A241 reads 30 shipped directories that keep both files: 30 publish one verdict, 0 differ on the index at six decimals, 0 on the verdict boolean or the failure list. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/202001-r3/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
