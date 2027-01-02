@@ -1,0 +1,59 @@
+{
+  "agent": "agent1",
+  "base_sha": "efa9c162cc983fa4166fcd03a12b89177447e187",
+  "branch": "bench-dev-improved-230903-agent1",
+  "changed_files": [
+    "benchmarks/ledger/230903.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/230903/no_gate.json",
+    "benchmarks/results/gates/230903/proposals.json",
+    "benchmarks/results/gates/230903/proposals_decision.json",
+    "benchmarks/results/gates/230903/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "230903",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: nothing was committed by the T+6 box (23:15:03)"
+  ],
+  "gist": "一轮把施工盒用在辨认八个候选关系是否已被读过，未提交施工（超时，230903）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: none landed -- no engine file, gate clause, threshold or checker arm moved; the round stopped at the construction box",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "230903-p1",
+    "filed": [
+      "230903-p1"
+    ],
+    "record": "benchmarks/results/gates/230903/proposals_decision.json"
+  },
+  "reason": "a round whose construction box closed without a commit: eight candidate relations were probed and every one was already read by an existing arm (the proposal clock pair at 16428 with PROPOSAL_CLOCK_STAMP_GRANDFATHERED, the filing pair at 36012, the no-gate pass flag, the arm index numbering at 33869, the index order implied by it) or carried legacy breaks needing a new grandfather set (343 of 364 gists, 24 provenance rows with perf_index 1.0, 4 approval memberships), so the box closed before one could be built",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 23:09:03. the T+6 box (23:15:03) closed with no construction commit: the round stops and burns no gate.",
+  "runbook_heading": "超时轮：八个候选关系都已被既有臂读过或带老行噪声（746）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/230903/pytest.json",
+    "failed": 0,
+    "files": 780,
+    "passed": 12504
+  },
+  "timed_path_proof": "`git diff --stat` against base efa9c162cc983fa4166fcd03a12b89177447e187 lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
