@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 775,
+  "passed": 12409
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope182443.txt)",
+ "cycle": "182443",
+ "failed": 0,
+ "files": 776,
+ "new_tests": 19,
+ "passed": 12428,
+ "recorded_at": "2027-01-02T18:37:06+08:00",
+ "scope": "the 775 files and 12409 cases round 175055 measured, plus tests/test_check_release_state_row_day_names_filing_day.py, the nineteen-case module this round added for arm 741; cut with /tmp/scope182443.txt, so 776 files and 12428 cases",
+ "suite_size": 12428,
+ "published": {
+  "final_head": "7f52006764cff30d4121dbff41d8a1ed2fe026ff",
+  "final_tree": "88a5e92dd6ce40b95f3fcd55e24f910686a6ec13",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-182443-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
