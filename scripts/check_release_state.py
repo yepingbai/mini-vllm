@@ -33614,6 +33614,7 @@ def main() -> int:
     bad_a_suite_is_recorded_on_the_day_its_row_is_created = _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root)
     bad_a_row_is_stamped_in_the_zone_its_suite_record_is_stamped = _a_row_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
     bad_a_metrics_square_names_the_cases_it_measures = _a_metrics_square_names_the_cases_it_measures_unbound(root)
+    bad_a_row_notes_name_an_arm_the_checker_holds = _a_row_notes_name_an_arm_the_checker_holds_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -35768,6 +35769,9 @@ def main() -> int:
         (not bad_a_metrics_square_names_the_cases_it_measures,
          "a metrics square names a case or a side the gate does not measure: "
          + "; ".join(bad_a_metrics_square_names_the_cases_it_measures)),
+        (not bad_a_row_notes_name_an_arm_the_checker_holds,
+         "a row's notes cite a checker arm the file does not declare: "
+         + "; ".join(bad_a_row_notes_name_an_arm_the_checker_holds)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
@@ -47237,6 +47241,64 @@ def _a_metrics_square_names_the_cases_it_measures_unbound(root) -> list[str]:
                     bad.append(
                         f"{run}: metrics[{case!r}] carries no {side} reading"
                     )
+    return bad
+
+#: Rows whose ``notes`` cite a checker arm that has since been renamed or removed.
+#: Each is a remark written before the arm it names settled on its final name, so
+#: the citation points at a name the file no longer declares; the remark itself is
+#: still an honest account of the round, so the row is grandfathered rather than
+#: rewritten (the ledger is append-only).
+NOTES_ARM_GRANDFATHERED = frozenset({"000137", "211650", "214859"})
+
+
+def _a_row_notes_name_an_arm_the_checker_holds_unbound(root) -> list[str]:
+    """A row that quotes a checker arm in its notes must quote one that exists.
+
+    Arm rounds describe what landed in ``notes`` and name the arm they grew --
+    ``_a_row_is_created_on_the_day_its_filing_was_written_unbound`` and the
+    like.  The arms that read a prose field judge its shape (that it says
+    something, that it has nothing to trim), and ``docs/CHECKER_ARM_INDEX.md``
+    is regenerated from the file every round, but nothing compares a citation
+    in the ledger against the declarations the file holds, so a row can send a
+    reader to an arm that was never written: a name spelled exactly like its
+    siblings that resolves to nothing.
+
+    Measured: 240 rows quote at least one ``_..._unbound`` name, and 237 name
+    only arms the file declares; the 3 grandfathered rows cite names that were
+    renamed before they landed, or never settled.  A backticked name and a bare
+    one are the same token, so both quotings are judged alike.
+
+    Not judged: a row without ``notes``, notes that are not text, and text that
+    quotes no arm name.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    declared: set[str] = set()
+    for node in ast.parse(Path(__file__).read_text(encoding="utf-8")).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            declared.add(node.name)
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        notes = row.get("notes")
+        if not isinstance(notes, str):
+            continue
+        cited = re.findall(r"(_[a-z0-9_]+_unbound)", notes)
+        if not cited:
+            continue
+        run = row.get("run_id") or path.stem
+        if path.stem in NOTES_ARM_GRANDFATHERED:
+            continue
+        missing = sorted({name for name in cited if name not in declared})
+        if not missing:
+            continue
+        bad.append(
+            f"{run}: notes cite {missing}, which the checker does not declare, so "
+            "the remark sends a reader to an arm that is not there"
+        )
     return bad
 
 if __name__ == "__main__":

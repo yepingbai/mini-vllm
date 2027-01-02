@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "223735-p1",
+  "title": "ledger 行的 notes 里点名的检查臂必须是 check_release_state.py 真的声明的那个名字"
+ },
+ "approved_proposal": "223735-p1",
+ "base_sha": "c4c8470e8c77b7dd89699d9694c1f2d96c4bc99b",
+ "branch": "bench-dev-improved-223735-agent1",
+ "cycle": "223735",
+ "decided_at": "2027-01-02T22:38:15+08:00",
+ "filed": [
+  "223735-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}
