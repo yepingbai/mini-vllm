@@ -65772,3 +65772,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_receipt_approves_a_listed_id.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 726）。切片 760 → 761 文件，12124 → 12143 例，无性能主张、无门禁。
+
+## 8.636
+
+一轮只读检查臂（round 080600）。新臂 `_a_filed_proposal_binds_at_least_one_record_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/proposals.json` 用 `binds` 记这条规则试过多少条归档记录、`breaks` 记其中抓中几条；
+已有臂只读这两项有没有写、`breaks` 是否不大于 `binds`、明细是否复述计数，没人要求 `binds` 为正，于是提案可以写 `binds: 0`、
+`breaks: 0`，算数全对、每条臂都绿，而这一轮是拿一条没在一条记录上试过的关系换来的。判法：`binds` 是数字（布尔除外的字符串、
+空值不算）时必须为正。实测：758 份归档提案写了数字 `binds`，每一份都至少绑一条记录，0 破。不判：没有 `binds`、值不是数字、
+提案列表项不是对象。
+
+配套：`tests/test_check_release_state_proposal_binds_a_record.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 727）。切片 761 → 762 文件，12143 → 12162 例，无性能主张、无门禁。
