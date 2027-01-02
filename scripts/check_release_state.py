@@ -33616,6 +33616,7 @@ def main() -> int:
     bad_a_metrics_square_names_the_cases_it_measures = _a_metrics_square_names_the_cases_it_measures_unbound(root)
     bad_a_row_notes_name_an_arm_the_checker_holds = _a_row_notes_name_an_arm_the_checker_holds_unbound(root)
     bad_every_arm_states_the_reading_it_makes = _every_arm_states_the_reading_it_makes_unbound(root)
+    bad_arm_notes_are_distinct = _arm_notes_are_distinct_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -35776,6 +35777,9 @@ def main() -> int:
         (not bad_every_arm_states_the_reading_it_makes,
          "a checker arm does not state in one line what it reads: "
          + "; ".join(bad_every_arm_states_the_reading_it_makes)),
+        (not bad_arm_notes_are_distinct,
+         "two checker arms state the same reading in one line: "
+         + "; ".join(bad_arm_notes_are_distinct)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
@@ -47365,6 +47369,56 @@ def _every_arm_states_the_reading_it_makes_unbound(root) -> list[str]:
                 "line stops before a full stop, so its note reads as a fragment"
             )
     return bad
+
+def _arm_notes_are_distinct_unbound(root) -> list[str]:
+    """No two checker arms may answer "what does this read?" with one same line.
+
+    The arm index gives every arm a note taken from the first line of its
+    docstring, and the arm beside this one asks each arm to state that line.  A
+    line shared by two arms still leaves the page unable to say which of them a
+    row refers to: the note reads like an account of one arm while standing
+    over several.  Nothing compared the lines with each other.
+
+    Measured: the file declares 746 arms; 743 open a non-empty first line and all
+    743 are distinct.  The 3 that state nothing carry an empty note -- already
+    grandfathered by the arm that asks for a line at all -- and are not judged
+    here, since an empty note is not a note two arms share.
+
+    Not judged: a tree without ``scripts/check_release_state.py``, a source that
+    does not parse, a function whose name is not an ``_unbound`` arm, and
+    everything in a docstring after its first line.
+    """
+    bad: list[str] = []
+    script = Path(root) / "scripts" / "check_release_state.py"
+    if not script.is_file():
+        return bad
+    try:
+        source = script.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+    except (OSError, ValueError, SyntaxError):
+        return bad
+    seen: dict[str, str] = {}
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if not node.name.endswith("_unbound"):
+            continue
+        doc = ast.get_docstring(node)
+        if doc is None or not doc.strip():
+            continue
+        first = doc.strip().splitlines()[0].strip()
+        if not first:
+            continue
+        earlier = seen.get(first)
+        if earlier is None:
+            seen[first] = node.name
+            continue
+        bad.append(
+            f"scripts/check_release_state.py declares {node.name}, whose note reads "
+            f"the same line as {earlier}: {first}"
+        )
+    return bad
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
