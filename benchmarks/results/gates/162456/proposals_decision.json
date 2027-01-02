@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "162456-p1",
+  "title": "超时轮：候选关系已被 46398 的臂先占"
+ },
+ "approved_proposal": "162456-p1",
+ "base_sha": "dc28d731326a3c592d5f984b07364b7527cdb5cf",
+ "branch": "bench-dev-improved-162456-agent1",
+ "cycle": "162456",
+ "decided_at": "2027-01-02T16:29:04+08:00",
+ "filed": [
+  "162456-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
