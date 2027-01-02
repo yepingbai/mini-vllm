@@ -65796,3 +65796,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_read_only_lane_stamps_its_proposal.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 728）。切片 762 → 763 文件，12162 → 12181 例，无性能主张、无门禁。
+
+## 8.638
+
+一轮只读检查臂（round 092119）。新臂 `_a_decision_rejects_only_what_its_filing_lists_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/proposals_decision.json` 用 `rejected` 列表记这一轮否掉了哪些提案，`filed` 记这一轮
+都收了哪些；已有臂读 `filed` 是否齐全、读 `rejected` 的先后顺序、读批准的那一条是否在汇总里，没人问过被否掉的 id 是不是同一目录
+`proposals.json` 真交过的那几条，于是从邻轮抄来的一条否决、或者字母错一位的 id，照样读成「这一轮否了点什么」，而旁边的提案文件
+从没递过它。判法：`rejected` 里每一项的 `id` 是有内容的字符串时，同一门禁目录的 `proposals.json` 必须把该 id 列在自己的提案里。
+实测：1576 条归档否决记录，全部否的是自己提案文件里的 id，0 破。不判：目录里没有 `proposals.json`、提案文件的 `proposals` 不是列表、
+`id` 为空/全空白/非字符串、列表项不是对象、以及 `rejected` 不是列表。
+
+配套：`tests/test_check_release_state_decision_rejects_only_filed.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 729）。切片 763 → 764 文件，12181 → 12200 例，无性能主张、无门禁。
