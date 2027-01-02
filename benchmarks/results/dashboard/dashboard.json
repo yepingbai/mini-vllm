@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-03T00:07:08+0800",
+ "generated_at": "2027-01-03T00:28:48+0800",
  "git": {
   "branch": "bench-dev-improved-000614-agent1",
-  "head_sha": "dfc502c6",
-  "head_subject": "round 000614: arm 746 -- every arm states the reading it makes"
+  "head_sha": "72dc0017",
+  "head_subject": "round 000614: ledger and no-gate record for arm 746"
  },
  "summary": {
   "cycles": 2187,

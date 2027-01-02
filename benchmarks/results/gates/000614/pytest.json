@@ -13,8 +13,8 @@
  "scope": "the 780 files and 12504 cases round 223735 measured, plus tests/test_check_release_state_arm_states_its_reading.py, the nineteen-case module this round added for arm 746; cut with /tmp/scope000614.txt, so 781 files and 12523 cases",
  "suite_size": 12523,
  "published": {
-  "final_head": "dfc502c67914e9001e904316cf1bb25273495e76",
-  "final_tree": "942b9552154abffe7c17f8b81b45cc6969358101",
+  "final_head": "72dc00172d516c74dc136a7e49b2897c42ffce8a",
+  "final_tree": "c30e0fff27f0cbabb4d0f41f6e80d66d624bce46",
   "refs_containing": [
    "refs/heads/bench-dev-improved-000614-agent1"
   ],

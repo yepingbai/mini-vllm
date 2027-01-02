@@ -38,14 +38,11 @@
   },
   "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- every top-level `_unbound` arm must open a docstring whose first line states what it reads: 745 arms judged, 739 documented and 6 grandfathered, 0 breaks -- because the index copies that first line into its note column and the arm beside this one only checks the note equals it, so an arm with no docstring matched an empty note and stayed green",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "只读检查臂：每条臂一句话写明它读什么，索引的注才不至于空着（746）",
   "schema_version": 1,
