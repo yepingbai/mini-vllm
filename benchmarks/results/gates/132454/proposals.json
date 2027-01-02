@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-132454-agent1",
+ "cycle": "132454",
+ "filed_at": "2027-01-02T13:29:20+08:00",
+ "proposals": [
+  {
+   "binds": 541,
+   "breaks": 0,
+   "detail": "本轮落地：`proposals.json` 的 `filed_at` 与同目录 `proposals_decision.json` 的 `decided_at` 的时区偏移必须相同（忽略冒号写法）。机械扫描：541 份归档轮次两侧都写了偏移，全部同区，0 破。",
+   "filed_at": "2027-01-02T13:29:20+08:00",
+   "filed_clock": "13:29:20",
+   "id": "132454-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "决定写下的时区必须与它所裁的提案文件写下的时区相同",
+   "title": "决定必须写在与它所裁提案同一时区",
+   "why": "否则在另一个时区写下的决定只要那一刻排在提案之后，这一对就放不到同一只表上。"
+  }
+ ],
+ "run_id": "132454"
+}

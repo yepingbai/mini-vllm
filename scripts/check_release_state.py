@@ -33604,6 +33604,7 @@ def main() -> int:
     bad_a_receipt_approves_the_id_the_decision_approved = _a_receipt_approves_the_id_the_decision_approved_unbound(root)
     bad_a_receipt_names_the_cycle_its_filing_names = _a_receipt_names_the_cycle_its_filing_names_unbound(root)
     bad_a_receipt_names_the_cycle_its_score_file_names = _a_receipt_names_the_cycle_its_score_file_names_unbound(root)
+    bad_a_decision_is_stamped_in_the_zone_its_filing_is_stamped = _a_decision_is_stamped_in_the_zone_its_filing_is_stamped_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34314,6 +34315,9 @@ def main() -> int:
         (not bad_a_receipt_names_the_cycle_its_score_file_names,
          "a receipt names a different cycle than the pytest report beside it: "
          + "; ".join(bad_a_receipt_names_the_cycle_its_score_file_names)),
+        (not bad_a_decision_is_stamped_in_the_zone_its_filing_is_stamped,
+         "a decision is stamped in a different zone than the filing it rules on: "
+         + "; ".join(bad_a_decision_is_stamped_in_the_zone_its_filing_is_stamped)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46618,6 +46622,70 @@ def _a_receipt_names_the_cycle_its_score_file_names_unbound(root) -> list[str]:
                 f"but the pytest report beside it names {recorded.strip()!r}"
             )
     return bad
+
+
+def _a_decision_is_stamped_in_the_zone_its_filing_is_stamped_unbound(root) -> list[str]:
+    """A decision must be stamped in the zone the filing it rules on was stamped in.
+
+    ``proposals.json`` stamps ``filed_at`` and ``proposals_decision.json`` stamps
+    ``decided_at``: one round, one host, one wall clock.  The arms compare the two
+    moments by order and each stamp against the clock its run id names, but no arm
+    compares the zones the two stamps were written in -- so a decision written in
+    another zone can carry an instant that orders after the filing and still read
+    consistently, while the pair cannot be laid on one clock at all.
+
+    Read one relation per round: where the filing's ``filed_at`` states an offset
+    and the decision's ``decided_at`` states one too, both must name the same
+    offset.
+
+    Measured: 541 archived rounds state both offsets, and every pair is the same
+    zone -- 0 breaks.
+
+    Not judged: a round without a decision or a proposal file, either stamp absent
+    or not text, and a stamp that carries no offset.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    zones = re.compile(r"([+-]\d{2}:?\d{2})$")
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        try:
+            decision = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(decision, dict):
+            continue
+        decided = decision.get("decided_at")
+        if not isinstance(decided, str):
+            continue
+        decided_zone = zones.search(decided.strip())
+        if decided_zone is None:
+            continue
+        filing_path = path.parent / "proposals.json"
+        if not filing_path.is_file():
+            continue
+        try:
+            filing = json.loads(filing_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(filing, dict):
+            continue
+        filed = filing.get("filed_at")
+        if not isinstance(filed, str):
+            continue
+        filed_zone = zones.search(filed.strip())
+        if filed_zone is None:
+            continue
+        if decided_zone.group(1).replace(":", "") == filed_zone.group(1).replace(":", ""):
+            continue
+        bad.append(
+            f"{run}: the decision is stamped in zone {decided_zone.group(1)}, "
+            f"but the filing it rules on is stamped in {filed_zone.group(1)}"
+        )
+    return bad
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
