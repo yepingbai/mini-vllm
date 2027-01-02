@@ -1,0 +1,59 @@
+{
+  "base_sha": "8559d178e98a8612cb011ed3d98a8c56b0fbfaa8",
+  "branch": "bench-dev-improved-085248-agent1",
+  "changed_files": [
+    "benchmarks/ledger/085248.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/085248/no_gate.json",
+    "benchmarks/results/gates/085248/proposals.json",
+    "benchmarks/results/gates/085248/proposals_decision.json",
+    "benchmarks/results/gates/085248/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_read_only_lane_stamps_its_proposal.py"
+  ],
+  "cycle": "085248",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂要求只读车道交上来的提案盖只读戳：932 份、0 破，只读轮（085248）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm requiring a proposal filed by the readonly or probe lane to be stamped read_only; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "085248-p1",
+    "filed": [
+      "085248-p1"
+    ],
+    "record": "benchmarks/results/gates/085248/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that binds a proposal's lane to its read-only stamp: the arm that reads read_only only asks that a proposal stating it states it true, so a proposal filed by the readonly or probe lane can omit the stamp and the filing no longer records that the round built nothing -- the property a read-only round is approved on. The round lands _a_read_only_lane_states_its_proposal_read_only_unbound: where lane is exactly readonly or probe, read_only must be true -- 932 archived proposals are filed by those lanes and every one is stamped read-only, 0 breaks; the 179 proposals of the newer read-only-checker lane do not carry the flag and are not judged. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "rule7_note": "T0 08:52:48. construction committed at 08:53:27, inside the T+6 box (08:58:48): no perf claim and no gate burned.",
+  "runbook_heading": "只读车道交上来的提案必须盖只读戳（728）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/085248/pytest.json",
+    "failed": 0,
+    "files": 763,
+    "passed": 12181
+  },
+  "timed_path_proof": "`git diff --stat` against base 8559d178e98a8612cb011ed3d98a8c56b0fbfaa8 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}
