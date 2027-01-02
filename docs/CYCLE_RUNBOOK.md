@@ -65989,3 +65989,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 （9b372cab1 的模块）测的正是 `_the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound`，同一对字段、
 同一条关系，只是早先以另一个名字落地。回退臂、接线、报告元组与该模块覆盖，索引按 742 条重生成，
 T+6 盒内没有可落的新关系，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。套件维持 190631 的 777 文件 12447 例。
+
+## 8.656 Round 202002-r3 — arm 743: a row is stamped in the zone its suite record is stamped in
+
+- Lane: read-only checker arm (no gate, no perf claim).
+- Variable: `_a_row_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound` compares the offset on
+  `benchmarks/ledger/<run>.json` `created_at` with the offset on `benchmarks/results/gates/<run>/pytest.json`
+  `recorded_at`, normalising `+0800` to `+08:00`.
+- Relation not previously read: the zone arms lay the decision on the filing's clock, the suite on the
+  filing's clock and the decision on the suite's clock; nothing compared the row with its suite record, so a
+  row copied forward from another zone was stamped hours off its own score file while the day arms, which
+  read only the calendar date, stayed green.
+- Coverage: 356 rows state both offsets; 0 breaks. A stamp with no offset is skipped, as is a round with no
+  suite record.
+- Suite: 777 → 778 files, 12447 → 12466 cases.

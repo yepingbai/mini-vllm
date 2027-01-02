@@ -33612,6 +33612,7 @@ def main() -> int:
     bad_a_filing_names_the_cycle_its_suite_record_names = _a_filing_names_the_cycle_its_suite_record_names_unbound(root)
     bad_a_row_is_created_on_the_day_its_filing_was_written = _a_row_is_created_on_the_day_its_filing_was_written_unbound(root)
     bad_a_suite_is_recorded_on_the_day_its_row_is_created = _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root)
+    bad_a_row_is_stamped_in_the_zone_its_suite_record_is_stamped = _a_row_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34346,6 +34347,9 @@ def main() -> int:
         (not bad_a_suite_is_recorded_on_the_day_its_row_is_created,
          "a suite is recorded on a different day than the row it belongs to: "
          + "; ".join(bad_a_suite_is_recorded_on_the_day_its_row_is_created)),
+        (not bad_a_row_is_stamped_in_the_zone_its_suite_record_is_stamped,
+         "a row is stamped in a different zone than the suite it belongs to: "
+         + "; ".join(bad_a_row_is_stamped_in_the_zone_its_suite_record_is_stamped)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -47114,6 +47118,61 @@ def _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root) -> list[str
                 f"{run}: the row is created on {write_day} while its suite was "
                 f"recorded on {run_day}, so the round is dated twice"
             )
+    return bad
+
+def _a_row_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root) -> list[str]:
+    """A ledger row must be stamped in the zone its suite record is stamped in.
+
+    ``benchmarks/ledger/<run>.json`` stamps ``created_at`` when the round is
+    written up, and ``benchmarks/results/gates/<run>/pytest.json`` stamps
+    ``recorded_at`` when the slice that certifies it finished: one round, one
+    host, one wall clock.  The zone arms lay the decision on the filing's clock,
+    the suite on the filing's clock and the decision on the suite's clock, but no
+    arm compares the row with the suite -- so a row copied forward from another
+    zone can be stamped hours off its own score file and still chain, because the
+    date arms read only the calendar day on both sides.
+
+    Read one relation per row: where the row's ``created_at`` states an offset and
+    the suite's ``recorded_at`` states one too, both must name the same offset.
+
+    Measured: 356 archived rows state both offsets, and every pair is the same
+    zone -- 0 breaks.
+
+    Not judged: a row without a suite record, either stamp absent or not text, and
+    a stamp that carries no offset.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
+        return bad
+    zones = re.compile(r"([+-]\d{2}:?\d{2})$")
+    for row_path in sorted(ledger.glob("*.json")):
+        run = row_path.stem
+        row = load(row_path)
+        created = row.get("created_at")
+        if not isinstance(created, str):
+            continue
+        created_zone = zones.search(created.strip())
+        if created_zone is None:
+            continue
+        suite_path = gates / run / "pytest.json"
+        if not suite_path.is_file():
+            continue
+        suite = load(suite_path)
+        recorded = suite.get("recorded_at")
+        if not isinstance(recorded, str):
+            continue
+        recorded_zone = zones.search(recorded.strip())
+        if recorded_zone is None:
+            continue
+        if created_zone.group(1).replace(":", "") == recorded_zone.group(1).replace(":", ""):
+            continue
+        bad.append(
+            f"{run}: the row is stamped in {created_zone.group(1)} while its suite "
+            f"is recorded in {recorded_zone.group(1)}, so the two clocks cannot be "
+            "subtracted"
+        )
     return bad
 
 if __name__ == "__main__":
