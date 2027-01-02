@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-150054-agent1",
+ "cycle": "150054",
+ "filed_at": "2027-01-02T15:01:38+08:00",
+ "proposals": [
+  {
+   "binds": 440,
+   "breaks": 0,
+   "detail": "本轮落地：同一轮的 `proposals.json`/`proposals_decision.json`/`no_gate.json`/`gate.json` 声明的整数 `schema_version` 必须相同。机械扫描：440 轮至少两份写了版本，439 轮同名，1 轮（191509）决定写 1 而 `gate.json` 写 2，按 id 记为 ROUND_SCHEMA_GRANDFATHERED（新集合）。",
+   "filed_at": "2027-01-02T15:01:38+08:00",
+   "filed_clock": "15:01:38",
+   "id": "150054-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "一轮写的几份记录必须声明同一个 schema_version",
+   "title": "同一轮几份记录必须声明同一个 schema_version",
+   "why": "否则一轮可以按一个 schema 交提案、按另一个 schema 裁，而每份记录单独看都合规。"
+  }
+ ],
+ "run_id": "150054"
+}

@@ -1,0 +1,59 @@
+{
+  "base_sha": "a2cf933a28ae29b7fa5df69d57cb3d1ad02b040e",
+  "branch": "bench-dev-improved-150054-agent1",
+  "changed_files": [
+    "benchmarks/ledger/150054.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/150054/no_gate.json",
+    "benchmarks/results/gates/150054/proposals.json",
+    "benchmarks/results/gates/150054/proposals_decision.json",
+    "benchmarks/results/gates/150054/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_round_states_one_schema_version.py"
+  ],
+  "cycle": "150054",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂要求同一轮几份记录声明同一个 schema_version：440 轮、1 破（已记档），只读轮（150054）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm requiring a round's records to declare the same schema_version; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "150054-p1",
+    "filed": [
+      "150054-p1"
+    ],
+    "record": "benchmarks/results/gates/150054/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that binds a round's schema_version across the records it writes: each arm reads its own record's fields, but nothing compared the versions a filing, its decision and the verdict declare, so a round can file under one schema and rule under another while every record reads as well formed on its own. The round lands _a_round_states_one_schema_version_unbound: where two or more records state an integer version, they state the same one -- 440 archived rounds, 439 agree and one (191509) is grandfathered by id. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 15:00:54. construction committed at 15:01:31, inside the T+6 box (15:06:54): no perf claim and no gate burned.",
+  "runbook_heading": "同一轮几份记录必须声明同一个 schema_version（738）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/150054/pytest.json",
+    "failed": 0,
+    "files": 773,
+    "passed": 12371
+  },
+  "timed_path_proof": "`git diff --stat` against base a2cf933a28ae29b7fa5df69d57cb3d1ad02b040e lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
