@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that binds a receipt's cycle to the cycle its score file names: the arms read each file's own cycle against the directory that holds it, and the filing pairing covers proposals.json, but nothing compares the receipt with the pytest.json beside it, so a score file copied in from a neighbour round sits under a well-formed receipt whenever the directory name matches. The round lands _a_receipt_names_the_cycle_its_score_file_names_unbound: where both state a cycle with a word in it, the two name the same cycle -- 489 archived pairs, every one the same, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 12:10:22. construction committed at 12:11:25, inside the T+6 box (12:16:22): no perf claim and no gate burned.",
   "runbook_heading": "回执写的 cycle 必须与评分文件同名（734）",

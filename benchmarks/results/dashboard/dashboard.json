@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T12:11:48+0800",
+ "generated_at": "2027-01-02T12:30:04+0800",
  "git": {
   "branch": "bench-dev-improved-121022-agent1",
-  "head_sha": "cc62fd59",
-  "head_subject": "check_release_state: a receipt names the cycle its score file names (arm 734)"
+  "head_sha": "12838407",
+  "head_subject": "bench(121022): artifacts and boards for the score-cycle arm"
  },
  "summary": {
   "cycles": 2168,
