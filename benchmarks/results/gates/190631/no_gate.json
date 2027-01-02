@@ -36,14 +36,11 @@
   },
   "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- the suite record must state the calendar day its ledger row is created, 358 rows judged, 0 breaks -- because the day arms compared a decision to its filing and a row to its filing, never the score file to the row it belongs to",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "只读检查臂：score 记录的 recorded_at 必须与它所属行的 created_at 同一天（742）",
   "schema_version": 1,
