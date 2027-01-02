@@ -65881,3 +65881,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 已写进 `scripts/check_release_state.py` 并接线，但臂索引重生成（734 → 735 臂，行号整体下移）把施工盒用完了：
 12:46:06 时还没有施工提交，按 rule 7 停止施工，工作树上的臂与索引一并回退，本轮不落臂、不跑门禁、不起性能主张。
 套件维持 121022 的 769 文件 12295 例。
+
+## 8.645
+
+一轮只读检查臂（round 132454）。新臂 `_a_decision_is_stamped_in_the_zone_its_filing_is_stamped_unbound`
+（`scripts/check_release_state.py`）：`proposals.json` 写 `filed_at`，`proposals_decision.json` 写 `decided_at`，同一轮、同一台机器、同一只表。
+已有臂只比这两个时刻的先后、只单独查某一侧是否写了偏移，没人把同一轮这两份文件的偏移互相比对，于是在另一个时区写下的决定
+只要那一刻排在提案之后就能读成一致，而这一对根本放不到同一只表上。判法：两侧都写了带偏移的时刻时，偏移必须是同一个。
+实测：541 份归档轮次两侧都写了偏移，每一对都同区，0 破。不判：目录里缺任一侧文件、任一侧没有该字段、值不是文本、
+值没带偏移、文件不是对象。
+
+配套：`tests/test_check_release_state_decision_zone_names_the_filing_zone.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 735）。切片 769 → 770 文件，12295 → 12314 例，无性能主张、无门禁。
