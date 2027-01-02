@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-124006-agent1",
+ "cycle": "124006",
+ "filed_at": "2027-01-02T12:48:11+08:00",
+ "proposals": [
+  {
+   "binds": 541,
+   "breaks": 0,
+   "detail": "本轮探针：`proposals.json` 的 `filed_at` 与同目录 `proposals_decision.json` 的 `decided_at` 的时区偏移必须相同；541 轮判、0 破。关系是新发现的，臂已写出并接线，但臂索引重生成把 734 → 735 的行号整体下移，施工盒在提交前合上，按 rule 7 记为超时。",
+   "filed_at": "2027-01-02T12:48:11+08:00",
+   "filed_clock": "12:48:11",
+   "id": "124006-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "时间盒内没有落地",
+   "rel": "（未落地，关系已探明）",
+   "title": "超时轮：关系找到了但臂索引重生成吃掉了施工盒",
+   "why": "宁可记超时也不在盒子外补提交。"
+  }
+ ],
+ "run_id": "124006"
+}

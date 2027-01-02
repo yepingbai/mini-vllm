@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-124006-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T12:48:11+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: nothing was committed by the T+6 box (12:46:06)"
+ ],
+ "gate_artifact": "benchmarks/results/gates/124006/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "本轮超时：12:40:06 取锁（T+6 盒 12:46:06）。新关系已探明——`proposals.json` 的 `filed_at` 与 `proposals_decision.json` 的 `decided_at` 的时区偏移必须相同，541 轮判、0 破；臂已写并接线，但臂索引重生成（734 → 735）把行号整体下移，盒子合上时没有施工提交，按 rule 7 停止施工并把工作树上的臂与索引回退：本轮不落臂、不跑门禁、无性能主张，perf_index 记 null。套件维持 121022 的 769 文件 12295 例（new_tests 0）。",
+ "perf_index": null,
+ "proposal_id": "124006-p1",
+ "proposals_record": "benchmarks/results/gates/124006/proposals.json",
+ "provenance": null,
+ "reason": "a round whose construction box closed with a found relation but no commit; the arm was reverted, no engine file, gate clause or threshold moved, and there is no perf_index to file",
+ "rounds": null,
+ "run_id": "124006",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 3eb8375713a6a7c0bed28596938c647755d231c0 lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:124006-p1",
+ "tl_signoff": "REJECTED"
+}

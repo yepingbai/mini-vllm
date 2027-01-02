@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 2168**
+- accepted / 总轮次：**11 / 2169**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2265,6 +2265,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 2166 | `110516` | 2027-01-02T11:06:16 | rejected | — | — → — | — → — | — → — | None/None | a read-only checker round that binds a receipt's approved id to the id its decision approved; the arm lands, no engine file, gate clause or threshold moved, and there is no perf_index to file |
 | 2167 | `114053` | 2027-01-02T11:41:44 | rejected | — | — → — | — → — | — → — | None/None | a read-only checker round that binds a receipt's cycle to the cycle its proposals file names; the arm lands, no engine file, gate clause or threshold moved, and there is no perf_index to file |
 | 2168 | `121022` | 2027-01-02T12:11:38 | rejected | — | — → — | — → — | — → — | None/None | a read-only checker round that binds a receipt's cycle to the cycle its score file names; the arm lands, no engine file, gate clause or threshold moved, and there is no perf_index to file |
+| 2169 | `124006` | 2027-01-02T12:48:11 | timeout | — | — → — | — → — | — → — | None/None | a round whose construction box closed with a found relation but no commit; the arm was reverted, no engine file, gate clause or threshold moved, and there is no perf_index to file |
 
 ## 读图规则
 
