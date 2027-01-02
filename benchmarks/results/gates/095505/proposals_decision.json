@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "095505-p1",
+  "title": "回执复述的提案清单必须与决策同集合"
+ },
+ "approved_proposal": "095505-p1",
+ "base_sha": "13c211e059c54afe38a735f718badbb8d71bc7fa",
+ "branch": "bench-dev-improved-095505-agent1",
+ "cycle": "095505",
+ "decided_at": "2027-01-02T09:55:54+08:00",
+ "filed": [
+  "095505-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

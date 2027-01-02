@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T09:41:17+0800",
+ "generated_at": "2027-01-02T09:56:09+0800",
  "git": {
-  "branch": "bench-dev-improved-092119-agent1",
-  "head_sha": "d503e26a",
-  "head_subject": "round 092119: publish artifacts"
+  "branch": "bench-dev-improved-095505-agent1",
+  "head_sha": "9e3f63d7",
+  "head_subject": "checker: a receipt files the proposals its decision files (arm 730)"
  },
  "summary": {
-  "cycles": 2163,
+  "cycles": 2164,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25967,6 +25967,18 @@
    "n": 2163,
    "run_id": "092119",
    "created_at": "2027-01-02T09:23:08+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2164,
+   "run_id": "095505",
+   "created_at": "2027-01-02T09:55:54+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
