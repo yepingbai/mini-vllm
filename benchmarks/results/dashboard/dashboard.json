@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T13:58:56+0800",
+ "generated_at": "2027-01-02T14:21:06+0800",
  "git": {
   "branch": "bench-dev-improved-135809-agent1",
-  "head_sha": "ac9d7734",
-  "head_subject": "check_release_state: a suite is recorded in its filing's zone (arm 736)"
+  "head_sha": "74ebf06a",
+  "head_subject": "bench(135809): artifacts and boards for the suite-zone arm"
  },
  "summary": {
   "cycles": 2171,

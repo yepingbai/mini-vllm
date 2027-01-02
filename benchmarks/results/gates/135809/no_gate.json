@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that lays the suite record on the filing's clock: the arms compare a decision's zone to its filing's and each stamp against the clock its run id names, but nothing compares the zone of the pytest record with the zone of the proposals it measures, so a suite written in another zone can order after the filing and still read consistently while the two cannot be subtracted. The round lands _a_suite_is_recorded_in_the_zone_its_round_filed_in_unbound: where both stamps carry an offset, they name the same offset -- 346 archived rounds, every pair in the same zone, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 13:58:09. construction committed at 13:58:38, inside the T+6 box (14:04:09): no perf claim and no gate burned.",
   "runbook_heading": "评分记录写下的时区必须与它所量提案文件同名（736）",
