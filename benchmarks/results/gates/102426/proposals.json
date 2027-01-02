@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-102426-agent1",
+ "cycle": "102426",
+ "filed_at": "2027-01-02T10:25:15+08:00",
+ "proposals": [
+  {
+   "binds": 1223,
+   "breaks": 0,
+   "detail": "本轮落地：`gates/<轮>/no_gate.json` 与同目录 `proposals_decision.json` 同时写 `base_sha` 时必须同名（去空白后比较）。机械扫描：1223 份归档回执与决策同时写了 base，全部同名，0 破。",
+   "filed_at": "2027-01-02T10:25:15+08:00",
+   "filed_clock": "10:25:15",
+   "id": "102426-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "回执写的 base 必须与同轮决策写的是同一个对象名",
+   "title": "回执写的 base 必须与决策同名",
+   "why": "否则同一轮在归档里有两个起点，读者打开哪个文件就重建哪份 diff。"
+  }
+ ],
+ "run_id": "102426"
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T10:14:12+0800",
+ "generated_at": "2027-01-02T10:25:25+0800",
  "git": {
-  "branch": "bench-dev-improved-095505-agent1",
-  "head_sha": "c954909f",
-  "head_subject": "round 095505: publish artifacts"
+  "branch": "bench-dev-improved-102426-agent1",
+  "head_sha": "4c993469",
+  "head_subject": "checker: a receipt names the base its decision names (arm 731)"
  },
  "summary": {
-  "cycles": 2164,
+  "cycles": 2165,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -25979,6 +25979,18 @@
    "n": 2164,
    "run_id": "095505",
    "created_at": "2027-01-02T09:55:54+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2165,
+   "run_id": "102426",
+   "created_at": "2027-01-02T10:25:15+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
