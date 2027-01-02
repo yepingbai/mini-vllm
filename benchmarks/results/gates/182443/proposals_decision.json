@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "182443-p1",
+  "title": "ledger 行的 created_at 必须落在它立案那一天的日历日内"
+ },
+ "approved_proposal": "182443-p1",
+ "base_sha": "65765af41a662983a7d29f5d46604bf786fd8a39",
+ "branch": "bench-dev-improved-182443-agent1",
+ "cycle": "182443",
+ "decided_at": "2027-01-02T18:37:06+08:00",
+ "filed": [
+  "182443-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}

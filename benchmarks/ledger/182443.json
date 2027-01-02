@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-182443-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T18:37:06+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+ ],
+ "gate_artifact": "benchmarks/results/gates/182443/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读检查臂轮。新臂 `_a_row_is_created_on_the_day_its_filing_was_written_unbound`：`benchmarks/ledger/<run>.json` 的 `created_at` 与同轮 `proposals.json` 的 `filed_at` 必须同一天（只比日历日；552 行判、0 破）。首版只查有没有连字符，被自家两个「不是日期形状」的用例抓住，补了 `_is_a_calendar_day` 严格校验与缺立案目录的早退，重生成索引后 19 例全绿。新增 tests/test_check_release_state_row_day_names_filing_day.py（19 例），臂索引重生成到 741 条。套件 775 文件 12409 例 → 776 文件 12428 例（new_tests 19）。性能路由已穷尽，本轮不跑门禁、无性能主张，perf_index 记 null。",
+ "perf_index": null,
+ "proposal_id": "182443-p1",
+ "proposals_record": "benchmarks/results/gates/182443/proposals.json",
+ "provenance": null,
+ "reason": "a read-only arm round landing one checker relation; nothing on the timed path moved, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "182443",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 65765af41a662983a7d29f5d46604bf786fd8a39 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:182443-p1",
+ "tl_signoff": "APPROVED"
+}
