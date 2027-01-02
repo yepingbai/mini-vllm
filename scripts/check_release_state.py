@@ -33610,6 +33610,7 @@ def main() -> int:
     bad_a_round_states_one_schema_version = _a_round_states_one_schema_version_unbound(root)
     bad_a_filing_names_the_agent_its_row_names = _a_filing_names_the_agent_its_row_names_unbound(root)
     bad_a_filing_names_the_cycle_its_suite_record_names = _a_filing_names_the_cycle_its_suite_record_names_unbound(root)
+    bad_a_row_is_created_on_the_day_its_filing_was_written = _a_row_is_created_on_the_day_its_filing_was_written_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34338,6 +34339,9 @@ def main() -> int:
         (not bad_a_filing_names_the_cycle_its_suite_record_names,
          "a filing names a cycle its suite record does not: "
          + "; ".join(bad_a_filing_names_the_cycle_its_suite_record_names)),
+        (not bad_a_row_is_created_on_the_day_its_filing_was_written,
+         "a row is created on a different day than the filing it records: "
+         + "; ".join(bad_a_row_is_created_on_the_day_its_filing_was_written)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46991,6 +46995,58 @@ def _a_filing_names_the_cycle_its_suite_record_names_unbound(root) -> list[str]:
                 f"gates/{run}/proposals.json: the filing names cycle "
                 f"{stated.strip()!r} while pytest.json names "
                 f"{written.strip()!r}, so the round files two cycles"
+            )
+    return bad
+
+def _a_row_is_created_on_the_day_its_filing_was_written_unbound(root) -> list[str]:
+    """A row must be created on the day its filing was written.
+
+    A round files its proposals at the start and writes its ledger row at the
+    end, so the two stamps differ by minutes; the arms that read a stamp compare
+    a decision to the filing it answers, and the arms that read a row compare it
+    to the verdict beside it.  Nothing read the row against the filing, so a row
+    rewritten days later -- a re-file, a copy-forward -- states a moment in a
+    different day than the filing it records, and every ordering arm stays green
+    because they all read the later records.
+
+    Read one relation per row: where both stamps are text with at least a
+    ``YYYY-MM-DD`` prefix, the two name the same calendar day.  The time within
+    the day is not compared: the filing precedes the suite the row records.
+
+    Measured: 552 rows state a day their filing's ``filed_at`` states too, and
+    every pair names the same day -- 0 breaks.
+
+    Not judged: a row with no filing, a filing that states no ``filed_at``, a
+    stamp shorter than a date or one that does not start with a date, and either
+    side stating something that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
+        return bad
+    for row_path in sorted(ledger.glob("*.json")):
+        row = load(row_path)
+        if not isinstance(row, dict):
+            continue
+        created = row.get("created_at")
+        if not isinstance(created, str) or len(created.strip()) < 10:
+            continue
+        run = row_path.stem
+        doc = load(gates / run / "proposals.json")
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("filed_at")
+        if not isinstance(filed, str) or len(filed.strip()) < 10:
+            continue
+        write_day = created.strip()[:10]
+        file_day = filed.strip()[:10]
+        if "-" not in write_day or "-" not in file_day:
+            continue
+        if write_day != file_day:
+            bad.append(
+                f"{run}: the row is created on {write_day} while its filing was "
+                f"written on {file_day}, so the round is dated twice"
             )
     return bad
 

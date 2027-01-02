@@ -65960,3 +65960,11 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 没人把提案封面与它旁边那份评分记录直接比对，于是一份从前几轮抄来的提案可以把旧 `cycle` 带进另一轮目录，两份文件各自都像归档件。
 判据：两侧都写了非空 `cycle` 时按字面相同。探针 436 轮判、0 破。新增
 `tests/test_check_release_state_filing_cycle_names_suite_cycle.py`（19 例）。臂数 774 → 775，套件 12390 → 12409。
+
+## 8.653
+
+一轮只读检查臂（round 182443）。新臂 `_a_row_is_created_on_the_day_its_filing_was_written_unbound`
+（`scripts/check_release_state.py`）：`benchmarks/ledger/<run>.json` 的 `created_at` 必须是同一轮 `proposals.json` 的 `filed_at`
+所在的那一天——只比日历日，不比日内时刻（立案在轮首、记账在轮尾）。既有臂把决定对立案、把行对裁定，没有人把行对立案，
+于是一条几天后重写（重立案、抄改）的行会把这一轮记到另一天，而所有排序臂都只看较晚的那几份文件、照样全绿。
+探针 552 行判、0 破。新增 `tests/test_check_release_state_row_day_names_filing_day.py`（19 例）。臂数 775 → 776，套件 12409 → 12428。
