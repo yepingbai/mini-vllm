@@ -46998,6 +46998,13 @@ def _a_filing_names_the_cycle_its_suite_record_names_unbound(root) -> list[str]:
             )
     return bad
 
+def _is_a_calendar_day(text: str) -> bool:
+    """Whether ``text`` is a ``YYYY-MM-DD`` calendar day and nothing else."""
+    if len(text) != 10 or text[4] != "-" or text[7] != "-":
+        return False
+    return (text[:4].isdigit() and text[5:7].isdigit() and text[8:10].isdigit())
+
+
 def _a_row_is_created_on_the_day_its_filing_was_written_unbound(root) -> list[str]:
     """A row must be created on the day its filing was written.
 
@@ -47033,6 +47040,8 @@ def _a_row_is_created_on_the_day_its_filing_was_written_unbound(root) -> list[st
         if not isinstance(created, str) or len(created.strip()) < 10:
             continue
         run = row_path.stem
+        if not (gates / run / "proposals.json").is_file():
+            continue
         doc = load(gates / run / "proposals.json")
         if not isinstance(doc, dict):
             continue
@@ -47041,7 +47050,7 @@ def _a_row_is_created_on_the_day_its_filing_was_written_unbound(root) -> list[st
             continue
         write_day = created.strip()[:10]
         file_day = filed.strip()[:10]
-        if "-" not in write_day or "-" not in file_day:
+        if not _is_a_calendar_day(write_day) or not _is_a_calendar_day(file_day):
             continue
         if write_day != file_day:
             bad.append(

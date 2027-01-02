@@ -25,6 +25,7 @@ def _filing(gate, stamp):
 
 def _row(tmp_path, stamp, run="182443"):
     path = tmp_path / "benchmarks" / "ledger" / f"{run}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"created_at": stamp}), encoding="utf-8")
 
 
