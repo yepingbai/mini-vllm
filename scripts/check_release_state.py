@@ -33598,6 +33598,7 @@ def main() -> int:
     bad_a_receipt_approves_an_id_its_own_filing_lists = _a_receipt_approves_an_id_its_own_filing_lists_unbound(root)
     bad_a_filed_proposal_binds_at_least_one_record = _a_filed_proposal_binds_at_least_one_record_unbound(root)
     bad_a_read_only_lane_states_its_proposal_read_only = _a_read_only_lane_states_its_proposal_read_only_unbound(root)
+    bad_a_decision_rejects_only_what_its_filing_lists = _a_decision_rejects_only_what_its_filing_lists_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34290,6 +34291,9 @@ def main() -> int:
         (not bad_a_read_only_lane_states_its_proposal_read_only,
          "a read-only lane files a proposal not stamped read-only: "
          + "; ".join(bad_a_read_only_lane_states_its_proposal_read_only)),
+        (not bad_a_decision_rejects_only_what_its_filing_lists,
+         "a decision rejects a proposal its own filing does not list: "
+         + "; ".join(bad_a_decision_rejects_only_what_its_filing_lists)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46216,6 +46220,74 @@ def _a_read_only_lane_states_its_proposal_read_only_unbound(root) -> list[str]:
                 f"from the {lane!r} lane without stamping it read_only: the filing "
                 "does not record that the round built nothing"
             )
+    return bad
+
+
+def _a_decision_rejects_only_what_its_filing_lists_unbound(root) -> list[str]:
+    """A decision rejects the proposals its own directory filed.
+
+    An aggregate decision carries a ``rejected`` list beside the ``filed`` list
+    it names, and the archive holds 1576 rejected entries.  The arms read the
+    ``filed`` list for completeness, the rejection list for its order, and the
+    approval for its membership in the aggregate, but no arm asked whether a
+    rejected id is one the round's own ``proposals.json`` filed.  A rejection
+    copied in from a neighbour round, or an id spelled one letter off, still
+    reads as a decision that turned something down while the filing beside it
+    never offered it.
+
+    Read one relation per rejected entry: where the entry has an id with a word
+    in it, the ``proposals.json`` in the same gate directory must list that id
+    among its proposals.
+
+    Measured: 1576 archived rejected entries, all 1576 reject an id their own
+    filing lists -- 0 breaks.
+
+    Not judged: a gate directory without ``proposals.json``, a filing whose
+    ``proposals`` is not a list, an entry whose id is empty, blank or not text,
+    an entry of another shape, and a decision whose ``rejected`` is not a list.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        try:
+            decision = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(decision, dict):
+            continue
+        rejected = decision.get("rejected")
+        if not isinstance(rejected, list):
+            continue
+        filed_path = path.parent / "proposals.json"
+        if not filed_path.is_file():
+            continue
+        try:
+            filing = json.loads(filed_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(filing, dict):
+            continue
+        proposals = filing.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        filed_ids = {
+            item.get("id")
+            for item in proposals
+            if isinstance(item, dict) and isinstance(item.get("id"), str)
+        }
+        for entry in rejected:
+            if not isinstance(entry, dict):
+                continue
+            rejected_id = entry.get("id")
+            if not isinstance(rejected_id, str) or not rejected_id.strip():
+                continue
+            if rejected_id not in filed_ids:
+                bad.append(
+                    f"{path.parent.name} rejects {rejected_id!r} but its own "
+                    f"proposals.json does not file it"
+                )
     return bad
 
 if __name__ == "__main__":
