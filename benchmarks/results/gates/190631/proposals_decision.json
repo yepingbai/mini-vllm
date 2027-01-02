@@ -1,7 +1,7 @@
 {
  "approved": {
   "id": "190631-p1",
-  "title": "suite 记录的 recorded_at 必须与它所属行的 created_at 同一天"
+  "title": "score 记录的 recorded_at 必须落在它那一行 created_at 的日历日内"
  },
  "approved_proposal": "190631-p1",
  "base_sha": "1224aeffd311d278ae8633265e4a1a07b5e018c7",
