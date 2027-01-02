@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T22:38:19+0800",
+ "generated_at": "2027-01-02T22:57:56+0800",
  "git": {
   "branch": "bench-dev-improved-223735-agent1",
-  "head_sha": "a1e8a667",
-  "head_subject": "round 223735: arm 745 -- a row's notes cite a checker arm the file declares"
+  "head_sha": "60864894",
+  "head_subject": "round 223735: publish artifacts (no-gate arm round, arm 745)"
  },
  "summary": {
   "cycles": 2185,
