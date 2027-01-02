@@ -38,14 +38,11 @@
   },
   "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- the last \"N 文件 M 例\" pair a row writes in its notes must be that row's pytest.json files and passed: 33 rows state the pair, 32 match their record and 1 is grandfathered, 0 breaks -- because the arms that read notes judge their shape and the arms that read counts read the record itself, so the prose in between was bound to nothing",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "只读检查臂：行 notes 写的套件计数必须是它自己 pytest.json 记下的那两个数（748）",
   "schema_version": 1,
