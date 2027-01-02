@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T17:06:26+0800",
+ "generated_at": "2027-01-02T17:21:46+0800",
  "git": {
-  "branch": "bench-dev-improved-162456-agent1",
-  "head_sha": "e24588a2",
-  "head_subject": "cycle 162456: timeout round (probed relation already read at arm 46398; standing suite)"
+  "branch": "bench-dev-improved-171700-r2-agent1",
+  "head_sha": "4745ba80",
+  "head_subject": "cycle 171700-r2: arm 739 -- a filing names the agent its row names"
  },
  "summary": {
-  "cycles": 2175,
+  "cycles": 2176,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26112,6 +26112,18 @@
    "run_id": "162456",
    "created_at": "2027-01-02T16:29:04+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2176,
+   "run_id": "171700-r2",
+   "created_at": "2027-01-02T17:21:35+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-171700-r2-agent1",
+ "cycle": "171700-r2",
+ "filed_at": "2027-01-02T17:21:35+08:00",
+ "proposals": [
+  {
+   "binds": 229,
+   "breaks": 0,
+   "detail": "探针：`proposals.json` 封面的 `agent` 与 `benchmarks/ledger/<run>.json` 的 `agent` 必须是同一个 worker；229 轮判、0 破。既有臂 31505 只比行与 gate 产物，提案文件那一份没人读。",
+   "filed_at": "2027-01-02T17:21:35+08:00",
+   "filed_clock": "17:21:35",
+   "id": "171700-r2-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "the agent a filing names is the agent its ledger row names",
+   "title": "提案封面的 agent 与它的 ledger 行必须是同一个 worker",
+   "why": "一个车道组装提案、另一个车道记账时，两份文件各自自洽，行却把工作归给了别的 worker。"
+  }
+ ],
+ "run_id": "171700-r2"
+}
