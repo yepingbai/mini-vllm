@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-213355-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T21:34:18+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout: nothing was committed by the T+6 box (21:39:55)"
+ ],
+ "gate_artifact": "benchmarks/results/gates/213355/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "超时轮。写臂前先 grep 既有臂，逐个排掉五个候选：`kind` 与 `gates` 标志（2017 判 33 破，需新祖父集）、`accuracy.mode` 与 `kind`（2182 判 112 破，12783 已读同族）、臂索引行号列（743 行 0 破，33447 已读）、`tl_approval` == `<signoff>:<proposal_id>`（944 判 761 破，22465 已读）、立案↔套件日对（与行↔立案、行↔套件成环）。T+6 盒（21:39:55）内没有可落的新关系，按 rule 7 记 timeout：不落臂、不跑门禁、无性能主张，perf_index 记 null。套件维持 205928 的 778 文件 12466 例。",
+ "perf_index": null,
+ "proposal_id": "213355-p1",
+ "proposals_record": "benchmarks/results/gates/213355/proposals.json",
+ "provenance": null,
+ "reason": "a timeout round: every probed relation was already read by an existing arm or needed a new grandfather set, so nothing landed and there is no perf_index to file",
+ "rounds": null,
+ "run_id": "213355",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 1fa4a4dd1c7164000705a1da7439c3bd485ae24c lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+ "tl_approval": "REJECTED:213355-p1",
+ "tl_signoff": "REJECTED"
+}

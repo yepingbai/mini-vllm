@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T21:23:27+0800",
+ "generated_at": "2027-01-02T21:34:27+0800",
  "git": {
-  "branch": "bench-dev-improved-205928-agent1",
-  "head_sha": "48b4e03a",
-  "head_subject": "timeout round 205928: nine candidate relations already read or too noisy"
+  "branch": "bench-dev-improved-213355-agent1",
+  "head_sha": "1fa4a4dd",
+  "head_subject": "merge: round 205928 timeout (nine candidates read or noisy)"
  },
  "summary": {
-  "cycles": 2182,
+  "cycles": 2183,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26195,6 +26195,18 @@
    "n": 2182,
    "run_id": "205928",
    "created_at": "2027-01-02T21:00:06+08:00",
+   "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2183,
+   "run_id": "213355",
+   "created_at": "2027-01-02T21:34:18+08:00",
    "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
