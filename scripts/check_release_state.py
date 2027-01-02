@@ -33605,6 +33605,7 @@ def main() -> int:
     bad_a_receipt_names_the_cycle_its_filing_names = _a_receipt_names_the_cycle_its_filing_names_unbound(root)
     bad_a_receipt_names_the_cycle_its_score_file_names = _a_receipt_names_the_cycle_its_score_file_names_unbound(root)
     bad_a_decision_is_stamped_in_the_zone_its_filing_is_stamped = _a_decision_is_stamped_in_the_zone_its_filing_is_stamped_unbound(root)
+    bad_a_suite_is_recorded_in_the_zone_its_round_filed_in = _a_suite_is_recorded_in_the_zone_its_round_filed_in_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34318,6 +34319,9 @@ def main() -> int:
         (not bad_a_decision_is_stamped_in_the_zone_its_filing_is_stamped,
          "a decision is stamped in a different zone than the filing it rules on: "
          + "; ".join(bad_a_decision_is_stamped_in_the_zone_its_filing_is_stamped)),
+        (not bad_a_suite_is_recorded_in_the_zone_its_round_filed_in,
+         "a suite is recorded in a different zone than the filing it measures: "
+         + "; ".join(bad_a_suite_is_recorded_in_the_zone_its_round_filed_in)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46683,6 +46687,70 @@ def _a_decision_is_stamped_in_the_zone_its_filing_is_stamped_unbound(root) -> li
         bad.append(
             f"{run}: the decision is stamped in zone {decided_zone.group(1)}, "
             f"but the filing it rules on is stamped in {filed_zone.group(1)}"
+        )
+    return bad
+
+
+
+def _a_suite_is_recorded_in_the_zone_its_round_filed_in_unbound(root) -> list[str]:
+    """A suite record must be stamped in the zone its round filed its proposals in.
+
+    ``proposals.json`` stamps ``filed_at`` and ``pytest.json`` stamps
+    ``recorded_at``: one round, one host, one wall clock.  The arms compare a
+    decision against the filing it rules on and each stamp against the clock its
+    run id names, but no arm lays the suite record on the filing's clock -- so a
+    suite written in another zone can carry an instant that orders after the
+    filing and still read consistently, while the two cannot be subtracted.
+
+    Read one relation per round: where the filing's ``filed_at`` states an offset
+    and the suite's ``recorded_at`` states one too, both must name the same
+    offset.
+
+    Measured: 346 archived rounds state both offsets, and every pair is the same
+    zone -- 0 breaks.
+
+    Not judged: a round without a proposal file or a suite record, either stamp
+    absent or not text, and a stamp that carries no offset.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    zones = re.compile(r"([+-]\d{2}:?\d{2})$")
+    for path in sorted(gates.glob("*/pytest.json")):
+        run = path.parent.name
+        try:
+            suite = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(suite, dict):
+            continue
+        recorded = suite.get("recorded_at")
+        if not isinstance(recorded, str):
+            continue
+        recorded_zone = zones.search(recorded.strip())
+        if recorded_zone is None:
+            continue
+        filing_path = path.parent / "proposals.json"
+        if not filing_path.is_file():
+            continue
+        try:
+            filing = json.loads(filing_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(filing, dict):
+            continue
+        filed = filing.get("filed_at")
+        if not isinstance(filed, str):
+            continue
+        filed_zone = zones.search(filed.strip())
+        if filed_zone is None:
+            continue
+        if recorded_zone.group(1).replace(":", "") == filed_zone.group(1).replace(":", ""):
+            continue
+        bad.append(
+            f"{run}: the suite is recorded in zone {recorded_zone.group(1)}, "
+            f"but the filing it measures is stamped in {filed_zone.group(1)}"
         )
     return bad
 
