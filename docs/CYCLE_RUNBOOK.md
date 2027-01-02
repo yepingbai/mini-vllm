@@ -65915,3 +65915,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_decision_zone_names_suite_zone.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 737）。切片 771 → 772 文件，12333 → 12352 例，无性能主张、无门禁。
+
+## 8.648
+
+一轮只读检查臂（round 150054）。新臂 `_a_round_states_one_schema_version_unbound`（`scripts/check_release_state.py`）：
+一轮的四份记录（`proposals.json`、`proposals_decision.json`、`no_gate.json`、`gate.json`）都写 `schema_version`；
+已有臂读各自字段，没人把同一轮几份记录声明的版本互相比，于是一轮可以按一个 schema 交提案、按另一个 schema 裁。判法：
+同一轮里有两份以上写了整数 `schema_version` 时，它们必须写同一个。实测：440 轮至少两份写了版本，439 轮同名，1 轮
+（191509）决定写 1、`gate.json` 写 2；归档只追加，按 id 记为 `ROUND_SCHEMA_GRANDFATHERED = {"191509"}`（新集合）。
+不判：一轮里不足两份写了版本、字段缺失、值不是整数（布尔不算版本）。
+
+配套：`tests/test_check_release_state_round_states_one_schema_version.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 738）。切片 772 → 773 文件，12352 → 12371 例，无性能主张、无门禁。

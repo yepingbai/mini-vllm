@@ -33607,6 +33607,7 @@ def main() -> int:
     bad_a_decision_is_stamped_in_the_zone_its_filing_is_stamped = _a_decision_is_stamped_in_the_zone_its_filing_is_stamped_unbound(root)
     bad_a_suite_is_recorded_in_the_zone_its_round_filed_in = _a_suite_is_recorded_in_the_zone_its_round_filed_in_unbound(root)
     bad_a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped = _a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
+    bad_a_round_states_one_schema_version = _a_round_states_one_schema_version_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34326,6 +34327,9 @@ def main() -> int:
         (not bad_a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped,
          "a decision is stamped in a different zone than the suite record beside it: "
          + "; ".join(bad_a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped)),
+        (not bad_a_round_states_one_schema_version,
+         "a round states one schema version in one record and another in the next: "
+         + "; ".join(bad_a_round_states_one_schema_version)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46820,6 +46824,68 @@ def _a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
         bad.append(
             f"{run}: the decision is stamped in zone {decided_zone.group(1)}, "
             f"but the suite record beside it is stamped in {recorded_zone.group(1)}"
+        )
+    return bad
+
+
+
+ROUND_SCHEMA_GRANDFATHERED = frozenset({"191509"})
+
+ROUND_SCHEMA_FILES = ("proposals.json", "proposals_decision.json", "no_gate.json", "gate.json")
+
+
+def _a_round_states_one_schema_version_unbound(root) -> list[str]:
+    """The records one round writes must declare the same ``schema_version``.
+
+    Every round artifact carries ``schema_version``: the filing, the decision it
+    rules with, and the verdict (``no_gate.json`` or ``gate.json``).  The arms
+    read each record's own fields, but no arm compared the version one record
+    declares with the version its neighbours declare -- so a round can file under
+    one schema and rule under another, and each record still reads as well formed
+    on its own.
+
+    Read one relation per round: where two or more of the round's records state
+    an integer ``schema_version``, they must all state the same one.
+
+    Measured: 440 archived rounds state the version in two or more of these
+    records; 439 state one version, and one (191509) rules under 1 while its gate
+    verdict states 2.  The archive only appends, so it is grandfathered by id.
+
+    Not judged: a round with fewer than two such records, a ``schema_version``
+    that is absent, and a value that is not an integer (a boolean is not a
+    version).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(gates.iterdir()):
+        if not directory.is_dir():
+            continue
+        run = directory.name
+        stated: dict[str, int] = {}
+        for name in ROUND_SCHEMA_FILES:
+            try:
+                record = json.loads((directory / name).read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if not isinstance(record, dict):
+                continue
+            version = record.get("schema_version")
+            if not isinstance(version, int) or isinstance(version, bool):
+                continue
+            stated[name] = version
+        if len(stated) < 2:
+            continue
+        if len(set(stated.values())) == 1:
+            continue
+        if run in ROUND_SCHEMA_GRANDFATHERED:
+            continue
+        first = ROUND_SCHEMA_FILES[0] if ROUND_SCHEMA_FILES[0] in stated else next(iter(stated))
+        odd = next((n for n, v in stated.items() if v != stated[first]), None)
+        bad.append(
+            f"{run}: its {first} states schema_version {stated[first]}, "
+            f"but its {odd} states {stated[odd]}"
         )
     return bad
 
