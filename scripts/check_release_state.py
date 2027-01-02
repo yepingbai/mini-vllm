@@ -33612,7 +33612,6 @@ def main() -> int:
     bad_a_filing_names_the_cycle_its_suite_record_names = _a_filing_names_the_cycle_its_suite_record_names_unbound(root)
     bad_a_row_is_created_on_the_day_its_filing_was_written = _a_row_is_created_on_the_day_its_filing_was_written_unbound(root)
     bad_a_suite_is_recorded_on_the_day_its_row_is_created = _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root)
-    bad_a_suite_is_recorded_after_the_filing_that_approved_it = _a_suite_is_recorded_after_the_filing_that_approved_it_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34347,9 +34346,6 @@ def main() -> int:
         (not bad_a_suite_is_recorded_on_the_day_its_row_is_created,
          "a suite is recorded on a different day than the row it belongs to: "
          + "; ".join(bad_a_suite_is_recorded_on_the_day_its_row_is_created)),
-        (not bad_a_suite_is_recorded_after_the_filing_that_approved_it,
-         "a suite is recorded before the filing that approved the round it scores: "
-         + "; ".join(bad_a_suite_is_recorded_after_the_filing_that_approved_it)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -47117,64 +47113,6 @@ def _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root) -> list[str
             bad.append(
                 f"{run}: the row is created on {write_day} while its suite was "
                 f"recorded on {run_day}, so the round is dated twice"
-            )
-    return bad
-
-def _a_suite_is_recorded_after_the_filing_that_approved_it_unbound(root) -> list[str]:
-    """A suite's ``recorded_at`` must not precede the filing's ``filed_at``.
-
-    A round files its proposal, builds, then runs the slice, so the file that
-    scores the round is written after the filing that approved it.  Ordering is
-    read elsewhere between a decision and its filing; nothing read the score file
-    against the filing, so a suite record copied from an earlier round -- or
-    back-dated to look like it ran earlier -- precedes the filing that approved
-    the run it scores and every count arm stays green.
-
-    Read one relation per row: where the suite stamp and the filing stamp name
-    the same calendar day, the suite is stamped no earlier than the filing.  The
-    two o'clock times are compared as ``HH:MM:SS``; a pair that names two days is
-    not judged, since the round may have crossed midnight and the comparison
-    would then read the clock without its date.
-
-    Measured: 355 rows record their suite on the same day they filed, and every
-    suite is stamped after its filing -- 0 breaks.
-
-    Not judged: a row with no ``proposals.json`` or no ``pytest.json``, a stamp
-    that is not text or is shorter than a second-resolution stamp, and a pair
-    whose stamps name two different days.
-    """
-    bad: list[str] = []
-    gates = Path(root) / "benchmarks" / "results" / "gates"
-    ledger = Path(root) / "benchmarks" / "ledger"
-    if not gates.is_dir() or not ledger.is_dir():
-        return bad
-    for row_path in sorted(ledger.glob("*.json")):
-        row = load(row_path)
-        if not isinstance(row, dict):
-            continue
-        run = row_path.stem
-        gate = gates / run
-        if not (gate / "proposals.json").is_file() or not (gate / "pytest.json").is_file():
-            continue
-        filing = load(gate / "proposals.json")
-        suite = load(gate / "pytest.json")
-        if not isinstance(filing, dict) or not isinstance(suite, dict):
-            continue
-        filed_at = filing.get("filed_at")
-        recorded_at = suite.get("recorded_at")
-        if not isinstance(filed_at, str) or len(filed_at.strip()) < 19:
-            continue
-        if not isinstance(recorded_at, str) or len(recorded_at.strip()) < 19:
-            continue
-        filed_at = filed_at.strip()
-        recorded_at = recorded_at.strip()
-        if filed_at[:10] != recorded_at[:10]:
-            continue
-        if recorded_at[11:19] < filed_at[11:19]:
-            bad.append(
-                f"{run}: the suite is recorded at {recorded_at[11:19]} but its filing "
-                f"was written at {filed_at[11:19]}, so the score precedes the round "
-                "that was approved"
             )
     return bad
 

@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-194445-agent1",
+ "cycle": "194445",
+ "filed_at": "2027-01-02T19:50:23+08:00",
+ "proposals": [
+  {
+   "binds": 355,
+   "breaks": 0,
+   "detail": "本轮探的关系：`benchmarks/results/gates/<run>/pytest.json` 的 `recorded_at` 不早于同轮 `proposals.json` 的 `filed_at`（同日才比，355 轮判、0 破）。臂写出并重生成索引到 743 条后才发现：既有模块 tests/test_check_release_state_suite_after_filing.py（9b372cab1）测的就是 `_the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound`，同一对字段、同一条关系。臂、接线、报告元组与该模块覆盖全部回退，索引按 742 条重生成，本轮不落臂。",
+   "filed_at": "2027-01-02T19:50:23+08:00",
+   "filed_clock": "19:50:23",
+   "id": "194445-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "时间盒内没有落地",
+   "rel": "（未落地，关系已被既有臂读过）",
+   "title": "超时轮：候选关系已被 45122 的臂先占",
+   "why": "宁可记超时也不把已有关系改个名字再落一遍。"
+  }
+ ],
+ "run_id": "194445"
+}
