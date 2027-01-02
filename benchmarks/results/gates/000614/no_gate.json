@@ -1,0 +1,61 @@
+{
+  "agent": "agent1",
+  "base_sha": "326b7616fdc3eae80ad40f9da24a12dfdea35121",
+  "branch": "bench-dev-improved-000614-agent1",
+  "changed_files": [
+    "benchmarks/ledger/000614.json",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gates/000614/no_gate.json",
+    "benchmarks/results/gates/000614/proposals.json",
+    "benchmarks/results/gates/000614/proposals_decision.json",
+    "benchmarks/results/gates/000614/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_arm_states_its_reading.py"
+  ],
+  "cycle": "000614",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：每条臂必须一句话写明它读什么，索引的注才不至于空着（746）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "000614-p1",
+    "filed": [
+      "000614-p1"
+    ],
+    "record": "benchmarks/results/gates/000614/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- every top-level `_unbound` arm must open a docstring whose first line states what it reads: 745 arms judged, 739 documented and 6 grandfathered, 0 breaks -- because the index copies that first line into its note column and the arm beside this one only checks the note equals it, so an arm with no docstring matched an empty note and stayed green",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "只读检查臂：每条臂一句话写明它读什么，索引的注才不至于空着（746）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/000614/pytest.json",
+    "failed": 0,
+    "files": 781,
+    "passed": 12523
+  },
+  "timed_path_proof": "`git diff --stat` against base 326b7616fdc3eae80ad40f9da24a12dfdea35121 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
