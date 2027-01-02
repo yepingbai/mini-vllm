@@ -66045,3 +66045,21 @@ Read-only checker round: no gate ran and no perf claim is made.
 - **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 743→744 arms.
 - **Rule 7.** Construction committed inside the T+6 box (lock 22:06:04, box
   22:12:04).
+
+## 8.660 Round 223735 — arm 745
+
+Read-only checker round: no gate ran and no perf claim is made.
+
+- **Arm.** `_a_row_notes_name_an_arm_the_checker_holds_unbound` reads every
+  ledger row's `notes`: when the remark quotes a checker arm
+  (`_..._unbound`), the file must declare that name. 240 rows quote an arm, 237
+  name only declared arms, 0 breaks; the 3 grandfathered rows (`000137`,
+  `211650`, `214859`) cite names that were renamed before they landed or never
+  settled, and the ledger is append-only, so a new set
+  `NOTES_ARM_GRANDFATHERED` holds them instead of rewriting the rows.
+- **Tests.** `tests/test_check_release_state_notes_arm.py`, 19 tests, all
+  passing: scope 779→780 files, 12485→12504 tests (the round's slice records the
+  measured count).
+- **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 744→745 arms.
+- **Rule 7.** Construction committed inside the T+6 box (lock 22:37:35, box
+  22:43:35).
