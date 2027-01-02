@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-03T01:33:30+0800",
+ "generated_at": "2027-01-03T02:13:26+0800",
  "git": {
-  "branch": "bench-dev-improved-011212-agent1",
-  "head_sha": "f2f396d9",
-  "head_subject": "round 011212: timeout record -- nine candidates all read"
+  "branch": "bench-dev-improved-015148-agent1",
+  "head_sha": "6dc53118",
+  "head_subject": "round 015148: ledger and no-gate record for arm 748"
  },
  "summary": {
-  "cycles": 2189,
+  "cycles": 2190,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26280,6 +26280,18 @@
    "run_id": "011212",
    "created_at": "2027-01-03T01:12:59+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2190,
+   "run_id": "015148",
+   "created_at": "2027-01-03T01:52:25+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

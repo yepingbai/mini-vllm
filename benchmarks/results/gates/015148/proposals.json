@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-015148-agent1",
+ "cycle": "015148",
+ "filed_at": "2027-01-03T01:52:25+08:00",
+ "proposals": [
+  {
+   "binds": 33,
+   "breaks": 1,
+   "detail": "探针：`benchmarks/ledger/<run>.json` 的 `notes` 末尾按中文写成「套件 N 文件 M 例 → …」，同两个数就写在提交单旁的 `pytest.json` 的 `files` 与 `passed` 里。既有的臂只读 notes 的形状、车道与臂名，读计数的臂直接读 `pytest.json`，这段散文从未与它对上。33 行写了这一对、32 行与记录相符、1 行（073245）的 notes 写于切片重切之前，登记为新祖父集 NOTES_SUITE_COUNT_GRANDFATHERED，未祖父 0 破。",
+   "filed_at": "2027-01-03T01:52:25+08:00",
+   "filed_clock": "01:52:25",
+   "id": "015148-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "a row's notes state the suite counts its own pytest.json records",
+   "title": "行 notes 里写的「N 文件 M 例」必须是这条记录的 pytest.json 真的记下的两个数",
+   "why": "散文里的计数读起来和记录一样权威，却不受任何臂约束：少报文件数或例数的行仍然全绿，读者据它判断这一轮跑多大一片。"
+  }
+ ],
+ "run_id": "015148"
+}

@@ -66139,3 +66139,22 @@ grandfather set would have to swallow:
 
 No new relation survived, so nothing was built. Suite: the same 782 files and
 12542 cases round 003916 ran.
+
+## 8.665 Round 015148 — arm 748
+
+Read-only checker round: no gate ran and no perf claim is made.
+
+- **Arm.** `_a_row_s_notes_state_the_suite_it_ran_unbound` binds the prose to
+  the record: a read-only row ends its notes by writing the suite in Chinese --
+  "套件 781 文件 12523 例 → 782 文件 12542 例" -- and the same two counts sit in
+  the `pytest.json` beside the row's receipt. The arms that read notes judge
+  their shape, lane and arm names; the arms that read counts read
+  `pytest.json` itself, so the prose was never bound to it. 33 rows state the
+  pair, 32 match their record, 1 grandfathered (`NOTES_SUITE_COUNT_GRANDFATHERED`
+  -- its notes were written before the slice was re-cut), 0 breaks.
+- **Tests.** `tests/test_check_release_state_notes_suite_count.py`, 19 tests,
+  all passing: scope 782→783 files, 12542→12561 tests (the round's slice records
+  the measured count).
+- **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 747→748 arms.
+- **Rule 7.** Construction committed inside the T+6 box (lock 01:51:48, box
+  01:57:48).

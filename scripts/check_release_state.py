@@ -33617,6 +33617,7 @@ def main() -> int:
     bad_a_row_notes_name_an_arm_the_checker_holds = _a_row_notes_name_an_arm_the_checker_holds_unbound(root)
     bad_every_arm_states_the_reading_it_makes = _every_arm_states_the_reading_it_makes_unbound(root)
     bad_arm_notes_are_distinct = _arm_notes_are_distinct_unbound(root)
+    bad_row_s_notes_state_the_suite_it_ran = _a_row_s_notes_state_the_suite_it_ran_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -35780,6 +35781,9 @@ def main() -> int:
         (not bad_arm_notes_are_distinct,
          "two checker arms state the same reading in one line: "
          + "; ".join(bad_arm_notes_are_distinct)),
+        (not bad_row_s_notes_state_the_suite_it_ran,
+         "a row's notes state a suite its receipt does not record: "
+         + "; ".join(bad_row_s_notes_state_the_suite_it_ran)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
@@ -47417,6 +47421,69 @@ def _arm_notes_are_distinct_unbound(root) -> list[str]:
             f"scripts/check_release_state.py declares {node.name}, whose note reads "
             f"the same line as {earlier}: {first}"
         )
+    return bad
+
+
+#: Rows whose notes end a line with counts from a suite cut differently from the
+#: pytest.json beside their receipt; they predate the slice that file records.
+NOTES_SUITE_COUNT_GRANDFATHERED = frozenset({"073245"})
+
+
+def _a_row_s_notes_state_the_suite_it_ran_unbound(root) -> list[str]:
+    """A row that writes its suite as "N 文件 M 例" must state the counts it ran.
+
+    Ledger notes end a read-only round by naming the suite in Chinese prose --
+    "套件 781 文件 12523 例 → 782 文件 12542 例" -- and the same two numbers are
+    written down beside the row's receipt as ``files`` and ``passed``.  The arms
+    that read notes judge their shape, their lane and their arm names; the arms
+    that read counts read ``pytest.json`` itself, so the prose was never bound to
+    it and could understate a suite the round measured.
+
+    Read one relation per row: the last "N 文件 M 例" pair in a row's notes must
+    be that row's ``pytest.json`` ``files`` and ``passed``.
+
+    Measured: 33 rows state the pair, every one matches the record beside it but
+    the row grandfathered in ``NOTES_SUITE_COUNT_GRANDFATHERED`` (its notes were
+    written before the slice was re-cut) -- 0 breaks.
+
+    Not judged: a row with no notes, one that states no pair, a run with no
+    ``pytest.json``, and a record whose counts are not integers.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    pair = re.compile(r"(\d+)\s*文件\s*(\d+)\s*例")
+    for path in sorted(ledger.glob("*.json")):
+        if path.stem in NOTES_SUITE_COUNT_GRANDFATHERED:
+            continue
+        record = gates / path.stem / "pytest.json"
+        if not record.is_file():
+            continue
+        try:
+            row = load(path)
+            suite = load(record)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not isinstance(suite, dict):
+            continue
+        notes = row.get("notes")
+        if not isinstance(notes, str):
+            continue
+        stated = pair.findall(notes)
+        if not stated:
+            continue
+        files, cases = stated[-1]
+        measured, passed = suite.get("files"), suite.get("passed")
+        if not isinstance(measured, int) or not isinstance(passed, int):
+            continue
+        if int(files) != measured or int(cases) != passed:
+            bad.append(
+                f"ledger/{path.stem}.json writes its suite as {files} 文件 {cases} 例 "
+                f"but the pytest.json beside its receipt records {measured} files and "
+                f"{passed} passed"
+            )
     return bad
 
 
