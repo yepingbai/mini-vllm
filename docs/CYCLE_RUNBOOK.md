@@ -65872,3 +65872,12 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_receipt_names_the_score_cycle.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 734）。切片 768 → 769 文件，12276 → 12295 例，无性能主张、无门禁。
+
+## 8.644
+
+超时轮（round 124006）。T0 12:40:06，施工盒 12:46:06。本轮找到一条归档里没被读过的关系：`proposals.json` 的 `filed_at`
+与 `proposals_decision.json` 的 `decided_at` 都带时区偏移，已有臂只比先后、只单独查某一侧是否写了偏移，没人把同一轮这两份
+文件的偏移互相比对——探针判了 541 轮，偏移全同、0 破。臂 `_a_decision_is_stamped_in_the_zone_its_filing_is_stamped_unbound`
+已写进 `scripts/check_release_state.py` 并接线，但臂索引重生成（734 → 735 臂，行号整体下移）把施工盒用完了：
+12:46:06 时还没有施工提交，按 rule 7 停止施工，工作树上的臂与索引一并回退，本轮不落臂、不跑门禁、不起性能主张。
+套件维持 121022 的 769 文件 12295 例。
