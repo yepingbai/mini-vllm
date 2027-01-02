@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T09:56:09+0800",
+ "generated_at": "2027-01-02T10:14:12+0800",
  "git": {
   "branch": "bench-dev-improved-095505-agent1",
-  "head_sha": "9e3f63d7",
-  "head_subject": "checker: a receipt files the proposals its decision files (arm 730)"
+  "head_sha": "c954909f",
+  "head_subject": "round 095505: publish artifacts"
  },
  "summary": {
   "cycles": 2164,

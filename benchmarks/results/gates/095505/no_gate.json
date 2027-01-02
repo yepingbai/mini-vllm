@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that binds a receipt's filed list to the decision beside it: the arms read the receipt's approved id against its own list and the decision's order against the filing, but no arm asked whether the two lists carry the same ids, so a receipt can file one proposal while the decision files another and each still reads as a well-formed round. The round lands _a_receipt_files_the_proposals_the_decision_files_unbound: where proposals.filed is a list of strings and the decision states a filed list of strings, the two carry the same ids, order aside -- 849 archived receipts state both and every one files the ids its decision files, 0 breaks; 151003, 152040, 153003 and 154001 list them in another order and are silent. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 09:55:05. construction committed at 09:55:48, inside the T+6 box (10:01:05): no perf claim and no gate burned.",
   "runbook_heading": "回执复述的提案清单必须与决策同集合（730）",
