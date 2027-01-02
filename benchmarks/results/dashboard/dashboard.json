@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T17:21:46+0800",
+ "generated_at": "2027-01-02T17:40:27+0800",
  "git": {
   "branch": "bench-dev-improved-171700-r2-agent1",
-  "head_sha": "4745ba80",
-  "head_subject": "cycle 171700-r2: arm 739 -- a filing names the agent its row names"
+  "head_sha": "d88e74fd",
+  "head_subject": "cycle 171700-r2: artifacts for arm 739"
  },
  "summary": {
   "cycles": 2176,

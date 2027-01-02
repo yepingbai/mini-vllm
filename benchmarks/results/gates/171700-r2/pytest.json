@@ -13,8 +13,8 @@
  "scope": "the 773 files and 12371 cases round 150054 measured, plus tests/test_check_release_state_filing_agent_names_row_agent.py, the nineteen-case module this round added for arm 739; cut with /tmp/scope171700-r2.txt, so 774 files and 12390 cases",
  "suite_size": 12390,
  "published": {
-  "final_head": "4745ba80938fcaa25abe1352136c4e710e848586",
-  "final_tree": "5e8b127a1ea28f3ce211a4da6c19d2f2ea406f63",
+  "final_head": "d88e74fdfa4d4a645984b636a14e099f2d281a07",
+  "final_tree": "d50150f3c9b95db1fa1731a36b24dbb5e1ccfb33",
   "refs_containing": [
    "refs/heads/bench-dev-improved-171700-r2-agent1"
   ],
