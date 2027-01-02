@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-072606-agent1",
+ "cycle": "072606",
+ "filed_at": "2027-01-02T07:27:30+08:00",
+ "proposals": [
+  {
+   "binds": 1011,
+   "breaks": 4,
+   "detail": "本轮落地：`gates/<轮>/no_gate.json` 的 `proposals` 块里，`approved`（这一轮说 TL 放过的 id）必须是同一块 `filed` 列表里的一个。机械扫描：1011 份回执同时写了非空 `approved` 与非空全字符串 `filed`，1007 份批的 id 在自己清单里；`134302`、`145004`、`151003`、`152040` 写的是 lane 标签（`w1` 等）而非提案 id，归档只追加，列入 `RECEIPT_FILED_APPROVAL_GRANDFATHERED`。",
+   "filed_at": "2027-01-02T07:27:30+08:00",
+   "filed_clock": "07:27:30",
+   "id": "072606-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "回执批准的 id 必须落在它自己同块交上来的 id 清单里",
+   "title": "回执批准的 id 是它自己清单里的一个",
+   "why": "否则回执把批准记在一件它自己说没人交过的工作上，而读决策、读行、查重复的臂都还是绿的。"
+  }
+ ],
+ "run_id": "072606"
+}
