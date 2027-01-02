@@ -66063,3 +66063,17 @@ Read-only checker round: no gate ran and no perf claim is made.
 - **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 744→745 arms.
 - **Rule 7.** Construction committed inside the T+6 box (lock 22:37:35, box
   22:43:35).
+
+## 8.661
+
+超时轮（round 230903）。T0 23:09:03，施工盒 23:15:03。本轮写臂前先 grep 既有臂与既有祖父集，逐个排掉八个候选：
+`proposals.json` 的 `filed_clock` 对同条提案 `filed_at` 的时钟（878 判、5 破，全在 121123）：16428 的臂已读这一对，
+`PROPOSAL_CLOCK_STAMP_GRANDFATHERED` 就是那一条；
+立案 `filed_at` 对提案 `filed_at`（1427 判、3 破）：36012 的臂已读，`PROPOSAL_FILED_AT_GRANDFATHERED` 已在；
+`no_gate.json.passed` 必须为 false（1882 判、0 破）：`_no_gate_verdict_unbound` 已读；
+臂索引连号（33869 的臂）与索引行按声明行升序（被连号蕴含）；
+`gist` 自带本轮轮号（364 判、343 破）；
+provenance 形状对 `kind`（24 条老行 perf_index=1.0）；
+`proposals_decision.json` 的 `approved.id` ∈ `filed`（921 判、4 破）。
+盒内没有定下可落的新关系，23:15:03 前没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。
+套件维持 223735 的 780 文件 12504 例。
