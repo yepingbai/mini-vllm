@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-143118-agent1",
+ "cycle": "143118",
+ "filed_at": "2027-01-02T14:31:54+08:00",
+ "proposals": [
+  {
+   "binds": 346,
+   "breaks": 0,
+   "detail": "本轮落地：`proposals_decision.json` 的 `decided_at` 与同目录 `pytest.json` 的 `recorded_at` 的时区偏移必须相同（忽略冒号写法）。机械扫描：346 份归档轮次两侧都写了偏移，全部同区，0 破。",
+   "filed_at": "2027-01-02T14:31:54+08:00",
+   "filed_clock": "14:31:54",
+   "id": "143118-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "决定写下的时区必须与同轮评分记录写下的时区相同",
+   "title": "决定必须写在与它同轮评分记录同一时区",
+   "why": "否则在另一个时区写下的决定只要排在评分之后，这一对就减不出时长。"
+  }
+ ],
+ "run_id": "143118"
+}

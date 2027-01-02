@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 771,
+  "passed": 12333
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope143118.txt)",
+ "cycle": "143118",
+ "failed": 0,
+ "files": 772,
+ "new_tests": 19,
+ "passed": 12352,
+ "recorded_at": "2027-01-02T14:31:54+08:00",
+ "scope": "the 771 files and 12333 cases round 135809 ran plus tests/test_check_release_state_decision_zone_names_suite_zone.py, whose 19 cases carry the arm this round landed: no file was removed and 19 cases were added, so the round measures 772 files and 12352 cases",
+ "suite_size": 12352,
+ "published": {
+  "final_head": "5e05bfa4c4f248b6f6d3338d7050288c2d453492",
+  "final_tree": "59f5834f49ed39d9d975eba4d1937858c8c1af4b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-143118-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

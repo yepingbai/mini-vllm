@@ -1,0 +1,59 @@
+{
+  "base_sha": "2208b1645a82ca295fb74d3876d9403956b79e90",
+  "branch": "bench-dev-improved-143118-agent1",
+  "changed_files": [
+    "benchmarks/ledger/143118.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/143118/no_gate.json",
+    "benchmarks/results/gates/143118/proposals.json",
+    "benchmarks/results/gates/143118/proposals_decision.json",
+    "benchmarks/results/gates/143118/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_zone_names_suite_zone.py"
+  ],
+  "cycle": "143118",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gist": "一条只读臂要求决定的时区与同轮评分记录的时区同名：346 轮、0 破，只读轮（143118）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: the checker gains one read-only arm requiring the decision's stamp to carry the same UTC offset as the suite record beside it; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "143118-p1",
+    "filed": [
+      "143118-p1"
+    ],
+    "record": "benchmarks/results/gates/143118/proposals_decision.json"
+  },
+  "reason": "a read-only checker round that compares the decision's clock with the suite record's: the arms lay the decision on the filing's clock and the suite on the filing's clock, but nothing compares the two directly, so a decision written in another zone can order after the suite and still read consistently while the pair cannot be subtracted. The round lands _a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound: where both stamps carry an offset, they name the same offset -- 346 archived rounds, every pair in the same zone, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "rule7_note": "T0 14:31:18. construction committed at 14:31:48, inside the T+6 box (14:37:18): no perf claim and no gate burned.",
+  "runbook_heading": "决定写下的时区必须与同轮评分记录同名（737）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/143118/pytest.json",
+    "failed": 0,
+    "files": 772,
+    "passed": 12352
+  },
+  "timed_path_proof": "`git diff --stat` against base 2208b1645a82ca295fb74d3876d9403956b79e90 lists only docs/CHECKER_ARM_INDEX.md, docs/CYCLE_RUNBOOK.md, scripts/check_release_state.py, the round's test module and its own artifacts and boards: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
