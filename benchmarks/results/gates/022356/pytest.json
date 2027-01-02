@@ -13,8 +13,8 @@
  "scope": "the 783 files and 12561 cases round 015148 ran, plus tests/test_check_release_state_notes_new_tests.py, the nineteen-case module this round added for arm 749; cut with /tmp/scope022356.txt, so 784 files and 12580 cases",
  "suite_size": 12580,
  "published": {
-  "final_head": "ddb30eabc52690b028c3a49762c72be26a37c379",
-  "final_tree": "f532da0dee8dc0d16245dc98a20cc62ab79cf5ba",
+  "final_head": "17780a24a6dd84c0024f41434835a5f96143f353",
+  "final_tree": "04ad56c3a03d8040d96674624d0be2443e0d001e",
   "refs_containing": [
    "refs/heads/bench-dev-improved-022356-agent1"
   ],

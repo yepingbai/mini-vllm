@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-03T02:24:37+0800",
+ "generated_at": "2027-01-03T02:45:35+0800",
  "git": {
   "branch": "bench-dev-improved-022356-agent1",
-  "head_sha": "ddb30eab",
-  "head_subject": "round 022356: arm 749 -- a row's notes count the tests it added"
+  "head_sha": "17780a24",
+  "head_subject": "round 022356: ledger and no-gate record for arm 749"
  },
  "summary": {
   "cycles": 2191,

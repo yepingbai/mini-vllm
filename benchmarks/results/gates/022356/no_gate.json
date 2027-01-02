@@ -38,14 +38,11 @@
   },
   "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- the new_tests count a row writes in its own notes must be the new_tests its pytest.json records: 25 rows state it and all 25 match, 0 breaks -- because the arms that read a landed count read it off the decision record and the arms that read new_tests read the suite arithmetic, so the row's own sentence was bound to nothing",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "只读检查臂：行 notes 写的 new_tests 必须是它自己 pytest.json 记下的新增例数（749）",
   "schema_version": 1,
