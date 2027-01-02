@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T13:48:06+0800",
+ "generated_at": "2027-01-02T13:58:56+0800",
  "git": {
-  "branch": "bench-dev-improved-132454-agent1",
-  "head_sha": "bb54b450",
-  "head_subject": "bench(132454): artifacts and boards for the zone arm"
+  "branch": "bench-dev-improved-135809-agent1",
+  "head_sha": "ac9d7734",
+  "head_subject": "check_release_state: a suite is recorded in its filing's zone (arm 736)"
  },
  "summary": {
-  "cycles": 2170,
+  "cycles": 2171,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26051,6 +26051,18 @@
    "n": 2170,
    "run_id": "132454",
    "created_at": "2027-01-02T13:29:20+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2171,
+   "run_id": "135809",
+   "created_at": "2027-01-02T13:58:44+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

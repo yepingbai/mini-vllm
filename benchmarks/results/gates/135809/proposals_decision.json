@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "135809-p1",
+  "title": "评分记录必须写在与它所量提案同一时区"
+ },
+ "approved_proposal": "135809-p1",
+ "base_sha": "7613b89685cb704b7380e91e9370a936ea5be85c",
+ "branch": "bench-dev-improved-135809-agent1",
+ "cycle": "135809",
+ "decided_at": "2027-01-02T13:58:44+08:00",
+ "filed": [
+  "135809-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
