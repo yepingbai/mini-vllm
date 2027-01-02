@@ -65835,3 +65835,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_receipt_names_the_decision_base.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 731）。切片 765 → 766 文件，12219 → 12238 例，无性能主张、无门禁。
+
+## 8.641
+
+一轮只读检查臂（round 110516）。新臂 `_a_receipt_approves_the_id_the_decision_approved_unbound`
+（`scripts/check_release_state.py`）：同一轮写的两份产物都记了它收了哪一条——`no_gate.json` 的 `proposals.approved` 是一串文本，
+`proposals_decision.json` 的 `approved.id` 是提案 id；已有臂把回执批准的那串跟回执自己列的清单对、把决策的清单跟提案文件对，
+没人把两份产物互相对，于是回执可以批一条、决策批另一条，两份文件单看都是「这一轮收了东西」。判法：回执的 `proposals.approved`
+是有内容且不是 `-none` 的字符串、同目录决策写了 `approved` 对象且其 `id` 是有内容的字符串时，去空白后两者必须是同一个 id。
+实测：930 份归档回执同时写了这两项，923 份批的是同一个 id；`143901`、`152935`、`161031`、`170621`、`175853`、`190205`、`200748`
+在回执里写的是 lane 标签（`lane8`、`lane1`），归档只追加，故列入 `RECEIPT_APPROVED_ID_GRANDFATHERED` 而不改写。不判：没有
+`proposals` 块、`approved` 为空/全空白/非字符串、目录里没有决策、决策没有 `approved` 对象、`approved.id` 为空/全空白/非字符串。
+
+配套：`tests/test_check_release_state_receipt_approves_decision_id.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 732）。切片 766 → 767 文件，12238 → 12257 例，无性能主张、无门禁。
