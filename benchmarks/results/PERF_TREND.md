@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 2185**
+- accepted / 总轮次：**11 / 2186**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -2282,6 +2282,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 2183 | `213355` | 2027-01-02T21:34:18 | timeout | — | — → — | — → — | — → — | None/None | a timeout round: every probed relation was already read by an existing arm or needed a new grandfather set, so nothing landed and there is no perf_index to file |
 | 2184 | `220604` | 2027-01-02T22:06:42 | rejected | — | — → — | — → — | — → — | None/None | a read-only arm round landing one checker relation; nothing on the timed path moved, so there is no perf_index to file |
 | 2185 | `223735` | 2027-01-02T22:38:15 | rejected | — | — → — | — → — | — → — | None/None | a read-only arm round landing one checker relation; nothing on the timed path moved, so there is no perf_index to file |
+| 2186 | `230903` | 2027-01-02T23:15:38 | timeout | — | — → — | — → — | — → — | None/None | a round that landed nothing: the construction box closed with no relation to build, so there is no perf_index to file |
 
 ## 读图规则
 

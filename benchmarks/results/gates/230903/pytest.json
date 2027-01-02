@@ -11,5 +11,13 @@
  "passed": 12504,
  "recorded_at": "2027-01-02T23:15:38+08:00",
  "scope": "the same 780 files and 12504 cases round 223735 ran, including tests/test_check_release_state_notes_arm.py; this round landed no source, test or checker change -- every probed relation was already read or carried legacy breaks needing a new grandfather set -- so it cut the same list with /tmp/scope230903.txt and the counts are the standing ones that round measured (780 files, 12504 cases) -- no new case was added",
- "suite_size": 12504
+ "suite_size": 12504,
+ "published": {
+  "final_head": "159d198e538f9ec30417389406ab818259f0ab36",
+  "final_tree": "655ad22482a667046efdf3de4aa751d5434f1c2f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-230903-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
