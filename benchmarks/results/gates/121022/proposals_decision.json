@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "121022-p1",
+  "title": "回执写的 cycle 必须与评分文件同名"
+ },
+ "approved_proposal": "121022-p1",
+ "base_sha": "995dff43663a110ab1c471a289f28447d1dbddef",
+ "branch": "bench-dev-improved-121022-agent1",
+ "cycle": "121022",
+ "decided_at": "2027-01-02T12:11:38+08:00",
+ "filed": [
+  "121022-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
