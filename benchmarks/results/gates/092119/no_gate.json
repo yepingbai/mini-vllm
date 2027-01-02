@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that binds a decision's rejected list to its own filing: the arms read the filed list for completeness, the rejection list for order and the approval for membership, but no arm asked whether a rejected id is one the round's own proposals.json filed, so a rejection copied from a neighbour round reads as a decision that turned something down while the filing beside it never offered it. The round lands _a_decision_rejects_only_what_its_filing_lists_unbound: where a rejected entry has an id with a word in it, the proposals.json in the same gate directory must list that id -- 1576 archived rejected entries, all 1576 reject an id their own filing lists, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 09:21:19. construction committed at 09:22:58, inside the T+6 box (09:27:19): no perf claim and no gate burned.",
   "runbook_heading": "决策只能否掉本轮真交过的提案（729）",

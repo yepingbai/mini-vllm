@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T09:23:21+0800",
+ "generated_at": "2027-01-02T09:41:17+0800",
  "git": {
   "branch": "bench-dev-improved-092119-agent1",
-  "head_sha": "435c3f04",
-  "head_subject": "checker: a decision rejects only what its own filing lists (arm 729)"
+  "head_sha": "d503e26a",
+  "head_subject": "round 092119: publish artifacts"
  },
  "summary": {
   "cycles": 2163,
