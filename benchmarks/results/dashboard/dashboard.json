@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T21:34:27+0800",
+ "generated_at": "2027-01-02T21:54:04+0800",
  "git": {
   "branch": "bench-dev-improved-213355-agent1",
-  "head_sha": "1fa4a4dd",
-  "head_subject": "merge: round 205928 timeout (nine candidates read or noisy)"
+  "head_sha": "2f281f5a",
+  "head_subject": "timeout round 213355: five candidates read or needing grandfather sets"
  },
  "summary": {
   "cycles": 2183,
