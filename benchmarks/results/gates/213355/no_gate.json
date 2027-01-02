@@ -1,0 +1,53 @@
+{
+  "base_sha": "1fa4a4dd1c7164000705a1da7439c3bd485ae24c",
+  "branch": "bench-dev-improved-213355-agent1",
+  "changed_files": [
+    "benchmarks/ledger/213355.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/213355/no_gate.json",
+    "benchmarks/results/gates/213355/proposals.json",
+    "benchmarks/results/gates/213355/proposals_decision.json",
+    "benchmarks/results/gates/213355/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "cycle": "213355",
+  "decision": "rejected",
+  "failure_reasons": [
+    "construction_timeout: nothing was committed by the T+6 box (21:39:55)"
+  ],
+  "gist": "一轮把施工盒用在辨认五个候选关系是否已被读过，未提交施工（超时，213355）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: none landed -- no engine file, gate clause, threshold or checker arm moved; the round stopped at the construction box",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "213355-p1",
+    "filed": [
+      "213355-p1"
+    ],
+    "record": "benchmarks/results/gates/213355/proposals_decision.json"
+  },
+  "reason": "a round whose construction box closed without a commit: five candidate relations were probed and every one was either already read by an existing arm (arm-index line numbers at 33447, the approval stamp at 22465, the no-gate measurement family at 12783) or needed a new grandfather set (33 breaks on the gates flags of kind, 112 on the accuracy mode), so the box closed before one could be built",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "rule7_note": "T0 21:33:55. the T+6 box (21:39:55) closed with no construction commit: the round stops and burns no gate.",
+  "runbook_heading": "超时轮：五个候选关系都已被既有臂读过或需要新祖父集（743）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/213355/pytest.json",
+    "failed": 0,
+    "files": 778,
+    "passed": 12466
+  },
+  "timed_path_proof": "`git diff --stat` against base 1fa4a4dd1c7164000705a1da7439c3bd485ae24c lists only benchmarks/ artifacts and docs/CYCLE_RUNBOOK.md: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

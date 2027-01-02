@@ -66016,3 +66016,13 @@ T+6 盒内没有可落的新关系，按 rule 7 停止施工：本轮不落臂�
 `baseline.files`（562 判、1 破）与 13399/14197 的 passed 单调臂同族且需要祖父集；行 `proposal_id` 对决定 `filed` 已无从落地。
 盒内没有定下可落的新关系，21:05:28 前没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。
 套件维持 202002-r3 的 778 文件 12466 例。
+
+## 8.658
+
+超时轮（round 213355）。T0 21:33:55，施工盒 21:39:55。本轮写臂前先 grep 既有臂，逐个排掉了五个候选：
+`kind` 与 `gates` 标志（`no_gate` 轮不该有测量）：2017 行判、33 破，全是老行的 `G2_accuracy: true`，要新祖父集；
+`accuracy.mode` 与 `kind` 的一致性：2182 行判、112 破，且 12783 的 `_no_gate_round_files_no_measurement_unbound` 已读同一族；
+臂索引的行号列（743 行、0 破）已有 33447 的 `_a_arm_index_line_numbers_are_the_lines_unbound`；
+`tl_approval` 应为 `<signoff>:<proposal_id>`（944 行判、761 破，其中大量 rejected 行仍写 APPROVED）已被 22465 的
+`_approval_stamp_names_the_proposal_it_approved_unbound` 覆盖；立案/套件日对与行/套件日对已成环。盒内没有定下可落的新关系，
+21:39:55 前没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。套件维持 205928 的 778 文件 12466 例。
