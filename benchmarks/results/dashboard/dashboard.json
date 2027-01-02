@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T21:54:04+0800",
+ "generated_at": "2027-01-02T22:06:49+0800",
  "git": {
-  "branch": "bench-dev-improved-213355-agent1",
-  "head_sha": "2f281f5a",
-  "head_subject": "timeout round 213355: five candidates read or needing grandfather sets"
+  "branch": "bench-dev-improved-220604-agent1",
+  "head_sha": "3d0769c0",
+  "head_subject": "round 220604: arm 744 -- a metrics square names the cases the gate measures"
  },
  "summary": {
-  "cycles": 2183,
+  "cycles": 2184,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26208,6 +26208,18 @@
    "run_id": "213355",
    "created_at": "2027-01-02T21:34:18+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2184,
+   "run_id": "220604",
+   "created_at": "2027-01-02T22:06:42+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

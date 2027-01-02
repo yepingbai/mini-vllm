@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-220604-agent1",
+ "cycle": "220604",
+ "filed_at": "2027-01-02T22:06:42+08:00",
+ "proposals": [
+  {
+   "binds": 93,
+   "breaks": 0,
+   "detail": "探针：`benchmarks/ledger/<run>.json` 的 `metrics` 必须正好是 `decode_b1`/`decode_b8`/`prefill_512` 三个 case，且每个 case 的块都带 `baseline` 与 `candidate` 两侧；93 行判、0 破。既有的 perf_index 臂按名字取 case、缺 case 就跳过不判，所以一个只写两个 case、自己另造第四个 case 名、或只写一侧的行，全档案走查照样全绿。",
+   "filed_at": "2027-01-02T22:06:42+08:00",
+   "filed_clock": "22:06:42",
+   "id": "220604-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "the cases a metrics square names are the cases the gate measures, with both sides",
+   "title": "ledger 行的 metrics 方阵必须点名闸门测量的三个 case，且每个 case 都带 baseline 与 candidate 两侧读数",
+   "why": "只比数字的臂不判方阵的词汇：缺 case 的行被跳过，多出来的 case 名没人读，于是一行的测量方阵可以不是闸门写的那套词汇。"
+  }
+ ],
+ "run_id": "220604"
+}
