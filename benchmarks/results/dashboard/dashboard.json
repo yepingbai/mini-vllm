@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T22:06:49+0800",
+ "generated_at": "2027-01-02T22:26:28+0800",
  "git": {
   "branch": "bench-dev-improved-220604-agent1",
-  "head_sha": "3d0769c0",
-  "head_subject": "round 220604: arm 744 -- a metrics square names the cases the gate measures"
+  "head_sha": "1bb1c421",
+  "head_subject": "round 220604: publish artifacts (no-gate arm round, arm 744)"
  },
  "summary": {
   "cycles": 2184,

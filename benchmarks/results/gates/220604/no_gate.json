@@ -1,64 +1,61 @@
 {
- "agent": "agent1",
- "base_sha": "255c91e2c0dc684234a4ade23e365c9a46868b95",
- "branch": "bench-dev-improved-220604-agent1",
- "changed_files": [
-  "benchmarks/ledger/220604.json",
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/gate_registry.json",
-  "benchmarks/results/gates/220604/no_gate.json",
-  "benchmarks/results/gates/220604/proposals.json",
-  "benchmarks/results/gates/220604/proposals_decision.json",
-  "benchmarks/results/gates/220604/pytest.json",
-  "docs/CHECKER_ARM_INDEX.md",
-  "docs/CYCLE_RUNBOOK.md",
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_metrics_square.py"
- ],
- "cycle": "220604",
- "decision": "rejected",
- "failure_reasons": [
-  "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
- ],
- "gist": "一轮只读检查臂：行的 metrics 方阵必须点名闸门测量的三个 case，且每个 case 都带两侧读数（220604）",
- "kind": "no_gate",
- "main_touched": false,
- "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
- "passed": false,
- "perf_index": null,
- "proposals": {
-  "approved": "220604-p1",
-  "filed": [
-   "220604-p1"
+  "agent": "agent1",
+  "base_sha": "255c91e2c0dc684234a4ade23e365c9a46868b95",
+  "branch": "bench-dev-improved-220604-agent1",
+  "changed_files": [
+    "benchmarks/ledger/220604.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/220604/no_gate.json",
+    "benchmarks/results/gates/220604/proposals.json",
+    "benchmarks/results/gates/220604/proposals_decision.json",
+    "benchmarks/results/gates/220604/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_metrics_square.py"
   ],
-  "record": "benchmarks/results/gates/220604/proposals_decision.json"
- },
- "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- a row's metrics square must name exactly the three measured cases with a baseline and a candidate reading apiece, 93 rows judged, 0 breaks -- because the arms that read a cell look the case up by name and skip a row that does not carry it, so the square's own vocabulary was unread",
- "regenerated_artifacts_by_publish": [
-  "benchmarks/results/GATE_REGISTRY.md",
-  "benchmarks/results/PERF_TREND.md",
-  "benchmarks/results/dashboard/dashboard.json",
-  "benchmarks/results/dashboard/index.html",
-  "benchmarks/results/dashboard/ledger-index.json",
-  "benchmarks/results/dashboard/live-cycles-data.js",
-  "benchmarks/results/dashboard/live.html",
-  "benchmarks/results/gate_registry.json"
- ],
- "runbook_heading": "只读检查臂：行的 metrics 方阵必须点名闸门测量的三个 case 与两侧读数（744）",
- "schema_version": 1,
- "test_suite": {
-  "artifact": "benchmarks/results/gates/220604/pytest.json",
-  "failed": 0,
-  "files": 779,
-  "passed": 12485
- },
- "timed_path_proof": "`git diff --stat` against base 255c91e2c0dc684234a4ade23e365c9a46868b95 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
- "timed_path_untouched": true,
- "verdict": "rejected"
+  "cycle": "220604",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：行的 metrics 方阵必须点名闸门测量的三个 case，且每个 case 都带两侧读数（220604）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "220604-p1",
+    "filed": [
+      "220604-p1"
+    ],
+    "record": "benchmarks/results/gates/220604/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- a row's metrics square must name exactly the three measured cases with a baseline and a candidate reading apiece, 93 rows judged, 0 breaks -- because the arms that read a cell look the case up by name and skip a row that does not carry it, so the square's own vocabulary was unread",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "runbook_heading": "只读检查臂：行的 metrics 方阵必须点名闸门测量的三个 case 与两侧读数（744）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/220604/pytest.json",
+    "failed": 0,
+    "files": 779,
+    "passed": 12485
+  },
+  "timed_path_proof": "`git diff --stat` against base 255c91e2c0dc684234a4ade23e365c9a46868b95 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
 }
