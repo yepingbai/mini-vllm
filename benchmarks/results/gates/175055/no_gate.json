@@ -36,14 +36,11 @@
   },
   "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- a filing's ``cycle`` must be the cycle its suite record names, 436 rounds judged, 0 breaks -- because every arm that reads a cycle read it through the receipt",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "只读检查臂：提案的 cycle 必须就是它评分记录的 cycle（740）",
   "schema_version": 1,
