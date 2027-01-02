@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "153414-p1",
+  "title": "超时轮：候选关系已被既有臂先占，盒内没有可落的新关系"
+ },
+ "approved_proposal": "153414-p1",
+ "base_sha": "d5559dca9f576d0d129647894c462dd28e4d03f5",
+ "branch": "bench-dev-improved-153414-agent1",
+ "cycle": "153414",
+ "decided_at": "2027-01-02T15:35:18+08:00",
+ "filed": [
+  "153414-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}

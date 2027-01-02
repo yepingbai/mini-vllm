@@ -65927,3 +65927,12 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_round_states_one_schema_version.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 738）。切片 772 → 773 文件，12352 → 12371 例，无性能主张、无门禁。
+
+## 8.649
+
+超时轮（round 153414）。T0 15:34:14，施工盒 15:40:14。本轮原打算读的关系——`proposals.json` 封面上的 `filed_at`
+与该文件内每条车道的 `filed_at` 是同一时刻——在写臂前先 grep 了一遍既有臂，发现 35996 处已有
+`_a_cover_stamp_is_the_stamp_its_lanes_filed_under_unbound` 做同一件事（1019 条车道戳、0 破），于是改用替代候选：
+`no_gate.json` / `gate.json` 的 `cycle` 对所在目录（1938 + 34 轮判、0 破）已被 34283 / 35671 的臂覆盖；提案 id 全归档唯一
+则判 2805 条、28 条重复（`perf-gate` 72 次等），要新增 28 个 id 的祖父集，噪声过大不落。盒内没有定下可落的新关系，
+15:40:14 前没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。套件维持 150054 的 773 文件 12371 例。
