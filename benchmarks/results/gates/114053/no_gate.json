@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that binds a receipt's cycle to its filing's cycle: the arms read each file's own cycle against the directory that holds it, so a receipt copied in from a neighbour round reads as well formed whenever it stamps the same directory, and nothing compares the two files one round writes. The round lands _a_receipt_names_the_cycle_its_filing_names_unbound: where both state a cycle with a word in it, the two name the same cycle -- 737 archived pairs, every one the same, 0 breaks. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 11:40:53. construction committed at 11:41:38, inside the T+6 box (11:46:53): no perf claim and no gate burned.",
   "runbook_heading": "回执写的 cycle 必须与提案文件同名（733）",
