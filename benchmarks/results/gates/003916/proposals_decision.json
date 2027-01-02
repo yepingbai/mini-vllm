@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "003916-p1",
+  "title": "两条检查臂不得用同一句话回答「它读什么」，否则索引的注分不清指的是哪一条"
+ },
+ "approved_proposal": "003916-p1",
+ "base_sha": "77b992d7acdbd874264275e0cfaa0ba85a580a6f",
+ "branch": "bench-dev-improved-003916-agent1",
+ "cycle": "003916",
+ "decided_at": "2027-01-03T00:40:24+08:00",
+ "filed": [
+  "003916-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "APPROVED"
+}
