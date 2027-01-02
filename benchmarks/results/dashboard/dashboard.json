@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T10:25:25+0800",
+ "generated_at": "2027-01-02T10:43:23+0800",
  "git": {
   "branch": "bench-dev-improved-102426-agent1",
-  "head_sha": "4c993469",
-  "head_subject": "checker: a receipt names the base its decision names (arm 731)"
+  "head_sha": "03fea17e",
+  "head_subject": "round 102426: publish artifacts"
  },
  "summary": {
   "cycles": 2165,
