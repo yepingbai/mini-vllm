@@ -1,0 +1,59 @@
+{
+  "agent": "agent1",
+  "base_sha": "9e13b76a076fa8a33d99341fb98f35b31b193a69",
+  "branch": "bench-dev-improved-202002-r3-agent1",
+  "changed_files": [
+    "benchmarks/ledger/202002-r3.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/202002-r3/no_gate.json",
+    "benchmarks/results/gates/202002-r3/proposals.json",
+    "benchmarks/results/gates/202002-r3/proposals_decision.json",
+    "benchmarks/results/gates/202002-r3/pytest.json",
+    "docs/CHECKER_ARM_INDEX.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_zone_names_suite_zone.py"
+  ],
+  "cycle": "202002-r3",
+  "decision": "rejected",
+  "failure_reasons": [
+    "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+  ],
+  "gist": "一轮只读检查臂：行的 created_at 时区与它那一轮 score 记录的时区必须一致（202002-r3）",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "one variable: one checker arm and its nineteen-case module landed; no engine file, gate clause or threshold moved",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "202002-r3-p1",
+    "filed": [
+      "202002-r3-p1"
+    ],
+    "record": "benchmarks/results/gates/202002-r3/proposals_decision.json"
+  },
+  "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- the ledger row must name the same UTC offset its suite record names, 356 rows judged, 0 breaks -- because the zone arms laid the decision on the filing, the suite on the filing and the decision on the suite, never the row on its own score file",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "runbook_heading": "只读检查臂：行的 created_at 时区必须与同轮 score 记录的时区一致（743）",
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/202002-r3/pytest.json",
+    "failed": 0,
+    "files": 778,
+    "passed": 12466
+  },
+  "timed_path_proof": "`git diff --stat` against base 9e13b76a076fa8a33d99341fb98f35b31b193a69 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}
