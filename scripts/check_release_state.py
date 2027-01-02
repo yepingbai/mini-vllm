@@ -33619,6 +33619,7 @@ def main() -> int:
     bad_arm_notes_are_distinct = _arm_notes_are_distinct_unbound(root)
     bad_row_s_notes_state_the_suite_it_ran = _a_row_s_notes_state_the_suite_it_ran_unbound(root)
     bad_row_s_notes_state_the_new_tests_it_added = _a_row_s_notes_state_the_new_tests_it_added_unbound(root)
+    bad_row_s_notes_open_with_the_suite_it_started_from = _a_row_s_notes_open_with_the_suite_it_started_from_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -35788,6 +35789,9 @@ def main() -> int:
         (not bad_row_s_notes_state_the_new_tests_it_added,
          "a row's notes count new tests its receipt does not: "
          + "; ".join(bad_row_s_notes_state_the_new_tests_it_added)),
+        (not bad_row_s_notes_open_with_the_suite_it_started_from,
+         "a row's notes open on a baseline its receipt does not: "
+         + "; ".join(bad_row_s_notes_open_with_the_suite_it_started_from)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
@@ -47542,6 +47546,64 @@ def _a_row_s_notes_state_the_new_tests_it_added_unbound(root) -> list[str]:
             bad.append(
                 f"ledger/{path.stem}.json writes new_tests {claimed.group(1)} in its "
                 f"notes but the pytest.json beside its receipt records {added}"
+            )
+    return bad
+
+
+def _a_row_s_notes_open_with_the_suite_it_started_from_unbound(root) -> list[str]:
+    """A row that writes "A 文件 B 例 → C 文件 D 例" must start where it recorded.
+
+    A read-only row states its suite as a before/after pair -- "套件 783 文件
+    12561 例 → 784 文件 12580 例" -- and the arm beside this one holds the pair
+    after the arrow against ``pytest.json``'s ``files`` and ``passed``.  The pair
+    before the arrow is the suite the round started from, written down in that
+    same file as ``baseline``; nothing compared the two, so a row could claim a
+    baseline it never ran against while its own counts still added up.
+
+    Read one relation per row: the counts a row writes before the arrow must be
+    the ``baseline`` its own ``pytest.json`` records.
+
+    Measured: 11 rows state the pair, and every one opens on the baseline its
+    record carries -- 0 breaks.
+
+    Not judged: a row with no notes or no arrow, a run with no ``pytest.json``,
+    a record whose ``baseline`` is not an object (older rows write an integer),
+    and the counts after the arrow.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    pair = re.compile(r"(\d+)\s*文件\s*(\d+)\s*例\s*→\s*(\d+)\s*文件\s*(\d+)\s*例")
+    for path in sorted(ledger.glob("*.json")):
+        record = gates / path.stem / "pytest.json"
+        if not record.is_file():
+            continue
+        try:
+            row = load(path)
+            suite = load(record)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not isinstance(suite, dict):
+            continue
+        notes = row.get("notes")
+        if not isinstance(notes, str):
+            continue
+        stated = pair.search(notes)
+        if stated is None:
+            continue
+        baseline = suite.get("baseline")
+        if not isinstance(baseline, dict):
+            continue
+        files, cases = baseline.get("files"), baseline.get("passed")
+        if not isinstance(files, int) or not isinstance(cases, int):
+            continue
+        if int(stated.group(1)) != files or int(stated.group(2)) != cases:
+            bad.append(
+                f"ledger/{path.stem}.json opens its suite at {stated.group(1)} 文件 "
+                f"{stated.group(2)} 例 but the pytest.json beside its receipt records a "
+                f"baseline of {files} files and {cases} passed"
             )
     return bad
 

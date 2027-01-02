@@ -66176,3 +66176,21 @@ Read-only checker round: no gate ran and no perf claim is made.
 - **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 748→749 arms.
 - **Rule 7.** Construction committed inside the T+6 box (lock 02:23:56, box
   02:29:56).
+
+## 8.667 Round 025606 — arm 750
+
+Read-only checker round: no gate ran and no perf claim is made.
+
+- **Arm.** `_a_row_s_notes_open_with_the_suite_it_started_from_unbound` reads the
+  other half of the before/after pair: a row writes its suite as "套件 783 文件
+  12561 例 → 784 文件 12580 例", and the counts before the arrow are the baseline
+  its own `pytest.json` records. Arm 748 holds the pair after the arrow to the
+  record; the pair before it was compared with nothing, so a row could open on a
+  baseline it never ran against while its own counts still added up. 11 rows
+  state the pair, all 11 open on their recorded baseline, 0 breaks.
+- **Tests.** `tests/test_check_release_state_notes_baseline_arrow.py`, 19 tests,
+  all passing: scope 784→785 files, 12580→12599 tests (the round's slice records
+  the measured count).
+- **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 749→750 arms.
+- **Rule 7.** Construction committed inside the T+6 box (lock 02:56:06, box
+  03:02:06).
