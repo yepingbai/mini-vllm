@@ -65944,3 +65944,11 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 接线并重生成索引，随后查既有臂时发现 46398 处已有 `_a_receipt_names_the_base_its_decision_names_unbound` 读同一对字段，
 于是把臂与索引一并回退：同一个关系不换名字再落一遍。盒内没有定下别的新关系，按 rule 7 记超时，本轮不落臂、不跑门禁、
 不起性能主张。套件维持 150054 的 773 文件 12371 例。
+
+## 8.651
+
+一轮只读检查臂（round 171700-r2）。新臂 `_a_filing_names_the_agent_its_row_names_unbound`（`scripts/check_release_state.py`）：
+`proposals.json` 封面写 `agent`，`benchmarks/ledger/<run>.json` 也写 `agent`，同一轮谁跑的就该是同一个 worker。既有 31505 的
+`_row_agent_agreement_unbound` 只把行与它引用的 gate 产物比对，没有人读提案文件那一份，于是「一个车道组装提案、另一个车道记账」
+的轮次两边都自洽、行却把工作归给了另一个 worker。判据：封面与行都写了非空 `agent` 时，两者按字面相同。探针 229 轮判、0 破。
+新增 `tests/test_check_release_state_filing_agent_names_row_agent.py`（19 例）。臂数 773 → 774，套件 12371 → 12390。
