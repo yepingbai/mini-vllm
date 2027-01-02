@@ -36,14 +36,11 @@
   },
   "reason": "a read-only arm round: nothing on the timed path moved, and what landed is one checker relation -- the ledger row must name the same UTC offset its suite record names, 356 rows judged, 0 breaks -- because the zone arms laid the decision on the filing, the suite on the filing and the decision on the suite, never the row on its own score file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "runbook_heading": "只读检查臂：行的 created_at 时区必须与同轮 score 记录的时区一致（743）",
   "schema_version": 1,

@@ -1,7 +1,7 @@
 {
  "approved": {
   "id": "202002-r3-p1",
-  "title": "ledger 行的 created_at 时区必须与它那一轮 pytest.json 的 recorded_at 时区相同"
+  "title": "ledger 行的 created_at 必须与同轮 pytest.json 的 recorded_at 落在同一个时区"
  },
  "approved_proposal": "202002-r3-p1",
  "base_sha": "9e13b76a076fa8a33d99341fb98f35b31b193a69",
