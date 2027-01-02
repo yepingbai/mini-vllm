@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-02T12:48:22+0800",
+ "generated_at": "2027-01-02T13:06:38+0800",
  "git": {
   "branch": "bench-dev-improved-124006-agent1",
-  "head_sha": "3eb83757",
-  "head_subject": "merge bench-dev-improved-121022-agent1: checker arm 734"
+  "head_sha": "f59250a1",
+  "head_subject": "bench(124006): timeout round artifacts and boards"
  },
  "summary": {
   "cycles": 2169,

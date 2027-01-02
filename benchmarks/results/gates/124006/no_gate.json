@@ -32,14 +32,11 @@
   },
   "reason": "a round whose construction box closed with a found relation but no commit: the offsets of a round's filing stamp and its decision stamp are a relation no arm reads -- 541 rounds, every pair in the same zone, 0 breaks -- and the arm was written and wired, but regenerating the arm index moved every row's line number, and the T+6 box closed before the construction commit could land, so the round stops there and files no arm, no gate and no perf claim",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 12:40:06. the T+6 box (12:46:06) closed with no construction commit: the round stops, reverts the arm it wrote and burns no gate.",
   "runbook_heading": "超时轮：时区偏移关系已探明但未提交（735）",

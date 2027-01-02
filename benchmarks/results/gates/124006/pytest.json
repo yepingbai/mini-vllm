@@ -13,12 +13,10 @@
  "scope": "the same 769 files and 12295 cases round 121022 ran, including tests/test_check_release_state_receipt_names_the_score_cycle.py, the module that round added; this round landed no source, test or checker change -- the arm it wrote was reverted when the construction box closed -- so it cut the same list with /tmp/scope124006.txt and the counts are the standing ones that round measured (769 files, 12295 cases) -- no new case was added",
  "suite_size": 12295,
  "published": {
-  "final_head": "3eb8375713a6a7c0bed28596938c647755d231c0",
-  "final_tree": "69fe16c5affe6e7fc7e2893292648388b95a248b",
+  "final_head": "f59250a19590163a59e624d87cf4c3109f7f1093",
+  "final_tree": "d4b00e8e469ec3dd00838c421c08ac87e50e78b0",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-124006-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-124006-agent1"
   ],
   "contract": "run-tree-sha/1"
  }
