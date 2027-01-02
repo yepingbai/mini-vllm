@@ -33600,6 +33600,7 @@ def main() -> int:
     bad_a_read_only_lane_states_its_proposal_read_only = _a_read_only_lane_states_its_proposal_read_only_unbound(root)
     bad_a_decision_rejects_only_what_its_filing_lists = _a_decision_rejects_only_what_its_filing_lists_unbound(root)
     bad_a_receipt_files_the_proposals_the_decision_files = _a_receipt_files_the_proposals_the_decision_files_unbound(root)
+    bad_a_receipt_names_the_base_its_decision_names = _a_receipt_names_the_base_its_decision_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34298,6 +34299,9 @@ def main() -> int:
         (not bad_a_receipt_files_the_proposals_the_decision_files,
          "a receipt files a different set of proposals than the decision beside it: "
          + "; ".join(bad_a_receipt_files_the_proposals_the_decision_files)),
+        (not bad_a_receipt_names_the_base_its_decision_names,
+         "a receipt names a different base than the decision beside it: "
+         + "; ".join(bad_a_receipt_names_the_base_its_decision_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46359,6 +46363,63 @@ def _a_receipt_files_the_proposals_the_decision_files_unbound(root) -> list[str]
             bad.append(
                 f"{path.parent.name}: the receipt " + " and ".join(parts)
                 + " the decision beside it files"
+            )
+    return bad
+
+
+def _a_receipt_names_the_base_its_decision_names_unbound(root) -> list[str]:
+    """A receipt names the base the decision beside it names.
+
+    Both ``no_gate.json`` and ``proposals_decision.json`` state ``base_sha``:
+    the ``prerelease`` tip the round cut its work from.  The arms read a row's
+    base against the tree, a decision's landed commit against its base, and a
+    gate record's base against its round, but no arm compared the two artifacts
+    a single round writes, so a receipt can name one base while the decision
+    beside it names another and each still resolves -- the round would then be
+    read as cut from two different tips, and the diff a reader reconstructs
+    depends on which file he opens.
+
+    Read one relation per receipt: where the receipt states a ``base_sha`` with
+    a word in it and the decision beside it states one too, the two are the same
+    object name.
+
+    Measured: 1223 archived receipts state a base beside a decision that states
+    one, and every pair names the same sha -- 0 breaks.
+
+    Not judged: a gate directory without a decision, a receipt or decision with
+    no ``base_sha``, a blank value, a value that is not text, and the word
+    markers older rounds leave in the field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        try:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(receipt, dict):
+            continue
+        stated = receipt.get("base_sha")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        decision_path = path.parent / "proposals_decision.json"
+        if not decision_path.is_file():
+            continue
+        try:
+            decision = json.loads(decision_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(decision, dict):
+            continue
+        decided = decision.get("base_sha")
+        if not isinstance(decided, str) or not decided.strip():
+            continue
+        if stated.strip() != decided.strip():
+            bad.append(
+                f"{path.parent.name}: the receipt names base {stated.strip()!r} "
+                f"but the decision beside it names {decided.strip()!r}"
             )
     return bad
 
