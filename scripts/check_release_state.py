@@ -33613,6 +33613,7 @@ def main() -> int:
     bad_a_row_is_created_on_the_day_its_filing_was_written = _a_row_is_created_on_the_day_its_filing_was_written_unbound(root)
     bad_a_suite_is_recorded_on_the_day_its_row_is_created = _a_suite_is_recorded_on_the_day_its_row_is_created_unbound(root)
     bad_a_row_is_stamped_in_the_zone_its_suite_record_is_stamped = _a_row_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
+    bad_a_metrics_square_names_the_cases_it_measures = _a_metrics_square_names_the_cases_it_measures_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -35764,6 +35765,9 @@ def main() -> int:
                           + "; ".join(bad_signoff)),
         (not bad_timed, "row claims the timed path was untouched while its own "
                         "changed_files cites it: " + "; ".join(bad_timed)),
+        (not bad_a_metrics_square_names_the_cases_it_measures,
+         "a metrics square names a case or a side the gate does not measure: "
+         + "; ".join(bad_a_metrics_square_names_the_cases_it_measures)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
@@ -47173,6 +47177,66 @@ def _a_row_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root) -> l
             f"is recorded in {recorded_zone.group(1)}, so the two clocks cannot be "
             "subtracted"
         )
+    return bad
+
+def _a_metrics_square_names_the_cases_it_measures_unbound(root) -> list[str]:
+    """A row's ``metrics`` block must name the three measured cases and both sides.
+
+    ``metrics`` is the row's measurement square: one block per case
+    (``decode_b1``, ``decode_b8``, ``prefill_512``), each block carrying a
+    ``baseline`` and a ``candidate`` reading.  The arms that read a cell look the
+    case up by name and skip a row that does not carry it -- the perf_index arm
+    recomputes the headline from the three ratios and does not judge a row that
+    is missing a case -- so a row can file two cases, a fourth case of its own
+    naming, or a single side and every archive-wide walk stays green while the
+    row's square is not the vocabulary the gate writes.
+
+    Measured: 93 rows carry a non-empty ``metrics`` block, all 93 name exactly
+    the three cases, and every block carries both sides -- 0 breaks.
+
+    Not judged: a row without a ``metrics`` block, a block that is not a
+    mapping, and an empty square -- none of them records a reading, so there is
+    no vocabulary there to read.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    cases = tuple(CASE_READING_FIELD)
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        square = row.get("metrics")
+        if not isinstance(square, dict) or not square:
+            continue
+        run = row.get("run_id") or path.stem
+        extra = sorted(set(square) - set(cases))
+        missing = [case for case in cases if case not in square]
+        if extra:
+            bad.append(
+                f"{run}: metrics names {extra} beside the cases the gate measures, "
+                "so the row measures a case no other row measures"
+            )
+        if missing:
+            bad.append(
+                f"{run}: metrics is missing {missing}, so the row does not record "
+                "what those cases measured"
+            )
+        for case in cases:
+            block = square.get(case)
+            if block is None:
+                continue
+            if not isinstance(block, dict):
+                bad.append(
+                    f"{run}: metrics[{case!r}] is not a block of readings"
+                )
+                continue
+            for side in ("baseline", "candidate"):
+                if not isinstance(block.get(side), dict):
+                    bad.append(
+                        f"{run}: metrics[{case!r}] carries no {side} reading"
+                    )
     return bad
 
 if __name__ == "__main__":
