@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-03T02:56:47+0800",
+ "generated_at": "2027-01-03T02:57:04+0800",
  "git": {
   "branch": "bench-dev-improved-025606-agent1",
-  "head_sha": "593ed76d",
-  "head_subject": "round 025606: arm 750 -- a row opens on the baseline it recorded"
+  "head_sha": "bc66a536",
+  "head_subject": "round 025606: name the arm this round actually landed in its heading"
  },
  "summary": {
   "cycles": 2192,
