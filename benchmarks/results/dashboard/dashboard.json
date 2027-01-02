@@ -1,9 +1,9 @@
 {
- "generated_at": "2027-01-03T00:40:28+0800",
+ "generated_at": "2027-01-03T01:01:44+0800",
  "git": {
   "branch": "bench-dev-improved-003916-agent1",
-  "head_sha": "570dbe62",
-  "head_subject": "round 003916: arm 747 -- two arms may not share one note"
+  "head_sha": "4818c792",
+  "head_subject": "round 003916: ledger and no-gate record for arm 747"
  },
  "summary": {
   "cycles": 2188,
