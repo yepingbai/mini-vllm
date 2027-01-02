@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-02T17:40:27+0800",
+ "generated_at": "2027-01-02T18:14:12+0800",
  "git": {
-  "branch": "bench-dev-improved-171700-r2-agent1",
-  "head_sha": "d88e74fd",
-  "head_subject": "cycle 171700-r2: artifacts for arm 739"
+  "branch": "bench-dev-improved-175055-agent1",
+  "head_sha": "da87d985",
+  "head_subject": "cycle 175055: artifacts for arm 740"
  },
  "summary": {
-  "cycles": 2176,
+  "cycles": 2177,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -26123,6 +26123,18 @@
    "n": 2176,
    "run_id": "171700-r2",
    "created_at": "2027-01-02T17:21:35+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 2177,
+   "run_id": "175055",
+   "created_at": "2027-01-02T17:55:30+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

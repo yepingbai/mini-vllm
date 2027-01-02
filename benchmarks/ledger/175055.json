@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-175055-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-02T17:55:30+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+ ],
+ "gate_artifact": "benchmarks/results/gates/175055/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读检查臂轮。新臂 `_a_filing_names_the_cycle_its_suite_record_names_unbound`：`proposals.json` 封面的 `cycle` 必须等于 `pytest.json` 的 `cycle`（436 轮判、0 破）；既有读 cycle 的臂都经过回执。新增 tests/test_check_release_state_filing_cycle_names_suite_cycle.py（19 例），臂索引重生成到 740 条。套件 774 文件 12390 例 → 775 文件 12409 例（new_tests 19）。性能路由已穷尽，本轮不跑门禁、无性能主张，perf_index 记 null。",
+ "perf_index": null,
+ "proposal_id": "175055-p1",
+ "proposals_record": "benchmarks/results/gates/175055/proposals.json",
+ "provenance": null,
+ "reason": "a read-only arm round landing one checker relation; nothing on the timed path moved, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "175055",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 7d31a87c53d03648fa3a000cdf171ea2e39c8f65 lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:175055-p1",
+ "tl_signoff": "APPROVED"
+}

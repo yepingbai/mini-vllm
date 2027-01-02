@@ -33609,6 +33609,7 @@ def main() -> int:
     bad_a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped = _a_decision_is_stamped_in_the_zone_its_suite_record_is_stamped_unbound(root)
     bad_a_round_states_one_schema_version = _a_round_states_one_schema_version_unbound(root)
     bad_a_filing_names_the_agent_its_row_names = _a_filing_names_the_agent_its_row_names_unbound(root)
+    bad_a_filing_names_the_cycle_its_suite_record_names = _a_filing_names_the_cycle_its_suite_record_names_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34334,6 +34335,9 @@ def main() -> int:
         (not bad_a_filing_names_the_agent_its_row_names,
          "a filing names an agent its row does not: "
          + "; ".join(bad_a_filing_names_the_agent_its_row_names)),
+        (not bad_a_filing_names_the_cycle_its_suite_record_names,
+         "a filing names a cycle its suite record does not: "
+         + "; ".join(bad_a_filing_names_the_cycle_its_suite_record_names)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46940,6 +46944,53 @@ def _a_filing_names_the_agent_its_row_names_unbound(root) -> list[str]:
                 f"gates/{run}/proposals.json: the filing names agent "
                 f"{stated.strip()!r} while benchmarks/ledger/{run}.json names "
                 f"{written.strip()!r}, so the round is attributed to two workers"
+            )
+    return bad
+
+def _a_filing_names_the_cycle_its_suite_record_names_unbound(root) -> list[str]:
+    """A filing's ``cycle`` must be the cycle its suite record names.
+
+    A round states which cycle it is twice on its own: ``proposals.json`` on the
+    cover of the filing, and ``pytest.json`` on the record of the suite it ran.
+    The arms that read a cycle bind a receipt to one of those files, so a round
+    that files no receipt had nothing comparing the two -- and a filing copied
+    forward from an earlier round carries the old cycle into a directory that
+    holds another round's score file, while both documents read as filed work.
+
+    Read one relation per filing: where the cover and the suite record beside it
+    both state a non-blank ``cycle``, the two name the same round, compared as
+    written.
+
+    Measured: 436 archived filings state a cycle their suite record states too,
+    and every pair names the same round -- 0 breaks.
+
+    Not judged: a directory with no ``pytest.json``, a cover that states no
+    cycle, a proposals file kept as prose rather than an object (the early
+    format), and either side stating something that is not text.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("cycle")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        suite = load(path.parent / "pytest.json")
+        if not isinstance(suite, dict):
+            continue
+        written = suite.get("cycle")
+        if not isinstance(written, str) or not written.strip():
+            continue
+        if stated.strip() != written.strip():
+            bad.append(
+                f"gates/{run}/proposals.json: the filing names cycle "
+                f"{stated.strip()!r} while pytest.json names "
+                f"{written.strip()!r}, so the round files two cycles"
             )
     return bad
 

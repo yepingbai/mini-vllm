@@ -1,0 +1,24 @@
+{
+ "agent": "agent1",
+ "branch": "bench-dev-improved-175055-agent1",
+ "cycle": "175055",
+ "filed_at": "2027-01-02T17:55:30+08:00",
+ "proposals": [
+  {
+   "binds": 436,
+   "breaks": 0,
+   "detail": "探针：`proposals.json` 封面的 `cycle` 与 `pytest.json` 的 `cycle` 必须是同一轮；436 轮判、0 破。既有读 cycle 的臂都经过回执，提案与评分记录这一对没人直接比。",
+   "filed_at": "2027-01-02T17:55:30+08:00",
+   "filed_clock": "17:55:30",
+   "id": "175055-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "落地",
+   "rel": "the cycle a filing names is the cycle its suite record names",
+   "title": "提案封面的 cycle 必须就是它旁边评分记录的 cycle",
+   "why": "抄来的提案会把旧 cycle 带进另一轮目录，两份文件各自都像归档件。"
+  }
+ ],
+ "run_id": "175055"
+}

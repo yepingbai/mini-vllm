@@ -65952,3 +65952,11 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 `_row_agent_agreement_unbound` 只把行与它引用的 gate 产物比对，没有人读提案文件那一份，于是「一个车道组装提案、另一个车道记账」
 的轮次两边都自洽、行却把工作归给了另一个 worker。判据：封面与行都写了非空 `agent` 时，两者按字面相同。探针 229 轮判、0 破。
 新增 `tests/test_check_release_state_filing_agent_names_row_agent.py`（19 例）。臂数 773 → 774，套件 12371 → 12390。
+
+## 8.652
+
+一轮只读检查臂（round 175055）。新臂 `_a_filing_names_the_cycle_its_suite_record_names_unbound`（`scripts/check_release_state.py`）：
+`proposals.json` 封面写 `cycle`，`pytest.json` 也写 `cycle`。既有读 cycle 的臂都把回执当中间人（回执对提案、回执对评分记录），
+没人把提案封面与它旁边那份评分记录直接比对，于是一份从前几轮抄来的提案可以把旧 `cycle` 带进另一轮目录，两份文件各自都像归档件。
+判据：两侧都写了非空 `cycle` 时按字面相同。探针 436 轮判、0 破。新增
+`tests/test_check_release_state_filing_cycle_names_suite_cycle.py`（19 例）。臂数 774 → 775，套件 12390 → 12409。
