@@ -66026,3 +66026,22 @@ T+6 盒内没有可落的新关系，按 rule 7 停止施工：本轮不落臂�
 `tl_approval` 应为 `<signoff>:<proposal_id>`（944 行判、761 破，其中大量 rejected 行仍写 APPROVED）已被 22465 的
 `_approval_stamp_names_the_proposal_it_approved_unbound` 覆盖；立案/套件日对与行/套件日对已成环。盒内没有定下可落的新关系，
 21:39:55 前没有施工提交，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。套件维持 205928 的 778 文件 12466 例。
+
+## 8.659 Round 220604 — arm 744
+
+Read-only checker round: no gate ran and no perf claim is made.
+
+- **Arm.** `_a_metrics_square_names_the_cases_it_measures_unbound` reads every
+  ledger row's `metrics` square: it must name exactly the three cases the gate
+  measures (`decode_b1`, `decode_b8`, `prefill_512`), and each named block must
+  carry a `baseline` and a `candidate` reading. 93 rows carry the square, all 93
+  name exactly the three cases with both sides — 0 breaks. The arms that read a
+  cell look the case up by name and skip a row that does not carry it, and the
+  perf_index arm recomputes the headline from the ratios but does not judge a row
+  missing a case, so the square's own vocabulary was unread.
+- **Tests.** `tests/test_check_release_state_metrics_square.py`, 19 tests, all
+  passing: scope 778→779 files, 12466→12485 tests (the round's slice records the
+  measured count).
+- **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 743→744 arms.
+- **Rule 7.** Construction committed inside the T+6 box (lock 22:06:04, box
+  22:12:04).
