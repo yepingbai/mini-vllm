@@ -1,0 +1,53 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-003916-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2027-01-03T00:40:24+08:00",
+ "decision": "rejected",
+ "failure_reasons": [
+  "perf_route_exhausted: the read-only arm lands a checker relation, not a perf change"
+ ],
+ "gate_artifact": "benchmarks/results/gates/003916/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "只读检查臂轮。新臂 `_arm_notes_are_distinct_unbound`：每个顶层 `_..._unbound` 臂的 docstring 首行即索引 note 列的那句「它读什么」，两条臂不得共用同一句（747 条臂、744 条首行非空且互不相同、3 条空注已由上一条臂的祖父集放过、未祖父 0 破）。相邻那条臂只问「有没有这一句」，从不比较两句。新增 tests/test_check_release_state_arm_notes_distinct.py（19 例），臂索引重生成到 747 条。套件 781 文件 12523 例 → 782 文件 12542 例（new_tests 19）。性能路由已穷尽，本轮不跑门禁、无性能主张，perf_index 记 null。",
+ "perf_index": null,
+ "proposal_id": "003916-p1",
+ "proposals_record": "benchmarks/results/gates/003916/proposals.json",
+ "provenance": null,
+ "reason": "a read-only arm round landing one checker relation; nothing on the timed path moved, so there is no perf_index to file",
+ "rounds": null,
+ "run_id": "003916",
+ "schema_version": 1,
+ "timed_path_proof": "`git diff --stat` against base 77b992d7acdbd874264275e0cfaa0ba85a580a6f lists only benchmarks/ artifacts, docs/ and one tests/ module: no file under mini_vllm/ changed",
+ "tl_approval": "APPROVED:003916-p1",
+ "tl_signoff": "APPROVED"
+}

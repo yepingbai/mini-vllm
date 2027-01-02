@@ -66096,3 +66096,22 @@ Read-only checker round: no gate ran and no perf claim is made.
 - **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 745→746 arms.
 - **Rule 7.** Construction committed inside the T+6 box (lock 00:06:14, box
   00:12:14).
+
+## 8.663 Round 003916 — arm 747
+
+Read-only checker round: no gate ran and no perf claim is made.
+
+- **Arm.** `_arm_notes_are_distinct_unbound` reads the checker itself: the one
+  line an arm opens its docstring with is the note the arm index prints for it,
+  and two arms may not answer "what does this read?" with the same line. The
+  arm beside this one asks every arm for such a line; a line shared by two arms
+  still leaves the page unable to say which of them a row means. 747 arms: 744
+  open a non-empty first line and all 744 are distinct, the 3 that state nothing
+  carry an empty note (already grandfathered by the line rule) and are not
+  judged here, 0 breaks.
+- **Tests.** `tests/test_check_release_state_arm_notes_distinct.py`, 19 tests,
+  all passing: scope 781→782 files, 12523→12542 tests (the round's slice records
+  the measured count).
+- **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 746→747 arms.
+- **Rule 7.** Construction committed inside the T+6 box (lock 00:39:16, box
+  00:45:16).

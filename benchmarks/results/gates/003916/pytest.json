@@ -1,0 +1,23 @@
+{
+ "baseline": {
+  "files": 781,
+  "passed": 12523
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope003916.txt)",
+ "cycle": "003916",
+ "failed": 0,
+ "files": 782,
+ "new_tests": 19,
+ "passed": 12542,
+ "recorded_at": "2027-01-03T00:40:24+08:00",
+ "scope": "the 781 files and 12523 cases round 000614 measured, plus tests/test_check_release_state_arm_notes_distinct.py, the nineteen-case module this round added for arm 747; cut with /tmp/scope003916.txt, so 782 files and 12542 cases",
+ "suite_size": 12542,
+ "published": {
+  "final_head": "4818c792899706b26835de8926f2399c454bf220",
+  "final_tree": "f4f54d6f125ad67221d28fc9e0890d09f16c1092",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-003916-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
