@@ -35,14 +35,11 @@
   },
   "reason": "a read-only checker round that binds a receipt's approved id to its decision's approved id: the arms read the receipt's approved string against the lists the same receipt files and read the decision's filing against the proposal file, but no arm compared the two artifacts one round writes, so a receipt can name one proposal while the decision names another and each still reads as a round that took something. The round lands _a_receipt_approves_the_id_the_decision_approved_unbound -- 930 archived receipts state both, 923 approve the id their decision approved, and seven rounds (143901, 152935, 161031, 170621, 175853, 190205, 200748) write a lane label in the receipt beside the proposal id in the decision and are listed rather than rewritten in RECEIPT_APPROVED_ID_GRANDFATHERED. Nothing under mini_vllm/ moved and no gate was burned, so there is no perf_index to file",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "rule7_note": "T0 11:05:16. construction committed at 11:06:10, inside the T+6 box (11:11:16): no perf claim and no gate burned.",
   "runbook_heading": "回执批准的那条必须与决策批准的同名（732）",
