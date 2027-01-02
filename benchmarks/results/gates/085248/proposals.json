@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-085248-agent1",
+ "cycle": "085248",
+ "filed_at": "2027-01-02T08:53:35+08:00",
+ "proposals": [
+  {
+   "binds": 932,
+   "breaks": 0,
+   "detail": "本轮落地：`gates/<轮>/proposals.json` 里 `lane` 恰为 `readonly` 或 `probe` 的提案，`read_only` 必须是 true。机械扫描：这两个车道上交 932 份提案，全部盖了只读戳，0 破；更新的 `read-only-checker` 车道 179 份没带该字段（车道名已写明），不在判据内。",
+   "filed_at": "2027-01-02T08:53:35+08:00",
+   "filed_clock": "08:53:35",
+   "id": "085248-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "只读车道（readonly/probe）交上来的提案必须标 read_only: true",
+   "title": "只读车道交上来的提案必须盖只读戳",
+   "why": "否则只读轮可以不盖章就交提案，归档不再记着这一轮什么都没建，而只读轮正是拿这一点被批准的。"
+  }
+ ],
+ "run_id": "085248"
+}

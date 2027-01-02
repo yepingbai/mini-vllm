@@ -65784,3 +65784,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 配套：`tests/test_check_release_state_proposal_binds_a_record.py`（19 例）；
 `docs/CHECKER_ARM_INDEX.md` 重生成（臂数 727）。切片 761 → 762 文件，12143 → 12162 例，无性能主张、无门禁。
+
+## 8.637
+
+一轮只读检查臂（round 085248）。新臂 `_a_read_only_lane_states_its_proposal_read_only_unbound`
+（`scripts/check_release_state.py`）：`gates/<run>/proposals.json` 的提案带 `lane` 与 `read_only`，后者说这条工作只是在归档上量一遍、不施工；
+已有臂只读「写了 `read_only` 就得是 true」，没人把 lane 和它对上，于是 `readonly`/`probe` 车道交上来的提案可以不盖这个戳，归档就不再记着
+这一轮什么都没建，而只读轮恰恰是拿这一点被批准的。判法：`lane` 恰为 `readonly` 或 `probe` 时 `read_only` 必须是 true。实测：932 份
+提案由这两个车道上交，全部盖了只读戳，0 破；更新的 `read-only-checker` 车道有 179 份没带这个字段（车道名已写明），不在本臂判据内。
+不判：没有字符串 `lane`、车道不在这两个名字里、提案列表项不是对象。
+
+配套：`tests/test_check_release_state_read_only_lane_stamps_its_proposal.py`（19 例）；
+`docs/CHECKER_ARM_INDEX.md` 重生成（臂数 728）。切片 762 → 763 文件，12162 → 12181 例，无性能主张、无门禁。
