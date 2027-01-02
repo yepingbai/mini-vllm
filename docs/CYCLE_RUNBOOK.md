@@ -65980,3 +65980,12 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - Coverage: 358 rows state a day their suite record states too; 0 breaks. Skipped: no `pytest.json`,
   either side stating no stamp, a stamp that is not a whole calendar day, either side not text.
 - Suite: 776 → 777 files, 12428 → 12447 cases.
+
+## 8.655
+
+超时轮（round 194445）。T0 19:44:44，施工盒 19:50:44。本轮探的关系——`pytest.json` 的 `recorded_at`
+不早于同轮 `proposals.json` 的 `filed_at`（355 轮判、0 破）——写出臂 `_a_suite_is_recorded_after_the_filing_that_approved_it_unbound`
+并重生成索引到 743 条后，被自家模块的命名撞上：既有 `tests/test_check_release_state_suite_after_filing.py`
+（9b372cab1 的模块）测的正是 `_the_suite_artifact_is_recorded_after_the_round_filed_its_scope_unbound`，同一对字段、
+同一条关系，只是早先以另一个名字落地。回退臂、接线、报告元组与该模块覆盖，索引按 742 条重生成，
+T+6 盒内没有可落的新关系，按 rule 7 停止施工：本轮不落臂、不跑门禁、不起性能主张。套件维持 190631 的 777 文件 12447 例。
