@@ -66158,3 +66158,21 @@ Read-only checker round: no gate ran and no perf claim is made.
 - **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 747→748 arms.
 - **Rule 7.** Construction committed inside the T+6 box (lock 01:51:48, box
   01:57:48).
+
+## 8.666 Round 022356 — arm 749
+
+Read-only checker round: no gate ran and no perf claim is made.
+
+- **Arm.** `_a_row_s_notes_state_the_new_tests_it_added_unbound` binds a row's
+  account of itself to its record: a read-only row closes its notes with
+  "（new_tests 19）", and that number is `pytest.json`'s `new_tests` beside the
+  receipt. The arms that read a landed count read it off the decision record and
+  the arms that read `new_tests` read the suite arithmetic, so the number a row
+  writes about itself was held by nothing. 25 rows state it, all 25 match, 0
+  breaks.
+- **Tests.** `tests/test_check_release_state_notes_new_tests.py`, 19 tests, all
+  passing: scope 783→784 files, 12561→12580 tests (the round's slice records the
+  measured count).
+- **Index.** `docs/CHECKER_ARM_INDEX.md` regenerated in this commit: 748→749 arms.
+- **Rule 7.** Construction committed inside the T+6 box (lock 02:23:56, box
+  02:29:56).

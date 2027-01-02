@@ -33618,6 +33618,7 @@ def main() -> int:
     bad_every_arm_states_the_reading_it_makes = _every_arm_states_the_reading_it_makes_unbound(root)
     bad_arm_notes_are_distinct = _arm_notes_are_distinct_unbound(root)
     bad_row_s_notes_state_the_suite_it_ran = _a_row_s_notes_state_the_suite_it_ran_unbound(root)
+    bad_row_s_notes_state_the_new_tests_it_added = _a_row_s_notes_state_the_new_tests_it_added_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -35784,6 +35785,9 @@ def main() -> int:
         (not bad_row_s_notes_state_the_suite_it_ran,
          "a row's notes state a suite its receipt does not record: "
          + "; ".join(bad_row_s_notes_state_the_suite_it_ran)),
+        (not bad_row_s_notes_state_the_new_tests_it_added,
+         "a row's notes count new tests its receipt does not: "
+         + "; ".join(bad_row_s_notes_state_the_new_tests_it_added)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
@@ -47483,6 +47487,61 @@ def _a_row_s_notes_state_the_suite_it_ran_unbound(root) -> list[str]:
                 f"ledger/{path.stem}.json writes its suite as {files} 文件 {cases} 例 "
                 f"but the pytest.json beside its receipt records {measured} files and "
                 f"{passed} passed"
+            )
+    return bad
+
+
+def _a_row_s_notes_state_the_new_tests_it_added_unbound(root) -> list[str]:
+    """A row whose notes count "new_tests N" must count the cases it really added.
+
+    A read-only row often closes its notes by saying how many cases the round
+    added -- "套件 782 文件 12542 例 → 783 文件 12561 例（new_tests 19）" -- and
+    that number is written beside the row's receipt as ``pytest.json``'s
+    ``new_tests``.  The arms that read a landed count read it off the decision
+    record, and the arms that read ``new_tests`` read it against the suite
+    arithmetic, so the number a row writes about itself was bound to nothing: it
+    could claim nineteen new cases over a round that wrote one module of five.
+
+    Read one relation per row: where a row's notes state "new_tests N" it must
+    be the ``new_tests`` its own ``pytest.json`` records.
+
+    Measured: 25 rows state the count in their notes, and every one matches the
+    record beside its receipt -- 0 breaks.
+
+    Not judged: a row with no notes, one that names no count, a run with no
+    ``pytest.json``, and a record whose ``new_tests`` is absent or not an
+    integer.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    stated = re.compile(r"new_tests\s*(\d+)")
+    for path in sorted(ledger.glob("*.json")):
+        record = gates / path.stem / "pytest.json"
+        if not record.is_file():
+            continue
+        try:
+            row = load(path)
+            suite = load(record)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not isinstance(suite, dict):
+            continue
+        notes = row.get("notes")
+        if not isinstance(notes, str):
+            continue
+        claimed = stated.search(notes)
+        if claimed is None:
+            continue
+        added = suite.get("new_tests")
+        if not isinstance(added, int) or isinstance(added, bool):
+            continue
+        if int(claimed.group(1)) != added:
+            bad.append(
+                f"ledger/{path.stem}.json writes new_tests {claimed.group(1)} in its "
+                f"notes but the pytest.json beside its receipt records {added}"
             )
     return bad
 
