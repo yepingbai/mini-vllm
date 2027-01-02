@@ -33601,6 +33601,7 @@ def main() -> int:
     bad_a_decision_rejects_only_what_its_filing_lists = _a_decision_rejects_only_what_its_filing_lists_unbound(root)
     bad_a_receipt_files_the_proposals_the_decision_files = _a_receipt_files_the_proposals_the_decision_files_unbound(root)
     bad_a_receipt_names_the_base_its_decision_names = _a_receipt_names_the_base_its_decision_names_unbound(root)
+    bad_a_receipt_approves_the_id_the_decision_approved = _a_receipt_approves_the_id_the_decision_approved_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -34302,6 +34303,9 @@ def main() -> int:
         (not bad_a_receipt_names_the_base_its_decision_names,
          "a receipt names a different base than the decision beside it: "
          + "; ".join(bad_a_receipt_names_the_base_its_decision_names)),
+        (not bad_a_receipt_approves_the_id_the_decision_approved,
+         "a receipt approves a different id than the decision beside it: "
+         + "; ".join(bad_a_receipt_approves_the_id_the_decision_approved)),
         (not bad_a_published_suite_is_recorded_after_its_decision, "a suite is recorded before the decision it certifies: " + "; ".join(bad_a_published_suite_is_recorded_after_its_decision)),
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
@@ -46421,6 +46425,81 @@ def _a_receipt_names_the_base_its_decision_names_unbound(root) -> list[str]:
                 f"{path.parent.name}: the receipt names base {stated.strip()!r} "
                 f"but the decision beside it names {decided.strip()!r}"
             )
+    return bad
+
+
+RECEIPT_APPROVED_ID_GRANDFATHERED = frozenset(
+    {"143901", "152935", "161031", "170621", "175853", "190205", "200748"}
+)
+
+
+def _a_receipt_approves_the_id_the_decision_approved_unbound(root) -> list[str]:
+    """A receipt approves the id the decision beside it approved.
+
+    Both files a round writes name the proposal it took: ``no_gate.json`` puts a
+    string in ``proposals.approved`` and ``proposals_decision.json`` puts the
+    proposal's ``id`` in ``approved.id``.  The arms read the receipt's approved
+    string against the lists the same receipt files, but no arm compared it to
+    the id the decision beside it approved, so a receipt can name one proposal
+    while the decision names another and each file still reads as a round that
+    took something.
+
+    Read one relation per receipt: where ``proposals.approved`` is text with a
+    word in it and the decision beside it states an ``approved`` object whose
+    ``id`` is text, the two name the same id once whitespace is stripped.
+
+    Measured: 930 archived receipts state both, and 923 approve the id their
+    decision approved.  Seven rounds (``143901``, ``152935``, ``161031``,
+    ``170621``, ``175853``, ``190205``, ``200748``) write the lane label
+    (``lane8``, ``lane1``) in the receipt beside the proposal id in the
+    decision; the archive is append-only, so those rounds are listed rather
+    than rewritten.
+
+    Not judged: a receipt without a ``proposals`` block, an ``approved`` that is
+    empty, blank or not text, a gate directory without a decision, a decision
+    without an ``approved`` object, and an ``approved.id`` that is empty, blank
+    or not text.  ``-none`` states that nothing was approved and is not judged.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        try:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(receipt, dict):
+            continue
+        block = receipt.get("proposals")
+        if not isinstance(block, dict):
+            continue
+        stated = block.get("approved")
+        if not isinstance(stated, str) or not stated.strip() or stated.strip() == "-none":
+            continue
+        decision_path = path.parent / "proposals_decision.json"
+        if not decision_path.is_file():
+            continue
+        try:
+            decision = json.loads(decision_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(decision, dict):
+            continue
+        approved = decision.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        decided = approved.get("id")
+        if not isinstance(decided, str) or not decided.strip():
+            continue
+        if stated.strip() == decided.strip():
+            continue
+        if path.parent.name in RECEIPT_APPROVED_ID_GRANDFATHERED:
+            continue
+        bad.append(
+            f"{path.parent.name}: the receipt approves {stated.strip()!r} but "
+            f"the decision beside it approves {decided.strip()!r}"
+        )
     return bad
 
 if __name__ == "__main__":

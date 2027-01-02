@@ -1,0 +1,23 @@
+{
+ "branch": "bench-dev-improved-110516-agent1",
+ "cycle": "110516",
+ "filed_at": "2027-01-02T11:06:16+08:00",
+ "proposals": [
+  {
+   "binds": 930,
+   "breaks": 7,
+   "detail": "本轮落地：`gates/<轮>/no_gate.json` 的 `proposals.approved` 与同目录 `proposals_decision.json` 的 `approved.id` 必须是同一个 id（去空白）。机械扫描：930 份回执同时写了这两项，923 份同名；143901/152935/161031/170621/175853/190205/200748 写 lane 标签，已列入 RECEIPT_APPROVED_ID_GRANDFATHERED。",
+   "filed_at": "2027-01-02T11:06:16+08:00",
+   "filed_clock": "11:06:16",
+   "id": "110516-p1",
+   "lane": "readonly",
+   "one_variable": true,
+   "read_only": true,
+   "reason": "只读量法候选，本轮落地",
+   "rel": "回执批准的那条必须是同轮决策批准的那条",
+   "title": "回执批准的那条必须与决策批准的同名",
+   "why": "否则回执批一条、决策批另一条，两份文件单看都是「这一轮收了东西」，归档却记着两件不同的事。"
+  }
+ ],
+ "run_id": "110516"
+}

@@ -1,0 +1,18 @@
+{
+ "approved": {
+  "id": "110516-p1",
+  "title": "回执批准的那条必须与决策批准的同名"
+ },
+ "approved_proposal": "110516-p1",
+ "base_sha": "93ec30df84d36e82d378999d6d7e54618f936500",
+ "branch": "bench-dev-improved-110516-agent1",
+ "cycle": "110516",
+ "decided_at": "2027-01-02T11:06:16+08:00",
+ "filed": [
+  "110516-p1"
+ ],
+ "lane_count": 1,
+ "rejected": [],
+ "schema_version": 1,
+ "tl_signoff": "REJECTED"
+}
